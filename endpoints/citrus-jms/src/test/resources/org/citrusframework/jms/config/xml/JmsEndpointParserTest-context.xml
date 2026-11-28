@@ -21,6 +21,7 @@
   <citrus-jms:endpoint id="jmsEndpoint3"
                                pub-sub-domain="true"
                                auto-start="true"
+                               polling-interval="100"
                                durable-subscription="true"
                                durable-subscriber-name="durableSubscriber"
                                use-object-messages="true"
@@ -50,9 +51,15 @@
     <constructor-arg value="jmsQueue"/>
   </bean>
 
-  <bean id="jmsTemplate" class="org.mockito.Mockito" factory-method="mock">
-    <constructor-arg><value type="java.lang.Class">org.springframework.jms.core.JmsTemplate</value></constructor-arg>
-    <constructor-arg value="jmsTemplate"/>
+  <bean id="topicConnectionFactory" class="org.mockito.Mockito" factory-method="mock">
+    <constructor-arg><value type="java.lang.Class">jakarta.jms.TopicConnectionFactory</value></constructor-arg>
+    <constructor-arg><value type="org.mockito.Answers">RETURNS_DEEP_STUBS</value></constructor-arg>
+  </bean>
+
+  <bean id="jmsTemplate" class="org.springframework.jms.core.JmsTemplate">
+    <property name="connectionFactory" ref="topicConnectionFactory"/>
+    <property name="pubSubDomain" value="true"/>
+    <property name="defaultDestinationName" value="JMS.Topic.Test"/>
   </bean>
 
   <!-- Custom message converter -->
