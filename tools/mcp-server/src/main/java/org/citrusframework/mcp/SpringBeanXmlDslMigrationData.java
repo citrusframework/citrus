@@ -196,16 +196,6 @@ public class SpringBeanXmlDslMigrationData {
     private static List<KnownLimitation> createKnownLimitations() {
         return List.of(
                 new KnownLimitation(
-                        "<input> action",
-                        "Interactive user input action is not supported in the plain XML DSL. " +
-                                "Tests using <input> must remain on TestLoader.SPRING."
-                ),
-                new KnownLimitation(
-                        "<java> action",
-                        "Java method invocation action is not supported in the plain XML DSL. " +
-                                "Tests using <java> must remain on TestLoader.SPRING."
-                ),
-                new KnownLimitation(
                         "Groovy actions in templates",
                         "Templates containing <groovy> script actions fail when loaded via the XML DSL loader " +
                                 "due to JAXB unmarshalling issues."

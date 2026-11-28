@@ -564,7 +564,7 @@ Covers Java test class annotation changes, Maven dependencies, XML transformatio
     { "springBeanXml": "<spring:beans> wrapping <testcase>", "plainXmlDsl": "<test> root element" }
   ],
   "knownLimitations": [
-    { "title": "<input> action", "description": "Interactive user input action is not supported ..." }
+    { "title": "Groovy actions in templates", "description": "Templates containing <groovy> script actions fail when loaded via the XML DSL loader ..." }
   ]
 }
 ----
