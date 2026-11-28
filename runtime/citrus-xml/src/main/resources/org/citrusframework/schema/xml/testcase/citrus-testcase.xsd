@@ -1528,6 +1528,8 @@
         <xs:element ref="tns:create-endpoint"/>
         <xs:element ref="tns:delay"/>
         <xs:element ref="tns:echo"/>
+        <xs:element ref="tns:input"/>
+        <xs:element ref="tns:java"/>
         <xs:element ref="tns:expect-timeout"/>
         <xs:element ref="tns:fail"/>
         <xs:element ref="tns:iterate"/>
@@ -1636,6 +1638,46 @@
       <xs:element name="message" type="xs:string" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute name="message" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Input">
+    <xs:sequence>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="message" type="xs:string"/>
+    <xs:attribute name="variable" type="xs:string"/>
+    <xs:attribute name="valid-answers" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Java">
+    <xs:sequence>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+      <xs:element name="constructor" type="tns:JavaConstructor" minOccurs="0"/>
+      <xs:element name="method" type="tns:JavaMethod" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="class" type="xs:string"/>
+    <xs:attribute name="ref" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="JavaConstructor">
+    <xs:sequence>
+      <xs:element name="argument" type="tns:JavaArgument" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="JavaMethod">
+    <xs:sequence>
+      <xs:element name="argument" type="tns:JavaArgument" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="JavaArgument">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="type" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
   </xs:complexType>
 
   <xs:complexType name="Print">
@@ -2148,6 +2190,8 @@
   <xs:element name="create-endpoint" type="tns:CreateEndpoint"/>
   <xs:element name="delay" type="tns:Delay"/>
   <xs:element name="echo" type="tns:Echo"/>
+  <xs:element name="input" type="tns:Input"/>
+  <xs:element name="java" type="tns:Java"/>
   <xs:element name="expect-timeout" type="tns:ExpectTimeout"/>
   <xs:element name="fail" type="tns:Fail"/>
   <xs:element name="iterate" type="tns:Iterate"/>
