@@ -564,7 +564,7 @@ Covers Java test class annotation changes, Maven dependencies, XML transformatio
     { "springBeanXml": "<spring:beans> wrapping <testcase>", "plainXmlDsl": "<test> root element" }
   ],
   "knownLimitations": [
-    { "title": "Groovy actions in templates", "description": "Templates containing <groovy> script actions fail when loaded via the XML DSL loader ..." }
+    { "title": "Embedded template definitions", "description": "Spring Bean XML tests can define templates as <spring:bean> elements inline. The migration tool extracts these to separate XML files but <apply-template> elements need an explicit file attribute pointing to the extracted template file." }
   ]
 }
 ----
