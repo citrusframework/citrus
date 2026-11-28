@@ -15,6 +15,7 @@
       <directory>src/test/resources</directory>
       <includes>
         <include>citrus-context.xml</include>
+        <include>broker.xml</include>
         <include>log4j.xml</include>
         <include>**/*.properties</include>
         <include>**/*.xsd</include>
