@@ -20,8 +20,10 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -98,6 +100,8 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
 
     protected String generatedSchemaFolder = "schema" + File.separator + "xsd";
     protected String targetXmlnsNamespace;
+
+    private final Set<String> generatedXmlActionNames = new HashSet<>();
 
     protected String apiVersion = "1.0.0";
 
@@ -551,6 +555,10 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         List<CodegenOperation> operationList = operations.getOperation();
         if (operationList != null) {
             operationList.forEach(codegenOperation -> {
+                String actionName = kebabCase(codegenOperation.operationId);
+                registerGeneratedXmlActionName("send-" + actionName);
+                registerGeneratedXmlActionName("receive-" + actionName);
+
                 if (codegenOperation instanceof CustomCodegenOperation customCodegenOperation
                     && customCodegenOperation.authMethods != null) {
                     postProcessSecurityParameters(customCodegenOperation);
@@ -573,6 +581,22 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         }
 
         return operationsMap;
+    }
+
+    private void registerGeneratedXmlActionName(String actionName) {
+        if (!generatedXmlActionNames.add(actionName)) {
+            throw new CitrusRuntimeException("Duplicate generated XML action name '" + actionName + "'");
+        }
+    }
+
+    private static String kebabCase(String value) {
+        String result = value.replaceAll("\\.", "/")
+                .replaceAll("[^A-Za-z0-9_]", "")
+                .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
+                .replaceAll("([a-z\\d])([A-Z])", "$1 $2")
+                .replace('_', '-')
+                .replace(' ', '-');
+        return result.toLowerCase(Locale.ROOT);
     }
 
     static class CustomCodegenOperation extends CodegenOperation {

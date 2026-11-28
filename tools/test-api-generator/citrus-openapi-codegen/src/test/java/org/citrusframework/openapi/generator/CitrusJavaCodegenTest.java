@@ -1,5 +1,7 @@
 package org.citrusframework.openapi.generator;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -12,14 +14,18 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.servers.Server;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.openapi.generator.CitrusJavaCodegen.CustomCodegenOperation;
 import org.citrusframework.openapi.generator.CitrusJavaCodegen.CustomCodegenParameter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.openapitools.codegen.CodegenConfigLoader;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenParameter;
 import org.openapitools.codegen.CodegenProperty;
+import org.openapitools.codegen.model.OperationMap;
+import org.openapitools.codegen.model.OperationsMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,9 +40,40 @@ class CitrusJavaCodegenTest {
 
     private CitrusJavaCodegen codegen;
 
+    @TempDir
+    private Path tempDir;
+
     @BeforeEach
     void setUp() {
         codegen = new CitrusJavaCodegen();
+    }
+
+    @Test
+    void shouldRejectDuplicateXmlActionNamesAcrossApis() {
+        codegen.setOutputDir(tempDir.toString());
+
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+
+        assertThatThrownBy(() -> codegen.postProcessOperationsWithModels(
+                operationsMap("StoreApi", "getPetById"), List.of()))
+                .isInstanceOfSatisfying(CitrusRuntimeException.class,
+                        exception -> assertThat(exception).hasMessageContaining(
+                                "Duplicate generated XML action name 'send-get-pet-by-id'"));
+    }
+
+    private OperationsMap operationsMap(String classname, String operationId) {
+        CodegenOperation operation = new CodegenOperation();
+        operation.operationId = operationId;
+        operation.operationIdCamelCase = operationId;
+
+        OperationMap operationMap = new OperationMap();
+        operationMap.setClassname(classname);
+        operationMap.setOperation(operation);
+
+        OperationsMap operations = new OperationsMap();
+        operations.setOperation(operationMap);
+        operations.setImports(new ArrayList<>());
+        return operations;
     }
 
     @Test
