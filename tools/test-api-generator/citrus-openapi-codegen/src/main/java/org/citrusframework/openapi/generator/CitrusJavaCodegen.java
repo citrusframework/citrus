@@ -87,6 +87,7 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
     public static final String PREFIX = "prefix";
     public static final String RESOURCE_FOLDER = "resourceFolder";
     public static final String TARGET_XMLNS_NAMESPACE = "targetXmlnsNamespace";
+    public static final String GENERATE_XML_ACTION_BINDINGS = "generateXmlActionBindings";
     public static final String REQUEST_BUILDER_CLASS = "requestBuilderClass";
     public static final String RESPONSE_BUILDER_CLASS = "responseBuilderClass";
     public static final String REQUEST_BUILDER_CLASS_NAME = "requestBuilderClassName";
@@ -102,6 +103,8 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
     protected String targetXmlnsNamespace;
 
     private final Set<String> generatedXmlActionNames = new HashSet<>();
+
+    protected boolean generateXmlActionBindings = true;
 
     protected String apiVersion = "1.0.0";
 
@@ -186,6 +189,7 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         additionalProperties.put("apiVersion", apiVersion);
         additionalProperties.put(API_TYPE, API_TYPE_REST);
         additionalProperties.put("useJakartaEe", true);
+        additionalProperties.put(GENERATE_XML_ACTION_BINDINGS, generateXmlActionBindings);
     }
 
     private void configureReservedWords() {
@@ -237,6 +241,10 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
             newString(TARGET_XMLNS_NAMESPACE,
                 "Xmlns namespace of the schema (default " + targetXmlnsNamespace + ").")
         );
+        cliOptions.add(
+            newString(GENERATE_XML_ACTION_BINDINGS,
+                "Whether to generate plain XML action bindings (default " + generateXmlActionBindings + ").")
+        );
     }
 
     private void configureTypeMappings() {
@@ -285,6 +293,15 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         setupNamespace();
         setupFolders();
         setupApiType();
+        Object xmlActionBindings = additionalProperties.get(GENERATE_XML_ACTION_BINDINGS);
+        generateXmlActionBindings = xmlActionBindings == null
+            || Boolean.parseBoolean(xmlActionBindings.toString());
+        additionalProperties.put(GENERATE_XML_ACTION_BINDINGS, generateXmlActionBindings);
+        if (generateXmlActionBindings) {
+            apiTemplateFiles().put("xml_actions.mustache", "XmlActions.java");
+        } else {
+            apiTemplateFiles().remove("xml_actions.mustache");
+        }
         addDefaultSupportingFiles();
         writeApiToResourceFolder();
     }
@@ -555,9 +572,15 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         List<CodegenOperation> operationList = operations.getOperation();
         if (operationList != null) {
             operationList.forEach(codegenOperation -> {
-                String actionName = kebabCase(codegenOperation.operationId);
-                registerGeneratedXmlActionName("send-" + actionName);
-                registerGeneratedXmlActionName("receive-" + actionName);
+                if (generateXmlActionBindings) {
+                    String actionName = kebabCase(codegenOperation.operationId);
+                    String sendActionName = "send-" + actionName;
+                    String receiveActionName = "receive-" + actionName;
+                    registerGeneratedXmlActionName(sendActionName);
+                    registerGeneratedXmlActionName(receiveActionName);
+                    writeGeneratedXmlActionResources(objs, operations.getClassname(),
+                        codegenOperation, sendActionName, receiveActionName);
+                }
 
                 if (codegenOperation instanceof CustomCodegenOperation customCodegenOperation
                     && customCodegenOperation.authMethods != null) {
@@ -581,6 +604,34 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         }
 
         return operationsMap;
+    }
+
+    private void writeGeneratedXmlActionResources(OperationsMap operationsMap, String apiClassname,
+        CodegenOperation operation, String sendActionName, String receiveActionName) {
+
+        String apiPackage = Objects.toString(operationsMap.get("package"), "");
+        String wrapperClass = (apiPackage.isEmpty() ? "" : apiPackage + ".")
+            + apiClassname + "XmlActions$" + operation.operationIdCamelCase;
+        File directory = new File(getOutputDir(),
+            resourceFolder + "/META-INF/citrus/xml/builder");
+
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw new CitrusRuntimeException(
+                "Unable to create directory for generated XML action builders: " + directory.getAbsolutePath());
+        }
+
+        writeGeneratedXmlActionResource(new File(directory, sendActionName), wrapperClass + "Send");
+        writeGeneratedXmlActionResource(new File(directory, receiveActionName), wrapperClass + "Receive");
+    }
+
+    private void writeGeneratedXmlActionResource(File file, String wrapperClass) {
+        try (FileWriter writer = new FileWriter(file)) {
+            writer.write("type=" + wrapperClass + "\n");
+            writer.write("ns=" + targetXmlnsNamespace + "\n");
+        } catch (IOException e) {
+            throw new CitrusRuntimeException(
+                "Unable to write generated XML action builder: " + file.getAbsolutePath(), e);
+        }
     }
 
     private void registerGeneratedXmlActionName(String actionName) {

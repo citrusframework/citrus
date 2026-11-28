@@ -316,6 +316,7 @@
                 <prefix>BuilderPetStore</prefix>
                 <apiEndpoint>builderpetstore.endpoint</apiEndpoint>
                 <generateBuilders>true</generateBuilders>
+                <generateXmlActionBindings>false</generateXmlActionBindings>
               </configOptions>
             </configuration>
           </execution>

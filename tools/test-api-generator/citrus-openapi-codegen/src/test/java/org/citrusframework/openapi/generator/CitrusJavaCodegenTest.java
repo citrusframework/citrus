@@ -51,6 +51,8 @@ class CitrusJavaCodegenTest {
     @Test
     void shouldRejectDuplicateXmlActionNamesAcrossApis() {
         codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
 
         codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
 
@@ -59,6 +61,22 @@ class CitrusJavaCodegenTest {
                 .isInstanceOfSatisfying(CitrusRuntimeException.class,
                         exception -> assertThat(exception).hasMessageContaining(
                                 "Duplicate generated XML action name 'send-get-pet-by-id'"));
+    }
+
+    @Test
+    void shouldDisableGeneratedXmlActionBindings() {
+        codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
+        codegen.additionalProperties().put(CitrusJavaCodegen.GENERATE_XML_ACTION_BINDINGS, false);
+
+        codegen.processOpts();
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+
+        assertThat(tempDir.resolve(
+                "generated-test-resources/META-INF/citrus/xml/builder/send-get-pet-by-id"))
+                .doesNotExist();
+        assertThat(codegen.apiTemplateFiles()).doesNotContainKey("xml_actions.mustache");
     }
 
     private OperationsMap operationsMap(String classname, String operationId) {
@@ -71,6 +89,7 @@ class CitrusJavaCodegenTest {
         operationMap.setOperation(operation);
 
         OperationsMap operations = new OperationsMap();
+        operations.put("package", "org.example.api");
         operations.setOperation(operationMap);
         operations.setImports(new ArrayList<>());
         return operations;
