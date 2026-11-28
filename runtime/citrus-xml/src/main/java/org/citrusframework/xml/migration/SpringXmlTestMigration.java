@@ -71,8 +71,7 @@ import org.xml.sax.helpers.DefaultHandler;
  * Templates that are defined in the Spring bean XML test source are migrated to separate template files
  * named after the source file and the template name (e.g. {@code MyTestIT-myTemplate.xml}).
  * <p>
- * Elements without a counterpart in the plain XML DSL (e.g. the java or input action and actions from other
- * Spring XML namespaces such as http or ws) are copied as is and marked with a migration warning comment so users are able to
+ * Elements without a counterpart in the plain XML DSL are copied as is and marked with a migration warning comment so users are able to
  * migrate these elements manually.
  * <p>
  * The class provides a main method so the migration is able to run from the command line:
