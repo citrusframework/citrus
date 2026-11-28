@@ -1,37 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <test xmlns="http://citrusframework.org/schema/xml/testcase" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" author="Christoph Deppisch" name="JavaActionIT" status="FINAL" xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
-  <description>Citrus offers a service bean to instantiate any class
+  <description>Citrus offers a Java action to instantiate any class
             and run any method through Java reflection.
 
-            The class can be specified either by fully qualified class name (first example)
-            or through dependency injection via the property "instance" as shown
-            in the second example.
+            The class can be specified by its fully qualified class name
+            through the "class" attribute or through dependency injection
+            using the "ref" attribute.
 
-            Constructor arguments can be added through the element "constructor-arg"
-            or through following property definition
+            Constructor arguments are defined in the &lt;constructor&gt; element.
+            The method is specified by name on the &lt;method&gt; element.
+            Arguments use &lt;argument&gt; elements with an optional type attribute.
 
-                &lt;property name="constructorArgs"&gt;
-                    &lt;list&gt;
-                        &lt;value type="boolean"&gt;false&lt;/value&gt;
-                    &lt;/list&gt;
-                &lt;/property&gt;
-
-
-            The Method is simply specified by its name. Arguments can be added through
-            the property "methodArgs" as shown in following example.
-
-                &lt;property name="methodArgs"&gt;
-                    &lt;list&gt;
-                        &lt;value type="int"&gt;4&lt;/value&gt;
-                        &lt;value&gt;Test&lt;/value&gt;
-                        &lt;value type="boolean"&gt;true&lt;/value&gt;
-                    &lt;/list&gt;
-                &lt;/property&gt;
-
-
-            As you can see several datatypes are supported. To specify string arrays as arguments,
-            for example to invoke main methods, you should take a look at the third example given.
-            Here you can see that lists are automatically converted to string arrays.</description>
+            Supported argument types include String, String[], boolean, int,
+            long, and double. String arrays use comma-separated values.</description>
   <variables>
     <variable name="text" value="Test Invocation"/>
   </variables>
