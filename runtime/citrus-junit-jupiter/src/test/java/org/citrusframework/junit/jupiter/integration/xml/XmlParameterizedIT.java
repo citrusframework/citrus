@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.citrusframework.integration;
+package org.citrusframework.junit.jupiter.integration.xml;
 
 import org.citrusframework.annotations.CitrusParameters;
 import org.citrusframework.annotations.CitrusResource;

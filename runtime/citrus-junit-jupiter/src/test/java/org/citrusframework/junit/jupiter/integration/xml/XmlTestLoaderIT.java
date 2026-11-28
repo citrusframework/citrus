@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.citrusframework.integration;
+package org.citrusframework.junit.jupiter.integration.xml;
 
 import java.util.stream.Stream;
 
@@ -60,7 +60,7 @@ public class XmlTestLoaderIT {
 
     @CitrusTestFactory
     public Stream<DynamicTest> XmlTestLoader_3_IT() {
-        return CitrusTestFactorySupport.xml().packageScan("org.citrusframework.integration");
+        return CitrusTestFactorySupport.xml().packageScan("org.citrusframework.junit.jupiter.integration.xml");
     }
 
     @Test
