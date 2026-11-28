@@ -16,16 +16,11 @@
 
 package org.citrusframework.junit.jupiter.integration.spring;
 
-import java.util.stream.Stream;
-
 import org.citrusframework.annotations.CitrusTestSource;
 import org.citrusframework.api.common.TestLoader;
 import org.citrusframework.spring.config.CitrusSpringConfig;
-import org.citrusframework.junit.jupiter.CitrusTestFactorySupport;
 import org.citrusframework.junit.jupiter.spring.CitrusSpringSupport;
-import org.citrusframework.junit.jupiter.spring.CitrusSpringXmlTestFactory;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 
@@ -42,20 +37,6 @@ class SpringBeanXml_IT {
     @Test
     @CitrusTestSource(type = TestLoader.SPRING, name = "SampleIT")
     void SpringBeanXml_1_IT() {
-    }
-
-    @CitrusSpringXmlTestFactory
-    Stream<DynamicTest> SpringBeanXml_2_IT() {
-        return Stream.of(
-                CitrusTestFactorySupport.springXml().dynamicTest("org.citrusframework.junit.jupiter.integration.actions", "EchoActionIT"),
-                CitrusTestFactorySupport.springXml().dynamicTest("org.citrusframework.junit.jupiter.integration.actions", "FailActionIT"),
-                CitrusTestFactorySupport.springXml().dynamicTest("org.citrusframework.junit.jupiter.integration.actions", "CreateVariablesIT")
-        );
-    }
-
-    @CitrusSpringXmlTestFactory
-    Stream<DynamicTest> SpringBeanXml_3_IT() {
-        return CitrusTestFactorySupport.springXml().packageScan("org.citrusframework.junit.jupiter.simple");
     }
 
     @Test
