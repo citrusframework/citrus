@@ -1475,11 +1475,50 @@
   </xsl:template>
 
   <!-- ============================================================== -->
+  <!-- Input and Java actions                                         -->
+  <!-- ============================================================== -->
+
+  <xsl:template match="citrus:input">
+    <input>
+      <xsl:copy-of select="@message|@variable|@valid-answers"/>
+      <xsl:apply-templates select="citrus:description"/>
+    </input>
+  </xsl:template>
+
+  <xsl:template match="citrus:java">
+    <java>
+      <xsl:copy-of select="@class|@ref"/>
+      <xsl:apply-templates select="citrus:description"/>
+      <xsl:apply-templates select="citrus:constructor" mode="java"/>
+      <xsl:apply-templates select="citrus:method" mode="java"/>
+    </java>
+  </xsl:template>
+
+  <xsl:template match="citrus:constructor" mode="java">
+    <constructor>
+      <xsl:apply-templates select="citrus:argument" mode="java"/>
+    </constructor>
+  </xsl:template>
+
+  <xsl:template match="citrus:method" mode="java">
+    <method name="{@name}">
+      <xsl:apply-templates select="citrus:argument" mode="java"/>
+    </method>
+  </xsl:template>
+
+  <xsl:template match="citrus:argument" mode="java">
+    <argument>
+      <xsl:copy-of select="@type"/>
+      <xsl:value-of select="."/>
+    </argument>
+  </xsl:template>
+
+  <!-- ============================================================== -->
   <!-- Unsupported elements                                           -->
   <!-- ============================================================== -->
 
   <!--
-    Test actions without a plain XML counterpart (e.g. java, input) and actions from other Spring XML namespaces
+    Test actions without a plain XML counterpart and actions from other Spring XML namespaces
     are copied as is so the information is not lost and the user is able to migrate them manually.
   -->
   <xsl:template match="*">
