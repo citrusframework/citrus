@@ -196,11 +196,6 @@ public class SpringBeanXmlDslMigrationData {
     private static List<KnownLimitation> createKnownLimitations() {
         return List.of(
                 new KnownLimitation(
-                        "Groovy actions in templates",
-                        "Templates containing <groovy> script actions fail when loaded via the XML DSL loader " +
-                                "due to JAXB unmarshalling issues."
-                ),
-                new KnownLimitation(
                         "Embedded template definitions",
                         "Spring Bean XML tests can define templates as <spring:bean> elements inline. " +
                                 "The migration tool extracts these to separate XML files but <apply-template> elements " +
