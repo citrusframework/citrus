@@ -69,7 +69,7 @@ class MigrationToolsTest {
     }
 
     @Test
-    void shouldMigrateContentWithWarnings() {
+    void shouldMigrateJavaAndWarnForUnsupportedWaitTimeout() {
         String xmlWithUnsupported = """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
@@ -90,6 +90,7 @@ class MigrationToolsTest {
                             <java class="com.example.MyClass">
                                 <method name="execute"/>
                             </java>
+                            <wait seconds="${waitTime}"/>
                         </actions>
                     </testcase>
                 </spring:beans>
@@ -98,8 +99,9 @@ class MigrationToolsTest {
         MigrationTools.MigratedContentResult result = migrationTools.citrus_migrate_spring_bean_xml_dsl(xmlWithUnsupported);
 
         assertThat(result).isNotNull();
-        assertThat(result.warnings()).isNotEmpty();
-        assertThat(result.warnings().getFirst()).contains("java");
+        assertThat(result.content()).contains("<java", "class=\"com.example.MyClass\"");
+        assertThat(result.warnings()).hasSize(1);
+        assertThat(result.warnings().getFirst()).contains("wait timeout");
     }
 
     @Test
