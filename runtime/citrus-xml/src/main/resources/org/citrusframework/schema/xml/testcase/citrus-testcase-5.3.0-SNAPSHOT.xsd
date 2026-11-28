@@ -1653,7 +1653,7 @@
     <xs:sequence>
       <xs:element name="description" type="xs:string" minOccurs="0"/>
       <xs:element name="constructor" type="tns:JavaConstructor" minOccurs="0"/>
-      <xs:element name="method" type="tns:JavaMethod" minOccurs="0"/>
+      <xs:element name="method" type="tns:JavaMethod"/>
     </xs:sequence>
     <xs:attribute name="class" type="xs:string"/>
     <xs:attribute name="ref" type="xs:string"/>
