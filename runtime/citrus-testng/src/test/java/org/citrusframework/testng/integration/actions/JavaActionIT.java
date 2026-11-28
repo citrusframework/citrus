@@ -18,14 +18,28 @@ package org.citrusframework.testng.integration.actions;
 
 import org.citrusframework.annotations.CitrusTestSource;
 import org.citrusframework.api.common.TestLoader;
+import org.citrusframework.spring.config.CitrusSpringConfig;
+import org.citrusframework.testng.integration.util.InvocationDummy;
 import org.citrusframework.testng.spring.TestNGCitrusSpringSupport;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.test.context.ContextConfiguration;
 import org.testng.annotations.Test;
 
 /**
  * @since 2008
  */
+@ContextConfiguration(classes = {CitrusSpringConfig.class, JavaActionIT.JavaActionConfig.class})
 public class JavaActionIT extends TestNGCitrusSpringSupport {
     @Test
-    @CitrusTestSource(type = TestLoader.SPRING)
+    @CitrusTestSource(type = TestLoader.XML)
     public void JavaActionIT() {}
+
+    @Configuration
+    public static class JavaActionConfig {
+        @Bean
+        public InvocationDummy invocationDummy() {
+            return new InvocationDummy();
+        }
+    }
 }
