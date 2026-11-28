@@ -18,7 +18,9 @@ package org.citrusframework.groovy.xml;
 
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
+import org.citrusframework.container.Template;
 import org.citrusframework.groovy.actions.GroovyAction;
+import org.citrusframework.xml.XmlTemplateLoader;
 import org.citrusframework.xml.XmlTestLoader;
 import org.citrusframework.xml.actions.XmlTestActionBuilder;
 import org.junit.jupiter.api.Assertions;
@@ -59,6 +61,21 @@ public class GroovyTest extends AbstractXmlActionTest {
         Assertions.assertNotNull(action.getScriptResourcePath());
         Assertions.assertEquals("classpath:org/citrusframework/groovy/script/example.groovy", action.getScriptResourcePath());
         Assertions.assertNull(action.getScript());
+    }
+
+    @Test
+    public void shouldLoadAndExecuteGroovyTemplate() {
+        Template template = new XmlTemplateLoader()
+                .withReferenceResolver(context.getReferenceResolver())
+                .load("classpath:org/citrusframework/groovy/xml/groovy-template.citrus.it.xml");
+
+        Assertions.assertEquals("groovyTemplate", template.getTemplateName());
+        Assertions.assertEquals(1, template.getActions().size());
+        Assertions.assertInstanceOf(GroovyAction.class, template.getActions().get(0));
+
+        template.execute(context);
+
+        Assertions.assertEquals("Groovy template executed", context.getVariable("templateResult"));
     }
 
     @Test
