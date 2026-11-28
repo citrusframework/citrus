@@ -30,6 +30,7 @@ import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -209,7 +210,7 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         RepeatOnErrorUntilTrue repeatOnError = (RepeatOnErrorUntilTrue) result.getTestAction(actionIndex++);
         Assertions.assertEquals("e gt= 2", repeatOnError.getCondition());
         Assertions.assertEquals("e", repeatOnError.getIndexName());
-        Assertions.assertEquals(10L, repeatOnError.getAutoSleep());
+        Assertions.assertEquals(Duration.ofMillis(10), repeatOnError.getAutoSleepDuration());
 
         Assertions.assertEquals("1 = 1", ((Conditional) result.getTestAction(actionIndex++)).getCondition());
         Assertions.assertEquals("org.citrusframework.exceptions.CitrusRuntimeException", ((Catch) result.getTestAction(actionIndex++)).getException());
