@@ -54,6 +54,7 @@ public class TestActions {
     @XmlElementRefs({
             @XmlElementRef(name = "action", type = Action.class, required = false),
             @XmlElementRef(name = "echo", type = Echo.class, required = false),
+            @XmlElementRef(name = "input", type = Input.class, required = false),
             @XmlElementRef(name = "ant", type = AntRun.class, required = false),
             @XmlElementRef(name = "print", type = Print.class, required = false),
             @XmlElementRef(name = "sleep", type = Sleep.class, required = false),
