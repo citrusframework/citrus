@@ -26,6 +26,10 @@
       <java class="org.citrusframework.Sample">
         <method name="sayHello"/>
       </java>
+      <java ref="sampleBean">
+        <description>Reference invocation</description>
+        <method name="sayHello"/>
+      </java>
       <input message="Continue?" variable="answer" valid-answers="yes/no"/>
       <zookeeper:info zookeeper-client="zookeeperClient"/>
       <iterate condition="i lt 3" index="i" timeout="PT10S">

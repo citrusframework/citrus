@@ -678,7 +678,11 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
 
         Document document = parse(migrated);
         assertXPath(document, "sayHello", "/t:test/t:actions/t:java/t:method/@name");
+        assertXPath(document, "sampleBean", "/t:test/t:actions/t:java[2]/@ref");
+        assertXPath(document, "Reference invocation", "/t:test/t:actions/t:java[2]/t:description");
+        assertXPath(document, "Continue?", "/t:test/t:actions/t:input/@message");
         assertXPath(document, "answer", "/t:test/t:actions/t:input/@variable");
+        assertXPath(document, "yes/no", "/t:test/t:actions/t:input/@valid-answers");
         assertXPath(document, "zookeeperClient", "/t:test/t:actions/t:zookeeper/@client");
         assertXPath(document, "1", "count(/t:test/t:actions/t:zookeeper/t:info)");
         assertXPath(document, "i lt 3", "/t:test/t:actions/t:iterate/@condition");
