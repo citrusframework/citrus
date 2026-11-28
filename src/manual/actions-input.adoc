@@ -73,6 +73,41 @@ public void inputActionTest() {
 </spring:beans>
 ----
 
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="InputTest"
+      xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+    <variables>
+        <variable name="userinput" value=""/>
+        <variable name="userinput1" value=""/>
+        <variable name="userinput2" value="y"/>
+        <variable name="userinput3" value="yes"/>
+        <variable name="userinput4" value=""/>
+    </variables>
+    <actions>
+        <input/>
+        <echo><message>user input was: ${userinput}</message></echo>
+
+        <input message="Now press enter:" variable="userinput1"/>
+        <echo><message>user input was: ${userinput1}</message></echo>
+
+        <input message="Do you want to continue?"
+                  valid-answers="y/n" variable="userinput2"/>
+        <echo><message>user input was: ${userinput2}</message></echo>
+
+        <input message="Do you want to continue?"
+                  valid-answers="yes/no" variable="userinput3"/>
+        <echo><message>user input was: ${userinput3}</message></echo>
+
+        <input variable="userinput4"/>
+        <echo><message>user input was: ${userinput4}</message></echo>
+    </actions>
+</test>
+----
+
 As you can see the input action is customizable with a prompt message that is displayed to the user and some valid answer possibilities. The user input is stored to a test variable for further use in the test case. In detail the input action offers following attributes:
 
 [horizontal]

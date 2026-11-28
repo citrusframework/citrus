@@ -93,13 +93,13 @@ class SpringBeanXmlDslMigrationDataTest {
     }
 
     @Test
-    void shouldContainKnownLimitations() {
+    void shouldNotListInputAndJavaAsKnownLimitations() {
         SpringBeanXmlDslMigrationData.MigrationGuide guide = data.getGuide();
 
         assertThat(guide.knownLimitations()).isNotEmpty();
+        assertThat(guide.knownLimitations()).noneMatch(l ->
+                l.title().contains("<input>") || l.title().contains("<java>"));
         assertThat(guide.knownLimitations()).anyMatch(l ->
-                l.title().contains("<java>"));
-        assertThat(guide.knownLimitations()).anyMatch(l ->
-                l.title().contains("<input>"));
+                l.title().contains("Groovy actions in templates"));
     }
 }

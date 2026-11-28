@@ -65,6 +65,53 @@ public void javaActionTest() {
 </spring:beans>
 ----
 
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="JavaTest"
+      xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+    <actions>
+        <java class="org.citrusframework.test.util.InvocationDummy">
+            <constructor>
+                <argument type="String">Test Invocation</argument>
+            </constructor>
+            <method name="invoke">
+                <argument type="String[]">1,2</argument>
+            </method>
+        </java>
+
+        <java class="org.citrusframework.test.util.InvocationDummy">
+            <constructor>
+                <argument type="String">Test Invocation</argument>
+            </constructor>
+            <method name="invoke">
+                <argument type="int">4</argument>
+                <argument type="String">Test Invocation</argument>
+                <argument type="boolean">true</argument>
+            </method>
+        </java>
+
+        <java class="org.citrusframework.test.util.InvocationDummy">
+            <method name="main">
+                <argument type="String[]">4,Test,true</argument>
+            </method>
+        </java>
+
+        <java ref="invocationDummy">
+            <method name="invoke">
+                <argument type="int">4</argument>
+                <argument type="String">Test Invocation</argument>
+                <argument type="boolean">true</argument>
+            </method>
+        </java>
+    </actions>
+</test>
+----
+
+The `ref` attribute resolves through the Citrus reference resolver. When Spring support remains enabled, the referenced object can still be a Spring-managed bean. Define that bean in the existing Spring context or in Java configuration; the plain XML test does not need a `<spring:bean>` element.
+
 The Java class is specified by fully qualified class name. Constructor arguments are added using the <constructor> element with a list of <argument> child elements. The type of the argument is defined within the respective attribute "type". By default the type would be String.
 
 The invoked method on the Java object is simply referenced by its name. Method arguments do not bring anything new after knowing the constructor argument definition, do they?.
