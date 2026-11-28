@@ -29,6 +29,6 @@ import org.springframework.test.context.ContextConfiguration;
 @Isolated("RestDocs ITs share the Citrus Spring context and local HTTP/SOAP endpoints under parallel classes")
 public class SoapRestDocsIT {
     @Test
-    @CitrusTestSource(type = TestLoader.SPRING, name = "SoapRestDocsIT")
+    @CitrusTestSource(type = TestLoader.XML, name = "SoapRestDocsIT")
     public void soapRestDocsIT() {}
 }
