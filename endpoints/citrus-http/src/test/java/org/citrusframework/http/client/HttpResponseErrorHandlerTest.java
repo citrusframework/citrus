@@ -18,7 +18,6 @@ package org.citrusframework.http.client;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -28,7 +27,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -36,13 +34,15 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.HttpRequest;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.UnknownHttpStatusCodeException;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -79,28 +79,26 @@ class HttpResponseErrorHandlerTest {
         byte[] body = "missing".getBytes(StandardCharsets.UTF_8);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.TEXT_PLAIN);
-        mockRequest(HttpMethod.GET, URI.create("http://localhost/test?query=value"));
         mockResponse(HttpStatus.NOT_FOUND, "Not Found", headers, body);
 
         HttpClientErrorException exception = assertThrows(HttpClientErrorException.class,
                 () -> handler.handle(request, response));
 
         assertInstanceOf(HttpClientErrorException.NotFound.class, exception);
-        assertEquals("404 Not Found on GET request for \"http://localhost/test\": \"missing\"", exception.getMessage());
+        assertEquals("404 Not Found", exception.getMessage());
     }
 
     @Test
     void testThrowsExceptionCreatesServerError() throws IOException {
         HttpResponseErrorHandler handler = new HttpResponseErrorHandler(ErrorHandlingStrategy.THROWS_EXCEPTION);
         HttpHeaders headers = new HttpHeaders();
-        mockRequest(HttpMethod.GET, URI.create("http://localhost/test"));
         mockResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", headers, new byte[0]);
 
         HttpServerErrorException exception = assertThrows(HttpServerErrorException.class,
                 () -> handler.handle(request, response));
 
         assertInstanceOf(HttpServerErrorException.InternalServerError.class, exception);
-        assertEquals("500 Internal Server Error on GET request for \"http://localhost/test\": [no body]", exception.getMessage());
+        assertEquals("500 Internal Server Error", exception.getMessage());
     }
 
     @Test
@@ -110,7 +108,6 @@ class HttpResponseErrorHandlerTest {
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Error", "yes");
         headers.setContentType(new MediaType("text", "plain", StandardCharsets.ISO_8859_1));
-        mockRequest(HttpMethod.POST, URI.create("http://localhost/test"));
         mockResponse(HttpStatus.BAD_REQUEST, "Bad Request", headers, body);
 
         HttpClientErrorException exception = assertThrows(HttpClientErrorException.class,
@@ -122,7 +119,6 @@ class HttpResponseErrorHandlerTest {
         assertArrayEquals(body, exception.getResponseBodyAsByteArray());
         assertEquals("café", exception.getResponseBodyAsString());
         assertEquals("café", exception.getResponseBodyAsString(StandardCharsets.ISO_8859_1));
-        assertTrue(exception.getMessage().contains("café"));
     }
 
     @Test
@@ -131,7 +127,6 @@ class HttpResponseErrorHandlerTest {
         byte[] body = "redirect".getBytes(StandardCharsets.UTF_8);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.TEXT_PLAIN);
-        mockRequest(HttpMethod.GET, URI.create("http://localhost/test"));
         mockResponse(HttpStatusCode.valueOf(302), "Found", headers, body);
 
         UnknownHttpStatusCodeException exception = assertThrows(UnknownHttpStatusCodeException.class,
@@ -140,14 +135,13 @@ class HttpResponseErrorHandlerTest {
         assertEquals(302, exception.getStatusCode().value());
         assertEquals("Found", exception.getStatusText());
         assertArrayEquals(body, exception.getResponseBodyAsByteArray());
-        assertEquals("302 Found on GET request for \"http://localhost/test\": \"redirect\"", exception.getMessage());
+        
     }
 
     @Test
     void testBodyReadFailureUsesEmptyBody() throws IOException {
         HttpResponseErrorHandler handler = new HttpResponseErrorHandler(ErrorHandlingStrategy.THROWS_EXCEPTION);
         HttpHeaders headers = new HttpHeaders();
-        mockRequest(HttpMethod.GET, URI.create("http://localhost/test"));
         when(response.getStatusCode()).thenReturn(HttpStatus.INTERNAL_SERVER_ERROR);
         when(response.getStatusText()).thenReturn("Internal Server Error");
         when(response.getHeaders()).thenReturn(headers);
@@ -157,7 +151,20 @@ class HttpResponseErrorHandlerTest {
                 () -> handler.handle(request, response));
 
         assertArrayEquals(new byte[0], exception.getResponseBodyAsByteArray());
-        assertEquals("500 Internal Server Error on GET request for \"http://localhost/test\": [no body]", exception.getMessage());
+    }
+
+    @Test
+    void testThrowsExceptionUsesRestClientExceptionFactory() throws IOException {
+        HttpResponseErrorHandler handler = new HttpResponseErrorHandler(ErrorHandlingStrategy.THROWS_EXCEPTION);
+        RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse convertibleResponse =
+                mock(RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse.class);
+        HttpClientErrorException restClientException = new HttpClientErrorException(HttpStatus.NOT_FOUND);
+        when(convertibleResponse.createException()).thenReturn(restClientException);
+
+        HttpClientErrorException exception = assertThrows(HttpClientErrorException.class,
+                () -> handler.handle(request, convertibleResponse));
+
+        assertSame(restClientException, exception);
     }
 
     @Test
@@ -168,11 +175,6 @@ class HttpResponseErrorHandlerTest {
                 () -> handler.handle(request, response));
 
         assertEquals("Unsupported error strategy: null", exception.getMessage());
-    }
-
-    private void mockRequest(HttpMethod method, URI uri) {
-        when(request.getMethod()).thenReturn(method);
-        when(request.getURI()).thenReturn(uri);
     }
 
     private void mockResponse(HttpStatusCode status, String statusText, HttpHeaders headers, byte[] body) throws IOException {

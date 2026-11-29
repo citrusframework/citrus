@@ -17,7 +17,6 @@
 package org.citrusframework.http.client;
 
 import java.net.URI;
-import java.util.List;
 import java.util.Optional;
 
 import org.citrusframework.context.TestContext;
@@ -35,9 +34,7 @@ import org.citrusframework.messaging.SelectiveConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -84,7 +81,7 @@ public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsu
 
     @Override
     public void send(Message message, TestContext context) {
-        getEndpointConfiguration().getClientInterceptors()
+        getEndpointConfiguration().getRequestInterceptors()
                 .stream()
                 .filter(LoggingClientInterceptor.class::isInstance)
                 .map(LoggingClientInterceptor.class::cast)
@@ -136,29 +133,25 @@ public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsu
 
             RestClient.RequestBodySpec request = getEndpointConfiguration().getRestClient()
                     .method(HttpMethod.valueOf(method.toString()))
-                    .uri(URI.create(endpointUri));
-            request.headers(headers -> {
-                headers.putAll(requestEntity.getHeaders());
-                if (headers.get(HttpHeaders.ACCEPT) == null) {
-                    if (binaryResponse) {
-                        headers.setAccept(List.of(MediaType.APPLICATION_OCTET_STREAM, MediaType.ALL));
-                    } else {
-                        headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.valueOf("application/*+json"),
-                                MediaType.TEXT_PLAIN, MediaType.ALL));
-                    }
-                }
-            });
+                    .uri(URI.create(endpointUri))
+                    .headers(headers -> headers.putAll(requestEntity.getHeaders()))
+                    .attribute(DefaultAcceptHeaderInterceptor.BINARY_RESPONSE_ATTRIBUTE, binaryResponse);
             if (requestEntity.getBody() != null) {
                 request.body(requestEntity.getBody());
             }
 
-            RestClient.ResponseSpec responseSpec = request.retrieve()
-                    .onStatus(HttpStatusCode::isError, getEndpointConfiguration().getErrorHandler());
-            if (binaryResponse) {
-                response = responseSpec.toEntity(byte[].class);
-            } else {
-                response = responseSpec.toEntity(String.class);
-            }
+            Class<?> responseType = binaryResponse ? byte[].class : String.class;
+            RestClient.ResponseSpec.ErrorHandler errorHandler = getEndpointConfiguration().getErrorHandler();
+            response = request.exchange((clientRequest, clientResponse) -> {
+                if (clientResponse.getStatusCode().isError()) {
+                    errorHandler.handle(clientRequest, clientResponse);
+                }
+
+                Object body = clientResponse.bodyTo(responseType);
+                return ResponseEntity.status(clientResponse.getStatusCode())
+                        .headers(clientResponse.getHeaders())
+                        .body(body);
+            });
 
             logger.debug("HTTP message was sent to endpoint: '{}'", endpointUri);
             correlationManager.store(correlationKey, getEndpointConfiguration().getMessageConverter().convertInbound(response, getEndpointConfiguration(), context));

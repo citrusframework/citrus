@@ -29,6 +29,7 @@ import org.citrusframework.util.ObjectHelper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.parsing.BeanDefinitionParsingException;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.client.RestClient;
@@ -94,12 +95,11 @@ public class HttpClientParserTest extends AbstractBeanDefinitionParserTest {
 
     @Test
     public void testBothRestClientAndRequestFactorySet() {
-        try {
-            createApplicationContext("failed1");
-            Assertions.fail("Missing bean creation exception due to rest client and request factory property set");
-        } catch (BeanDefinitionParsingException e) {
-            Assertions.assertTrue(ObjectHelper.assertNotNull(e.getMessage()).contains("no 'request-factory' should be set"), e.getMessage());
-        }
+        ApplicationContext applicationContext = createApplicationContext("restClientAndRequestFactory");
+        HttpClient httpClient = applicationContext.getBean("httpClient1", HttpClient.class);
+
+        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestClient());
+        Assertions.assertEquals(applicationContext.getBean("soapRequestFactory"), httpClient.getEndpointConfiguration().getRequestFactory());
     }
 
     @Test

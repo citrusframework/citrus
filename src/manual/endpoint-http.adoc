@@ -174,17 +174,14 @@ public RestClient.ResponseSpec.ErrorHandler customErrorHandler() {
                    request-method="GET"
                    content-type="text/plain"
                    rest-client="customizedRestClient"
+                   request-factory="customRequestFactory"
                    error-handler="customErrorHandler"/>
 ----
 
-The *customizedRestClient* bean uses `RestClient.builder()` as shown in the Java example. Supplied clients own their message
-converters. Citrus preserves those converters, applies its request factory, and merges request interceptors. Configure a
-custom request factory on the Citrus client builder. The XML *rest-client* and *request-factory* attributes are mutually
-exclusive.
-
-NOTE: Citrus 5.3 replaces `RestTemplate` with `RestClient`. Rename `.restTemplate(...)` to `.restClient(...)`, the
-`restTemplate()` annotation attribute to `restClient()`, and the XML `rest-template` attribute to `rest-client`. Replace
-`ResponseErrorHandler` with `RestClient.ResponseSpec.ErrorHandler`.
+The *customizedRestClient* bean uses `RestClient.builder()` as shown in the Java example. Citrus keeps the message
+converters, default headers and request interceptors of a supplied RestClient and adds its own client interceptors. The
+request factory is always the one configured on the Citrus client, so set timeouts and connection settings with the
+*request-factory* setting rather than on the supplied RestClient.
 
 Up to now we have used a generic *send* test action to send Http requests as a client. This is completely valid strategy
 as the Citrus Http client is a normal message endpoint.
@@ -322,32 +319,11 @@ http().client("httpClient")
 The *receive-response* test action also uses a client component. We can expect response status code information such as
 *status* and *reason-phrase* . Of course Citrus will raise a validation exception in case Http status codes mismatch.
 
-NOTE: By default, the client component will add the *Accept* http header and set its value to a list of all supported encodings
-on the host operating system. This list can get quite big so you may want to not set this default accept header. Supplied
-RestClient beans own their message converters. Disable the Accept charset in those converters when building the client:
-
-.Java
-[source,java,indent=0,role="primary"]
-----
-@Bean
-public RestClient customizedRestClient() {
-    RestClient.Builder builder = RestClient.builder()
-        .configureMessageConverters(converters -> {
-            converters.registerDefaults();
-            converters.configureMessageConverters(converter -> {
-                if (converter instanceof StringHttpMessageConverter stringConverter) {
-                    stringConverter.setWriteAcceptCharset(false);
-                }
-            });
-        });
-
-    return builder.build();
-}
-----
-
-Citrus does not modify converters on a supplied RestClient. For the default Citrus client, the separate
-*default-accept-header* setting controls this behavior. By default, this setting is *true*, so the default Accept header is
-added to all requests. Set it to *false* to omit the header:
+NOTE: By default, the client component adds an *Accept* header to requests that do not set one, either on the message or as
+a default header of a supplied RestClient. For text responses the value is
+`++application/json, application/*+json, text/plain, */*++`; for binary responses it is `++application/octet-stream, */*++`.
+The *default-accept-header* setting controls this behavior. By default, this setting is *true*. Set it to *false* to omit
+the header:
 
 .Java
 [source,java,indent=0,role="primary"]

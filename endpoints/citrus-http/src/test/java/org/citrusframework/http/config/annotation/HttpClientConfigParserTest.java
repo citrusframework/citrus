@@ -26,7 +26,6 @@ import org.citrusframework.config.annotation.AnnotationConfigParser;
 import org.citrusframework.endpoint.direct.annotation.DirectEndpointConfigParser;
 import org.citrusframework.endpoint.direct.annotation.DirectSyncEndpointConfigParser;
 import org.citrusframework.endpoint.resolver.EndpointUriResolver;
-import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.client.HttpClient;
 import org.citrusframework.http.client.HttpResponseErrorHandler;
 import org.citrusframework.http.interceptor.LoggingClientInterceptor;
@@ -53,10 +52,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.client.RestClient;
 
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class HttpClientConfigParserTest extends AbstractUnitTest {
@@ -85,6 +81,7 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
     @CitrusEndpoint
     @HttpClientConfig(requestUrl = "http://localhost:8080/test",
             restClient = "restClient",
+            requestFactory = "restRequestFactory",
             correlator = "replyMessageCorrelator")
     private HttpClient httpClient3;
 
@@ -117,6 +114,7 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
     public void setup() {
         restClient = RestClient.builder().build();
         lenient().when(referenceResolver.resolve("soapRequestFactory", ClientHttpRequestFactory.class)).thenReturn(requestFactory);
+        lenient().when(referenceResolver.resolve("restRequestFactory", ClientHttpRequestFactory.class)).thenReturn(requestFactory);
         lenient().when(referenceResolver.resolve("messageConverter", HttpMessageConverter.class)).thenReturn(messageConverter);
         lenient().when(referenceResolver.resolve("endpointResolver", EndpointUriResolver.class)).thenReturn(endpointResolver);
         lenient().when(referenceResolver.resolve("restClient", RestClient.class)).thenReturn(restClient);
@@ -168,6 +166,7 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
         Assertions.assertNotNull(httpClient3.getEndpointConfiguration().getRestClient());
         Assertions.assertNotSame(restClient, httpClient3.getEndpointConfiguration().getRestClient());
         verify(referenceResolver).resolve("restClient", RestClient.class);
+        Assertions.assertEquals(requestFactory, httpClient3.getEndpointConfiguration().getRequestFactory());
         Assertions.assertEquals("http://localhost:8080/test", httpClient3.getEndpointConfiguration().getRequestUrl());
         Assertions.assertNotNull(httpClient3.getEndpointConfiguration().getCorrelator());
         Assertions.assertEquals(messageCorrelator, httpClient3.getEndpointConfiguration().getCorrelator());
@@ -178,19 +177,6 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
         Assertions.assertEquals(1L, httpClient4.getEndpointConfiguration().getClientInterceptors().size());
         Assertions.assertEquals(clientInterceptor, httpClient4.getEndpointConfiguration().getClientInterceptors().get(0));
         Assertions.assertEquals(250L, httpClient4.getEndpointConfiguration().getPollingInterval());
-    }
-
-    @Test
-    public void testRestClientAndRequestFactoryAreMutuallyExclusive() {
-        HttpClientConfig annotation = mock(HttpClientConfig.class);
-        when(annotation.restClient()).thenReturn("restClient");
-        when(annotation.requestFactory()).thenReturn("requestFactory");
-
-        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
-                () -> new HttpClientConfigParser().parse(annotation, referenceResolver, context));
-
-        Assertions.assertEquals("When providing a 'rest-client' property, no 'request-factory' should be set!", exception.getMessage());
-        verifyNoInteractions(referenceResolver);
     }
 
     @Test
