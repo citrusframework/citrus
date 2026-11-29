@@ -58,6 +58,7 @@ import org.springframework.web.client.RestClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -120,8 +121,9 @@ public class HttpClientTest extends AbstractUnitTest {
 
         assertResponse(httpClient, endpointConfiguration, responseBody);
         verify(requestBodySpec).body(requestBody);
-        assertEquals(1, requestHeaders.size());
+        assertEquals(2, requestHeaders.size());
         assertEquals("text/plain;charset=UTF-8", requestHeaders.getContentType().toString());
+        assertDefaultAcceptHeader(requestHeaders);
         verify(responseSpec).toEntity(String.class);
         assertStatusHandler();
     }
@@ -138,9 +140,10 @@ public class HttpClientTest extends AbstractUnitTest {
 
         assertResponse(httpClient, endpointConfiguration, responseBody);
         verify(requestBodySpec).body(requestBody);
-        assertEquals(2, requestHeaders.size());
+        assertEquals(3, requestHeaders.size());
         assertEquals("text/xml;charset=ISO-8859-1", requestHeaders.getContentType().toString());
         assertEquals("foo", requestHeaders.getFirst("Operation"));
+        assertDefaultAcceptHeader(requestHeaders);
         verify(responseSpec).toEntity(String.class);
         assertStatusHandler();
     }
@@ -176,8 +179,9 @@ public class HttpClientTest extends AbstractUnitTest {
 
         assertResponse(httpClient, endpointConfiguration, responseBody);
         verify(requestBodySpec, never()).body(any());
-        assertTrue(requestHeaders.isEmpty());
+        assertFalse(requestHeaders.isEmpty());
         assertNull(requestHeaders.getContentType());
+        assertDefaultAcceptHeader(requestHeaders);
         verify(responseSpec).toEntity(String.class);
         assertStatusHandler();
     }
@@ -192,10 +196,29 @@ public class HttpClientTest extends AbstractUnitTest {
 
         assertResponse(httpClient, endpointConfiguration, responseBody);
         verify(requestBodySpec, never()).body(any());
-        assertTrue(requestHeaders.isEmpty());
+        assertFalse(requestHeaders.isEmpty());
         assertNull(requestHeaders.getContentType());
+        assertDefaultAcceptHeader(requestHeaders);
         verify(responseSpec).toEntity(String.class);
         assertStatusHandler();
+    }
+
+    @Test
+    public void testDefaultAcceptHeader() throws Exception {
+        RecordingRequestFactory requestFactory = new RecordingRequestFactory(responseBody);
+        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        endpointConfiguration.setRequestMethod(RequestMethod.GET);
+        endpointConfiguration.setRequestUrl(requestUrl);
+        endpointConfiguration.setRequestFactory(requestFactory);
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
+
+        httpClient.send(new DefaultMessage(requestBody), context);
+
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        assertNotNull(requestFactory.getHeaders().getAccept());
+        assertTrue(requestFactory.getHeaders().getAccept().contains(MediaType.APPLICATION_JSON));
+        assertTrue(requestFactory.getHeaders().getAccept().contains(MediaType.TEXT_PLAIN));
+        assertTrue(requestFactory.getHeaders().getAccept().contains(MediaType.ALL));
     }
 
     @Test
@@ -208,8 +231,9 @@ public class HttpClientTest extends AbstractUnitTest {
 
         assertResponse(httpClient, endpointConfiguration, responseBody);
         verify(requestBodySpec).body(requestBody);
-        assertEquals(1, requestHeaders.size());
+        assertEquals(2, requestHeaders.size());
         assertEquals("text/plain;charset=UTF-8", requestHeaders.getContentType().toString());
+        assertDefaultAcceptHeader(requestHeaders);
         verify(responseSpec).toEntity(String.class);
         assertStatusHandler();
     }
@@ -295,8 +319,9 @@ public class HttpClientTest extends AbstractUnitTest {
 
         assertResponse(httpClient, endpointConfiguration, responseBody);
         verify(requestBodySpec).body(requestBody);
-        assertEquals(1, requestHeaders.size());
+        assertEquals(2, requestHeaders.size());
         assertEquals("text/plain;charset=UTF-8", requestHeaders.getContentType().toString());
+        assertDefaultAcceptHeader(requestHeaders);
         verify(responseSpec).toEntity(String.class);
         assertStatusHandler();
     }
@@ -382,6 +407,13 @@ public class HttpClientTest extends AbstractUnitTest {
         when(requestBodyUriSpec.uri(uri)).thenReturn(requestBodySpec);
     }
 
+    private void assertDefaultAcceptHeader(HttpHeaders headers) {
+        assertNotNull(headers.getAccept());
+        assertTrue(headers.getAccept().contains(MediaType.APPLICATION_JSON));
+        assertTrue(headers.getAccept().contains(MediaType.TEXT_PLAIN));
+        assertTrue(headers.getAccept().contains(MediaType.ALL));
+    }
+
     private void assertResponse(HttpClient httpClient, HttpEndpointConfiguration configuration, Object expectedBody) {
         HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, configuration.getTimeout());
         assertEquals(expectedBody, responseMessage.getPayload());
@@ -395,6 +427,35 @@ public class HttpClientTest extends AbstractUnitTest {
         verify(responseSpec).onStatus(predicate.capture(), any());
         assertTrue(predicate.getValue().test(HttpStatus.FORBIDDEN));
         assertFalse(predicate.getValue().test(HttpStatus.OK));
+    }
+
+    private static final class RecordingRequestFactory implements ClientHttpRequestFactory {
+
+        private final String responseBody;
+        private HttpHeaders headers;
+
+        private RecordingRequestFactory(String responseBody) {
+            this.responseBody = responseBody;
+        }
+
+        private HttpHeaders getHeaders() {
+            return headers;
+        }
+
+        @Override
+        public ClientHttpRequest createRequest(URI uri, HttpMethod method) throws IOException {
+            ClientHttpRequest request = mock(ClientHttpRequest.class);
+            ClientHttpResponse response = mock(ClientHttpResponse.class);
+            headers = new HttpHeaders();
+            when(request.getHeaders()).thenReturn(headers);
+            doReturn(response).when(request).execute();
+            when(response.getStatusCode()).thenReturn(HttpStatus.OK);
+            HttpHeaders responseHeaders = new HttpHeaders();
+            responseHeaders.setContentType(MediaType.TEXT_PLAIN);
+            when(response.getHeaders()).thenReturn(responseHeaders);
+            doReturn(new ByteArrayInputStream(responseBody.getBytes(StandardCharsets.UTF_8))).when(response).getBody();
+            return request;
+        }
     }
 
     private static final class ErrorRequestFactory implements ClientHttpRequestFactory {

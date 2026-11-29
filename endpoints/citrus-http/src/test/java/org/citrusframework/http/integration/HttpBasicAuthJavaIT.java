@@ -132,6 +132,7 @@ public class HttpBasicAuthJavaIT implements TestActionSupport {
         runner.then(http().client("http://localhost:%d".formatted(port))
                 .receive()
                 .response(HttpStatus.UNAUTHORIZED)
-                .message());
+                .message()
+                .validate(validation().json().schemaValidation(false)));
     }
 }
