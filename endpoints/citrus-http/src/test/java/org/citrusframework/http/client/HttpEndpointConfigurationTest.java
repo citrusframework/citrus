@@ -19,6 +19,7 @@ package org.citrusframework.http.client;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -27,14 +28,21 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.sun.net.httpserver.HttpServer;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.io.HttpClientConnectionManager;
 import org.citrusframework.http.interceptor.LoggingClientInterceptor;
+import org.citrusframework.http.security.HttpSecureConnection;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpRequest;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
@@ -46,32 +54,118 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class HttpEndpointConfigurationTest {
 
     @Test
     void testCustomRestClientPreservesBuilderSettings() {
-        RecordingRequestFactory requestFactory = new RecordingRequestFactory();
+        AtomicBoolean statusHandlerInvoked = new AtomicBoolean();
+        RecordingRequestFactory requestFactory = new RecordingRequestFactory(HttpStatus.BAD_REQUEST);
         RestClient suppliedClient = RestClient.builder()
                 .defaultHeader("X-Custom", "kept")
+                .defaultCookie("session", "kept")
+                .defaultStatusHandler(status -> status.isError(), (request, response) -> statusHandlerInvoked.set(true))
                 .build();
         HttpEndpointConfiguration configuration = new HttpEndpointConfiguration();
         configuration.setRestClient(suppliedClient);
         configuration.setRequestFactory(requestFactory);
 
-        String body = configuration.getRestClient()
+        ResponseEntity<String> response = configuration.getRestClient()
                 .get()
                 .uri("http://localhost:8088/test")
                 .retrieve()
-                .toEntity(String.class)
-                .getBody();
+                .toEntity(String.class);
 
-        assertEquals("ok", body);
+        assertEquals("ok", response.getBody());
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(statusHandlerInvoked.get());
         assertEquals("kept", requestFactory.headers.getFirst("X-Custom"));
+        assertEquals("session=kept", requestFactory.headers.getFirst(HttpHeaders.COOKIE));
         assertEquals(URI.create("http://localhost:8088/test"), requestFactory.uri);
         assertEquals(HttpMethod.GET, requestFactory.method);
+    }
+
+    @Test
+    void testSuppliedRestClientDefersRequestFactoryUntilSecurityConfiguration() throws IOException {
+        HttpClientBuilder endpointBuilder = new HttpClientBuilder();
+        HttpEndpointConfiguration configuration = endpointBuilder.build().getEndpointConfiguration();
+        org.apache.hc.client5.http.impl.classic.HttpClientBuilder apacheBuilder = mock(org.apache.hc.client5.http.impl.classic.HttpClientBuilder.class);
+        CloseableHttpClient apacheClient = mock(CloseableHttpClient.class);
+        when(apacheBuilder.build()).thenReturn(apacheClient);
+        configuration.setHttpClient(apacheBuilder);
+
+        HttpSecureConnection secureConnection = mock(HttpSecureConnection.class);
+        HttpClientConnectionManager connectionManager = mock(HttpClientConnectionManager.class);
+        when(secureConnection.getClientConnectionManager()).thenReturn(connectionManager);
+
+        endpointBuilder.restClient(RestClient.builder().build());
+        endpointBuilder.disableRedirectHandling(true);
+        endpointBuilder.secured(secureConnection);
+
+        assertNotNull(configuration.getRestClient());
+        verify(apacheBuilder, never()).build();
+
+        assertNotNull(configuration.getRequestFactory());
+        InOrder order = inOrder(apacheBuilder);
+        order.verify(apacheBuilder).disableRedirectHandling();
+        order.verify(apacheBuilder).setConnectionManager(connectionManager);
+        order.verify(apacheBuilder).build();
+    }
+
+    @Test
+    void testSecuredConnectionInvalidatesDefaultRequestFactory() {
+        HttpClientBuilder endpointBuilder = new HttpClientBuilder();
+        HttpEndpointConfiguration configuration = endpointBuilder.build().getEndpointConfiguration();
+        org.apache.hc.client5.http.impl.classic.HttpClientBuilder apacheBuilder = mock(org.apache.hc.client5.http.impl.classic.HttpClientBuilder.class);
+        when(apacheBuilder.build()).thenReturn(mock(CloseableHttpClient.class));
+        configuration.setHttpClient(apacheBuilder);
+        configuration.getRequestFactory();
+
+        HttpSecureConnection secureConnection = mock(HttpSecureConnection.class);
+        when(secureConnection.getClientConnectionManager()).thenReturn(mock(HttpClientConnectionManager.class));
+        endpointBuilder.secured(secureConnection);
+
+        assertNotNull(configuration.getRequestFactory());
+        verify(apacheBuilder, times(2)).build();
+    }
+
+    @Test
+    void testSuppliedRestClientHonorsRedirectSettingConfiguredAfterClient() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/redirect", exchange -> {
+            exchange.getResponseHeaders().add("Location", "/target");
+            exchange.sendResponseHeaders(HttpStatus.FOUND.value(), -1);
+            exchange.close();
+        });
+        server.createContext("/target", exchange -> {
+            byte[] body = "redirected".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(HttpStatus.OK.value(), body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            HttpEndpointConfiguration configuration = new HttpEndpointConfiguration();
+            configuration.setRestClient(RestClient.builder().build());
+            configuration.setDisableRedirectHandling(true);
+
+            ResponseEntity<String> response = configuration.getRestClient()
+                    .get()
+                    .uri("http://localhost:" + server.getAddress().getPort() + "/redirect")
+                    .retrieve()
+                    .toEntity(String.class);
+
+            assertEquals(HttpStatus.FOUND, response.getStatusCode());
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test
@@ -133,6 +227,12 @@ class HttpEndpointConfigurationTest {
         configuration.setDefaultAcceptHeader(false);
         configuration.setRequestFactory(requestFactory);
 
+        sendTextRequest(configuration);
+
+        assertTrue(requestFactory.headers.getAcceptCharset().isEmpty());
+    }
+
+    private static void sendTextRequest(HttpEndpointConfiguration configuration) {
         configuration.getRestClient()
                 .post()
                 .uri("http://localhost:8088/test")
@@ -140,18 +240,26 @@ class HttpEndpointConfigurationTest {
                 .body("hello")
                 .retrieve()
                 .toEntity(String.class);
-
-        assertTrue(requestFactory.headers.getAcceptCharset().isEmpty());
     }
 
     private static final class RecordingRequestFactory implements ClientHttpRequestFactory {
 
-        private final HttpHeaders headers = new HttpHeaders();
+        private HttpHeaders headers = new HttpHeaders();
+        private final HttpStatus responseStatus;
         private URI uri;
         private HttpMethod method;
 
+        private RecordingRequestFactory() {
+            this(HttpStatus.OK);
+        }
+
+        private RecordingRequestFactory(HttpStatus responseStatus) {
+            this.responseStatus = responseStatus;
+        }
+
         @Override
         public ClientHttpRequest createRequest(URI uri, HttpMethod method) throws IOException {
+            this.headers = new HttpHeaders();
             this.uri = uri;
             this.method = method;
 
@@ -163,7 +271,7 @@ class HttpEndpointConfigurationTest {
             when(request.getURI()).thenReturn(uri);
             doReturn(response).when(request).execute();
 
-            when(response.getStatusCode()).thenReturn(HttpStatus.OK);
+            when(response.getStatusCode()).thenReturn(responseStatus);
             when(response.getStatusText()).thenReturn("OK");
             HttpHeaders responseHeaders = new HttpHeaders();
             responseHeaders.setContentType(MediaType.TEXT_PLAIN);
