@@ -36,8 +36,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.integration.http.support.DefaultHttpHeaderMapper;
-import org.springframework.web.client.ResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 /**
  * @since 2.5
@@ -48,8 +47,8 @@ public class HttpClientConfigParser implements AnnotationConfigParser<HttpClient
     public HttpClient parse(HttpClientConfig annotation, ReferenceResolver referenceResolver, TestContext context) {
         HttpClientBuilder builder = new HttpClientBuilder();
 
-        if (StringUtils.hasText(annotation.restTemplate()) && StringUtils.hasText(annotation.requestFactory())) {
-            throw new CitrusRuntimeException("When providing a 'rest-template' property, " +
+        if (StringUtils.hasText(annotation.restClient()) && StringUtils.hasText(annotation.requestFactory())) {
+            throw new CitrusRuntimeException("When providing a 'rest-client' property, " +
                     "no 'request-factory' should be set!");
         }
 
@@ -58,8 +57,8 @@ public class HttpClientConfigParser implements AnnotationConfigParser<HttpClient
                     "'endpoint-resolver' is required!");
         }
 
-        if (StringUtils.hasText(annotation.restTemplate())) {
-            builder.restTemplate(referenceResolver.resolve(annotation.restTemplate(), RestTemplate.class));
+        if (StringUtils.hasText(annotation.restClient())) {
+            builder.restClient(referenceResolver.resolve(annotation.restClient(), RestClient.class));
         }
 
         if (StringUtils.hasText(annotation.requestFactory())) {
@@ -90,7 +89,7 @@ public class HttpClientConfigParser implements AnnotationConfigParser<HttpClient
 
         builder.errorHandlingStrategy(annotation.errorStrategy());
         if (StringUtils.hasText(annotation.errorHandler())) {
-            builder.errorHandler(referenceResolver.resolve(annotation.errorHandler(), ResponseErrorHandler.class));
+            builder.errorHandler(referenceResolver.resolve(annotation.errorHandler(), RestClient.ResponseSpec.ErrorHandler.class));
         }
 
         List<MediaType> binaryMediaTypes = new ArrayList<>();

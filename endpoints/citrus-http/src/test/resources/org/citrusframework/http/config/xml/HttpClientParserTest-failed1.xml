@@ -9,7 +9,7 @@
 
   <citrus-http:client id="httpClient1"
                       request-url="http://localhost:8080/test"
-                      rest-template="restTemplate"
+                      rest-client="restClient"
                       request-factory="soapRequestFactory"/>
 
 
@@ -18,8 +18,8 @@
     <constructor-arg value="soapRequestFactory"/>
   </bean>
 
-  <bean id="restTemplate" class="org.mockito.Mockito" factory-method="mock">
-    <constructor-arg value="restTemplate"/>
-  </bean>
+  <bean id="restClientBuilder" class="org.springframework.web.client.RestClient" factory-method="builder"/>
+
+  <bean id="restClient" factory-bean="restClientBuilder" factory-method="build"/>
 
 </beans>

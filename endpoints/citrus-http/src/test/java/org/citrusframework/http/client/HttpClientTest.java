@@ -16,580 +16,404 @@
 
 package org.citrusframework.http.client;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
 import java.util.Random;
-import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
+import org.apache.hc.core5.http.ContentType;
 import org.citrusframework.endpoint.resolver.EndpointUriResolver;
 import org.citrusframework.http.message.HttpMessage;
-import org.citrusframework.http.interceptor.LoggingClientInterceptor;
 import org.citrusframework.http.message.HttpMessageHeaders;
+import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.ErrorHandlingStrategy;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageCorrelator;
-import org.citrusframework.junit.jupiter.AbstractUnitTest;
-import org.apache.hc.core5.http.ContentType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.stubbing.Answer;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.http.client.ClientHttpRequest;
+import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.integration.mapping.HeaderMapper;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
-import static java.util.Collections.singletonList;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class HttpClientTest extends AbstractUnitTest {
 
     private final String requestBody = "<TestRequest><Message>Hello Citrus!</Message></TestRequest>";
     private final String responseBody = "<TestResponse><Message>Hello World!</Message></TestResponse>";
+    private final String requestUrl = "http://localhost:8088/test";
 
     @Mock
-    private RestTemplate restTemplate;
+    private RestClient restClient;
+    @Mock
+    private RestClient.Builder restClientBuilder;
+    @Mock
+    private RestClient.RequestBodyUriSpec requestBodyUriSpec;
+    @Mock
+    private RestClient.RequestBodySpec requestBodySpec;
+    @Mock
+    private RestClient.ResponseSpec responseSpec;
+
+    private HttpHeaders requestHeaders;
+
+    @BeforeEach
+    public void setup() {
+        requestHeaders = new HttpHeaders();
+        lenient().doAnswer(invocation -> {
+            Consumer<HttpHeaders> headers = invocation.getArgument(0);
+            headers.accept(requestHeaders);
+            return requestBodySpec;
+        }).when(requestBodySpec).headers(any());
+        lenient().when(requestBodySpec.body(any())).thenReturn(requestBodySpec);
+        lenient().when(requestBodySpec.retrieve()).thenReturn(responseSpec);
+        lenient().when(responseSpec.onStatus(any(), any())).thenReturn(responseSpec);
+
+        lenient().when(restClient.mutate()).thenReturn(restClientBuilder);
+        lenient().when(restClientBuilder.requestFactory(any())).thenReturn(restClientBuilder);
+        lenient().when(restClientBuilder.requestInterceptors(any())).thenReturn(restClientBuilder);
+        lenient().when(restClientBuilder.build()).thenReturn(restClient);
+    }
 
     @Test
     public void testHttpPostRequest() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.POST, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        httpClient.send(new DefaultMessage(requestBody), context);
 
-        Message requestMessage = new DefaultMessage(requestBody);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity<String>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertEquals(requestBody, httpRequest.getBody().toString());
-            Assertions.assertEquals(1, httpRequest.getHeaders().size());
-
-            Assertions.assertEquals("text/plain;charset=UTF-8", httpRequest.getHeaders().getContentType().toString());
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec).body(requestBody);
+        assertEquals(1, requestHeaders.size());
+        assertEquals("text/plain;charset=UTF-8", requestHeaders.getContentType().toString());
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testCustomHeaders() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-        HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
-
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
         endpointConfiguration.setContentType("text/xml");
         endpointConfiguration.setCharset("ISO-8859-1");
-
-        Message requestMessage = new DefaultMessage(requestBody)
-                .setHeader("Operation", "foo");
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertEquals(requestBody, httpRequest.getBody().toString());
-            Assertions.assertEquals(2, httpRequest.getHeaders().size());
-
-            Assertions.assertEquals("text/xml;charset=ISO-8859-1", httpRequest.getHeaders().getContentType().toString());
-            Assertions.assertEquals("foo", httpRequest.getHeaders().get("Operation").get(0));
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
-    }
-
-    @Test
-    public void testNoDefaultAcceptHeader() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.POST, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
-        endpointConfiguration.setContentType("text/xml");
-        endpointConfiguration.setCharset("ISO-8859-1");
-        endpointConfiguration.setDefaultAcceptHeader(false);
+        httpClient.send(new DefaultMessage(requestBody).setHeader("Operation", "foo"), context);
 
-        Message requestMessage = new DefaultMessage(requestBody)
-                .setHeader("Operation", "foo");
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        StringHttpMessageConverter messageConverter = Mockito.mock(StringHttpMessageConverter.class);
-        when(restTemplate.getMessageConverters()).thenReturn(singletonList(messageConverter));
-
-        doAnswer((Answer<ResponseEntity>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertEquals(requestBody, httpRequest.getBody().toString());
-            Assertions.assertEquals(2, httpRequest.getHeaders().size());
-
-            Assertions.assertEquals("text/xml;charset=ISO-8859-1", httpRequest.getHeaders().getContentType().toString());
-            Assertions.assertEquals("foo", httpRequest.getHeaders().get("Operation").get(0));
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(messageConverter, atLeastOnce()).setWriteAcceptCharset(false);
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec).body(requestBody);
+        assertEquals(2, requestHeaders.size());
+        assertEquals("text/xml;charset=ISO-8859-1", requestHeaders.getContentType().toString());
+        assertEquals("foo", requestHeaders.getFirst("Operation"));
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testOverwriteContentTypeHeader() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-        HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
-
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
         endpointConfiguration.setContentType("text/xml");
         endpointConfiguration.setCharset("ISO-8859-1");
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
+        stubRequest(HttpMethod.POST, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        Message requestMessage = new HttpMessage(requestBody)
+        httpClient.send(new HttpMessage(requestBody)
                 .contentType("application/xml;charset=UTF-8")
-                .accept("application/xml");
+                .accept("application/xml"), context);
 
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity<String>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertEquals(requestBody, httpRequest.getBody().toString());
-            Assertions.assertEquals(2, httpRequest.getHeaders().size());
-
-            Assertions.assertEquals("application/xml;charset=UTF-8", httpRequest.getHeaders().getContentType().toString());
-            Assertions.assertEquals("application/xml", httpRequest.getHeaders().getAccept().get(0).toString());
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec).body(requestBody);
+        assertEquals(2, requestHeaders.size());
+        assertEquals("application/xml;charset=UTF-8", requestHeaders.getContentType().toString());
+        assertEquals(MediaType.APPLICATION_XML, requestHeaders.getAccept().get(0));
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testOverwriteRequestMethod() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.GET);
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.GET, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        endpointConfiguration.setRequestMethod(RequestMethod.GET);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        httpClient.send(new HttpMessage(requestBody).method(HttpMethod.GET), context);
 
-        HttpMessage requestMessage = new HttpMessage(requestBody)
-                .method(HttpMethod.GET);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity<String>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertNull(httpRequest.getBody()); // null because of GET
-            Assertions.assertEquals(0, httpRequest.getHeaders().size());
-
-            Assertions.assertNull(httpRequest.getHeaders().getContentType());
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec, never()).body(any());
+        assertTrue(requestHeaders.isEmpty());
+        assertNull(requestHeaders.getContentType());
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testHttpGetRequest() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.GET);
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.GET, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        endpointConfiguration.setRequestMethod(RequestMethod.GET);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        httpClient.send(new DefaultMessage(requestBody), context);
 
-        Message requestMessage = new DefaultMessage(requestBody);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity<String>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertNull(httpRequest.getBody()); // null because of GET
-            Assertions.assertEquals(0, httpRequest.getHeaders().size());
-
-            Assertions.assertNull(httpRequest.getHeaders().getContentType());
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec, never()).body(any());
+        assertTrue(requestHeaders.isEmpty());
+        assertNull(requestHeaders.getContentType());
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testHttpPutRequest() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.PUT);
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.PUT, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        endpointConfiguration.setRequestMethod(RequestMethod.PUT);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        httpClient.send(new DefaultMessage(requestBody), context);
 
-        Message requestMessage = new DefaultMessage(requestBody);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity<String>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertEquals(requestBody, httpRequest.getBody().toString());
-            Assertions.assertEquals(1, httpRequest.getHeaders().size());
-
-            Assertions.assertEquals("text/plain;charset=UTF-8", httpRequest.getHeaders().getContentType().toString());
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.PUT), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec).body(requestBody);
+        assertEquals(1, requestHeaders.size());
+        assertEquals("text/plain;charset=UTF-8", requestHeaders.getContentType().toString());
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testReplyMessageCorrelator() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-        HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
-
-        endpointConfiguration.setRequestMethod(RequestMethod.GET);
-        endpointConfiguration.setRequestUrl(requestUrl);
-
-        MessageCorrelator correlator = Mockito.mock(MessageCorrelator.class);
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.GET);
+        MessageCorrelator correlator = mock(MessageCorrelator.class);
         endpointConfiguration.setCorrelator(correlator);
-
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
         Message requestMessage = new HttpMessage(requestBody);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        reset(correlator);
-
-        when(restTemplate.exchange(eq(URI.create(requestUrl)), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
-                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
-
+        stubRequest(HttpMethod.GET, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
         when(correlator.getCorrelationKey(requestMessage)).thenReturn("correlationKey");
-        when(correlator.getCorrelationKeyName(any(String.class))).thenReturn("correlationKeyName");
+        when(correlator.getCorrelationKeyName(any())).thenReturn("correlationKeyName");
 
         httpClient.send(requestMessage, context);
 
         HttpMessage responseMessage = (HttpMessage) httpClient.receive("correlationKey", context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertEquals(responseBody, responseMessage.getPayload());
+        assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
+        assertEquals("OK", responseMessage.getReasonPhrase());
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testEndpointUriResolver() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-        HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
-
-        endpointConfiguration.setRequestMethod(RequestMethod.GET);
-        endpointConfiguration.setRequestUrl(requestUrl);
-
-        Message requestMessage = new HttpMessage(requestBody);
-
-        EndpointUriResolver endpointUriResolver = Mockito.mock(EndpointUriResolver.class);
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.GET);
+        EndpointUriResolver endpointUriResolver = mock(EndpointUriResolver.class);
         endpointConfiguration.setEndpointUriResolver(endpointUriResolver);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        reset(endpointUriResolver);
-
-        when(endpointUriResolver.resolveEndpointUri(requestMessage, "http://localhost:8088/test")).thenReturn("http://localhost:8081/new");
-
-        when(restTemplate.exchange(eq(URI.create("http://localhost:8081/new")), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
-                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
+        Message requestMessage = new HttpMessage(requestBody);
+        when(endpointUriResolver.resolveEndpointUri(requestMessage, requestUrl)).thenReturn("http://localhost:8081/new");
+        stubRequest(HttpMethod.GET, URI.create("http://localhost:8081/new"), String.class, ResponseEntity.ok(responseBody));
 
         httpClient.send(requestMessage, context);
 
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testErrorResponsePropagateStrategy() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-        HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
-
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
-
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
         endpointConfiguration.setErrorHandlingStrategy(ErrorHandlingStrategy.PROPAGATE);
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
+        stubRequest(HttpMethod.POST, URI.create(requestUrl));
+        doThrow(new HttpErrorPropagatingException(HttpStatus.FORBIDDEN, "Not allowed", new HttpHeaders(),
+                responseBody.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8))
+                .when(responseSpec).toEntity(String.class);
 
-        Message requestMessage = new DefaultMessage(requestBody);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doThrow(new HttpErrorPropagatingException(HttpStatus.FORBIDDEN, "Not allowed", new HttpHeaders(), responseBody.getBytes(), StandardCharsets.UTF_8)).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
+        httpClient.send(new DefaultMessage(requestBody), context);
 
         HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, 1000L);
-        Assertions.assertEquals(HttpStatus.FORBIDDEN, responseMessage.getStatusCode());
-        Assertions.assertEquals("FORBIDDEN", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertEquals(HttpStatus.FORBIDDEN, responseMessage.getStatusCode());
+        assertEquals("FORBIDDEN", responseMessage.getReasonPhrase());
+        assertStatusHandler();
     }
 
     @Test
     public void testErrorResponseExceptionStrategy() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-        HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
-
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
-
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
         endpointConfiguration.setErrorHandlingStrategy(ErrorHandlingStrategy.THROWS_EXCEPTION);
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
+        stubRequest(HttpMethod.POST, URI.create(requestUrl));
+        doThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN)).when(responseSpec).toEntity(String.class);
 
-        Message requestMessage = new DefaultMessage(requestBody);
+        HttpClientErrorException exception = assertThrows(HttpClientErrorException.class,
+                () -> httpClient.send(new DefaultMessage(requestBody), context));
 
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN)).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
-
-        try {
-            httpClient.send(requestMessage, context);
-
-            Assertions.fail("Missing exception due to http error status code");
-        } catch (HttpClientErrorException e) {
-            Assertions.assertEquals("403 FORBIDDEN", e.getMessage());
-
-            verify(restTemplate).setInterceptors(anyList());
-        }
+        assertEquals("403 FORBIDDEN", exception.getMessage());
+        assertStatusHandler();
     }
 
     @Test
     public void testHttpPatchRequest() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.PATCH);
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.PATCH, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        endpointConfiguration.setRequestMethod(RequestMethod.PATCH);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        httpClient.send(new DefaultMessage(requestBody), context);
 
-        Message requestMessage = new DefaultMessage(requestBody);
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity<String>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertEquals(requestBody, httpRequest.getBody().toString());
-            Assertions.assertEquals(1, httpRequest.getHeaders().size());
-
-            Assertions.assertEquals("text/plain;charset=UTF-8", httpRequest.getHeaders().getContentType().toString());
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.PATCH), any(HttpEntity.class), eq(String.class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec).body(requestBody);
+        assertEquals(1, requestHeaders.size());
+        assertEquals("text/plain;charset=UTF-8", requestHeaders.getContentType().toString());
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
     }
 
     @Test
     public void testBinaryBody() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        byte[] binaryResponseBody = new byte[20];
+        new Random().nextBytes(binaryResponseBody);
+        byte[] binaryRequestBody = new byte[20];
+        new Random().nextBytes(binaryRequestBody);
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.POST, URI.create(requestUrl), byte[].class, ResponseEntity.ok(binaryResponseBody));
 
-        final byte[] responseBody = new byte[20];
-        new Random().nextBytes(responseBody);
+        httpClient.send(new HttpMessage(binaryRequestBody)
+                .accept(ContentType.APPLICATION_OCTET_STREAM.getMimeType())
+                .contentType(ContentType.APPLICATION_OCTET_STREAM.getMimeType()), context);
 
-        final byte[] requestBody = new byte[20];
-        new Random().nextBytes(requestBody);
-
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
-
-        Message requestMessage = new HttpMessage(requestBody)
-                                        .accept(ContentType.APPLICATION_OCTET_STREAM.getMimeType())
-                                        .contentType(ContentType.APPLICATION_OCTET_STREAM.getMimeType());
-
-        endpointConfiguration.setRestTemplate(restTemplate);
-
-        doAnswer((Answer<ResponseEntity<?>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
-
-            Assertions.assertEquals(requestBody, httpRequest.getBody());
-            Assertions.assertEquals(2, httpRequest.getHeaders().size());
-
-            Assertions.assertEquals(MediaType.APPLICATION_OCTET_STREAM, httpRequest.getHeaders().getAccept().get(0));
-            Assertions.assertEquals(MediaType.APPLICATION_OCTET_STREAM, httpRequest.getHeaders().getContentType());
-
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(byte[].class));
-
-        httpClient.send(requestMessage, context);
-
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
-
-        verify(restTemplate).setInterceptors(anyList());
-    }
-
-    @Test
-    public void testConcurrentGetRestTemplate() throws Exception {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-
-        int threadCount = 32;
-        CyclicBarrier barrier = new CyclicBarrier(threadCount);
-        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
-        try {
-            List<Future<RestTemplate>> futures = new ArrayList<>();
-            for (int i = 0; i < threadCount; i++) {
-                futures.add(executor.submit(() -> {
-                    barrier.await();
-                    return endpointConfiguration.getRestTemplate();
-                }));
-            }
-
-            RestTemplate first = null;
-            for (Future<RestTemplate> future : futures) {
-                RestTemplate template = future.get();
-                Assertions.assertNotNull(template);
-                Assertions.assertFalse(template.getInterceptors().isEmpty());
-                Assertions.assertTrue(template.getInterceptors().stream()
-                        .anyMatch(LoggingClientInterceptor.class::isInstance));
-                if (first == null) {
-                    first = template;
-                } else {
-                    Assertions.assertSame(template, first);
-                }
-            }
-        } finally {
-            executor.shutdown();
-        }
-
+        assertResponse(httpClient, endpointConfiguration, binaryResponseBody);
+        verify(requestBodySpec).body(binaryRequestBody);
+        assertEquals(2, requestHeaders.size());
+        assertEquals(MediaType.APPLICATION_OCTET_STREAM, requestHeaders.getAccept().get(0));
+        assertEquals(MediaType.APPLICATION_OCTET_STREAM, requestHeaders.getContentType());
+        verify(responseSpec).toEntity(byte[].class);
+        assertStatusHandler();
     }
 
     @Test
     public void testNotWellFormedContentType() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
+        HeaderMapper<HttpHeaders> headerMapper = mock(HeaderMapper.class);
+        when(headerMapper.toHeaders(any(HttpHeaders.class))).thenReturn(Collections.emptyMap());
+        endpointConfiguration.setHeaderMapper(headerMapper);
         HttpClient httpClient = new HttpClient(endpointConfiguration);
-        String requestUrl = "http://localhost:8088/test";
+        stubRequest(HttpMethod.POST, URI.create(requestUrl), String.class, ResponseEntity.ok(responseBody));
 
-        endpointConfiguration.setRequestMethod(RequestMethod.POST);
-        endpointConfiguration.setRequestUrl(requestUrl);
+        httpClient.send(new HttpMessage(requestBody).contentType("foo").accept("foo"), context);
 
-        Message requestMessage = new HttpMessage(requestBody)
-                .contentType("foo");
+        assertResponse(httpClient, endpointConfiguration, responseBody);
+        verify(requestBodySpec).body(requestBody);
+        assertEquals("foo", requestHeaders.getFirst(HttpMessageHeaders.HTTP_CONTENT_TYPE));
+        verify(responseSpec).toEntity(String.class);
+        assertStatusHandler();
+    }
 
-        endpointConfiguration.setRestTemplate(restTemplate);
+    @Test
+    public void testCustomStatusHandlerDoesNotBypassCitrusErrorStrategy() throws Exception {
+        AtomicBoolean customHandlerCalled = new AtomicBoolean();
+        RestClient suppliedClient = RestClient.builder()
+                .defaultStatusHandler(status -> status.isError(), (request, response) -> {
+                    customHandlerCalled.set(true);
+                    throw new HttpClientErrorException(HttpStatus.FORBIDDEN);
+                })
+                .build();
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
+        endpointConfiguration.setRestClient(suppliedClient);
+        endpointConfiguration.setRequestFactory(new ErrorRequestFactory());
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
 
-        doAnswer((Answer<ResponseEntity<String>>) invocation -> {
-            HttpEntity<?> httpRequest = (HttpEntity<?>)invocation.getArguments()[2];
+        httpClient.send(new DefaultMessage(requestBody), context);
 
-            Assertions.assertEquals(requestBody, httpRequest.getBody().toString());
-            Assertions.assertEquals(1, httpRequest.getHeaders().size());
+        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, 1000L);
+        assertEquals(HttpStatus.FORBIDDEN, responseMessage.getStatusCode());
+        assertEquals("FORBIDDEN", responseMessage.getReasonPhrase());
+        assertFalse(customHandlerCalled.get());
+    }
 
-            Assertions.assertEquals("foo", httpRequest.getHeaders().getFirst(HttpMessageHeaders.HTTP_CONTENT_TYPE));
+    private HttpEndpointConfiguration createConfiguration(RequestMethod method) {
+        HttpEndpointConfiguration configuration = new HttpEndpointConfiguration();
+        configuration.setRequestMethod(method);
+        configuration.setRequestUrl(requestUrl);
+        configuration.setRestClient(restClient);
+        return configuration;
+    }
 
-            return new ResponseEntity<>(responseBody, HttpStatus.OK);
-        }).when(restTemplate).exchange(eq(URI.create(requestUrl)), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
+    private <T> void stubRequest(HttpMethod method, URI uri, Class<T> responseType, ResponseEntity<T> response) {
+        stubRequest(method, uri);
+        when(responseSpec.toEntity(responseType)).thenReturn(response);
+    }
 
-        httpClient.send(requestMessage, context);
+    private void stubRequest(HttpMethod method, URI uri) {
+        when(restClient.method(method)).thenReturn(requestBodyUriSpec);
+        when(requestBodyUriSpec.uri(uri)).thenReturn(requestBodySpec);
+    }
 
-        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
-        Assertions.assertEquals(responseBody, responseMessage.getPayload());
-        Assertions.assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
-        Assertions.assertEquals("OK", responseMessage.getReasonPhrase());
+    private void assertResponse(HttpClient httpClient, HttpEndpointConfiguration configuration, Object expectedBody) {
+        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, configuration.getTimeout());
+        assertEquals(expectedBody, responseMessage.getPayload());
+        assertEquals(HttpStatus.OK, responseMessage.getStatusCode());
+        assertEquals("OK", responseMessage.getReasonPhrase());
+    }
 
-        verify(restTemplate).setInterceptors(anyList());
+    @SuppressWarnings("unchecked")
+    private void assertStatusHandler() {
+        ArgumentCaptor<Predicate<HttpStatusCode>> predicate = ArgumentCaptor.forClass(Predicate.class);
+        verify(responseSpec).onStatus(predicate.capture(), any());
+        assertTrue(predicate.getValue().test(HttpStatus.FORBIDDEN));
+        assertFalse(predicate.getValue().test(HttpStatus.OK));
+    }
+
+    private static final class ErrorRequestFactory implements ClientHttpRequestFactory {
+
+        @Override
+        public ClientHttpRequest createRequest(URI uri, HttpMethod method) throws IOException {
+            ClientHttpRequest request = mock(ClientHttpRequest.class);
+            ClientHttpResponse response = mock(ClientHttpResponse.class);
+            when(request.getHeaders()).thenReturn(new HttpHeaders());
+            when(request.getBody()).thenReturn(new ByteArrayOutputStream());
+            doReturn(response).when(request).execute();
+            when(response.getStatusCode()).thenReturn(HttpStatus.FORBIDDEN);
+            when(response.getStatusText()).thenReturn("FORBIDDEN");
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.TEXT_PLAIN);
+            when(response.getHeaders()).thenReturn(headers);
+            doReturn(new ByteArrayInputStream("forbidden".getBytes(StandardCharsets.UTF_8))).when(response).getBody();
+            return request;
+        }
     }
 
     @Test
