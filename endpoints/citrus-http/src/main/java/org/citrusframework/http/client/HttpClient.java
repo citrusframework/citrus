@@ -35,10 +35,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.client.RestClient;
 
 import static org.apache.commons.lang3.exception.ExceptionUtils.getRootCause;
 
@@ -127,10 +129,20 @@ public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsu
                                 })
                                 .orElse(MediaType.ALL);
 
+            RestClient.RequestBodySpec request = getEndpointConfiguration().getRestClient()
+                    .method(HttpMethod.valueOf(method.toString()))
+                    .uri(URI.create(endpointUri));
+            request.headers(headers -> headers.putAll(requestEntity.getHeaders()));
+            if (requestEntity.getBody() != null) {
+                request.body(requestEntity.getBody());
+            }
+
+            RestClient.ResponseSpec responseSpec = request.retrieve()
+                    .onStatus(HttpStatusCode::isError, getEndpointConfiguration().getErrorHandler());
             if (getEndpointConfiguration().getBinaryMediaTypes().stream().anyMatch(mediaType -> mediaType.includes(accept))) {
-                response = getEndpointConfiguration().getRestTemplate().exchange(URI.create(endpointUri), HttpMethod.valueOf(method.toString()), requestEntity, byte[].class);
+                response = responseSpec.toEntity(byte[].class);
             } else {
-                response = getEndpointConfiguration().getRestTemplate().exchange(URI.create(endpointUri), HttpMethod.valueOf(method.toString()), requestEntity, String.class);
+                response = responseSpec.toEntity(String.class);
             }
 
             logger.debug("HTTP message was sent to endpoint: '{}'", endpointUri);
