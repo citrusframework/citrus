@@ -183,6 +183,58 @@ converters, default headers and request interceptors of a supplied RestClient an
 request factory is always the one configured on the Citrus client, so set timeouts and connection settings with the
 *request-factory* setting rather than on the supplied RestClient.
 
+[[http-rest-client-migration]]
+=== Migrating from RestTemplate
+
+Older Citrus versions used Spring `RestTemplate`. Clients that customize the template need these changes:
+
+[cols="1,1"]
+|===
+|Before |After
+
+|`.restTemplate(restTemplate)`
+|`.restClient(restClient)`
+
+|`@HttpClientConfig(restTemplate = "...")`
+|`@HttpClientConfig(restClient = "...")`
+
+|`rest-template="..."` (XML)
+|`rest-client="..."` (XML)
+
+|`ResponseErrorHandler` bean for *error-handler*
+|`RestClient.ResponseSpec.ErrorHandler` bean
+|===
+
+Build the client bean with `RestClient.builder()`. Move the request factory and error handler from the template to the
+Citrus client settings:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+// Before
+RestTemplate restTemplate = new RestTemplate();
+restTemplate.setRequestFactory(requestFactory);
+restTemplate.setErrorHandler(errorHandler);
+restTemplate.getInterceptors().add(authInterceptor);
+
+// After
+RestClient restClient = RestClient.builder()
+    .requestInterceptor(authInterceptor)
+    .build();
+
+new HttpClientBuilder()
+    .requestUrl("http://localhost:8080/hello")
+    .restClient(restClient)
+    .requestFactory(requestFactory)
+    .errorHandler((request, response) -> {
+        // Handle non-success responses.
+    })
+    .build();
+----
+
+With the *throwsException* error strategy, the exception message no longer contains the request method and URL. Status,
+headers and body are still available on the exception.
+
 Up to now we have used a generic *send* test action to send Http requests as a client. This is completely valid strategy
 as the Citrus Http client is a normal message endpoint.
 
