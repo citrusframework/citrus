@@ -47,11 +47,6 @@ public class HttpClientConfigParser implements AnnotationConfigParser<HttpClient
     public HttpClient parse(HttpClientConfig annotation, ReferenceResolver referenceResolver, TestContext context) {
         HttpClientBuilder builder = new HttpClientBuilder();
 
-        if (StringUtils.hasText(annotation.restClient()) && StringUtils.hasText(annotation.requestFactory())) {
-            throw new CitrusRuntimeException("When providing a 'rest-client' property, " +
-                    "no 'request-factory' should be set!");
-        }
-
         if (!StringUtils.hasText(annotation.requestUrl()) && !StringUtils.hasText(annotation.endpointResolver())) {
             throw new CitrusRuntimeException("One of the properties 'request-url' or " +
                     "'endpoint-resolver' is required!");

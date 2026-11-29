@@ -20,7 +20,6 @@ import org.citrusframework.annotations.CitrusEndpoint;
 import org.citrusframework.graphql.client.GraphQlClient;
 import org.citrusframework.graphql.client.GraphQlEndpointConfiguration;
 import org.citrusframework.graphql.server.GraphQlServer;
-import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -30,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class GraphQlConfigParserTest extends AbstractUnitTest {
 
@@ -109,10 +107,13 @@ public class GraphQlConfigParserTest extends AbstractUnitTest {
     }
 
     @Test
-    public void shouldRejectRestClientAndRequestFactoryTogether() {
-        assertThatThrownBy(() -> CitrusAnnotations.injectEndpoints(new InvalidClientConfig(), context))
-                .isInstanceOf(CitrusRuntimeException.class)
-                .hasMessage("When providing a 'rest-client' property, no 'request-factory' should be set!");
+    public void shouldParseRestClientWithRequestFactory() {
+        RestClientWithRequestFactoryConfig config = new RestClientWithRequestFactoryConfig();
+        CitrusAnnotations.injectEndpoints(config, context);
+
+        GraphQlEndpointConfiguration configuration = config.client.getEndpointConfiguration();
+        assertThat(configuration.getRestClient()).isNotNull();
+        assertThat(configuration.getRequestFactory()).isSameAs(requestFactory);
     }
 
     @Test
@@ -127,7 +128,7 @@ public class GraphQlConfigParserTest extends AbstractUnitTest {
         assertThat(server.isAutoStart()).isFalse();
     }
 
-    private static class InvalidClientConfig {
+    private static class RestClientWithRequestFactoryConfig {
 
         @CitrusEndpoint
         @GraphQlClientConfig(requestUrl = "http://localhost:8080",

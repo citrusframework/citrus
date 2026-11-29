@@ -35,7 +35,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
-import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.integration.http.support.DefaultHttpHeaderMapper;
 import org.springframework.integration.mapping.HeaderMapper;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -61,8 +60,8 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     /** The REST client */
     private RestClient restClient;
 
-    /** Whether the REST client was supplied by the user */
-    private boolean restClientSupplied;
+    /** Request interceptors of the user supplied REST client */
+    private List<ClientHttpRequestInterceptor> restClientInterceptors = List.of();
 
     /** Http client builder */
     private HttpClientBuilder httpClient;
@@ -158,15 +157,10 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      * @param restClient the REST client to set
      */
     public synchronized void setRestClient(RestClient restClient) {
-        this.restClientSupplied = true;
         RestClient.Builder builder = restClient.mutate();
-        builder.requestInterceptors(interceptors -> {
-            for (ClientHttpRequestInterceptor interceptor : new ArrayList<>(interceptors)) {
-                if (!clientInterceptors.contains(interceptor)) {
-                    clientInterceptors.add(interceptor);
-                }
-            }
-        });
+        builder.requestInterceptors(interceptors -> restClientInterceptors = interceptors.stream()
+                .filter(interceptor -> interceptor != DefaultAcceptHeaderInterceptor.INSTANCE)
+                .toList());
         this.restClient = buildRestClient(builder);
     }
 
@@ -248,7 +242,6 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      */
     public synchronized RestClient getRestClient() {
         if (restClient == null) {
-            restClientSupplied = false;
             restClient = buildRestClient(RestClient.builder());
         }
 
@@ -259,20 +252,24 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
         builder.requestFactory((uri, method) -> getRequestFactory().createRequest(uri, method));
         builder.requestInterceptors(interceptors -> {
             interceptors.clear();
-            interceptors.addAll(clientInterceptors);
+            if (defaultAcceptHeader) {
+                interceptors.add(DefaultAcceptHeaderInterceptor.INSTANCE);
+            }
+            interceptors.addAll(getRequestInterceptors());
         });
 
-        if (!restClientSupplied && !defaultAcceptHeader) {
-            builder.configureMessageConverters(converters -> {
-                converters.registerDefaults();
-                converters.configureMessageConvertersList(messageConverters -> messageConverters.stream()
-                        .filter(StringHttpMessageConverter.class::isInstance)
-                        .map(StringHttpMessageConverter.class::cast)
-                        .forEach(converter -> converter.setWriteAcceptCharset(false)));
-            });
-        }
-
         return builder.build();
+    }
+
+    /**
+     * Gets the endpoint client interceptors followed by the interceptors of a supplied REST client.
+     */
+    synchronized List<ClientHttpRequestInterceptor> getRequestInterceptors() {
+        List<ClientHttpRequestInterceptor> interceptors = new ArrayList<>(clientInterceptors);
+        restClientInterceptors.stream()
+                .filter(interceptor -> !interceptors.contains(interceptor))
+                .forEach(interceptors::add);
+        return interceptors;
     }
 
     private synchronized void rebuildRestClient() {
