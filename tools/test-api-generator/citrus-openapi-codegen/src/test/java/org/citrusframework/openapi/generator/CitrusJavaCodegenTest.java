@@ -49,18 +49,67 @@ class CitrusJavaCodegenTest {
     }
 
     @Test
-    void shouldRejectDuplicateXmlActionNamesAcrossApis() {
+    void shouldRegisterOperationSharedByMultipleApisOnce() {
         codegen.setOutputDir(tempDir.toString());
         codegen.setResourceFolder("generated-test-resources");
         codegen.setTargetXmlnsNamespace("urn:test");
 
         codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+        codegen.postProcessOperationsWithModels(operationsMap("StoreApi", "getPetById"), List.of());
 
-        assertThatThrownBy(() -> codegen.postProcessOperationsWithModels(
+        assertThat(tempDir.resolve(
+                "generated-test-resources/META-INF/citrus/xml/builder/send-get-pet-by-id"))
+                .content().contains("type=org.example.api.PetApiXmlActions$getPetByIdSend");
+    }
+
+    @Test
+    void shouldRejectXmlActionNameRegisteredForOtherNamespace() {
+        codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+
+        CitrusJavaCodegen other = new CitrusJavaCodegen();
+        other.setOutputDir(tempDir.toString());
+        other.setResourceFolder("generated-test-resources");
+        other.setTargetXmlnsNamespace("urn:other");
+
+        assertThatThrownBy(() -> other.postProcessOperationsWithModels(
                 operationsMap("StoreApi", "getPetById"), List.of()))
                 .isInstanceOfSatisfying(CitrusRuntimeException.class,
-                        exception -> assertThat(exception).hasMessageContaining(
-                                "Duplicate generated XML action name 'send-get-pet-by-id'"));
+                        exception -> assertThat(exception).hasMessageContaining("send-get-pet-by-id")
+                                .hasMessageContaining("urn:test"));
+    }
+
+    @Test
+    void shouldRemoveStaleXmlActionRegistrationsOnRegeneration() throws Exception {
+        codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+
+        CitrusJavaCodegen regenerated = new CitrusJavaCodegen();
+        regenerated.setOutputDir(tempDir.toString());
+        regenerated.setResourceFolder("generated-test-resources");
+        regenerated.additionalProperties().put(CitrusJavaCodegen.TARGET_XMLNS_NAMESPACE, "urn:test");
+        regenerated.additionalProperties().put(CitrusJavaCodegen.RESOURCE_FOLDER, "generated-test-resources");
+        regenerated.processOpts();
+        regenerated.postProcessOperationsWithModels(operationsMap("PetApi", "fetchPetById"), List.of());
+
+        Path builders = tempDir.resolve("generated-test-resources/META-INF/citrus/xml/builder");
+        assertThat(builders.resolve("send-get-pet-by-id")).doesNotExist();
+        assertThat(builders.resolve("send-fetch-pet-by-id")).exists();
+    }
+
+    @Test
+    void kebabCaseShouldMatchMustacheLambda() {
+        com.samskivert.mustache.Mustache.Compiler compiler = com.samskivert.mustache.Mustache.compiler();
+        for (String value : List.of("getPetById", "getPetByID", "uploadFile2", "getHTTPResponse",
+                "find_pets_by_tags", "getV2Pet", "XMLParser", "a1B")) {
+            String expected = compiler.compile("{{#k}}{{o}}{{/k}}").execute(Map.of(
+                    "k", new org.openapitools.codegen.templating.mustache.KebabCaseLambda(), "o", value));
+            assertThat(CitrusJavaCodegen.kebabCase(value)).as(value).isEqualTo(expected);
+        }
     }
 
     @Test

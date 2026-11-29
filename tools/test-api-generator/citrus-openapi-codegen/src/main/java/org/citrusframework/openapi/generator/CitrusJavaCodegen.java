@@ -17,6 +17,7 @@
 package org.citrusframework.openapi.generator;
 
 import java.io.File;
+import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
 
 import io.swagger.v3.core.util.Yaml;
@@ -297,6 +299,7 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         generateXmlActionBindings = xmlActionBindings == null
             || Boolean.parseBoolean(xmlActionBindings.toString());
         additionalProperties.put(GENERATE_XML_ACTION_BINDINGS, generateXmlActionBindings);
+        removeStaleXmlActionResources();
         if (generateXmlActionBindings) {
             apiTemplateFiles().put("xml_actions.mustache", "XmlActions.java");
         } else {
@@ -576,10 +579,13 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
                     String actionName = kebabCase(codegenOperation.operationId);
                     String sendActionName = "send-" + actionName;
                     String receiveActionName = "receive-" + actionName;
-                    registerGeneratedXmlActionName(sendActionName);
-                    registerGeneratedXmlActionName(receiveActionName);
-                    writeGeneratedXmlActionResources(objs, operations.getClassname(),
-                        codegenOperation, sendActionName, receiveActionName);
+                    // An operation tagged with several tags shows up in several API classes.
+                    // Only the first occurrence is registered.
+                    if (generatedXmlActionNames.add(sendActionName)) {
+                        generatedXmlActionNames.add(receiveActionName);
+                        writeGeneratedXmlActionResources(objs, operations.getClassname(),
+                            codegenOperation, sendActionName, receiveActionName);
+                    }
                 }
 
                 if (codegenOperation instanceof CustomCodegenOperation customCodegenOperation
@@ -625,6 +631,14 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
     }
 
     private void writeGeneratedXmlActionResource(File file, String wrapperClass) {
+        String existingNamespace = readXmlActionNamespace(file);
+        if (existingNamespace != null && !existingNamespace.equals(targetXmlnsNamespace)) {
+            throw new CitrusRuntimeException(("XML action builder '%s' is already registered for namespace '%s'. "
+                + "Operation ids must be unique across generated APIs sharing a resource folder; "
+                + "set '%s' to false for one of them.")
+                .formatted(file.getName(), existingNamespace, GENERATE_XML_ACTION_BINDINGS));
+        }
+
         try (FileWriter writer = new FileWriter(file)) {
             writer.write("type=" + wrapperClass + "\n");
             writer.write("ns=" + targetXmlnsNamespace + "\n");
@@ -634,13 +648,44 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         }
     }
 
-    private void registerGeneratedXmlActionName(String actionName) {
-        if (!generatedXmlActionNames.add(actionName)) {
-            throw new CitrusRuntimeException("Duplicate generated XML action name '" + actionName + "'");
+    /**
+     * Removes builder registrations written by a previous run for this API's namespace, so that renamed
+     * or removed operations do not leave stale entries behind.
+     */
+    private void removeStaleXmlActionResources() {
+        File[] files = new File(getOutputDir(), resourceFolder + "/META-INF/citrus/xml/builder").listFiles(File::isFile);
+        if (files == null) {
+            return;
+        }
+
+        for (File file : files) {
+            if (Objects.equals(targetXmlnsNamespace, readXmlActionNamespace(file)) && !file.delete()) {
+                throw new CitrusRuntimeException(
+                    "Unable to delete stale XML action builder: " + file.getAbsolutePath());
+            }
         }
     }
 
-    private static String kebabCase(String value) {
+    private static String readXmlActionNamespace(File file) {
+        if (!file.isFile()) {
+            return null;
+        }
+
+        try (FileReader reader = new FileReader(file)) {
+            Properties properties = new Properties();
+            properties.load(reader);
+            return properties.getProperty("ns");
+        } catch (IOException e) {
+            throw new CitrusRuntimeException(
+                "Unable to read generated XML action builder: " + file.getAbsolutePath(), e);
+        }
+    }
+
+    /**
+     * Must stay equivalent to the mustache {@code kebabcase} lambda used by the templates;
+     * see CitrusJavaCodegenTest.
+     */
+    static String kebabCase(String value) {
         String result = value.replaceAll("\\.", "/")
                 .replaceAll("[^A-Za-z0-9_]", "")
                 .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")

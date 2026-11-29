@@ -24,10 +24,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class GeneratedResourcePackagingIT {
 
+    private static final String BUILDER_PATH = "META-INF/citrus/xml/builder";
+
     @Test
-    void generatedXmlActionBindingsAreNotCopiedIntoMainOutput() {
-        assertThat(Path.of("target/classes/META-INF/citrus/xml/builder"))
-                .as("generated test-only XML builder registrations")
+    void generatedXmlActionBindingsAreOnlyPackagedForTests() throws Exception {
+        Path baseDir = Path.of(System.getProperty("basedir", ".")).toAbsolutePath();
+
+        assertThat(baseDir.resolve("target/classes").resolve(BUILDER_PATH))
+                .as("generated test-only XML builder registrations in main output")
                 .doesNotExist();
+        assertThat(baseDir.resolve("target/test-classes").resolve(BUILDER_PATH).resolve("send-get-pet-by-id"))
+                .as("generated XML builder registrations in test output")
+                .exists();
     }
 }

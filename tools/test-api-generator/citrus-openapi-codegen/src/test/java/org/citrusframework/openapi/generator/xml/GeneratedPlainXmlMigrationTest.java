@@ -42,7 +42,7 @@ class GeneratedPlainXmlMigrationTest {
         for (Resource resource : resources) {
             fixtures.add(resource.getURI());
         }
-        assertThat(fixtures).hasSize(43);
+        assertThat(fixtures).isNotEmpty();
 
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);

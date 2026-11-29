@@ -64,6 +64,11 @@ import org.w3c.dom.Node;
  * the generated action as DOM content and delegates parsing to the generated Spring namespace
  * handler, preserving generated parameter handling and nested receive semantics.</p>
  *
+ * <p><strong>Limitations:</strong> the action can only be built with a {@link SpringBeanReferenceResolver},
+ * because the generated API beans are looked up in the Spring application context. Other reference
+ * resolvers fail with a {@link CitrusRuntimeException}. Every {@link #build()} call also creates and
+ * refreshes a short-lived child application context.</p>
+ *
  * <p>This is a temporary inverse of the parser direction planned for issue #2122. Once Spring
  * parsers share the plain XML DSL marshal/unmarshal implementation, this bridge can be removed.</p>
  */
