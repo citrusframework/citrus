@@ -39,10 +39,6 @@ public class GraphQlClientConfigParser implements AnnotationConfigParser<GraphQl
     public GraphQlClient parse(GraphQlClientConfig annotation, ReferenceResolver referenceResolver, TestContext context) {
         GraphQlClientBuilder builder = new GraphQlClientBuilder();
 
-        if (hasText(annotation.restClient()) && hasText(annotation.requestFactory())) {
-            throw new CitrusRuntimeException("When providing a 'rest-client' property, no 'request-factory' should be set!");
-        }
-
         if (!hasText(annotation.requestUrl()) && !hasText(annotation.endpointResolver())) {
             throw new CitrusRuntimeException("One of the properties 'request-url' or 'endpoint-resolver' is required!");
         }

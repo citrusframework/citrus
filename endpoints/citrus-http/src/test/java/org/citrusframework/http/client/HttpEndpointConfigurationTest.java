@@ -50,6 +50,7 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.RestClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -182,9 +183,25 @@ class HttpEndpointConfigurationTest {
         configuration.getRestClient().mutate().requestInterceptors(interceptors::set);
 
         assertNotNull(interceptors.get());
-        assertEquals(2, interceptors.get().size());
-        assertTrue(interceptors.get().get(0) instanceof LoggingClientInterceptor);
-        assertSame(customInterceptor, interceptors.get().get(1));
+        assertEquals(3, interceptors.get().size());
+        assertSame(DefaultAcceptHeaderInterceptor.INSTANCE, interceptors.get().get(0));
+        assertTrue(interceptors.get().get(1) instanceof LoggingClientInterceptor);
+        assertSame(customInterceptor, interceptors.get().get(2));
+    }
+
+    @Test
+    void testCustomRestClientInterceptorsSurviveClientInterceptors() {
+        ClientHttpRequestInterceptor customInterceptor = mock(ClientHttpRequestInterceptor.class);
+        ClientHttpRequestInterceptor endpointInterceptor = mock(ClientHttpRequestInterceptor.class);
+        HttpEndpointConfiguration configuration = new HttpEndpointConfiguration();
+        configuration.setRestClient(RestClient.builder().requestInterceptor(customInterceptor).build());
+        configuration.setClientInterceptors(List.of(endpointInterceptor));
+
+        AtomicReference<List<ClientHttpRequestInterceptor>> interceptors = new AtomicReference<>();
+        configuration.getRestClient().mutate().requestInterceptors(interceptors::set);
+
+        assertEquals(List.of(DefaultAcceptHeaderInterceptor.INSTANCE, endpointInterceptor, customInterceptor), interceptors.get());
+        assertEquals(List.of(endpointInterceptor), configuration.getClientInterceptors());
     }
 
     @Test
@@ -221,15 +238,27 @@ class HttpEndpointConfigurationTest {
     }
 
     @Test
-    void testDefaultAcceptHeaderDisabled() {
+    void testDefaultAcceptHeader() {
         RecordingRequestFactory requestFactory = new RecordingRequestFactory();
         HttpEndpointConfiguration configuration = new HttpEndpointConfiguration();
-        configuration.setDefaultAcceptHeader(false);
         configuration.setRequestFactory(requestFactory);
 
         sendTextRequest(configuration);
 
-        assertTrue(requestFactory.headers.getAcceptCharset().isEmpty());
+        assertTrue(requestFactory.headers.getAccept().contains(MediaType.ALL));
+    }
+
+    @Test
+    void testDefaultAcceptHeaderDisabled() {
+        RecordingRequestFactory requestFactory = new RecordingRequestFactory();
+        HttpEndpointConfiguration configuration = new HttpEndpointConfiguration();
+        configuration.setRequestFactory(requestFactory);
+        configuration.getRestClient();
+        configuration.setDefaultAcceptHeader(false);
+
+        sendTextRequest(configuration);
+
+        assertFalse(requestFactory.headers.containsHeader(HttpHeaders.ACCEPT));
     }
 
     private static void sendTextRequest(HttpEndpointConfiguration configuration) {
