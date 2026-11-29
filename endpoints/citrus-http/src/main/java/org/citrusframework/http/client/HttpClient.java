@@ -17,6 +17,7 @@
 package org.citrusframework.http.client;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 
 import org.citrusframework.api.common.InitializingPhase;
@@ -36,6 +37,7 @@ import org.citrusframework.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.InvalidMediaTypeException;
@@ -143,17 +145,30 @@ public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsu
                                 })
                                 .orElse(MediaType.ALL);
 
+            boolean binaryResponse = getEndpointConfiguration().getBinaryMediaTypes().stream()
+                    .anyMatch(mediaType -> mediaType.includes(accept));
+
             RestClient.RequestBodySpec request = getEndpointConfiguration().getRestClient()
                     .method(HttpMethod.valueOf(method.toString()))
                     .uri(URI.create(endpointUri));
-            request.headers(headers -> headers.putAll(requestEntity.getHeaders()));
+            request.headers(headers -> {
+                headers.putAll(requestEntity.getHeaders());
+                if (headers.get(HttpHeaders.ACCEPT) == null) {
+                    if (binaryResponse) {
+                        headers.setAccept(List.of(MediaType.APPLICATION_OCTET_STREAM, MediaType.ALL));
+                    } else {
+                        headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.valueOf("application/*+json"),
+                                MediaType.TEXT_PLAIN, MediaType.ALL));
+                    }
+                }
+            });
             if (requestEntity.getBody() != null) {
                 request.body(requestEntity.getBody());
             }
 
             RestClient.ResponseSpec responseSpec = request.retrieve()
                     .onStatus(HttpStatusCode::isError, getEndpointConfiguration().getErrorHandler());
-            if (getEndpointConfiguration().getBinaryMediaTypes().stream().anyMatch(mediaType -> mediaType.includes(accept))) {
+            if (binaryResponse) {
                 response = responseSpec.toEntity(byte[].class);
             } else {
                 response = responseSpec.toEntity(String.class);
