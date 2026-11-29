@@ -442,6 +442,7 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
         endpoint.getEndpointConfiguration()
                 .getHttpClient()
                 .setConnectionManager(conn.getClientConnectionManager());
+        endpoint.getEndpointConfiguration().invalidateDefaultRequestFactory();
         return this;
     }
 
