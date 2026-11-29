@@ -12,6 +12,10 @@
             <plugin>
                 <artifactId>citrus-openapi-codegen-maven-plugin</artifactId>
                 <configuration>
+                    <!-- All three APIs use the same spec, so generated XML action names collide. -->
+                    <globalConfigOptions>
+                        <generateXmlActionBindings>false</generateXmlActionBindings>
+                    </globalConfigOptions>
                     <apis>
                         <api>
                             <prefix>Multi1</prefix>
