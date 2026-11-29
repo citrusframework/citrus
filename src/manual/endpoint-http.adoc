@@ -186,7 +186,7 @@ request factory is always the one configured on the Citrus client, so set timeou
 [[http-rest-client-migration]]
 === Migrating from RestTemplate
 
-Older Citrus versions used Spring `RestTemplate`. Clients that customize the template need these changes:
+Before Citrus 5.3 the Http client used Spring `RestTemplate`. Clients that customize the template need these changes:
 
 [cols="1,1"]
 |===
@@ -230,6 +230,22 @@ new HttpClientBuilder()
         // Handle non-success responses.
     })
     .build();
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<!-- Before -->
+<citrus-http:client id="httpClient"
+                   request-url="http://localhost:8080/hello"
+                   rest-template="customizedRestTemplate"/>
+
+<!-- After -->
+<citrus-http:client id="httpClient"
+                   request-url="http://localhost:8080/hello"
+                   rest-client="customizedRestClient"
+                   request-factory="customRequestFactory"
+                   error-handler="customErrorHandler"/>
 ----
 
 With the *throwsException* error strategy, the exception message no longer contains the request method and URL. Status,
