@@ -141,6 +141,13 @@
                 <resource>
                   <directory>${project.build.directory}/generated-test-resources</directory>
                   <targetPath>${project.build.outputDirectory}</targetPath>
+                  <excludes>
+                    <exclude>META-INF/citrus/xml/builder/**</exclude>
+                  </excludes>
+                </resource>
+                <resource>
+                  <directory>${project.build.directory}/generated-test-resources/META-INF/citrus/xml/builder</directory>
+                  <targetPath>${project.build.testOutputDirectory}/META-INF/citrus/xml/builder</targetPath>
                 </resource>
               </resources>
             </configuration>
