@@ -5,9 +5,11 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.servlet.http.Cookie;
@@ -137,11 +139,22 @@ class GeneratedRestApiIT {
     @TestConfiguration
     public static class Config {
 
-        private final int port = findAvailableTcpPort(8080);
+        // Consecutive lookups can return the same port before any server binds.
+        private final Set<Integer> usedPorts = new HashSet<>();
 
-        private final int otherPort = findAvailableTcpPort(8081);
+        private final int port = findDistinctAvailableTcpPort();
 
-        private final int wsPort = findAvailableTcpPort(8090);
+        private final int otherPort = findDistinctAvailableTcpPort();
+
+        private final int wsPort = findDistinctAvailableTcpPort();
+
+        private int findDistinctAvailableTcpPort() {
+            int candidate;
+            do {
+                candidate = findAvailableTcpPort(8080, 32767);
+            } while (!usedPorts.add(candidate));
+            return candidate;
+        }
 
         /**
          * Main http client for accessing the main http server.
