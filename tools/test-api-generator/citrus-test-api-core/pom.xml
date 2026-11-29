@@ -39,11 +39,6 @@
     </dependency>
     <dependency>
       <groupId>org.citrusframework</groupId>
-      <artifactId>citrus-xml</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.citrusframework</groupId>
       <artifactId>citrus-ws</artifactId>
       <version>${project.version}</version>
     </dependency>

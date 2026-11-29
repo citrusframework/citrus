@@ -140,9 +140,6 @@ public abstract class GeneratedApiXmlAction implements TestActionBuilder<TestAct
             }
 
             return testCase.getTestAction(0);
-        } catch (CitrusRuntimeException e) {
-            throw new CitrusRuntimeException("Failed to build generated XML action '" + actionName +
-                    "' for API type " + apiType.getName(), e);
         } catch (Exception e) {
             throw new CitrusRuntimeException("Failed to build generated XML action '" + actionName +
                     "' for API type " + apiType.getName(), e);

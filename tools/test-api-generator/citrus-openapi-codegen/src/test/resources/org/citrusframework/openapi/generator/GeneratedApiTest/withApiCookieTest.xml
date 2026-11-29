@@ -12,7 +12,7 @@
       <receive-request>
         <GET path="/api/v3/ext/pet/${petId}" accept="@contains('application/json')@">
           <headers>
-            <header name="Cookie" value="session_id=${sessionId}; opt_trx_id=${trxId}"/>
+            <header name="Cookie" value="@matches('(?=.*session_id=${sessionId})(?=.*opt_trx_id=${trxId}).*')@"/>
           </headers>
         </GET>
       </receive-request>
