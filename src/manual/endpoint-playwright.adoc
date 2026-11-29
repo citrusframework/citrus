@@ -818,7 +818,7 @@ except where the table says otherwise.
 The client is a regular `HttpClient`, so message conversion, header mapping, interceptors, the
 error handling strategy and `handleCookies` behave exactly as on any other client. Settings of the
 replaced transport do not apply: the HttpComponents `httpClient`, connection pooling and a custom
-`restTemplate`. Replacing the `requestFactory` detaches the client from the browser.
+`restClient`. Replacing the `requestFactory` detaches the client from the browser.
 
 NOTE: A browser-session client runs on the browser endpoint's thread, like every Playwright action.
 A forked send (`fork(true)`) runs on another thread and therefore fails.

@@ -124,7 +124,7 @@ public class HttpServerRequestActionBuilder extends
 
         /**
          * Adds message payload multi value map data to this builder. This is used when using multipart file upload via
-         * Spring RestTemplate.
+         * Spring RestClient.
          */
         public HttpMessageBuilderSupport body(MultiValueMap<String,Object> payload) {
             httpMessage.setPayload(payload);

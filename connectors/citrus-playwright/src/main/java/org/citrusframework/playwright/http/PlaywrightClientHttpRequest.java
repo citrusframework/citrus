@@ -83,7 +83,7 @@ final class PlaywrightClientHttpRequest extends AbstractBufferingClientHttpReque
      * is kept.
      *
      * <p>The URL is sanitized here only for callers that use the factory directly. Behind the
-     * Citrus {@code HttpClient}, {@code RestTemplate} wraps this exception in a
+     * Citrus {@code HttpClient}, {@code RestClient} wraps this exception in a
      * {@code ResourceAccessException} whose message starts with the raw request URL, as it does
      * for every Http client, so request URLs are not secret in failure messages.</p>
      */

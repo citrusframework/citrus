@@ -20,18 +20,24 @@ import org.citrusframework.annotations.CitrusEndpoint;
 import org.citrusframework.graphql.client.GraphQlClient;
 import org.citrusframework.graphql.client.GraphQlEndpointConfiguration;
 import org.citrusframework.graphql.server.GraphQlServer;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.client.RestClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class GraphQlConfigParserTest extends AbstractUnitTest {
 
     private final ClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+    private final RestClient restClient = RestClient.builder().build();
+    private final RestClient.ResponseSpec.ErrorHandler errorHandler = (request, response) -> {
+    };
 
     @CitrusEndpoint
     @GraphQlClientConfig(requestUrl = "http://localhost:8080")
@@ -48,6 +54,12 @@ public class GraphQlConfigParserTest extends AbstractUnitTest {
     private GraphQlClient customClient;
 
     @CitrusEndpoint
+    @GraphQlClientConfig(requestUrl = "http://localhost:8080",
+            restClient = "myRestClient",
+            errorHandler = "myErrorHandler")
+    private GraphQlClient customTransportClient;
+
+    @CitrusEndpoint
     @GraphQlServerConfig(port = 18480,
             path = "/gql",
             schema = "classpath:org/citrusframework/graphql/schema/library.graphqls",
@@ -58,6 +70,8 @@ public class GraphQlConfigParserTest extends AbstractUnitTest {
     @BeforeEach
     public void bindReferences() {
         context.getReferenceResolver().bind("myRequestFactory", requestFactory);
+        context.getReferenceResolver().bind("myRestClient", restClient);
+        context.getReferenceResolver().bind("myErrorHandler", errorHandler);
     }
 
     @Test
@@ -86,6 +100,22 @@ public class GraphQlConfigParserTest extends AbstractUnitTest {
     }
 
     @Test
+    public void shouldParseRestClientAndErrorHandler() {
+        CitrusAnnotations.injectEndpoints(this, context);
+
+        GraphQlEndpointConfiguration configuration = customTransportClient.getEndpointConfiguration();
+        assertThat(configuration.getRestClient()).isNotNull();
+        assertThat(configuration.getErrorHandler()).isSameAs(errorHandler);
+    }
+
+    @Test
+    public void shouldRejectRestClientAndRequestFactoryTogether() {
+        assertThatThrownBy(() -> CitrusAnnotations.injectEndpoints(new InvalidClientConfig(), context))
+                .isInstanceOf(CitrusRuntimeException.class)
+                .hasMessage("When providing a 'rest-client' property, no 'request-factory' should be set!");
+    }
+
+    @Test
     public void shouldParseServerSettings() {
         CitrusAnnotations.injectEndpoints(this, context);
 
@@ -95,5 +125,14 @@ public class GraphQlConfigParserTest extends AbstractUnitTest {
         assertThat(server.isStrict()).isFalse();
         assertThat(server.getDefaultTimeout()).isEqualTo(2500L);
         assertThat(server.isAutoStart()).isFalse();
+    }
+
+    private static class InvalidClientConfig {
+
+        @CitrusEndpoint
+        @GraphQlClientConfig(requestUrl = "http://localhost:8080",
+                restClient = "myRestClient",
+                requestFactory = "myRequestFactory")
+        private GraphQlClient client;
     }
 }
