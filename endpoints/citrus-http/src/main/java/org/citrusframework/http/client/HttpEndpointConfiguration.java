@@ -70,6 +70,9 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     /** Request factory */
     private ClientHttpRequestFactory requestFactory;
 
+    /** Whether the request factory was supplied by the user */
+    private boolean requestFactorySupplied;
+
     /** Resolves dynamic endpoint uri */
     private EndpointUriResolver endpointUriResolver = new DynamicEndpointUriResolver();
 
@@ -253,7 +256,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     }
 
     private RestClient buildRestClient(RestClient.Builder builder) {
-        builder.requestFactory(getRequestFactory());
+        builder.requestFactory((uri, method) -> getRequestFactory().createRequest(uri, method));
         builder.requestInterceptors(interceptors -> {
             interceptors.clear();
             interceptors.addAll(clientInterceptors);
@@ -331,7 +334,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      * Gets the client request factory.
      * @return
      */
-    public ClientHttpRequestFactory getRequestFactory() {
+    public synchronized ClientHttpRequestFactory getRequestFactory() {
         if (requestFactory == null) {
             requestFactory = new HttpComponentsClientHttpRequestFactory(getHttpClient().build());
         }
@@ -345,7 +348,17 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      */
     public synchronized void setRequestFactory(ClientHttpRequestFactory requestFactory) {
         this.requestFactory = requestFactory;
+        this.requestFactorySupplied = requestFactory != null;
         rebuildRestClient();
+    }
+
+    /**
+     * Invalidates the default request factory after the underlying HTTP client changes.
+     */
+    synchronized void invalidateDefaultRequestFactory() {
+        if (!requestFactorySupplied) {
+            requestFactory = null;
+        }
     }
 
     public HttpClientBuilder getHttpClient() {
@@ -362,6 +375,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
 
     public void setHttpClient(HttpClientBuilder httpClient) {
         this.httpClient = httpClient;
+        invalidateDefaultRequestFactory();
     }
 
     /**
@@ -449,6 +463,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      */
     public void setDisableRedirectHandling(boolean disableRedirectHandling) {
         this.disableRedirectHandling = disableRedirectHandling;
+        invalidateDefaultRequestFactory();
     }
 
     /**
