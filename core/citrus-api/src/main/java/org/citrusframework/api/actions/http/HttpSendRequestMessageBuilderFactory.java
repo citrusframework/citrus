@@ -27,7 +27,7 @@ public interface HttpSendRequestMessageBuilderFactory<T extends TestAction, M ex
 
     /**
      * Adds message payload multi value map data to this builder. This is used when using
-     * multipart file upload via Spring RestTemplate.
+     * multipart file upload via Spring RestClient.
      */
     HttpSendRequestMessageBuilderFactory<T, M> body(Map<String, List<Object>> payload);
 

@@ -27,7 +27,7 @@ public interface HttpReceiveRequestMessageBuilderFactory<T extends TestAction, M
 
     /**
      * Adds message payload multi value map data to this builder. This is used when using multipart file upload via
-     * Spring RestTemplate.
+     * Spring RestClient.
      */
     HttpReceiveRequestMessageBuilderFactory<T, M> body(Map<String, List<Object>> payload);
 
