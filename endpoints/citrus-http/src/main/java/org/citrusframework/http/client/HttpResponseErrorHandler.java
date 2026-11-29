@@ -16,21 +16,34 @@
 
 package org.citrusframework.http.client;
 
+import jakarta.annotation.Nullable;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.ErrorHandlingStrategy;
+import org.springframework.core.log.LogFormatUtils;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
-import jakarta.annotation.Nullable;
+import org.springframework.util.FileCopyUtils;
+import org.springframework.util.ObjectUtils;
 import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.UnknownHttpStatusCodeException;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 
 /**
  * @since 2.7
  */
-public class HttpResponseErrorHandler extends DefaultResponseErrorHandler {
+public class HttpResponseErrorHandler extends DefaultResponseErrorHandler implements RestClient.ResponseSpec.ErrorHandler {
 
     private final ErrorHandlingStrategy errorHandlingStrategy;
 
@@ -39,6 +52,66 @@ public class HttpResponseErrorHandler extends DefaultResponseErrorHandler {
      */
     public HttpResponseErrorHandler(ErrorHandlingStrategy errorHandlingStrategy) {
         this.errorHandlingStrategy = errorHandlingStrategy;
+    }
+
+    @Override
+    public void handle(HttpRequest request, ClientHttpResponse response) throws IOException {
+        if (errorHandlingStrategy == ErrorHandlingStrategy.PROPAGATE) {
+            throw new HttpErrorPropagatingException(response.getStatusCode(), response.getStatusText(), response.getHeaders(), readBody(response), getResponseCharset(response));
+        } else if (errorHandlingStrategy == ErrorHandlingStrategy.THROWS_EXCEPTION) {
+            HttpStatusCode statusCode = response.getStatusCode();
+            String statusText = response.getStatusText();
+            HttpHeaders headers = response.getHeaders();
+            byte[] body = readBody(response);
+            Charset charset = getResponseCharset(response);
+            String message = getErrorMessage(statusCode, statusText, body, charset, request.getURI(), request.getMethod());
+
+            if (statusCode.is4xxClientError()) {
+                throw HttpClientErrorException.create(message, statusCode, statusText, headers, body, charset);
+            } else if (statusCode.is5xxServerError()) {
+                throw HttpServerErrorException.create(message, statusCode, statusText, headers, body, charset);
+            } else {
+                throw new UnknownHttpStatusCodeException(message, statusCode.value(), statusText, headers, body, charset);
+            }
+        } else {
+            throw new CitrusRuntimeException("Unsupported error strategy: " + errorHandlingStrategy);
+        }
+    }
+
+    private byte[] readBody(ClientHttpResponse response) {
+        try {
+            return FileCopyUtils.copyToByteArray(response.getBody());
+        } catch (IOException ignored) {
+            return new byte[0];
+        }
+    }
+
+    private Charset getResponseCharset(ClientHttpResponse response) {
+        MediaType contentType = response.getHeaders().getContentType();
+        return contentType != null ? contentType.getCharset() : null;
+    }
+
+    private String getErrorMessage(HttpStatusCode statusCode, String statusText, byte[] body, @Nullable Charset charset,
+                                   @Nullable URI uri, @Nullable HttpMethod method) {
+        StringBuilder message = new StringBuilder(statusCode.value() + " " + statusText);
+        if (method != null) {
+            message.append(" on ").append(method).append(" request");
+        }
+        if (uri != null) {
+            message.append(" for \"");
+            String uriString = uri.toString();
+            int queryIndex = uriString.indexOf('?');
+            message.append(queryIndex != -1 ? uriString.substring(0, queryIndex) : uriString);
+            message.append("\"");
+        }
+        message.append(": ");
+        if (ObjectUtils.isEmpty(body)) {
+            message.append("[no body]");
+        } else {
+            Charset bodyCharset = charset != null ? charset : StandardCharsets.UTF_8;
+            message.append(LogFormatUtils.formatValue(new String(body, bodyCharset), -1, true));
+        }
+        return message.toString();
     }
 
     @Override
