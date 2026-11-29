@@ -28,7 +28,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.FileCopyUtils;
 import org.springframework.util.ObjectUtils;
-import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
@@ -43,7 +42,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * @since 2.7
  */
-public class HttpResponseErrorHandler extends DefaultResponseErrorHandler implements RestClient.ResponseSpec.ErrorHandler {
+public class HttpResponseErrorHandler implements RestClient.ResponseSpec.ErrorHandler {
 
     private final ErrorHandlingStrategy errorHandlingStrategy;
 
@@ -112,16 +111,5 @@ public class HttpResponseErrorHandler extends DefaultResponseErrorHandler implem
             message.append(LogFormatUtils.formatValue(new String(body, bodyCharset), -1, true));
         }
         return message.toString();
-    }
-
-    @Override
-    protected void handleError(ClientHttpResponse response, HttpStatusCode statusCode, @Nullable URI url, @Nullable HttpMethod method) throws IOException {
-        if (errorHandlingStrategy.equals(ErrorHandlingStrategy.PROPAGATE)) {
-            throw new HttpErrorPropagatingException(response.getStatusCode(), response.getStatusText(), response.getHeaders(), getResponseBody(response), getCharset(response));
-        } else if (errorHandlingStrategy.equals(ErrorHandlingStrategy.THROWS_EXCEPTION)) {
-            super.handleError(response, statusCode, url, method);
-        } else {
-            throw new CitrusRuntimeException("Unsupported error strategy: " + errorHandlingStrategy);
-        }
     }
 }

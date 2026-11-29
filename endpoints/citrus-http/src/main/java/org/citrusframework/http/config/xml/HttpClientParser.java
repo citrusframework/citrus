@@ -41,8 +41,8 @@ public class HttpClientParser extends AbstractEndpointParser {
     protected void parseEndpointConfiguration(BeanDefinitionBuilder endpointConfiguration, Element element, ParserContext parserContext) {
         super.parseEndpointConfiguration(endpointConfiguration, element, parserContext);
 
-        if (element.hasAttribute("rest-template") && element.hasAttribute("request-factory")) {
-            parserContext.getReaderContext().error("When providing a 'rest-template' property, " +
+        if (element.hasAttribute("rest-client") && element.hasAttribute("request-factory")) {
+            parserContext.getReaderContext().error("When providing a 'rest-client' property, " +
                     "no 'request-factory' should be set!", element);
         }
 
@@ -51,8 +51,8 @@ public class HttpClientParser extends AbstractEndpointParser {
                     "'endpoint-resolver' is required!", element);
         }
 
-        if (element.hasAttribute("rest-template")) {
-            BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("rest-template"), "restTemplate");
+        if (element.hasAttribute("rest-client")) {
+            BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("rest-client"), "restClient");
         } else {
             BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("request-factory"), "requestFactory");
         }
