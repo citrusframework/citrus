@@ -24,22 +24,13 @@ import org.citrusframework.TestActor;
 import org.citrusframework.jms.endpoint.JmsEndpoint;
 import org.citrusframework.jms.message.JmsMessageConverter;
 import org.citrusframework.junit.jupiter.AbstractBeanDefinitionParserTest;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jms.core.JmsTemplate;
 
 import static org.mockito.Mockito.verify;
 
 public class JmsEndpointParserTest extends AbstractBeanDefinitionParserTest {
-
-    @AfterAll
-    public void closeApplicationContext() {
-        if (beanDefinitionContext instanceof ConfigurableApplicationContext applicationContext) {
-            applicationContext.close();
-        }
-    }
 
     @Test
     public void testAutoStartSubscriberConnects() throws JMSException {
