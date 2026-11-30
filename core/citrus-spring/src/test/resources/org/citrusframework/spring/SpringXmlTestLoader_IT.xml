@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd">
+    <testcase name="SpringXmlTestLoader_IT">
+        <meta-info>
+            <author>Citrus</author>
+            <creationdate>2026-11-30</creationdate>
+            <status>FINAL</status>
+        </meta-info>
+
+        <actions>
+            <echo>
+                <message>Spring bean XML DSL is still supported</message>
+            </echo>
+        </actions>
+    </testcase>
+</spring:beans>
