@@ -573,8 +573,8 @@ $(addBlockSwitches);
 <h1>Citrus</h1>
 <div class="details">
 <span id="author" class="author">Authors: The Citrus Community</span><br>
-<span id="revnumber">version 5.2.0,</span>
-<span id="revdate">2026-11-16</span>
+<span id="revnumber">version 5.2.1,</span>
+<span id="revdate">2026-11-30</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">citrus</div>
@@ -598,10 +598,11 @@ $(addBlockSwitches);
 <li><a href="#runtime-junit-jupiter">4.2. JUnit Jupiter</a></li>
 <li><a href="#runtime-junit4">4.3. JUnit4</a></li>
 <li><a href="#runtime-quarkus">4.4. QuarkusTest</a></li>
-<li><a href="#runtimes-cucumber">4.5. Cucumber</a></li>
-<li><a href="#runtime-main">4.6. Main CLI</a></li>
-<li><a href="#runtime-jbang">4.7. JBang</a></li>
-<li><a href="#runtime-sharded">4.8. Sharding Test Cases</a></li>
+<li><a href="#runtime-spring-boot">4.5. SpringBootTest</a></li>
+<li><a href="#runtimes-cucumber">4.6. Cucumber</a></li>
+<li><a href="#runtime-main">4.7. Main CLI</a></li>
+<li><a href="#runtime-jbang">4.8. JBang</a></li>
+<li><a href="#runtime-sharded">4.9. Sharding Test Cases</a></li>
 </ul>
 </li>
 <li><a href="#run">5. Run tests</a>
@@ -996,10 +997,11 @@ $(addBlockSwitches);
 <li><a href="#kubernetes-verify-custom-resources">39.14. Verify Custom Resource</a></li>
 <li><a href="#kubernetes-verify-pods">39.15. Verify Pod Status</a></li>
 <li><a href="#kubernetes-verify-pod-logs">39.16. Verify Pod Logs</a></li>
-<li><a href="#kubernetes-agent">39.17. Kubernetes Citrus agent</a></li>
-<li><a href="#kubernetes-spring">39.18. Spring bean config</a></li>
-<li><a href="#kubernetes-commands">39.19. Kubernetes commands</a></li>
-<li><a href="#kubernetes-command-bus">39.20. Kubernetes command bus</a></li>
+<li><a href="#kubernetes-delete-pod">39.17. Delete Pod</a></li>
+<li><a href="#kubernetes-agent">39.18. Kubernetes Citrus agent</a></li>
+<li><a href="#kubernetes-spring">39.19. Spring bean config</a></li>
+<li><a href="#kubernetes-commands">39.20. Kubernetes commands</a></li>
+<li><a href="#kubernetes-command-bus">39.21. Kubernetes command bus</a></li>
 </ul>
 </li>
 <li><a href="#knative">40. Knative support</a>
@@ -1222,7 +1224,7 @@ $(addBlockSwitches);
 <div id="preamble">
 <div class="sectionbody">
 <div class="paragraph">
-<p><strong>Version: 5.2.0</strong></p>
+<p><strong>Version: 5.2.1</strong></p>
 </div>
 <div class="imageblock">
 <div class="content">
@@ -1662,7 +1664,7 @@ Citrus integrates with standard unit test frameworks such as <a href="https://ju
 <a href="https://testng.org">TestNG</a> or <a href="https://cucumber.io">Cucumber</a> as a runtime.</p>
 </div>
 <div class="paragraph">
-<p>In addition to that Citrus also works with <code>@QuarkusTest</code> and <code>@SpringBootTest</code> annotated classes.</p>
+<p>In addition to that Citrus also works with <code>@QuarkusTest</code> and <a href="#runtime-spring-boot"><code>@SpringBootTest</code></a> annotated classes.</p>
 </div>
 <div class="paragraph">
 <p>Most Java developers are familiar with at least one of the standard tools.
@@ -2337,6 +2339,19 @@ Also, you can use the <code>@CitrusResource</code> annotations to inject the tes
 <td class="content">
 The Spring application context should use the basic <code>CitrusSpringConfig</code> configuration class to load all Citrus components as Spring beans.
 You can customize the Spring application context by adding more configuration classes.
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+In a Spring Boot test you can use the Citrus Spring Boot starter instead, which auto-configures the Citrus components without an explicit <code>CitrusSpringConfig</code> import.
+See <a href="#runtime-spring-boot">SpringBootTest</a> for details.
 </td>
 </tr>
 </table>
@@ -3091,7 +3106,151 @@ As with other Testcontainers annotations in Citrus the <code>ContainerLifecycleL
 </div>
 </div>
 <div class="sect2">
-<h3 id="runtimes-cucumber"><a class="anchor" href="#runtimes-cucumber"></a><a class="link" href="#runtimes-cucumber">4.5. Cucumber</a></h3>
+<h3 id="runtime-spring-boot"><a class="anchor" href="#runtime-spring-boot"></a><a class="link" href="#runtime-spring-boot">4.5. SpringBootTest</a></h3>
+<div class="paragraph">
+<p>Citrus provides a Spring Boot test starter that auto-configures the standard Citrus Spring infrastructure in a Spring Boot test application context.
+With the starter on the test classpath you do not need to import the <code>CitrusSpringConfig</code> configuration class explicitly.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The Citrus Spring Boot starter is shipped in a separate Maven module. Add it as a test scoped dependency to your project.
+</td>
+</tr>
+</table>
+</div>
+<div class="listingblock primary">
+<div class="title">Maven</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.citrusframework&lt;/groupId&gt;
+  &lt;artifactId&gt;citrus-spring-boot-starter-test&lt;/artifactId&gt;
+  &lt;version&gt;${citrus.version}&lt;/version&gt;
+  &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">Gradle</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">testImplementation "org.citrusframework:citrus-spring-boot-starter-test:${citrusVersion}"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The starter brings in the Citrus Spring module and the Citrus JUnit Jupiter integration, so the test is able to use <code>@CitrusTest</code> and <code>@CitrusResource</code> right away.</p>
+</div>
+<div class="paragraph">
+<p>The Citrus infrastructure is registered through the Spring Boot auto-configuration mechanism.
+This means that auto-configuration must be enabled in the application context of the test, just as it is when the application uses <code>@SpringBootApplication</code> or <code>@EnableAutoConfiguration</code>.</p>
+</div>
+<div class="sect3">
+<h4 id="runtime-spring-boot-annotation"><a class="anchor" href="#runtime-spring-boot-annotation"></a><a class="link" href="#runtime-spring-boot-annotation">4.5.1. Citrus Spring Boot test annotation</a></h4>
+<div class="paragraph">
+<p>Annotate the test class with <code>@CitrusSpringBootTest</code>.
+The annotation combines the Spring Boot <code>@SpringBootTest</code> annotation with the Citrus <code>@CitrusSpringSupport</code> annotation.</p>
+</div>
+<div class="listingblock">
+<div class="title">Citrus Spring Boot test</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import org.citrusframework.TestActionRunner;
+import org.citrusframework.annotations.CitrusResource;
+import org.citrusframework.annotations.CitrusTest;
+import org.citrusframework.dsl.TestActionSupport;
+import org.citrusframework.endpoint.direct.DirectEndpoint;
+import org.citrusframework.spring.boot.test.CitrusSpringBootTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+@CitrusSpringBootTest
+class MyIntegrationIT implements TestActionSupport {
+
+    @Autowired
+    private DirectEndpoint direct;
+
+    @Test
+    @CitrusTest
+    void shouldSendAndReceive(@CitrusResource TestActionRunner actions) {
+        actions.$(send().endpoint(direct)
+                .message()
+                .body("Hello from Spring Boot!"));
+
+        actions.$(receive().endpoint(direct)
+                .message()
+                .body("Hello from Spring Boot!"));
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <code>@CitrusSpringBootTest</code> annotation supports the same attributes as <code>@SpringBootTest</code> (<code>classes</code>, <code>properties</code>, <code>args</code>, <code>webEnvironment</code> and <code>useMainMethod</code>) and passes them to the Spring Boot test context.</p>
+</div>
+<div class="listingblock">
+<div class="title">Citrus Spring Boot test attributes</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CitrusSpringBootTest(classes = MyApplication.class,
+        properties = "greeting=Hello",
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class MyIntegrationIT {
+    // ...
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>You can still use the <code>@SpringBootTest</code> and <code>@CitrusSpringSupport</code> annotations separately.
+<code>@CitrusSpringBootTest</code> is a convenience shortcut and not a replacement.</p>
+</div>
+<div class="listingblock">
+<div class="title">Separate Spring Boot and Citrus annotations</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@SpringBootTest
+@CitrusSpringSupport
+class MyIntegrationIT {
+    // ...
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="runtime-spring-boot-explicit-config"><a class="anchor" href="#runtime-spring-boot-explicit-config"></a><a class="link" href="#runtime-spring-boot-explicit-config">4.5.2. Explicit Citrus configuration</a></h4>
+<div class="paragraph">
+<p>Tests that already import <code>CitrusSpringConfig</code> explicitly keep working with the starter on the classpath.
+The auto-configuration backs off as soon as the application context already defines the Citrus test context factory (<code>TestContextFactoryBean</code>), so no duplicate Citrus beans are created.</p>
+</div>
+<div class="listingblock">
+<div class="title">Explicit Citrus configuration</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CitrusSpringBootTest
+@Import(CitrusSpringConfig.class)
+class MyIntegrationIT {
+    // ...
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="runtime-spring-boot-disable"><a class="anchor" href="#runtime-spring-boot-disable"></a><a class="link" href="#runtime-spring-boot-disable">4.5.3. Disable Citrus auto-configuration</a></h4>
+<div class="paragraph">
+<p>Set the Spring Boot property <code>citrus.spring.boot.enabled</code> to <code>false</code> to skip the Citrus auto-configuration, for instance in a shared test setup where some application contexts do not use Citrus.
+The property defaults to <code>true</code>.</p>
+</div>
+<div class="listingblock">
+<div class="title">Disable Citrus auto-configuration</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">citrus.spring.boot.enabled=false</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The starter only auto-configures the standard Citrus infrastructure.
+Message endpoints such as HTTP, JMS or Kafka clients and servers are not auto-configured; define them as Spring beans in your test configuration as usual.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="runtimes-cucumber"><a class="anchor" href="#runtimes-cucumber"></a><a class="link" href="#runtimes-cucumber">4.6. Cucumber</a></h3>
 <div class="paragraph">
 <p>Behavior driven development (BDD) is a very popular concept when it comes to find a common understanding of test scopes
 test logic. The idea of defining and describing the software behavior as basis for all tests in prior to translating those
@@ -3214,7 +3373,7 @@ implementation.
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-options"><a class="anchor" href="#cucumber-options"></a><a class="link" href="#cucumber-options">4.5.1. Cucumber options</a></h4>
+<h4 id="cucumber-options"><a class="anchor" href="#cucumber-options"></a><a class="link" href="#cucumber-options">4.6.1. Cucumber options</a></h4>
 <div class="paragraph">
 <p>Cucumber runs on the JUnit Platform. The basic test case is an empty suite class that selects the feature files and
 configures the Cucumber engine.</p>
@@ -3348,7 +3507,7 @@ use Citrus test action runner Java API to run integration tests with behavior dr
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-junit4-migration"><a class="anchor" href="#cucumber-junit4-migration"></a><a class="link" href="#cucumber-junit4-migration">4.5.2. Migrating from the Cucumber JUnit 4 runner</a></h4>
+<h4 id="cucumber-junit4-migration"><a class="anchor" href="#cucumber-junit4-migration"></a><a class="link" href="#cucumber-junit4-migration">4.6.2. Migrating from the Cucumber JUnit 4 runner</a></h4>
 <div class="paragraph">
 <p>Citrus no longer uses the deprecated Cucumber JUnit 4 runner integration. It uses the JUnit Platform engine instead.
 The JUnit Platform engine ignores <code>@CucumberOptions</code>. When the project runs on the JUnit Platform,
@@ -3533,7 +3692,7 @@ drops the deprecated interface method.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-glue-discovery"><a class="anchor" href="#cucumber-glue-discovery"></a><a class="link" href="#cucumber-glue-discovery">4.5.3. Glue discovery</a></h4>
+<h4 id="cucumber-glue-discovery"><a class="anchor" href="#cucumber-glue-discovery"></a><a class="link" href="#cucumber-glue-discovery">4.6.3. Glue discovery</a></h4>
 <div class="paragraph">
 <p>Cucumber needs to know which classes provide step definitions, hooks and parameter types. You can register the glue
 classes explicitly or let Cucumber scan glue packages.</p>
@@ -3670,7 +3829,7 @@ that it can create package-private classes reflectively.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-report-plugins"><a class="anchor" href="#cucumber-report-plugins"></a><a class="link" href="#cucumber-report-plugins">4.5.4. Report plugins and Jackson</a></h4>
+<h4 id="cucumber-report-plugins"><a class="anchor" href="#cucumber-report-plugins"></a><a class="link" href="#cucumber-report-plugins">4.6.4. Report plugins and Jackson</a></h4>
 <div class="paragraph">
 <p>The Cucumber <code>json</code>, <code>html</code>, <code>message</code>, <code>timeline</code> and <code>usage-json</code> plugins write JSON and need a Jackson implementation
 on the test runtime classpath. Cucumber supports Jackson 3 or Jackson 2. Citrus projects should use Jackson 3.</p>
@@ -3697,7 +3856,7 @@ dependency to your project when you use this reporter.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-suite-hooks"><a class="anchor" href="#cucumber-suite-hooks"></a><a class="link" href="#cucumber-suite-hooks">4.5.5. Suite hooks</a></h4>
+<h4 id="cucumber-suite-hooks"><a class="anchor" href="#cucumber-suite-hooks"></a><a class="link" href="#cucumber-suite-hooks">4.6.5. Suite hooks</a></h4>
 <div class="paragraph">
 <p>Citrus registers two Cucumber static hooks that run once per Cucumber run: <code>CitrusLifecycleHooks.beforeSuite</code> as
 <code>BeforeAll</code> hook and <code>CitrusLifecycleHooks.afterSuite</code> as <code>AfterAll</code> hook. They run the Citrus before suite and after suite
@@ -3734,7 +3893,7 @@ Spring application context.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-parallel-execution"><a class="anchor" href="#cucumber-parallel-execution"></a><a class="link" href="#cucumber-parallel-execution">4.5.6. Parallel execution</a></h4>
+<h4 id="cucumber-parallel-execution"><a class="anchor" href="#cucumber-parallel-execution"></a><a class="link" href="#cucumber-parallel-execution">4.6.6. Parallel execution</a></h4>
 <div class="paragraph">
 <p>The Cucumber JUnit Platform engine can run scenarios in parallel. Enable it with the Cucumber configuration parameters on
 the suite class or in <code>junit-platform.properties</code>.</p>
@@ -3794,7 +3953,7 @@ with <code>@CitrusResource</code> and <code>@CitrusFramework</code> instead.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="docstring-and-datatable-on-one-step"><a class="anchor" href="#docstring-and-datatable-on-one-step"></a><a class="link" href="#docstring-and-datatable-on-one-step">4.5.7. DocString and DataTable on one step</a></h4>
+<h4 id="docstring-and-datatable-on-one-step"><a class="anchor" href="#docstring-and-datatable-on-one-step"></a><a class="link" href="#docstring-and-datatable-on-one-step">4.6.7. DocString and DataTable on one step</a></h4>
 <div class="paragraph">
 <p>A Gherkin step can carry a DocString and a DataTable at the same time. The DocString comes first, then the DataTable.
 The Java step definition receives both as its last two arguments in that order.</p>
@@ -3825,7 +3984,7 @@ public void message(String body, DataTable headers) {
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-xml-steps"><a class="anchor" href="#cucumber-xml-steps"></a><a class="link" href="#cucumber-xml-steps">4.5.8. Cucumber XML steps</a></h4>
+<h4 id="cucumber-xml-steps"><a class="anchor" href="#cucumber-xml-steps"></a><a class="link" href="#cucumber-xml-steps">4.6.8. Cucumber XML steps</a></h4>
 <div class="paragraph">
 <p>The previous section handled glue code in Java in form of step definitions accessing the Java test runner fluent API.
 This chapter deals with the same concept with just XML configuration.</p>
@@ -3992,7 +4151,7 @@ last step where the <strong>then</strong> attribute is escaping quotation charac
 </div>
 </div>
 <div class="sect3">
-<h4 id="cucumber-spring"><a class="anchor" href="#cucumber-spring"></a><a class="link" href="#cucumber-spring">4.5.9. Cucumber Spring support</a></h4>
+<h4 id="cucumber-spring"><a class="anchor" href="#cucumber-spring"></a><a class="link" href="#cucumber-spring">4.6.9. Cucumber Spring support</a></h4>
 <div class="paragraph">
 <p>Cucumber provides support for Spring dependency injection in step definition classes. The Cucumber Spring capabilities
 are included in a separate module. So first of all we have to add this dependency to our project:</p>
@@ -4078,7 +4237,7 @@ also transaction management for data persistence tests.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="citrus-step-definitions"><a class="anchor" href="#citrus-step-definitions"></a><a class="link" href="#citrus-step-definitions">4.5.10. Predefined step definitions</a></h4>
+<h4 id="citrus-step-definitions"><a class="anchor" href="#citrus-step-definitions"></a><a class="link" href="#citrus-step-definitions">4.6.10. Predefined step definitions</a></h4>
 <div class="paragraph">
 <p>Citrus provides a set of predefined step implementations for typical integration test scenarios that you can use out-of-the-box in a Cucumber feature.</p>
 </div>
@@ -4257,7 +4416,7 @@ If you want to include all available step definitions into your project at once 
 </div>
 </div>
 <div class="sect2">
-<h3 id="runtime-main"><a class="anchor" href="#runtime-main"></a><a class="link" href="#runtime-main">4.6. Main CLI</a></h3>
+<h3 id="runtime-main"><a class="anchor" href="#runtime-main"></a><a class="link" href="#runtime-main">4.7. Main CLI</a></h3>
 <div class="paragraph">
 <p>Citrus provides a main Java class that you can run from command line.
 The Citrus Main CLI class supports some command line arguments that you can use to specify which tests to run.</p>
@@ -4351,7 +4510,7 @@ The configuration class is automatically loaded when the Main CLI is running.</p
 </div>
 </div>
 <div class="sect2">
-<h3 id="runtime-jbang"><a class="anchor" href="#runtime-jbang"></a><a class="link" href="#runtime-jbang">4.7. JBang</a></h3>
+<h3 id="runtime-jbang"><a class="anchor" href="#runtime-jbang"></a><a class="link" href="#runtime-jbang">4.8. JBang</a></h3>
 <div class="paragraph">
 <p>You can easily create and run Citrus tests with <a href="https://www.jbang.dev/">JBang</a>.
 The JBang tool support in Citrus is described in more detail in <a href="https://citrusframework.org/citrus/reference/html#runtime-jbang">reference guide</a></p>
@@ -4445,7 +4604,7 @@ Total tests run: 1, Passes: 1, Failures: 0, Skips: 0
 </div>
 </div>
 <div class="sect3">
-<h4 id="runtime-jbang-install"><a class="anchor" href="#runtime-jbang-install"></a><a class="link" href="#runtime-jbang-install">4.7.1. Install Citrus JBang app</a></h4>
+<h4 id="runtime-jbang-install"><a class="anchor" href="#runtime-jbang-install"></a><a class="link" href="#runtime-jbang-install">4.8.1. Install Citrus JBang app</a></h4>
 <div class="paragraph">
 <p>For a more convenient command line usage you can install Citrus as a JBang app.</p>
 </div>
@@ -4467,7 +4626,7 @@ jbang app install citrus@citrusframework/citrus</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="runtime-jbang-run"><a class="anchor" href="#runtime-jbang-run"></a><a class="link" href="#runtime-jbang-run">4.7.2. Run tests</a></h4>
+<h4 id="runtime-jbang-run"><a class="anchor" href="#runtime-jbang-run"></a><a class="link" href="#runtime-jbang-run">4.8.2. Run tests</a></h4>
 <div class="paragraph">
 <p>You can directly run test sources with Citrus JBang.
 This includes test sources written in Java (<code>.java</code>), XML (<code>.xml</code>), YAML (<code>.yaml</code>), Groovy (<code>.groovy</code>) or as a Cucumber Gherkin feature file (<code>.feature</code>).</p>
@@ -4647,7 +4806,7 @@ You may also add the additional modules to the <code>jbang.properties</code> as 
 </div>
 </div>
 <div class="sect3">
-<h4 id="runtime-jbang-dependencies"><a class="anchor" href="#runtime-jbang-dependencies"></a><a class="link" href="#runtime-jbang-dependencies">4.7.3. Additional JBang dependencies</a></h4>
+<h4 id="runtime-jbang-dependencies"><a class="anchor" href="#runtime-jbang-dependencies"></a><a class="link" href="#runtime-jbang-dependencies">4.8.3. Additional JBang dependencies</a></h4>
 <div class="paragraph">
 <p>Citrus JBang comes with a set of default dependencies that makes the scripts run as tests.</p>
 </div>
@@ -4721,7 +4880,7 @@ In case you want to run Cucumber BDD Gherkin feature files and use the predefine
 </div>
 </div>
 <div class="sect3">
-<h4 id="runtime-jbang-clipboard"><a class="anchor" href="#runtime-jbang-clipboard"></a><a class="link" href="#runtime-jbang-clipboard">4.7.4. Run from clipboard</a></h4>
+<h4 id="runtime-jbang-clipboard"><a class="anchor" href="#runtime-jbang-clipboard"></a><a class="link" href="#runtime-jbang-clipboard">4.8.4. Run from clipboard</a></h4>
 <div class="paragraph">
 <p>You can run tests from your current clipboard.
 Just use the file name <code>clipboard.xxx</code> where the file extension defines the type of the test source (<code>.java</code>, <code>.yaml</code>, <code>.xml</code>, <code>.groovy</code>, <code>.feature</code>).</p>
@@ -4734,7 +4893,7 @@ Just use the file name <code>clipboard.xxx</code> where the file extension defin
 </div>
 </div>
 <div class="sect3">
-<h4 id="runtime-jbang-list"><a class="anchor" href="#runtime-jbang-list"></a><a class="link" href="#runtime-jbang-list">4.7.5. List tests</a></h4>
+<h4 id="runtime-jbang-list"><a class="anchor" href="#runtime-jbang-list"></a><a class="link" href="#runtime-jbang-list">4.8.5. List tests</a></h4>
 <div class="paragraph">
 <p>The <code>ls</code> command lists all running Citrus tests.
 These tests may be started</p>
@@ -4755,7 +4914,7 @@ These tests may be started</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="runtime-sharded"><a class="anchor" href="#runtime-sharded"></a><a class="link" href="#runtime-sharded">4.8. Sharding Test Cases</a></h3>
+<h3 id="runtime-sharded"><a class="anchor" href="#runtime-sharded"></a><a class="link" href="#runtime-sharded">4.9. Sharding Test Cases</a></h3>
 <div class="paragraph">
 <p>Sharding is a powerful option within the Citrus framework designed to facilitate the loading and execution of test cases in a distributed manner.
 Sharding test execution is expected to save roughly <code>[TIME] * 1 / 2</code> of execution time per runner.</p>
@@ -4764,7 +4923,7 @@ Sharding test execution is expected to save roughly <code>[TIME] * 1 / 2</code> 
 <p>This chapter provides an overview of the available functionality and guides you through the process of configuring and using test loaders with sharding.</p>
 </div>
 <div class="sect3">
-<h4 id="runtime-sharded-configuration"><a class="anchor" href="#runtime-sharded-configuration"></a><a class="link" href="#runtime-sharded-configuration">4.8.1. Configuration</a></h4>
+<h4 id="runtime-sharded-configuration"><a class="anchor" href="#runtime-sharded-configuration"></a><a class="link" href="#runtime-sharded-configuration">4.9.1. Configuration</a></h4>
 <div class="paragraph">
 <p>First of all, you need to wrap your test case loading with the <code>org.citrusframework.sharding.Shard#createShard(Stream&lt;T&gt; items)</code> method.
 Have a look at the previous runtime chapters to get to know how to do this with the test framework of your choice.</p>
@@ -5339,6 +5498,20 @@ not account the traditional finally block actions then. Good news is whatever la
 </div>
 <div class="paragraph">
 <p>The <code>finally</code> block is executed safely even in case some previous test action raises an error for some reason.</p>
+</div>
+<div class="sect4">
+<h5 id="error-handling-in-finally-blocks"><a class="anchor" href="#error-handling-in-finally-blocks"></a><a class="link" href="#error-handling-in-finally-blocks">Error handling in finally blocks</a></h5>
+<div class="paragraph">
+<p>When the test has already failed before the <code>finally</code> block runs, any error raised by a finally action is attached as a
+<em>suppressed</em> exception (<code>Throwable.addSuppressed</code>) on the original failure. The test result — including the summary line,
+JUnit failure, and flow report — always names the first failure that caused the test to fail, not the cleanup error.</p>
+</div>
+<div class="paragraph">
+<p>This prevents cleanup failures (e.g. stopping an integration that has already exited) from hiding the real test failure.</p>
+</div>
+<div class="paragraph">
+<p>When the test was successful and a finally action fails, the finally action error becomes the test failure as before.</p>
+</div>
 </div>
 </div>
 <div class="sect3">
@@ -6845,8 +7018,8 @@ packageName
 packageScan
 </td>
 <td class="hdlist2">
-<p>List of packages that are automatically scanned for XML test files to execute. For each XML file found separate
-test is executed. Note that this performs a Java Classpath package scan so all XML files in package are assumed to be valid Citrus
+<p>List of packages that are automatically scanned for XML test files to execute. Each XML file found is run as a
+separate Citrus test case. Note that this performs a Java Classpath package scan so all XML files in package are assumed to be valid Citrus
 XML test cases. In order to minimize the amount of accidentally loaded XML files the scan will only load XML files with <code>**/*Test.xml</code> and <code>**/*IT.xml</code>
 file name pattern.</p>
 </td>
@@ -6882,8 +7055,8 @@ file name pattern.</p>
 </div>
 </div>
 <div class="paragraph">
-<p>This tells Citrus to search for the files <code>Test_1.xml</code> and <code>Test_2.xml</code>. Citrus loads the files and runs each of them as
-a separate test. You can also load all test in a package with a <code>packageScan</code>.</p>
+<p>This tells Citrus to search for the files <code>Test_1.xml</code> and <code>Test_2.xml</code>. Citrus loads all files and runs each of them as
+a separate Citrus test case. You can also load all tests in a package with a <code>packageScan</code>.</p>
 </div>
 <div class="listingblock">
 <div class="title">Load multiple XML files</div>
@@ -6897,7 +7070,21 @@ a separate test. You can also load all test in a package with a <code>packageSca
 </div>
 </div>
 <div class="paragraph">
-<p>This loads all XML files in the given packages and executes each of them as a separate test.</p>
+<p>This loads all XML files in the given packages and runs each of them as a separate Citrus test case.
+Package scan resolves test files from the classpath root. Package segments are matched as whole path segments, so a project directory whose name contains the package name does not change the resolved location.</p>
+</div>
+<div class="paragraph">
+<p>How these test sources are reported depends on the test framework:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>TestNG runs every loaded test source as a separate test invocation, so each source appears as its own test in the TestNG report.</p>
+</li>
+<li>
+<p>JUnit Jupiter runs all sources declared on one annotated method as a single JUnit test. Each source still runs as its own Citrus test case and appears separately in the Citrus report. If any source fails, the JUnit test fails and the failure message names the failed sources.</p>
+</li>
+</ul>
 </div>
 <div class="paragraph">
 <p>You can also mix the various <code>@CitrusTestSource</code> annotations in a single Java class.
@@ -6928,8 +7115,9 @@ The class can have several methods with different annotations. Each annotated me
 </div>
 <div class="paragraph">
 <p>You are free to combine these test annotations as you like in your class.
-Each XML test loaded as part of the class will be reported separately as a unit test.
-So the test reports will have the exact number of tests executed with proper success and failed stats.
+Each loaded test source runs as its own Citrus test case.
+TestNG reports every source as a separate test, while JUnit Jupiter reports one test per annotated method with all of its sources.
+The Citrus test reports always contain the exact number of executed test cases with proper success and failed stats.
 You can use the reports as normal unit test reports, for instance in a continuous build.</p>
 </div>
 <div class="admonitionblock note">
@@ -7012,6 +7200,18 @@ public class MyFirstXmlIT extends TestNGCitrusSpringSupport {
   &lt;/actions&gt;
 &lt;/test&gt;</code></pre>
 </div>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+You can migrate existing Spring bean XML tests to the XML test language with the <a href="#run-spring-xml-migration">Spring bean XML migration tool</a>.
+</td>
+</tr>
+</table>
 </div>
 <div class="sect3">
 <h4 id="run-xml-bean-definitions"><a class="anchor" href="#run-xml-bean-definitions"></a><a class="link" href="#run-xml-bean-definitions">5.3.1. Bean definitions</a></h4>
@@ -7443,6 +7643,86 @@ See the <strong>global-context</strong> attribute that is set to <strong>false</
 <div class="paragraph">
 <p>After that template instances will not influence each other anymore.
 But notice that variable changes inside the template then do not affect the test case neither.</p>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="run-xml-data-driven"><a class="anchor" href="#run-xml-data-driven"></a><a class="link" href="#run-xml-data-driven">5.3.4. Data-driven tests</a></h4>
+<div class="paragraph">
+<p>An XML test can consume external data sets. The test runs once per data row, and each row&#8217;s
+values reach the test as variables.</p>
+</div>
+<div class="paragraph">
+<p>With TestNG you provide the data rows with a data provider and name the values with
+<code>@CitrusParameters</code> on the test method that loads the XML file.</p>
+</div>
+<div class="listingblock">
+<div class="title">TestNG data provider</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CitrusSupport
+public class DataProviderIT extends TestNGCitrusSpringSupport {
+
+    @CitrusTestSource(type = TestLoader.XML, sources = { "classpath:org/example/data-driven.citrus.it.xml" })
+    @CitrusParameters("message")
+    @Test(dataProvider = "citrusDataProvider")
+    public void dataDrivenIT(String message) { }
+
+    @DataProvider
+    public Object[][] citrusDataProvider() {
+        return new Object[][] {
+            { "Hello World!" },
+            { "Hallo Welt!" }
+        };
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>With JUnit you use a parameterized test method together with <code>@CitrusParameters</code>.</p>
+</div>
+<div class="listingblock">
+<div class="title">JUnit parameterized test</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CitrusSupport
+public class ParameterizedIT {
+
+    @CitrusResource
+    private TestContext context;
+
+    @ParameterizedTest
+    @CitrusTestSource(type = TestLoader.XML, sources = { "classpath:org/example/parameterized.citrus.it.xml" })
+    @CitrusParameters("greeting")
+    @CsvSource({ "Hello", "Hallo" })
+    public void parameterizedIT(String greeting) {
+        Assertions.assertEquals(greeting, context.getVariable("greeting"));
+    }
+}</code></pre>
+</div>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+JUnit resolves all parameters of a parameterized test method itself, so a <code>@CitrusResource</code>
+parameter cannot be injected on the method. Use field injection as shown above.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The XML file refers to the injected values as ordinary test variables.</p>
+</div>
+<div class="listingblock">
+<div class="title">data-driven.citrus.it.xml</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;test name="DataDrivenTest" xmlns="http://citrusframework.org/schema/xml/testcase"&gt;
+  &lt;actions&gt;
+    &lt;echo message="${message}"/&gt;
+  &lt;/actions&gt;
+&lt;/test&gt;</code></pre>
 </div>
 </div>
 </div>
@@ -7941,6 +8221,85 @@ actions:
 <div class="paragraph">
 <p>After that template instances will not influence each other anymore.
 But notice that variable changes inside the template then do not affect the test case neither.</p>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="run-yaml-data-driven"><a class="anchor" href="#run-yaml-data-driven"></a><a class="link" href="#run-yaml-data-driven">5.4.4. Data-driven tests</a></h4>
+<div class="paragraph">
+<p>A YAML test can consume external data sets. The test runs once per data row, and each row&#8217;s
+values reach the test as variables.</p>
+</div>
+<div class="paragraph">
+<p>With TestNG you provide the data rows with a data provider and name the values with
+<code>@CitrusParameters</code> on the test method that loads the YAML file.</p>
+</div>
+<div class="listingblock">
+<div class="title">TestNG data provider</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CitrusSupport
+public class DataProviderIT extends TestNGCitrusSpringSupport {
+
+    @CitrusTestSource(type = TestLoader.YAML, sources = { "classpath:org/example/data-driven.citrus.it.yaml" })
+    @CitrusParameters("message")
+    @Test(dataProvider = "citrusDataProvider")
+    public void dataDrivenIT(String message) { }
+
+    @DataProvider
+    public Object[][] citrusDataProvider() {
+        return new Object[][] {
+            { "Hello World!" },
+            { "Hallo Welt!" }
+        };
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>With JUnit you use a parameterized test method together with <code>@CitrusParameters</code>.</p>
+</div>
+<div class="listingblock">
+<div class="title">JUnit parameterized test</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CitrusSupport
+public class ParameterizedIT {
+
+    @CitrusResource
+    private TestContext context;
+
+    @ParameterizedTest
+    @CitrusTestSource(type = TestLoader.YAML, sources = { "classpath:org/example/parameterized.citrus.it.yaml" })
+    @CitrusParameters("greeting")
+    @CsvSource({ "Hello", "Hallo" })
+    public void parameterizedIT(String greeting) {
+        Assertions.assertEquals(greeting, context.getVariable("greeting"));
+    }
+}</code></pre>
+</div>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+JUnit resolves all parameters of a parameterized test method itself, so a <code>@CitrusResource</code>
+parameter cannot be injected on the method. Use field injection as shown above.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The YAML file refers to the injected values as ordinary test variables.</p>
+</div>
+<div class="listingblock">
+<div class="title">data-driven.citrus.it.yaml</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: DataDrivenTest
+actions:
+  - echo:
+      message: "${message}"</code></pre>
 </div>
 </div>
 </div>
@@ -8535,7 +8894,8 @@ But notice that variable changes inside the template then do not affect the test
 </td>
 <td class="content">
 The Spring bean XML domain specific language for writing tests is deprecated.
-Please consider using the arbitrary XML test language syntax instead (see chapter <a href="#run-xml-tests">Run XML tests</a>])
+Please consider using the arbitrary XML test language syntax instead (see chapter <a href="#run-xml-tests">Run XML tests</a>]).
+Citrus provides a <a href="#run-spring-xml-migration">migration tool</a> that converts existing Spring bean XML tests to the XML test language.
 </td>
 </tr>
 </table>
@@ -8828,6 +9188,16 @@ sure the data is cleaned up at the end of the test case.</p>
 To be sure that the entry in the database is deleted after the test, the finally section contains the respective <strong><em>DELETE</em></strong> statement that is always
 executed regardless the test case state (successful or failed).</p>
 </div>
+<div class="sect4">
+<h5 id="error-handling-in-finally-blocks-2"><a class="anchor" href="#error-handling-in-finally-blocks-2"></a><a class="link" href="#error-handling-in-finally-blocks-2">Error handling in finally blocks</a></h5>
+<div class="paragraph">
+<p>When the test has already failed before the <code>finally</code> block runs, any error raised by a finally action is attached as a
+<em>suppressed</em> exception on the original failure. The test result always names the first failure, not the cleanup error.</p>
+</div>
+<div class="paragraph">
+<p>When the test was successful and a finally action fails, the finally action error becomes the test failure as before.</p>
+</div>
+</div>
 </div>
 <div class="sect3">
 <h4 id="run-spring-xml-test-variables-cdata"><a class="anchor" href="#run-spring-xml-test-variables-cdata"></a><a class="link" href="#run-spring-xml-test-variables-cdata">5.6.4. Variables with CDATA sections</a></h4>
@@ -9100,6 +9470,150 @@ This will enforce that each template instance is working on a dedicated local co
 <div class="paragraph">
 <p>After that template instances won&#8217;t influence each other anymore.
 But notice that variable changes inside the template then do not affect the test case neither.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="run-spring-xml-migration"><a class="anchor" href="#run-spring-xml-migration"></a><a class="link" href="#run-spring-xml-migration">5.6.7. Migrate to the XML DSL</a></h4>
+<div class="paragraph">
+<p>Citrus provides a migration tool that converts Spring bean XML tests to the <a href="#run-xml-tests">XML test language</a>.
+The tool uses an XSLT stylesheet to transform the tests and is part of the <code>citrus-xml</code> module.</p>
+</div>
+<div class="listingblock">
+<div class="title">Maven dependency</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.citrusframework&lt;/groupId&gt;
+  &lt;artifactId&gt;citrus-xml&lt;/artifactId&gt;
+  &lt;version&gt;${citrus.version}&lt;/version&gt;
+  &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The migration tool is a Java main class that accepts a source and a target directory.
+The source is either a single Spring bean XML test file or a directory.
+The tool scans the directory and its subdirectories for Spring bean XML tests and skips all other XML files such as Spring bean configuration files.</p>
+</div>
+<div class="listingblock">
+<div class="title">Run the migration with the Maven exec plugin</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-shell hljs" data-lang="shell">mvn exec:java -Dexec.mainClass=org.citrusframework.xml.migration.SpringXmlTestMigration \
+    -Dexec.classpathScope=test \
+    -Dexec.args="src/test/resources target/migrated-tests"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The migrated tests keep the file name and the relative directory of the Spring bean XML test.
+This way you can replace the Spring bean XML test with the migrated test and load it with the XML test loader (e.g. <code>@CitrusTestSource(type = TestLoader.XML)</code>).
+The target directory must not be the source directory, so you are able to review the migrated tests before replacing the Spring bean XML tests.</p>
+</div>
+<div class="listingblock">
+<div class="title">Spring bean XML test</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"&gt;
+  &lt;testcase name="HelloIT"&gt;
+    &lt;meta-info&gt;
+      &lt;author&gt;Christoph&lt;/author&gt;
+      &lt;creationdate&gt;2026-11-20&lt;/creationdate&gt;
+      &lt;status&gt;FINAL&lt;/status&gt;
+    &lt;/meta-info&gt;
+    &lt;actions&gt;
+      &lt;send endpoint="helloEndpoint"&gt;
+        &lt;message&gt;
+          &lt;data&gt;Hello Citrus!&lt;/data&gt;
+        &lt;/message&gt;
+        &lt;header&gt;
+          &lt;element name="operation" value="sayHello"/&gt;
+        &lt;/header&gt;
+      &lt;/send&gt;
+      &lt;sleep time="1"/&gt;
+    &lt;/actions&gt;
+  &lt;/testcase&gt;
+&lt;/spring:beans&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="title">Migrated XML test</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;test xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      author="Christoph" name="HelloIT" status="FINAL"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase
+            http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd"&gt;
+  &lt;actions&gt;
+    &lt;send endpoint="helloEndpoint"&gt;
+      &lt;message&gt;
+        &lt;headers&gt;
+          &lt;header name="operation" value="sayHello"/&gt;
+        &lt;/headers&gt;
+        &lt;body&gt;
+          &lt;data&gt;Hello Citrus!&lt;/data&gt;
+        &lt;/body&gt;
+      &lt;/message&gt;
+    &lt;/send&gt;
+    &lt;sleep seconds="1"/&gt;
+  &lt;/actions&gt;
+&lt;/test&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The migration covers all test actions and containers of the Spring bean XML test case schema (<code>citrus-testcase.xsd</code>).
+It takes care of the structural differences between the two languages, for instance:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The test meta information <code>author</code> and <code>status</code> become attributes of the <code>test</code> element.</p>
+</li>
+<li>
+<p>Message headers and body are grouped in the <code>headers</code> and <code>body</code> elements of the message.</p>
+</li>
+<li>
+<p>Message validation, ignore and namespace elements move from the message to the <code>receive</code> action.</p>
+</li>
+<li>
+<p>Actions of the Docker, Camel, Selenium, Kubernetes, Http, SOAP web service and JMS modules (e.g. <code>docker:ping</code>, <code>camel:control-bus</code>, <code>k8s:list-pods</code>, <code>http:send-request</code>, <code>http:receive-request</code>, <code>ws:send</code> or <code>jms:purge-jms-queues</code>) migrate to the <code>docker</code>, <code>camel</code>, <code>selenium</code>, <code>kubernetes</code>, <code>http</code>, <code>soap</code> and <code>purge-jms-queues</code> actions of the XML test language.</p>
+</li>
+<li>
+<p>The <code>ws:send</code> and <code>ws:receive</code> actions do not tell whether the endpoint is a client or a server. The migration creates the client actions <code>send-request</code> and <code>receive-response</code> and adds a <code>MIGRATION WARNING</code> so you can switch to the server actions where needed.</p>
+</li>
+<li>
+<p>Kubernetes pods and services created from a template migrate to the <code>create-resource</code> action. Kubernetes delete actions that validate the command result and pods or services created from a specification have no counterpart and need manual migration.</p>
+</li>
+<li>
+<p>Nested actions of containers are placed in the <code>actions</code> element (or the <code>when</code> element of <code>catch</code> and <code>assert</code>).</p>
+</li>
+<li>
+<p>Elements and attributes that got renamed in the XML test language are converted (e.g. <code>repeat-until-true</code> becomes <code>repeat</code>, <code>call-template</code> becomes <code>apply-template</code>, <code>trace-time</code> becomes <code>stop-time</code> and <code>wait</code> becomes <code>wait-for</code>).</p>
+</li>
+<li>
+<p>Time values are converted to the units of the XML test language (e.g. the Spring bean XML <code>sleep</code> attribute <code>time</code> is given in seconds).</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Templates defined in a Spring bean XML test are migrated to separate template files named after the test file and the template name (e.g. <code>TemplateIT-myTemplate.xml</code>).
+Please make these templates available to the <code>apply-template</code> action, for instance with the <code>file</code> attribute (see <a href="#run-xml-templates">XML templates</a>).</p>
+</div>
+<div class="paragraph">
+<p>The migration copies elements that have no counterpart in the XML test language as they are and marks them with a <code>MIGRATION WARNING</code> comment.
+This applies to the <code>java</code> and <code>input</code> actions and to any test actions from other Spring bean XML namespaces that have no XML test language counterpart.
+The tool prints all warnings, so you know which parts of the test need manual migration.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+You can also run the migration programmatically.
+The class <code>SpringXmlTestMigration</code> provides methods to migrate a directory (<code>migrate(source, targetDirectory)</code>), a single test source (<code>migrateTest(springXml)</code>) or a template (<code>migrateTemplate(springXml, templateName)</code>).
+</td>
+</tr>
+</table>
 </div>
 </div>
 </div>
@@ -12833,6 +13347,11 @@ given message. The XML schema repository will apply a mapping strategy that deci
 message. Citrus knows multiple mapping strategies that you can review in chapter <a href="#xml-schema-validation">XML schema validation</a>.</p>
 </div>
 <div class="paragraph">
+<p>You can enable schema validation for both <code>send</code> and <code>receive</code> messages without setting an explicit <code>schema</code> or
+<code>schema-repository</code>. Set <code>schema-validation="true"</code> in the XML DSL or <code>schemaValidation: true</code> in the YAML DSL.
+Citrus then selects from the available schema repositories using the mapping strategies for the message format.</p>
+</div>
+<div class="paragraph">
 <p>As a user you always have the chance to explicitly pick the right schema definition for a <code>receive</code> operation. You can overrule
 all schema mapping strategies in Citrus by directly setting the desired schema in your receiving message action.</p>
 </div>
@@ -12997,7 +13516,39 @@ template.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="plaintext-validation-whitespaces"><a class="anchor" href="#plaintext-validation-whitespaces"></a><a class="link" href="#plaintext-validation-whitespaces">7.6.1. Whitespace characters</a></h4>
+<h4 id="plaintext-validation-binary-payloads"><a class="anchor" href="#plaintext-validation-binary-payloads"></a><a class="link" href="#plaintext-validation-binary-payloads">7.6.1. Binary payloads</a></h4>
+<div class="paragraph">
+<p>By default plaintext validation applies Citrus type conversion to the received payload. Binary payloads such as
+<code>byte[]</code> or <code>InputStream</code> may therefore not match the expected text.</p>
+</div>
+<div class="paragraph">
+<p>Enable automatic binary payload conversion to decode <code>byte[]</code> and <code>InputStream</code> values with the configured
+file encoding before comparison. The setting is disabled by default.</p>
+</div>
+<div class="listingblock">
+<div class="title">Binary payload auto-conversion settings</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">citrus.plaintext.validation.content.auto.conversion=true
+CITRUS_PLAINTEXT_VALIDATION_CONTENT_AUTO_CONVERSION=true</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>You can also enable it directly on the validator bean:</p>
+</div>
+<div class="listingblock primary">
+<div class="title">Java</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">PlainTextMessageValidator validator = new PlainTextMessageValidator();
+validator.setAutoConvertContent(true);</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>When <code>citrus.message.cache.input.stream=false</code>, auto-conversion reads the original <code>InputStream</code> and later consumers
+cannot read it again. The default (<code>true</code>) caches the stream, so validation and later consumers each receive a fresh stream.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="plaintext-validation-whitespaces"><a class="anchor" href="#plaintext-validation-whitespaces"></a><a class="link" href="#plaintext-validation-whitespaces">7.6.2. Whitespace characters</a></h4>
 <div class="paragraph">
 <p>Plaintext message payloads may only differ in system-dependent line separator characters (<strong>CR</strong>, <em>LF</em>, <em>CRLF</em>). By default,
 the plaintext message validation fails because of that differences even if only whitespace characters are different.</p>
@@ -13053,7 +13604,7 @@ public PlainTextMessageValidator defaultPlaintextMessageValidator() {
 </div>
 </div>
 <div class="sect3">
-<h4 id="plaintext-validation-ignore"><a class="anchor" href="#plaintext-validation-ignore"></a><a class="link" href="#plaintext-validation-ignore">7.6.2. Ignoring text parts</a></h4>
+<h4 id="plaintext-validation-ignore"><a class="anchor" href="#plaintext-validation-ignore"></a><a class="link" href="#plaintext-validation-ignore">7.6.3. Ignoring text parts</a></h4>
 <div class="paragraph">
 <p>The plaintext validator performs a String equals operation. Test variables are automatically replaced before that comparison
 takes place but what about ignore statements? The plaintext message validator is able to ignore words and character sequences
@@ -13115,7 +13666,7 @@ id is exactly <strong>12</strong> characters long we can ignore that part.</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="plaintext-validation-variables"><a class="anchor" href="#plaintext-validation-variables"></a><a class="link" href="#plaintext-validation-variables">7.6.3. Creating variables</a></h4>
+<h4 id="plaintext-validation-variables"><a class="anchor" href="#plaintext-validation-variables"></a><a class="link" href="#plaintext-validation-variables">7.6.4. Creating variables</a></h4>
 <div class="paragraph">
 <p>Instead of just ignoring certain text parts we can also extract those parts into test variables. The actual character sequence
 is ignored during validation and in addition to that the actual value is stored to a new test variable. Given the following text payload:</p>
@@ -13174,7 +13725,7 @@ here, too because dots and dashes are automatically included:</p>
 </div>
 </div>
 <div class="sect3">
-<h4 id="plaintext-validation-gzip"><a class="anchor" href="#plaintext-validation-gzip"></a><a class="link" href="#plaintext-validation-gzip">7.6.4. Gzip validation</a></h4>
+<h4 id="plaintext-validation-gzip"><a class="anchor" href="#plaintext-validation-gzip"></a><a class="link" href="#plaintext-validation-gzip">7.6.5. Gzip validation</a></h4>
 <div class="paragraph">
 <p>Gzip is a message compression library to optimize the message transport of large content. Citrus is able to handle
 compressed message payloads on send and receive operations. Sending compressed data sets the message type to <strong>gzip</strong>.</p>
@@ -13524,6 +14075,117 @@ anyOf(equalTo('text containing a backslash and quote \\\\' and a , (comma)  '), 
     &lt;/validate&gt;
   &lt;/message&gt;
 &lt;/receive&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: HamcrestValidationTest
+actions:
+  - receive:
+      endpoint: "someEndpoint"
+      message:
+        type: "xml"
+        validate:
+          - xpath:
+              - expression: "/TestRequest/Error"
+                value: "@assertThat(anyOf(empty(), nullValue()))@"
+              - expression: "/TestRequest/Status[.='success']"
+                value: "@assertThat(greaterThan(0.0))@"
+                resultType: "number"
+              - expression: "/TestRequest/OrderType"
+                value: "@assertThat(hasSize(3))@"
+                resultType: "node-set"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The matcher expressions also work on JSON message content with JSONPath validation.</p>
+</div>
+<div class="listingblock primary">
+<div class="title">Java</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">receive("someEndpoint")
+    .validate(validation().json()
+        .expression("$.text", allOf(startsWith("Hello"), endsWith("Citrus!")))
+        .expression("$.greetings", hasItems("Hello", "Hi"))
+        .expression("$.index", not(is(42)))
+        .expression("$.lastModified", anyOf(is("1970-01-01"), nullValue())));</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;receive endpoint="someEndpoint"&gt;
+  &lt;message type="json"/&gt;
+  &lt;validate&gt;
+    &lt;json-path expression="$.text" value="@assertThat(allOf(startsWith(Hello), endsWith(Citrus!)))@"/&gt;
+    &lt;json-path expression="$.greetings" value="@assertThat(hasItems(Hello, Hi))@"/&gt;
+    &lt;json-path expression="$.index" value="@assertThat(not(is(42)))@"/&gt;
+    &lt;json-path expression="$.lastModified" value="@assertThat(anyOf(is(1970-01-01), nullValue()))@"/&gt;
+  &lt;/validate&gt;
+&lt;/receive&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: JsonHamcrestValidationTest
+actions:
+  - receive:
+      endpoint: "someEndpoint"
+      message:
+        type: "json"
+        validate:
+          - jsonPath:
+              - expression: "$.text"
+                value: "@assertThat(allOf(startsWith(Hello), endsWith(Citrus!)))@"
+              - expression: "$.greetings"
+                value: "@assertThat(hasItems(Hello, Hi))@"
+              - expression: "$.index"
+                value: "@assertThat(not(is(42)))@"
+              - expression: "$.lastModified"
+                value: "@assertThat(anyOf(is(1970-01-01), nullValue()))@"</code></pre>
+</div>
+</div>
+<div class="sect3">
+<h4 id="matcher-expressions-in-containers"><a class="anchor" href="#matcher-expressions-in-containers"></a><a class="link" href="#matcher-expressions-in-containers">7.8.1. Matcher expressions in containers</a></h4>
+<div class="paragraph">
+<p>Iterating test containers evaluate their condition as a matcher expression, so you can iterate
+until a Hamcrest matcher is satisfied.</p>
+</div>
+<div class="listingblock primary">
+<div class="title">Java</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">iterate()
+    .condition("@assertThat('${i}', 'lessThanOrEqualTo(5)')@")
+    .index("i")
+    .actions(
+        echo("iteration ${i}")
+    );</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;iterate condition="@assertThat('${i}', 'lessThanOrEqualTo(5)')@" index="i"&gt;
+  &lt;actions&gt;
+    &lt;echo message="iteration ${i}"/&gt;
+  &lt;/actions&gt;
+&lt;/iterate&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: IterateHamcrestTest
+actions:
+  - iterate:
+      condition: "@assertThat('${i}', 'lessThanOrEqualTo(5)')@"
+      index: "i"
+      actions:
+        - echo:
+            message: "iteration ${i}"</code></pre>
+</div>
 </div>
 </div>
 </div>
@@ -28005,6 +28667,71 @@ component provides some more customization possibilities when it comes to endpoi
 discussed in a separate section <a href="#endpoint-adapter">endpoint-adapter</a>. Up to now we keep it simple by synchronously receiving
 and sending messages in the test case.</p>
 </div>
+<div class="sect3">
+<h4 id="dynamic-port-allocation"><a class="anchor" href="#dynamic-port-allocation"></a><a class="link" href="#dynamic-port-allocation">14.3.1. Dynamic port allocation</a></h4>
+<div class="paragraph">
+<p>When tests run in parallel or alongside other services a fixed port may cause conflicts.
+Set <code>port</code> to <strong>0</strong> and the embedded Jetty server will bind to a free ephemeral port.
+After startup Citrus automatically exposes two test variables:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>{serverName}.port</code>&#8201;&#8212;&#8201;the actual port the server is listening on</p>
+</li>
+<li>
+<p><code>{serverName}.url</code>&#8201;&#8212;&#8201;the base URL including context path (<code><a href="http://localhost:&lt;port&gt;&lt;contextPath&gt" class="bare">http://localhost:&lt;port&gt;&lt;contextPath&gt</a>;</code>)</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>These variables are available before the first test action runs, so you can pass them to the system under test.</p>
+</div>
+<div class="listingblock primary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">endpoints:
+  - http:
+      server:
+        name: probe
+        port: 0
+        autoStart: true
+actions:
+  - echo:
+      message: "Server listening on ${probe.url}"
+  - http:
+      client: "http://localhost:${probe.port}"
+      sendRequest:
+        fork: true
+        POST:
+          body:
+            data: hello
+  - http:
+      server: probe
+      receiveRequest:
+        POST:
+          body:
+            data: hello
+  - http:
+      server: probe
+      sendResponse:
+        response:
+          status: "200"</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">Java</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">HttpServer server = new HttpServerBuilder()
+    .port(0)
+    .autoStart(true)
+    .name("probe")
+    .build();
+
+// after startup:
+int port = server.getPort(); // resolved ephemeral port</code></pre>
+</div>
+</div>
 <div class="admonitionblock tip">
 <table>
 <tr>
@@ -28115,6 +28842,7 @@ Then we send back a response with an Http status code.</p>
 </div>
 <div class="paragraph">
 <p>This completes the server actions on Http message transport. Now we continue with some more Http specific settings and features.</p>
+</div>
 </div>
 </div>
 <div class="sect2">
@@ -37411,9 +38139,149 @@ actions:
 <div class="paragraph">
 <p>The Camel integration to stop is identified by its name. Usually this is the file name without the file extension. You can also specify a name when running the integration and reference this name in the stop action.</p>
 </div>
+<div class="paragraph">
+<p>By default, the stop action waits for the process to actually terminate before returning.
+You can disable this with the <code>waitForStoppedState=false</code> option, analogous to <code>waitForRunningState</code> on the run action.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+Stopping an integration that has already exited (Camel CLI exit code 3, <code>NOT_FOUND</code>) is treated as success and logged at info level instead of failing the test. This is especially useful when <code>autoRemove</code> is enabled and the integration has already exited on its own (e.g. due to a startup error caught by a verify action).
+</td>
+</tr>
+</table>
+</div>
 </div>
 <div class="sect3">
-<h4 id="verify-camel-integrations"><a class="anchor" href="#verify-camel-integrations"></a><a class="link" href="#verify-camel-integrations">18.10.5. Verify Camel integrations</a></h4>
+<h4 id="watch-camel-integrations"><a class="anchor" href="#watch-camel-integrations"></a><a class="link" href="#watch-camel-integrations">18.10.5. Watch Camel integrations</a></h4>
+<div class="paragraph">
+<p>You can watch a running Camel integration for unexpected exits.
+When the integration process terminates with a non-zero exit code, an exception is added to the test context.
+This is useful for detecting integration failures that would otherwise only surface as a timeout on a receive action.</p>
+</div>
+<div class="listingblock primary">
+<div class="title">Java</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">public class CamelCliTest extends TestNGCitrusSupport implements TestActionSupport {
+
+    @Test
+    @CitrusTest
+    public void shouldRunCamelCli() {
+        when(camel().cli()
+                .run()
+                .integration(Resources.create("route.yaml"))
+        );
+
+        then(camel().cli()
+                .watch()
+                .integration("route")
+        );
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: "CamelCliTest"
+actions:
+  - camel:
+      cli:
+        run:
+          integration:
+            name: "route"
+            file: "route.yaml"
+  - camel:
+      cli:
+        watch:
+          integration: "route"</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;test name="CamelCliTest" xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd"&gt;
+  &lt;actions&gt;
+    &lt;camel&gt;
+      &lt;cli&gt;
+        &lt;run&gt;
+          &lt;integration name="route" file="route.yaml"/&gt;
+        &lt;/run&gt;
+      &lt;/cli&gt;
+    &lt;/camel&gt;
+    &lt;camel&gt;
+      &lt;cli&gt;
+        &lt;watch integration="route"/&gt;
+      &lt;/cli&gt;
+    &lt;/camel&gt;
+  &lt;/actions&gt;
+&lt;/test&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">Spring XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"&gt;
+    &lt;!-- NOT SUPPORTED --&gt;
+&lt;/spring:beans&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The watch action monitors the integration process in the background. When the process exits with a non-zero exit code, an exception is added to the test context. By default, an unwatch action is automatically registered as a finally-action to clean up the watcher at the end of the test. You can disable this with <code>autoRemove(false)</code>.</p>
+</div>
+<div class="paragraph">
+<p>The stop action automatically unwatches the integration, so you do not need to explicitly unwatch before stopping.</p>
+</div>
+<div class="paragraph">
+<p>To explicitly remove the watcher you can use the unwatch action:</p>
+</div>
+<div class="listingblock primary">
+<div class="title">Java</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">when(camel().cli()
+        .unwatch()
+        .integration("route")
+);</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">- camel:
+    cli:
+      unwatch:
+        integration: "route"</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;camel&gt;
+  &lt;cli&gt;
+    &lt;unwatch integration="route"/&gt;
+  &lt;/cli&gt;
+&lt;/camel&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">Spring XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"&gt;
+    &lt;!-- NOT SUPPORTED --&gt;
+&lt;/spring:beans&gt;</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="verify-camel-integrations"><a class="anchor" href="#verify-camel-integrations"></a><a class="link" href="#verify-camel-integrations">18.10.6. Verify Camel integrations</a></h4>
 <div class="paragraph">
 <p>Each Camel integration reports a state (running or stopped) that Citrus is able to verify. In addition to that the running Camel integration produces a log output that Citrus is able to scan for expected messages.</p>
 </div>
@@ -37481,7 +38349,7 @@ The action periodically polls the produced log output and searches for the expec
 </div>
 </div>
 <div class="sect3">
-<h4 id="send-messages"><a class="anchor" href="#send-messages"></a><a class="link" href="#send-messages">18.10.6. Send messages</a></h4>
+<h4 id="send-messages"><a class="anchor" href="#send-messages"></a><a class="link" href="#send-messages">18.10.7. Send messages</a></h4>
 <div class="paragraph">
 <p>The Camel CLI tooling allows you to send messages to running Camel integrations.
 You can use the <code>send</code> command to send messages to any running route.</p>
@@ -37746,7 +38614,7 @@ You can also use the Kamelets sources to send messages with Camel CLI. The Kamel
 </div>
 </div>
 <div class="sect3">
-<h4 id="receive-messages"><a class="anchor" href="#receive-messages"></a><a class="link" href="#receive-messages">18.10.7. Receive messages</a></h4>
+<h4 id="receive-messages"><a class="anchor" href="#receive-messages"></a><a class="link" href="#receive-messages">18.10.8. Receive messages</a></h4>
 <div class="paragraph">
 <p>The Camel CLI tooling allows you to access stubbed messages in a running Camel integration.
 You can use the <code>receive</code> command to list messages that an endpoint in Camel has been processing.</p>
@@ -37930,7 +38798,7 @@ You can use the <code>maxAttempts</code> and <code>delayBetweeAttempts</code> se
 </div>
 </div>
 <div class="sect3">
-<h4 id="camel-cli-plugins"><a class="anchor" href="#camel-cli-plugins"></a><a class="link" href="#camel-cli-plugins">18.10.8. Manage Camel plugins</a></h4>
+<h4 id="camel-cli-plugins"><a class="anchor" href="#camel-cli-plugins"></a><a class="link" href="#camel-cli-plugins">18.10.9. Manage Camel plugins</a></h4>
 <div class="paragraph">
 <p>Camel CLI supports plugins that extend the CLI with additional commands and capabilities.
 Citrus provides test actions to add and delete plugins as part of a test.</p>
@@ -38030,7 +38898,7 @@ This is useful in <code>finally</code> blocks to clean up plugins that were inst
 </div>
 </div>
 <div class="sect3">
-<h4 id="camel-cli-settings"><a class="anchor" href="#camel-cli-settings"></a><a class="link" href="#camel-cli-settings">18.10.9. Camel CLI settings</a></h4>
+<h4 id="camel-cli-settings"><a class="anchor" href="#camel-cli-settings"></a><a class="link" href="#camel-cli-settings">18.10.10. Camel CLI settings</a></h4>
 <div class="paragraph">
 <p>The Camel CLI support uses the following environment settings.
 Settings use the <code>citrus.camel.cli.<strong></code> prefix. The older <code>citrus.camel.jbang.</strong></code> prefix is still supported as a fallback.</p>
@@ -38095,6 +38963,10 @@ Settings use the <code>citrus.camel.cli.<strong></code> prefix. The older <code>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">citrus.camel.cli.wait.for.running.state</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">When set to true, Camel CLI will automatically wait for each integration created to be in running state. (default="true")</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">citrus.camel.cli.wait.for.stopped.state</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">When set to true, the stop action waits for the integration process to actually terminate before returning. (default="true")</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">citrus.camel.cli.run.auto.set.properties</p></td>
@@ -38174,6 +39046,10 @@ Settings use the <code>citrus.camel.cli.<strong></code> prefix. The older <code>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">CITRUS_CAMEL_CLI_WAIT_FOR_RUNNING_STATE</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">When set to true, waits for integrations to reach running state.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">CITRUS_CAMEL_CLI_WAIT_FOR_STOPPED_STATE</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">When set to true, the stop action waits for the integration process to actually terminate.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">CITRUS_CAMEL_CLI_TRUST_URL</p></td>
@@ -40842,6 +41718,80 @@ public MailServer simpleMailServer() {
 <div class="paragraph">
 <p>The mail server component receives several properties such as <strong>port</strong> or <strong>auto-start</strong> . Citrus starts an in-memory SMTP server that clients can connect to.</p>
 </div>
+<div class="sect3">
+<h4 id="mail-marshaller-type"><a class="anchor" href="#mail-marshaller-type"></a><a class="link" href="#mail-marshaller-type">21.2.1. Mail message data format</a></h4>
+<div class="paragraph">
+<p>The mail client and server exchange mail messages in a specific data format representation. By default, Citrus uses an XML mail message representation where the mail content is converted into a structured XML payload that you can validate in your test case.</p>
+</div>
+<div class="paragraph">
+<p>If you prefer to use the JSON mail message representation instead, you can set the data format per endpoint with the <strong>marshallerType</strong> option. Supported values are <strong>XML</strong> and <strong>JSON</strong>.</p>
+</div>
+<div class="listingblock primary">
+<div class="title">Citrus Bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@BindToRegistry
+public MailServer jsonMailServer() {
+    return new MailServerBuilder()
+            .port(25025L)
+            .autoStart(true)
+            .marshallerType(MessageType.JSON.name())
+            .build();
+}</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">endpoints:
+  - mail:
+      server:
+        name: jsonMailServer
+        port: 25000
+        marshallerType: JSON</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;endpoints&gt;
+  &lt;mail&gt;
+    &lt;server name="jsonMailServer"
+            port="25000"
+            marshaller-type="JSON"/&gt;
+  &lt;/mail&gt;
+&lt;/endpoints&gt;</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The same option is available on the mail client endpoint:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@BindToRegistry
+public MailClient jsonMailClient() {
+    return new MailClientBuilder()
+            .host("localhost")
+            .port(25025L)
+            .marshallerType(MessageType.JSON.name())
+            .build();
+}</code></pre>
+</div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The <strong>marshallerType</strong> option and the <strong>marshaller</strong> reference option are mutually exclusive. Setting both options on the same endpoint raises an error. Use the <strong>marshaller</strong> reference option when you need a fully customized marshaller instance and <strong>marshallerType</strong> for the typical XML or JSON data format.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>If no marshaller option is set at all, the endpoint uses the global default data format that is defined with the <strong>citrus.mail.marshaller.type</strong> setting (defaults to XML).</p>
+</div>
 <div class="paragraph">
 <p>In your test case you can then receive the incoming mail messages on the server in order to perform the well known XML validation mechanisms within Citrus. The message header and the payload contain all mail information so you can verify the content with expected templates as usual:</p>
 </div>
@@ -41349,6 +42299,7 @@ actions:
 </div>
 <div class="paragraph">
 <p>If you skip the negative mail response the server will automatically respond with positive SMTP response codes to the calling client.</p>
+</div>
 </div>
 </div>
 </div>
@@ -47966,8 +48917,18 @@ $(playwright().waitFor().networkIdle());</code></pre>
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">$(playwright().click().locator(LocatorSpec.text("Save")));
 $(playwright().click().locator(LocatorSpec.role("button").name("Submit")));
 $(playwright().click().locator(LocatorSpec.testId("submit-button").last()));
-$(playwright().click().locator(LocatorSpec.css("button.action").visible()));</code></pre>
+$(playwright().click().locator(LocatorSpec.css("button.action").visible()));
+$(playwright().click().locator(LocatorSpec.ref("e2")));
+$(playwright().click().locator(
+        LocatorSpec.role("button").name("Apply").within(LocatorSpec.css("#card-beta"))));</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p><code>LocatorSpec.ref(&#8230;&#8203;)</code> resolves element references (<code>[ref=eN]</code>) emitted by AI-mode ARIA snapshots
+via <code>Page.getByRef(&#8230;&#8203;)</code> (and <code>aria-ref=</code> inside a <code>FrameLocator</code>). <code>within(&#8230;&#8203;)</code> composes a locator
+inside a container <code>LocatorSpec</code> before <code>visible()</code> and positional selectors (<code>first()</code>, <code>last()</code>,
+<code>nth(&#8230;&#8203;)</code>), so <code>.within(LocatorSpec.css("#panel")).visible().first()</code> selects the first visible
+match inside <code>#panel</code>.</p>
 </div>
 <div class="paragraph">
 <p><code>visible()</code> narrows a locator to visible elements only. It is the recommended replacement for the
@@ -47988,6 +48949,12 @@ $(playwright().check().locator("#agree").scroll("none"));</code></pre>
 <p><code>scroll</code> accepts <code>auto</code> (the default) and <code>none</code>, and is supported by <code>click</code>, <code>doubleClick</code>,
 <code>rightClick</code>, <code>hover</code>, <code>tap</code>, <code>check</code> and <code>uncheck</code>. Setting it on any other command fails at
 build time, because the underlying Playwright option does not exist for them.</p>
+</div>
+<div class="paragraph">
+<p>Pointer and input actions (<code>click</code>, <code>tap</code>, <code>check</code>, <code>fill</code>, <code>clear</code>, <code>select</code>) also wait for the
+target element to be <strong>non-inert</strong>. If the element or any ancestor carries the HTML <code>inert</code>
+attribute, the action waits until <code>inert</code> is removed and fails with a Playwright timeout naming
+the <code>inert</code> subtree when it stays inert.</p>
 </div>
 <div class="paragraph">
 <p>Waiting can also be driven by a predicate evaluated against the matched element:</p>
@@ -48013,6 +48980,11 @@ $(playwright().frame().click("#submit"));</code></pre>
 <div class="paragraph">
 <p>Without a selector the inner locator must match in exactly one frame; an ambiguous match fails
 with an error naming the locator and the scope that was searched.</p>
+</div>
+<div class="paragraph">
+<p>Elements inside a hidden <code>&lt;iframe&gt;</code> (for example <code>visibility: hidden</code> or <code>display: none</code>) are
+considered hidden by frame actions and <code>visible()</code> / <code>hidden()</code> assertions until the frame itself
+becomes visible.</p>
 </div>
 </div>
 <div class="sect2">
@@ -48053,13 +49025,53 @@ substring check has no timeout because it reads an already captured snapshot:</p
 </div>
 </div>
 <div class="paragraph">
+<p>Unrendered DOM text — such as light-DOM text not assigned to any <code>&lt;slot&gt;</code> in a shadow root, or
+text placed directly inside a closed <code>&lt;details&gt;</code> element — is excluded from ARIA snapshots and
+accessible-name calculations (<code>LocatorSpec.role(&#8230;&#8203;).name(&#8230;&#8203;)</code>).</p>
+</div>
+<div class="paragraph">
 <p>Extract values into test variables:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">$(playwright().extract().locator("#message").text().variable("message"));
 $(playwright().extract().title().variable("pageTitle"));
-$(playwright().extract().cookie("session").variable("sessionCookie"));</code></pre>
+$(playwright().extract().cookie("session").variable("sessionCookie"));
+$(playwright().extract().ariaSnapshot("ai").boxes(true).depth(4).variable("pageAiTree"));
+$(playwright().extract().locator("#card-beta").ariaSnapshot("ai").variable("cardAiTree"));
+$(playwright().extract().locator(LocatorSpec.ref("e2")).normalizedLocator().variable("javaLocator"));
+$(playwright().extract().pageSource().variable("lightHtml"));
+$(playwright().extract().pageSource(true).variable("shadowHtml"));</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>ariaSnapshot(&#8230;&#8203;)</code> works on the full page (when no locator is set) or on a specific locator. Pass
+<code>"ai"</code> (or <code>AriaSnapshotMode.AI</code>) to emit <code>[ref=eN]</code> identifiers that pair directly with
+<code>LocatorSpec.ref("eN")</code>, optionally adding bounding <code>boxes(true)</code>, maximum tree <code>depth(&#8230;&#8203;)</code>, and
+<code>timeout(&#8230;&#8203;)</code> in milliseconds. <code>normalizedLocator()</code> converts a resolved locator (for example a
+transient <code>ref</code> locator) into a canonical Playwright Java locator expression via
+<code>locator.normalize().toString()</code> for diagnostics or code generation; normalized expressions are
+read-only strings and are not parsed back into <code>LocatorSpec</code>. <code>pageSource()</code> extracts the full
+serialized HTML of the current page; pass <code>pageSource(true)</code> (or <code>includeShadow(true)</code>) to
+serialize open shadow roots inline as declarative <code>&lt;template shadowrootmode="open"&gt;</code> elements,
+with configured secret patterns redacted before storing the value.</p>
+</div>
+<div class="paragraph">
+<p>Cookie <code>read</code> and <code>verify</code> actions inspect all cookies in the current browser context by default.
+Pass <code>url(&#8230;&#8203;)</code> (or <code>url</code> in XML/YAML) to filter cookies for a specific request URL using strict
+RFC 6265 rules: host-only cookies do not match subdomains, <code>Path=/api</code> does not match <code>/apiv2</code>,
+and <code>Path=/foo/</code> does not match <code>/foo</code>. Nameless cookies (<code>Set-Cookie: token</code>) are stored and
+queried with an empty cookie name (<code>""</code>). Cookie <code>clear</code> removes every cookie in the context by
+default, or selectively clears matching cookies when narrowed by <code>name(&#8230;&#8203;)</code>, <code>domain(&#8230;&#8203;)</code>,
+and/or <code>path(&#8230;&#8203;)</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">$(playwright().cookies().verify("session", "abc").url("https://app.example.com/api/orders"));
+$(playwright().cookies().read("session").url("https://app.example.com/api/orders").variable("sessionCookie"));
+$(playwright().cookies().verify("", "raw-token"));
+$(playwright().extract().cookie("").variable("namelessCookie"));
+$(playwright().cookies().clear().name("session").domain("app.example.com").path("/api"));</code></pre>
 </div>
 </div>
 </div>
@@ -48138,12 +49150,21 @@ $(playwright().tracing().startHar("target/playwright/full.har").harContent("embe
 </div>
 <div class="paragraph">
 <p>A screencast records the page as a video and can annotate it as a walkthrough. Nothing is
-recorded until the action starts it:</p>
+recorded until the action starts it. <code>start(&#8230;&#8203;)</code> accepts optional recording <code>size(width, height)</code>,
+<code>fps(int)</code>, and <code>quality(int)</code>, while <code>showActions()</code> accepts annotation <code>position(&#8230;&#8203;)</code>,
+<code>cursor("none" | "pointer")</code>, <code>duration(&#8230;&#8203;)</code>, and CSS styling via <code>stylePoint(&#8230;&#8203;)</code>,
+<code>styleHighlight(&#8230;&#8203;)</code>, <code>styleTitle(&#8230;&#8203;)</code>, or a <code>ScreencastActionStyle</code> object (<code>fontSize(int)</code>
+remains available as a deprecated shorthand for <code>styleTitle("font-size: &lt;n&gt;px")</code>):</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">$(playwright().screencast().start("target/playwright/run.webm"));
-$(playwright().screencast().showActions().position("top-right").fontSize(18));
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">$(playwright().screencast().start("target/playwright/run.webm").fps(24));
+$(playwright().screencast().showActions()
+        .position("top-right")
+        .cursor("pointer")
+        .stylePoint("background: #ff3b30")
+        .styleHighlight("border: 2px solid #007aff")
+        .styleTitle("font-size: 18px; color: #ffffff"));
 $(playwright().screencast().showChapter("Checkout").chapterDescription("Applies the coupon"));
 $(playwright().screencast().stop());</code></pre>
 </div>
@@ -48299,6 +49320,21 @@ private PlaywrightBrowser browser;</code></pre>
 <p>An explicitly configured <code>contextOptions</code> still wins, so the raw driver escape hatch keeps working
 unchanged.</p>
 </div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Proxy credentials configured via <code>Proxy.setUsername(&#8230;&#8203;)</code> / <code>setPassword(&#8230;&#8203;)</code> on browser
+launch or context options only answer proxy authentication challenges (<code>407</code>) and are never sent
+to origin websites. Always configure <code>httpCredentials</code> when the target website itself requires
+HTTP authentication (<code>401</code>).
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
 <p>Each credential can control when it is sent with <code>send</code>: <code>always</code> or <code>unauthorized</code>. Unset
 means the driver default. Use <code>unauthorized</code> against servers that require an unauthenticated
@@ -48312,16 +49348,18 @@ first request:</p>
 </div>
 <div class="paragraph">
 <p>WebAuthn passkeys are driven through a virtual authenticator, so passkey login flows need no
-hardware:</p>
+hardware. <code>create(&#8230;&#8203;)</code> seeds a passkey for the relying party origin with optional <code>id</code>,
+<code>userHandle</code>, <code>privateKey</code>, <code>publicKey</code>, and initial signature counter <code>signCount</code>:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">$(playwright().credentials().create("example.com")
         .id("${credentialId}").userHandle("${userHandle}")
-        .privateKey("${privateKey}").publicKey("${publicKey}"));
+        .privateKey("${privateKey}").publicKey("${publicKey}")
+        .signCount(5));
 $(playwright().credentials().install());
 $(playwright().credentials().read("storedCredential"));
-$(playwright().credentials().delete("example.com"));</code></pre>
+$(playwright().credentials().delete("${storedCredential}"));</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -48563,9 +49601,12 @@ $(http().client(browserApi)
 <h4 id="playwright-api-requests-session"><a class="anchor" href="#playwright-api-requests-session"></a><a class="link" href="#playwright-api-requests-session">26.15.3. What travels with a request</a></h4>
 <div class="paragraph">
 <p>The browser context&#8217;s cookies, including HttpOnly ones, go out with every request, and a
-<code>Set-Cookie</code> on a response is stored in the context, so the next page navigation sends it. The
+<code>Set-Cookie</code> on a response is stored in the context, so the next page navigation sends it. Cookie
+matching follows RFC 6265 domain and path boundaries, and nameless cookies (<code>Set-Cookie: token</code>)
+are stored under <code>""</code> and sent as <code>Cookie: token</code> rather than <code>Cookie: =token</code>. The
 browser context&#8217;s HTTP settings apply as well: extra HTTP headers, user agent, HTTP credentials,
-proxy, client certificates and <code>ignoreHTTPSErrors</code>. Configure them on the browser endpoint
+proxy, client certificates and <code>ignoreHTTPSErrors</code>. Proxy credentials authenticate only with the
+proxy (<code>407</code>); target website authentication (<code>401</code>) uses <code>httpCredentials</code>. Configure them on the browser endpoint
 (<code>contextOptions(&#8230;&#8203;)</code>, <code>httpCredentials(&#8230;&#8203;)</code>), and they hold for pages and API requests alike.
 Bind a client to a named context with <code>context("admin")</code> to test several users side by side.</p>
 </div>
@@ -48886,10 +49927,63 @@ headers or bodies instead.</p>
       screencast:
         command: "start"
         path: "target/playwright/run.webm"
+        fps: 24
+
+  - playwright:
+      screencast:
+        command: "show-actions"
+        position: "top-right"
+        cursor: "pointer"
+        style-point: "background: #ff3b30"
+        style-highlight: "border: 2px solid #007aff"
+        style-title: "font-size: 18px"
 
   - playwright:
       credentials:
         command: "install"
+
+  - playwright:
+      credentials:
+        command: "create"
+        origin: "https://example.com"
+        sign-count: 5
+
+  - playwright:
+      click:
+        element:
+          role: "button"
+          name: "Apply"
+          visible: true
+          within:
+            css: "#card-beta"
+
+  - playwright:
+      extract:
+        element:
+          ref: "e2"
+        value: "normalized-locator"
+        variable: "javaLocator"
+
+  - playwright:
+      extract:
+        value: "aria-snapshot"
+        aria-mode: "ai"
+        boxes: true
+        depth: 3
+        variable: "aiTree"
+
+  - playwright:
+      extract:
+        value: "page-source"
+        include-shadow: true
+        variable: "shadowHtml"
+
+  - playwright:
+      cookies:
+        command: "clear"
+        name: "session"
+        domain: "app.example.com"
+        path: "/api"
 
   - playwright:
       stop: {}</code></pre>
@@ -48916,7 +50010,10 @@ headers or bodies instead.</p>
 </div>
 </div>
 <div class="paragraph">
-<p>Supported element action keys: <code>start</code>, <code>stop</code>, <code>open</code>, <code>navigate</code> (direction), <code>click</code>, <code>double-click</code>, <code>right-click</code>, <code>hover</code>, <code>focus</code>, <code>tap</code>, <code>fill</code>, <code>clear</code>, <code>press</code>, <code>check</code>, <code>uncheck</code>, <code>select</code>, <code>upload</code>, <code>wait</code> (condition), <code>screenshot</code>, <code>screencast</code>, <code>credentials</code>, <code>drop</code>, <code>javaScript</code>/<code>javascript</code>, <code>verify</code> (check + expected) and <code>extract</code> (value + variable). Element locators accept one of <code>css</code>, <code>xpath</code>, <code>text</code>, <code>role</code> (plus optional <code>name</code>) or <code>test-id</code>, narrowed by <code>nth</code>, <code>first</code> or <code>last</code>.</p>
+<p>Supported element action keys: <code>start</code>, <code>stop</code>, <code>open</code>, <code>navigate</code> (direction), <code>click</code>, <code>double-click</code>, <code>right-click</code>, <code>hover</code>, <code>focus</code>, <code>tap</code>, <code>fill</code>, <code>clear</code>, <code>press</code>, <code>check</code>, <code>uncheck</code>, <code>select</code>, <code>upload</code>, <code>wait</code> (condition), <code>screenshot</code>, <code>screencast</code>, <code>credentials</code>, <code>drop</code>, <code>javaScript</code>/<code>javascript</code>, <code>verify</code> (check + expected) and <code>extract</code> (value + variable, plus optional <code>aria-mode</code>, <code>boxes</code>, <code>depth</code>, <code>timeout</code> for <code>aria-snapshot</code>, <code>include-shadow</code> for <code>page-source</code>, and <code>value="normalized-locator"</code>). Element locators accept one of <code>css</code>, <code>xpath</code>, <code>text</code>, <code>role</code> (plus optional <code>name</code>), <code>test-id</code> or <code>ref</code>, optionally scoped inside a nested <code>within</code> element and narrowed by <code>visible</code>, <code>nth</code>, <code>first</code> or <code>last</code>.</p>
+</div>
+<div class="paragraph">
+<p>The YAML DSL supports a single <code>within</code> nesting level. Use the XML DSL or the Java API when you need deeper nesting.</p>
 </div>
 <div class="paragraph">
 <p>The same applies to XML:</p>
@@ -48925,8 +50022,24 @@ headers or bodies instead.</p>
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;playwright&gt;
   &lt;click scroll="none"&gt;
-    &lt;element css=".action" visible="true"/&gt;
+    &lt;element role="button" name="Apply" visible="true"&gt;
+      &lt;within css="#card-beta"/&gt;
+    &lt;/element&gt;
   &lt;/click&gt;
+&lt;/playwright&gt;
+
+&lt;playwright&gt;
+  &lt;extract value="aria-snapshot" aria-mode="ai" boxes="true" depth="3" variable="aiTree"/&gt;
+&lt;/playwright&gt;
+
+&lt;playwright&gt;
+  &lt;extract value="normalized-locator" variable="javaLocator"&gt;
+    &lt;element ref="e2"/&gt;
+  &lt;/extract&gt;
+&lt;/playwright&gt;
+
+&lt;playwright&gt;
+  &lt;extract value="page-source" include-shadow="true" variable="shadowHtml"/&gt;
 &lt;/playwright&gt;
 
 &lt;playwright&gt;
@@ -48940,11 +50053,25 @@ headers or bodies instead.</p>
 &lt;/playwright&gt;
 
 &lt;playwright&gt;
-  &lt;screencast command="start" path="target/playwright/run.webm"/&gt;
+  &lt;screencast command="start" path="target/playwright/run.webm" fps="24"/&gt;
+&lt;/playwright&gt;
+
+&lt;playwright&gt;
+  &lt;screencast command="show-actions" position="top-right" cursor="pointer"
+      style-point="background: #ff3b30" style-highlight="border: 2px solid #007aff"
+      style-title="font-size: 18px"/&gt;
 &lt;/playwright&gt;
 
 &lt;playwright&gt;
   &lt;credentials command="install"/&gt;
+&lt;/playwright&gt;
+
+&lt;playwright&gt;
+  &lt;credentials command="create" origin="https://example.com" sign-count="5"/&gt;
+&lt;/playwright&gt;
+
+&lt;playwright&gt;
+  &lt;cookies command="clear" name="session" domain="app.example.com" path="/api"/&gt;
 &lt;/playwright&gt;</code></pre>
 </div>
 </div>
@@ -48981,6 +50108,11 @@ accept <code>_</code> in place of <code>-</code>. The attribute or key names are
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>cookies</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>add</code>, <code>clear</code>, <code>read</code>, <code>verify</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>name</code>, <code>value</code>, <code>url</code>, <code>domain</code>, <code>path</code>, <code>expires</code>, <code>http-only</code>, <code>secure</code>, <code>same-site</code>, <code>variable</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>credentials</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>create</code>, <code>install</code>, <code>read</code>, <code>delete</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>origin</code>, <code>id</code>, <code>user-handle</code>, <code>private-key</code>, <code>public-key</code>, <code>sign-count</code>, <code>variable</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>dialog</code></p></td>
@@ -49031,6 +50163,11 @@ accept <code>_</code> in place of <code>-</code>. The attribute or key names are
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>permissions</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>grant</code>, <code>clear</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>permissions</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>screencast</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>start</code>, <code>stop</code>, <code>show-actions</code>, <code>hide-actions</code>, <code>show-chapter</code>, <code>show-overlay</code>, <code>show-overlays</code>, <code>hide-overlays</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>path</code>, <code>fps</code>, <code>quality</code>, <code>size-width</code> + <code>size-height</code>, <code>position</code>, <code>cursor</code>, <code>style-point</code>, <code>style-highlight</code>, <code>style-title</code>, <code>font-size</code> (deprecated), <code>duration</code>, <code>title</code>, <code>chapter-description</code>, <code>html</code>, <code>variable</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>storage</code></p></td>
@@ -50908,15 +52045,15 @@ public void dockerTest() {
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;test name="DockerTest" xmlns="http://citrusframework.org/schema/xml/testcase"&gt;
     &lt;actions&gt;
       &lt;docker&gt;
-        &lt;pull/&gt;
+        &lt;pull-image image="${imageId}" tag="latest"/&gt;
       &lt;/docker&gt;
 
       &lt;docker&gt;
-        &lt;create/&gt;
+        &lt;create image="${imageId}" name="${containerName}" cmd="top"/&gt;
       &lt;/docker&gt;
 
       &lt;docker&gt;
-        &lt;start/&gt;
+        &lt;start container="${containerName}"/&gt;
       &lt;/docker&gt;
     &lt;/actions&gt;
 &lt;/test&gt;</code></pre>
@@ -50928,13 +52065,19 @@ public void dockerTest() {
 <pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: DockerTest
 actions:
   - docker:
-      pull: {}
+      pull-image:
+        image: "${imageId}"
+        tag: "latest"
 
   - docker:
-      create: {}
+      create:
+        image: "${imageId}"
+        name: "${containerName}"
+        cmd: "top"
 
   - docker:
-      start: {}</code></pre>
+      start:
+        container: "${containerName}"</code></pre>
 </div>
 </div>
 <div class="listingblock secondary">
@@ -51021,6 +52164,9 @@ actions:
 </div>
 <div class="paragraph">
 <p>Some of the Docker commands can be executed both on container and image targets such as <strong>docker:inspect</strong> or <strong>docker:remove</strong> . The command action then offers both <strong>container</strong> and <strong>image</strong> attributes so the user can choose the target of the command operation to be a container or an image.</p>
+</div>
+<div class="paragraph">
+<p>In YAML and XML tests the <code>docker</code> action holds one of the following command elements: <code>info</code>, <code>ping</code>, <code>version</code>, <code>create</code>, <code>start</code>, <code>stop</code>, <code>remove</code>, <code>wait</code>, <code>inspect</code>, <code>inspect-image</code>, <code>build-image</code>, <code>pull-image</code>, <code>remove-image</code>. Each command element carries its own settings as attributes (e.g. <code>image</code>, <code>container</code>, <code>tag</code>, <code>cmd</code>). The <code>docker</code> action supports an optional <code>client</code> attribute that references a Docker client component in the Citrus registry, and an optional <code>result</code> attribute to validate the command result in JSON format.</p>
 </div>
 <div class="paragraph">
 <p>The Java DSL Docker commands provide an optional Docker <strong>CommandResultCallback</strong> that is called with the unmarshalled command result object. In the example above the <em>Version</em> model object is passed as argument to the callback. So the tester can access the command result and validate its properties with assertions.</p>
@@ -56111,6 +57257,39 @@ actions:
         name: "my-service"</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p>The delete result can be validated in XML and YAML DSLs. Use <code>result</code> for a full JSON result comparison and <code>validate</code> for JsonPath expressions on <code>$.result.success</code>.</p>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML with result validation</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;test name="DeleteServiceTest" xmlns="http://citrusframework.org/schema/xml/testcase"&gt;
+    &lt;actions&gt;
+      &lt;kubernetes client="k8sClient" namespace="my-namespace"&gt;
+        &lt;delete-service name="my-service" result='{"result":{"kind":"Service","success":true}}'&gt;
+          &lt;validate path="$.result.success" value="true"/&gt;
+        &lt;/delete-service&gt;
+      &lt;/kubernetes&gt;
+    &lt;/actions&gt;
+&lt;/test&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML with result validation</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: DeleteServiceTest
+actions:
+  - kubernetes:
+      client: "k8sClient"
+      namespace: "my-namespace"
+      deleteService:
+        name: "my-service"
+        result: '{"result":{"kind":"Service","success":true}}'
+        validate:
+          - path: "$.result.success"
+            value: "true"</code></pre>
+</div>
+</div>
 <div class="listingblock secondary">
 <div class="title">Spring XML</div>
 <div class="content">
@@ -56530,7 +57709,87 @@ The action waits for the log message to appear in the Pod logs for given amount 
 </div>
 </div>
 <div class="sect2">
-<h3 id="kubernetes-agent"><a class="anchor" href="#kubernetes-agent"></a><a class="link" href="#kubernetes-agent">39.17. Kubernetes Citrus agent</a></h3>
+<h3 id="kubernetes-delete-pod"><a class="anchor" href="#kubernetes-delete-pod"></a><a class="link" href="#kubernetes-delete-pod">39.17. Delete Pod</a></h3>
+<div class="paragraph">
+<p>You can delete a Pod on the Kubernetes cluster by name or by label expression.
+Of course your client connection needs to have sufficient permissions to perform the delete operation.</p>
+</div>
+<div class="listingblock primary">
+<div class="title">Java</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CitrusTest
+public void deletePodTest() {
+    given(kubernetes()
+            .client(k8sClient)
+            .pods()
+            .inNamespace("my-namespace")
+            .delete("my-pod"));
+}</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;test name="DeletePodTest" xmlns="http://citrusframework.org/schema/xml/testcase"&gt;
+    &lt;actions&gt;
+      &lt;kubernetes client="k8sClient" namespace="my-namespace"&gt;
+        &lt;delete-pod name="my-pod"/&gt;
+      &lt;/kubernetes&gt;
+    &lt;/actions&gt;
+&lt;/test&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: DeletePodTest
+actions:
+  - kubernetes:
+      client: "k8sClient"
+      namespace: "my-namespace"
+      deletePod:
+        name: "my-pod"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Instead of the Pod name you can use a label expression or a list of labels to select the Pods that get deleted.</p>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;test name="DeletePodTest" xmlns="http://citrusframework.org/schema/xml/testcase"&gt;
+    &lt;actions&gt;
+      &lt;kubernetes client="k8sClient" namespace="my-namespace"&gt;
+        &lt;delete-pod&gt;
+          &lt;labels&gt;
+            &lt;label name="app" value="todo"/&gt;
+            &lt;label name="state" value="ready"/&gt;
+          &lt;/labels&gt;
+        &lt;/delete-pod&gt;
+      &lt;/kubernetes&gt;
+    &lt;/actions&gt;
+&lt;/test&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: DeletePodTest
+actions:
+  - kubernetes:
+      client: "k8sClient"
+      namespace: "my-namespace"
+      deletePod:
+        labels:
+          - name: "app"
+            value: "todo"
+          - name: "state"
+            value: "ready"</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="kubernetes-agent"><a class="anchor" href="#kubernetes-agent"></a><a class="link" href="#kubernetes-agent">39.18. Kubernetes Citrus agent</a></h3>
 <div class="paragraph">
 <p>The Citrus agent is a way to run tests as part of the Kubernetes platform.
 You can deploy the Citrus agent on the Kubernetes cluster.
@@ -56541,7 +57800,7 @@ Usually the agent exposes a REST service endpoint so clients are then able to in
 This means the tests that run with the agent are able to access resources such as Knative eventing brokers, Services, ConfigMaps, Secrets and many more.</p>
 </div>
 <div class="sect3">
-<h4 id="kubernetes-agent-connect"><a class="anchor" href="#kubernetes-agent-connect"></a><a class="link" href="#kubernetes-agent-connect">39.17.1. Agent connect</a></h4>
+<h4 id="kubernetes-agent-connect"><a class="anchor" href="#kubernetes-agent-connect"></a><a class="link" href="#kubernetes-agent-connect">39.18.1. Agent connect</a></h4>
 <div class="paragraph">
 <p>You can connect to a Citrus agent service as part of your test like follows:</p>
 </div>
@@ -56613,7 +57872,7 @@ Once the connection is done you can start triggering test actions and test runs 
 </div>
 </div>
 <div class="sect3">
-<h4 id="kubernetes-agent-run"><a class="anchor" href="#kubernetes-agent-run"></a><a class="link" href="#kubernetes-agent-run">39.17.2. Agent run</a></h4>
+<h4 id="kubernetes-agent-run"><a class="anchor" href="#kubernetes-agent-run"></a><a class="link" href="#kubernetes-agent-run">39.18.2. Agent run</a></h4>
 <div class="paragraph">
 <p>When the local test is connected to the Kubernetes Citrus agent you can trigger the test execution on the agent.</p>
 </div>
@@ -56712,7 +57971,7 @@ actions:
 </div>
 </div>
 <div class="sect3">
-<h4 id="kubernetes-agent-disconnect"><a class="anchor" href="#kubernetes-agent-disconnect"></a><a class="link" href="#kubernetes-agent-disconnect">39.17.3. Agent disconnect</a></h4>
+<h4 id="kubernetes-agent-disconnect"><a class="anchor" href="#kubernetes-agent-disconnect"></a><a class="link" href="#kubernetes-agent-disconnect">39.18.3. Agent disconnect</a></h4>
 <div class="paragraph">
 <p>You can explicitly disconnect from the Citrus agent service.
 This terminates the local port forward and also removes the Citrus agent deployment and all dependent resources from the current Kubernetes namespace.</p>
@@ -56770,13 +58029,13 @@ actions:
 </div>
 </div>
 <div class="sect2">
-<h3 id="kubernetes-spring"><a class="anchor" href="#kubernetes-spring"></a><a class="link" href="#kubernetes-spring">39.18. Spring bean config</a></h3>
+<h3 id="kubernetes-spring"><a class="anchor" href="#kubernetes-spring"></a><a class="link" href="#kubernetes-spring">39.19. Spring bean config</a></h3>
 <div class="paragraph">
 <p>Citrus provides a "citrus-kubernetes" configuration namespace and schema definition for Kubernetes related components and actions.
 Include this namespace into your Spring configuration in order to use the Citrus Kubernetes configuration elements.</p>
 </div>
 <div class="sect3">
-<h4 id="kubernetes-spring-config"><a class="anchor" href="#kubernetes-spring-config"></a><a class="link" href="#kubernetes-spring-config">39.18.1. Spring XML config namespace</a></h4>
+<h4 id="kubernetes-spring-config"><a class="anchor" href="#kubernetes-spring-config"></a><a class="link" href="#kubernetes-spring-config">39.19.1. Spring XML config namespace</a></h4>
 <div class="paragraph">
 <p>The namespace URI and schema location are added to the Spring configuration XML file as follows.</p>
 </div>
@@ -56801,7 +58060,7 @@ Include this namespace into your Spring configuration in order to use the Citrus
 </div>
 </div>
 <div class="sect3">
-<h4 id="kubernetes-spring-test"><a class="anchor" href="#kubernetes-spring-test"></a><a class="link" href="#kubernetes-spring-test">39.18.2. Spring XML testcase namespace</a></h4>
+<h4 id="kubernetes-spring-test"><a class="anchor" href="#kubernetes-spring-test"></a><a class="link" href="#kubernetes-spring-test">39.19.2. Spring XML testcase namespace</a></h4>
 <div class="paragraph">
 <p>We have several Citrus test actions each representing a Kubernetes command.
 These actions can be part of a test case where you can manage Kubernetes pods inside the test.
@@ -56919,7 +58178,7 @@ The info command connects the REST API and returns a list of status information 
 </div>
 </div>
 <div class="sect2">
-<h3 id="kubernetes-commands"><a class="anchor" href="#kubernetes-commands"></a><a class="link" href="#kubernetes-commands">39.19. Kubernetes commands</a></h3>
+<h3 id="kubernetes-commands"><a class="anchor" href="#kubernetes-commands"></a><a class="link" href="#kubernetes-commands">39.20. Kubernetes commands</a></h3>
 <div class="paragraph">
 <p>The Citrus test may use Kubernetes commands that get run as test actions.</p>
 </div>
@@ -57037,6 +58296,61 @@ public void kubernetesTest() {
 }</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p>The same read-only commands (<code>info</code>, <code>list</code>, <code>get</code>) are available to YAML and XML tests through the <code>execute</code> action:</p>
+</div>
+<div class="listingblock secondary">
+<div class="title">XML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;test name="KubernetesExecuteTest" xmlns="http://citrusframework.org/schema/xml/testcase"&gt;
+    &lt;actions&gt;
+      &lt;kubernetes client="k8sClient"&gt;
+        &lt;execute&gt;
+          &lt;list-pods namespace="my-namespace" label="app=todo"&gt;
+            &lt;validate path="$..status.phase" value="Running"/&gt;
+          &lt;/list-pods&gt;
+        &lt;/execute&gt;
+      &lt;/kubernetes&gt;
+      &lt;kubernetes client="k8sClient"&gt;
+        &lt;execute&gt;
+          &lt;get-service name="my-service" namespace="my-namespace"&gt;
+            &lt;validate path="$.result.metadata.name" value="my-service"/&gt;
+          &lt;/get-service&gt;
+        &lt;/execute&gt;
+      &lt;/kubernetes&gt;
+    &lt;/actions&gt;
+&lt;/test&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock secondary">
+<div class="title">YAML</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">name: KubernetesExecuteTest
+actions:
+  - kubernetes:
+      client: "k8sClient"
+      execute:
+        listPods:
+          namespace: "my-namespace"
+          label: "app=todo"
+          validate:
+            - path: "$..status.phase"
+              value: "Running"
+  - kubernetes:
+      client: "k8sClient"
+      execute:
+        getService:
+          name: "my-service"
+          namespace: "my-namespace"
+          validate:
+            - path: "$.result.metadata.name"
+              value: "my-service"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <code>execute</code> action supports the read-only commands <code>info</code>, <code>list-pods</code>, <code>list-services</code>, <code>list-replication-controllers</code>, <code>list-endpoints</code>, <code>list-nodes</code>, <code>list-events</code>, <code>list-namespaces</code>, <code>get-pod</code> and <code>get-service</code>.
+Each command takes an optional <code>namespace</code>, label expressions (<code>label</code>, <code>labels</code>, <code>without-labels</code>), an optional expected <code>result</code> (JSON) and <code>validate</code> entries with JsonPath <code>path</code> and <code>value</code>.</p>
+</div>
 <div class="listingblock secondary">
 <div class="title">Spring XML</div>
 <div class="content">
@@ -57060,7 +58374,7 @@ public void kubernetesTest() {
 </div>
 </div>
 <div class="sect3">
-<h4 id="info-command"><a class="anchor" href="#info-command"></a><a class="link" href="#info-command">39.19.1. Info command</a></h4>
+<h4 id="info-command"><a class="anchor" href="#info-command"></a><a class="link" href="#info-command">39.20.1. Info command</a></h4>
 <div class="paragraph">
 <p>The info command just gets the client connection settings and provides them as a Json result to the action.</p>
 </div>
@@ -57094,7 +58408,7 @@ public void infoTest() {
 </div>
 </div>
 <div class="sect3">
-<h4 id="list-resources"><a class="anchor" href="#list-resources"></a><a class="link" href="#list-resources">39.19.2. List resources</a></h4>
+<h4 id="list-resources"><a class="anchor" href="#list-resources"></a><a class="link" href="#list-resources">39.20.2. List resources</a></h4>
 <div class="paragraph">
 <p>We can list Kubernetes resources such as pods, services, endpoints and replication controllers.
 The list can be filtered by several properties such as</p>
@@ -57185,7 +58499,7 @@ The first label filter is negated so the label <code>stage</code> should <strong
 </div>
 </div>
 <div class="sect3">
-<h4 id="list-nodes-and-namespaces"><a class="anchor" href="#list-nodes-and-namespaces"></a><a class="link" href="#list-nodes-and-namespaces">39.19.3. List nodes and namespaces</a></h4>
+<h4 id="list-nodes-and-namespaces"><a class="anchor" href="#list-nodes-and-namespaces"></a><a class="link" href="#list-nodes-and-namespaces">39.20.3. List nodes and namespaces</a></h4>
 <div class="paragraph">
 <p>Nodes and namespaces are special resources that are not filtered by their namespace as they are more global resources. The rest is pretty similar to listing pods or services. We can
 add filters such as <code>name</code> and <code>label</code>.</p>
@@ -57218,7 +58532,7 @@ public void listPodsTest() {
 </div>
 </div>
 <div class="sect3">
-<h4 id="get-resources"><a class="anchor" href="#get-resources"></a><a class="link" href="#get-resources">39.19.4. Get resources</a></h4>
+<h4 id="get-resources"><a class="anchor" href="#get-resources"></a><a class="link" href="#get-resources">39.20.4. Get resources</a></h4>
 <div class="paragraph">
 <p>We can get a very special Kubernetes resource such as a pod or service for detailed validation of that resource.
 We need to specify a resource name in order to select the resource from list of available resources in Kubernetes.</p>
@@ -57305,7 +58619,7 @@ This means we can use <em>@ignore@</em> as well as test variables and JsonPath e
 </div>
 </div>
 <div class="sect3">
-<h4 id="create-resources"><a class="anchor" href="#create-resources"></a><a class="link" href="#create-resources">39.19.5. Create resources</a></h4>
+<h4 id="create-resources"><a class="anchor" href="#create-resources"></a><a class="link" href="#create-resources">39.20.5. Create resources</a></h4>
 <div class="paragraph">
 <p>We can create new Kubernetes resources within a Citrus test.
 This is very important in case we need to set up new pods or services for the test run.
@@ -57432,7 +58746,7 @@ Therefore, we might add a list-pods action that waits for the new resources to a
 </div>
 </div>
 <div class="sect3">
-<h4 id="delete-resources"><a class="anchor" href="#delete-resources"></a><a class="link" href="#delete-resources">39.19.6. Delete resources</a></h4>
+<h4 id="delete-resources"><a class="anchor" href="#delete-resources"></a><a class="link" href="#delete-resources">39.20.6. Delete resources</a></h4>
 <div class="paragraph">
 <p>With that command we are able to delete a resource in Kubernetes.
 Up to now deletion of pods and services is supported.
@@ -57462,7 +58776,7 @@ public void deletePodsTest() {
 </div>
 </div>
 <div class="sect3">
-<h4 id="watch-resources"><a class="anchor" href="#watch-resources"></a><a class="link" href="#watch-resources">39.19.7. Watch resources</a></h4>
+<h4 id="watch-resources"><a class="anchor" href="#watch-resources"></a><a class="link" href="#watch-resources">39.20.7. Watch resources</a></h4>
 <div class="admonitionblock note">
 <table>
 <tr>
@@ -57525,7 +58839,7 @@ This means that you may need multiple watch actions in your test case in case yo
 </div>
 </div>
 <div class="sect2">
-<h3 id="kubernetes-command-bus"><a class="anchor" href="#kubernetes-command-bus"></a><a class="link" href="#kubernetes-command-bus">39.20. Kubernetes command bus</a></h3>
+<h3 id="kubernetes-command-bus"><a class="anchor" href="#kubernetes-command-bus"></a><a class="link" href="#kubernetes-command-bus">39.21. Kubernetes command bus</a></h3>
 <div class="paragraph">
 <p>We have seen how to access the Kubernetes remote REST API by using special Citrus test actions in a test.
 As an alternative to that we can also use more generic send/receive actions in Citrus for accessing the Kubernetes API.</p>
@@ -73061,11 +74375,17 @@ You can modify properties, add new actions, or rearrange the flow — all change
 </div>
 </li>
 <li>
-<p>Migration resources</p>
+<p>Migration tools and resources</p>
 <div class="ulist">
 <ul>
 <li>
+<p><strong>Spring Bean XML Migration</strong>: Migrate Spring Bean XML test cases to the plain XML DSL (batch or single content)</p>
+</li>
+<li>
 <p><strong>Migration Guides</strong>: Retrieve structured version migration guides with package renames, Maven dependency changes, API changes, and SPI changes</p>
+</li>
+<li>
+<p><strong>Spring Bean XML Migration Guide</strong>: Access the structured guide for Spring Bean XML to XML DSL migration including Java changes, dependencies, and known limitations</p>
 </li>
 </ul>
 </div>
@@ -73575,6 +74895,71 @@ List of documentation file names</p>
 </div>
 </div>
 </div>
+<div class="sect3">
+<h4 id="citrus-mcp-server-tools-migration"><a class="anchor" href="#citrus-mcp-server-tools-migration"></a><a class="link" href="#citrus-mcp-server-tools-migration">55.13.3. Migration Tools</a></h4>
+<div class="sect4">
+<h5 id="batch-migrate-spring-bean-xml-to-xml-dsl"><a class="anchor" href="#batch-migrate-spring-bean-xml-to-xml-dsl"></a><a class="link" href="#batch-migrate-spring-bean-xml-to-xml-dsl">Batch Migrate Spring Bean XML to XML DSL</a></h5>
+<div class="paragraph">
+<p>Migrates Citrus Spring Bean XML test cases to the plain XML DSL in batch.
+Accepts a source path (single file or directory) and a target directory.</p>
+</div>
+<div class="paragraph">
+<p><strong>Parameters:</strong>
+* <code>source</code> (required): Path to the Spring Bean XML test file or directory to migrate
+* <code>target</code> (required): Path to the target directory for migrated XML files</p>
+</div>
+<div class="paragraph">
+<p><strong>Returns:</strong>
+* <code>migrated</code>: List of successfully migrated files with source path, target path, and any warnings
+* <code>skipped</code>: List of skipped file paths (non-XML files or files that don&#8217;t match Spring Bean XML format)
+* <code>failed</code>: List of files that failed migration with source path and error message</p>
+</div>
+<div class="paragraph">
+<p><strong>Example Response:</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "migrated": [
+    {
+      "source": "/tests/spring/MyTest.xml",
+      "target": "/tests/xml/MyTest.xml",
+      "warnings": []
+    }
+  ],
+  "skipped": ["/tests/spring/README.md"],
+  "failed": []
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect4">
+<h5 id="migrate-spring-bean-xml-content-to-xml-dsl"><a class="anchor" href="#migrate-spring-bean-xml-content-to-xml-dsl"></a><a class="link" href="#migrate-spring-bean-xml-content-to-xml-dsl">Migrate Spring Bean XML Content to XML DSL</a></h5>
+<div class="paragraph">
+<p>Migrates a single Citrus Spring Bean XML test case provided as inline string content to the plain XML DSL.</p>
+</div>
+<div class="paragraph">
+<p><strong>Parameters:</strong>
+* <code>content</code> (required): The Spring Bean XML test case content to migrate</p>
+</div>
+<div class="paragraph">
+<p><strong>Returns:</strong>
+* <code>content</code>: The migrated XML DSL content
+* <code>warnings</code>: List of migration warnings (e.g., unsupported elements)</p>
+</div>
+<div class="paragraph">
+<p><strong>Example Response:</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "content": "&lt;?xml version=\"1.0\" encoding=\"UTF-8\"?&gt;\n&lt;test name=\"MyTest\" ...&gt;...&lt;/test&gt;",
+  "warnings": []
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="citrus-mcp-server-resources"><a class="anchor" href="#citrus-mcp-server-resources"></a><a class="link" href="#citrus-mcp-server-resources">55.14. Resources</a></h3>
@@ -73646,7 +75031,7 @@ List of documentation file names</p>
 <div class="sect3">
 <h4 id="migration-guide"><a class="anchor" href="#migration-guide"></a><a class="link" href="#migration-guide">55.14.5. Migration Guide</a></h4>
 <div class="paragraph">
-<p><strong>URI Template:</strong> <code>citrus://docs/migration-guide/5.2.0</code></p>
+<p><strong>URI Template:</strong> <code>citrus://docs/migration-guide/5.2.1</code></p>
 </div>
 <div class="paragraph">
 <p>Retrieves the Citrus version migration guide for a given target version in a structured JSON format.
@@ -73691,7 +75076,52 @@ The guide covers package renames, Maven artifact renames, dependency upgrades, A
 </div>
 </div>
 <div class="sect3">
-<h4 id="settings-resources"><a class="anchor" href="#settings-resources"></a><a class="link" href="#settings-resources">55.14.6. Settings Resources</a></h4>
+<h4 id="spring-bean-xml-to-xml-dsl-migration-guide"><a class="anchor" href="#spring-bean-xml-to-xml-dsl-migration-guide"></a><a class="link" href="#spring-bean-xml-to-xml-dsl-migration-guide">55.14.6. Spring Bean XML to XML DSL Migration Guide</a></h4>
+<div class="paragraph">
+<p><strong>URI:</strong> <code>citrus://docs/spring-bean-xml-dsl-migration</code></p>
+</div>
+<div class="paragraph">
+<p>Provides a structured guide for migrating Citrus test cases from Spring Bean XML format to the plain XML DSL.
+Covers Java test class annotation changes, Maven dependencies, XML transformations performed by the migration tool, optional full Spring removal with <code>@BindToRegistry</code> / <code>@CitrusEndpoint</code>, and known limitations.</p>
+</div>
+<div class="paragraph">
+<p><strong>MIME Type:</strong> <code>application/json</code></p>
+</div>
+<div class="paragraph">
+<p><strong>Response structure:</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "description": "Spring Bean XML to plain XML DSL migration guide ...",
+  "javaSteps": [
+    {
+      "title": "Change test loader type",
+      "description": "Change @CitrusTestSource(type = TestLoader.SPRING) to ...",
+      "before": "@CitrusTestSource(type = TestLoader.SPRING)",
+      "after": "@CitrusTestSource(type = TestLoader.XML)",
+      "note": "Keep @CitrusSpringSupport and @ContextConfiguration unchanged ...",
+      "optional": false
+    }
+  ],
+  "dependencies": [
+    { "groupId": "org.citrusframework", "artifactId": "citrus-xml", "scope": "test", "note": "..." }
+  ],
+  "springRemovalSteps": [
+    { "title": "Replace @CitrusSpringSupport with @CitrusSupport", "description": "...", "optional": true }
+  ],
+  "xmlTransformations": [
+    { "springBeanXml": "&lt;spring:beans&gt; wrapping &lt;testcase&gt;", "plainXmlDsl": "&lt;test&gt; root element" }
+  ],
+  "knownLimitations": [
+    { "title": "&lt;input&gt; action", "description": "Interactive user input action is not supported ..." }
+  ]
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="settings-resources"><a class="anchor" href="#settings-resources"></a><a class="link" href="#settings-resources">55.14.7. Settings Resources</a></h4>
 <div class="paragraph">
 <p>The settings resources provide a catalog of all Citrus system property and environment variable settings.
 Each setting entry includes the system property key, environment variable name, default value, value type, and a description.</p>
@@ -73892,7 +75322,26 @@ quarkus.http.host-enabled=false</code></pre>
 </div>
 </div>
 <div class="sect3">
-<h4 id="version-migration"><a class="anchor" href="#version-migration"></a><a class="link" href="#version-migration">55.16.4. Version Migration</a></h4>
+<h4 id="spring-bean-xml-to-xml-dsl-migration"><a class="anchor" href="#spring-bean-xml-to-xml-dsl-migration"></a><a class="link" href="#spring-bean-xml-to-xml-dsl-migration">55.16.4. Spring Bean XML to XML DSL Migration</a></h4>
+<div class="paragraph">
+<p>AI assistants can use the migration tools and resources to:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Automatically migrate Spring Bean XML test files to the plain XML DSL (single file, directory, or inline content)</p>
+</li>
+<li>
+<p>Read the structured migration guide for Java annotation changes, Maven dependencies, and known limitations</p>
+</li>
+<li>
+<p>Handle incremental migration where some test methods stay on <code>TestLoader.SPRING</code></p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="version-migration"><a class="anchor" href="#version-migration"></a><a class="link" href="#version-migration">55.16.5. Version Migration</a></h4>
 <div class="paragraph">
 <p>AI assistants can use the migration guide resource to:</p>
 </div>
@@ -75034,8 +76483,8 @@ If you need additional assistance in setting up a Citrus Maven project please vi
 </div>
 <div id="footer">
 <div id="footer-text">
-Version 5.2.0<br>
-Last updated 2026-11-13 23:00:58 +0100
+Version 5.2.1<br>
+Last updated 2026-11-28 01:16:06 +0100
 </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/9.18.3/highlight.min.js"></script>
