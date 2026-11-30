@@ -16,9 +16,14 @@
 
 package org.citrusframework.junit.jupiter;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
 
 /**
@@ -30,6 +35,9 @@ public abstract class AbstractBeanDefinitionParserTest extends AbstractUnitTest 
 
     /** Application context holding bean definitions parsed */
     protected ApplicationContext beanDefinitionContext;
+
+    /** All application contexts created by this test class, closed after all tests */
+    private final List<ConfigurableApplicationContext> applicationContexts = new ArrayList<>();
 
     /**
      * Creates the application context with bean definitions parsed. By default searches
@@ -48,11 +56,29 @@ public abstract class AbstractBeanDefinitionParserTest extends AbstractUnitTest 
      * @return the application context
      */
     protected ApplicationContext createApplicationContext(String suffix) {
-        return new ClassPathXmlApplicationContext(
+        ApplicationContext context = new ClassPathXmlApplicationContext(
                 new String[] {
                         "component-lifecycle-context.xml",
                         this.getClass().getPackage().getName().replace('.', '/')
                                 + "/" + getClass().getSimpleName() + "-" + suffix + ".xml"},
                 true, applicationContext);
+
+        if (context instanceof ConfigurableApplicationContext configurableContext) {
+            applicationContexts.add(configurableContext);
+        }
+
+        return context;
+    }
+
+    /**
+     * Closes all application contexts created by this test class so that auto-started
+     * components such as message subscribers do not leak resources.
+     */
+    @AfterAll
+    protected void closeApplicationContexts() {
+        for (int i = applicationContexts.size() - 1; i >= 0; i--) {
+            applicationContexts.get(i).close();
+        }
+        applicationContexts.clear();
     }
 }
