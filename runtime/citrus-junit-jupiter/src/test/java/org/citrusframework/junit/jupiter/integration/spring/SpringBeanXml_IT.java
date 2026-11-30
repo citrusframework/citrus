@@ -16,11 +16,16 @@
 
 package org.citrusframework.junit.jupiter.integration.spring;
 
+import java.util.stream.Stream;
+
 import org.citrusframework.annotations.CitrusTestSource;
 import org.citrusframework.api.common.TestLoader;
 import org.citrusframework.spring.config.CitrusSpringConfig;
+import org.citrusframework.junit.jupiter.CitrusTestFactorySupport;
 import org.citrusframework.junit.jupiter.spring.CitrusSpringSupport;
+import org.citrusframework.junit.jupiter.spring.CitrusSpringXmlTestFactory;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 
@@ -42,5 +47,13 @@ class SpringBeanXml_IT {
     @Test
     @CitrusTestSource(type = TestLoader.SPRING, sources = "classpath:org/citrusframework/junit/jupiter/integration/spring/SampleIT.xml")
     void SpringBeanXml_4_IT() {
+    }
+
+    @CitrusSpringXmlTestFactory
+    Stream<DynamicTest> SpringBeanXml_5_IT() {
+        return Stream.of(
+                CitrusTestFactorySupport.springXml().dynamicTest(
+                        "org.citrusframework.junit.jupiter.integration.spring", "SpringBeanXml_IT")
+        );
     }
 }
