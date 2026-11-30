@@ -19,7 +19,7 @@ package org.citrusframework.junit.integration;
 import org.citrusframework.junit.ShouldFailGroup;
 import org.citrusframework.annotations.CitrusTestSource;
 import org.citrusframework.api.common.TestLoader;
-import org.citrusframework.junit.spring.JUnit4CitrusSpringSupport;
+import org.citrusframework.junit.JUnit4CitrusSupport;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 
@@ -27,36 +27,36 @@ import org.junit.experimental.categories.Category;
  * @since 2.2
  */
 @SuppressWarnings("squid:S2699")
-public class JUnit4SpringXmlIT extends JUnit4CitrusSpringSupport {
+public class JUnit4XmlIT extends JUnit4CitrusSupport {
 
     @Test
-    @CitrusTestSource(type = TestLoader.SPRING)
-    public void JUnit4SpringXmlIT() {
+    @CitrusTestSource(type = TestLoader.XML, name = "EchoActionJUnit4IT")
+    public void JUnit4Xml_1_IT() {
     }
 
     @Test
-    @CitrusTestSource(type = TestLoader.SPRING, name = "SampleIT")
-    public void JUnit4SpringXml_1_IT() {
+    @CitrusTestSource(type = TestLoader.XML, name = "SampleIT")
+    public void JUnit4Xml_2_IT() {
     }
 
     @Test
-    @CitrusTestSource(type = TestLoader.SPRING, name = { "EchoActionIT", "FailActionIT", "CreateVariablesIT" }, packageName = "org.citrusframework.junit.integration.actions")
-    public void JUnit4SpringXml_2_IT() {
+    @CitrusTestSource(type = TestLoader.XML, name = { "EchoActionIT", "FailActionIT", "CreateVariablesIT" }, packageName = "org.citrusframework.junit.integration.actions")
+    public void JUnit4Xml_3_IT() {
     }
 
     @Test
-    @CitrusTestSource(type = TestLoader.SPRING, packageScan = "org.citrusframework.junit.integration.simple")
-    public void JUnit4SpringXml_3_IT() {
+    @CitrusTestSource(type = TestLoader.XML, packageScan = "org.citrusframework.junit.integration.simple")
+    public void JUnit4Xml_4_IT() {
     }
 
     @Test
-    @CitrusTestSource(type = TestLoader.SPRING, sources = "classpath:org/citrusframework/junit/integration/actions/CreateVariablesIT.xml")
-    public void JUnit4SpringXml_4_IT() {
+    @CitrusTestSource(type = TestLoader.XML, sources = "classpath:org/citrusframework/junit/integration/actions/CreateVariablesIT.xml")
+    public void JUnit4Xml_5_IT() {
     }
 
     @Test
     @Category( ShouldFailGroup.class )
-    @CitrusTestSource(type = TestLoader.SPRING, name = "FailJUnit4IT")
-    public void JUnit4SpringXml_5_IT() {
+    @CitrusTestSource(type = TestLoader.XML, name = "FailJUnit4IT")
+    public void JUnit4Xml_6_IT() {
     }
 }
