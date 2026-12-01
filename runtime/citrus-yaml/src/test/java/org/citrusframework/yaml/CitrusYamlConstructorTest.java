@@ -20,7 +20,9 @@ import java.util.List;
 
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.actions.CreateVariablesAction;
+import org.citrusframework.common.MultiTestDefinition;
 import org.citrusframework.yaml.actions.CreateVariables;
+import org.citrusframework.yaml.container.Template;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -29,6 +31,7 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.error.YAMLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,6 +66,16 @@ class CitrusYamlConstructorTest {
     }
 
     @Test
+    void shouldAcceptFlowStyleMapShorthand() {
+        YamlTestCase testCase = yaml.load("""
+                variables: {greeting: hello, answer: 42}
+                """);
+
+        assertEquals("hello", testCase.getTestCase().getVariableDefinitions().get("greeting"));
+        assertEquals("42", testCase.getTestCase().getVariableDefinitions().get("answer"));
+    }
+
+    @Test
     void shouldAcceptEmptyMapShorthand() {
         YamlTestCase testCase = yaml.load("""
                 variables: {}
@@ -84,6 +97,52 @@ class CitrusYamlConstructorTest {
     }
 
     @Test
+    void shouldReuseAliasOfScalarInShorthand() {
+        YamlTestCase testCase = yaml.load("""
+                name: &testName mapShorthandTest
+                variables:
+                  greeting: *testName
+                """);
+
+        assertEquals("mapShorthandTest", testCase.getTestCase().getVariableDefinitions().get("greeting"));
+    }
+
+    @Test
+    void shouldReuseAliasAcrossShorthandEntries() {
+        YamlTestCase testCase = yaml.load("""
+                variables:
+                  first: &value hello
+                  second: *value
+                """);
+
+        assertEquals("hello", testCase.getTestCase().getVariableDefinitions().get("first"));
+        assertEquals("hello", testCase.getTestCase().getVariableDefinitions().get("second"));
+    }
+
+    /**
+     * SnakeYAML allows duplicate keys by default, so the shorthand keeps the last value
+     * instead of failing. This pins the current loader behavior.
+     */
+    @Test
+    void shouldKeepLastValueForDuplicateKeysInShorthand() {
+        YamlTestCase testCase = yaml.load("""
+                variables:
+                  greeting: one
+                  greeting: two
+                """);
+
+        assertEquals("two", testCase.getTestCase().getVariableDefinitions().get("greeting"));
+    }
+
+    @Test
+    void shouldFailOnMergeKeyInShorthand() {
+        assertThrows(YAMLException.class, () -> yaml.load("""
+                variables:
+                  <<: {name: greeting, value: hello}
+                """));
+    }
+
+    @Test
     void shouldRewriteShorthandInsideActionBeans() {
         CitrusYamlConstructor constructor = new CitrusYamlConstructor(YamlTestCase.class, new LoaderOptions());
         TypeDescription actions = new TypeDescription(TestActions.class);
@@ -102,6 +161,44 @@ class CitrusYamlConstructorTest {
         CreateVariablesAction action = (CreateVariablesAction) testCase.getTestCase().getActionBuilders().get(0).build();
         assertEquals("hello", action.getVariables().get("greeting"));
         assertEquals("42", action.getVariables().get("answer"));
+    }
+
+    @Test
+    void shouldAcceptMapShorthandInMultiTestRoot() {
+        YamlTestFile testFile = new Yaml(new CitrusYamlConstructor(YamlTestFile.class, new LoaderOptions())).load("""
+                tests:
+                  - name: first
+                    variables:
+                      greeting: hello
+                  - name: second
+                    variables:
+                      answer: 42
+                """);
+
+        assertTrue(testFile.isMultiTest());
+        MultiTestDefinition definition = testFile.toDefinition("file");
+        assertEquals(2, definition.getTests().size());
+        assertEquals("hello", definition.getTests().get(0).getVariableDefinitions().get("greeting"));
+        assertEquals("42", definition.getTests().get(1).getVariableDefinitions().get("answer"));
+    }
+
+    @Test
+    void shouldAcceptMapShorthandForTemplateParameters() {
+        Template template = new Yaml(new CitrusYamlConstructor(Template.class, new LoaderOptions())).load("""
+                name: myTemplate
+                parameters:
+                  timeout: 5000
+                  maxRetries: 3
+                actions:
+                  - echo:
+                      message: hello
+                """);
+
+        org.citrusframework.container.Template action = template.build();
+        assertNotNull(action);
+        assertEquals("myTemplate", action.getTemplateName());
+        assertEquals("5000", action.getParameter().get("timeout"));
+        assertEquals("3", action.getParameter().get("maxRetries"));
     }
 
     @Test
