@@ -176,8 +176,9 @@ public class XmlTestFile extends XmlTestCase {
         String fileName = name != null ? name : defaultName;
 
         if (!singleTestKeys.isEmpty()) {
-            throw new CitrusRuntimeException("Multi-test file '%s' must not combine 'tests' with '%s'"
-                    .formatted(fileName, singleTestKeys.get(0)));
+            String multiTestElement = tests != null ? "'tests'" : "the multi-test hooks";
+            throw new CitrusRuntimeException("Multi-test file '%s' must not combine %s with '%s'"
+                    .formatted(fileName, multiTestElement, singleTestKeys.get(0)));
         }
 
         MultiTestDefinition.Builder builder = new MultiTestDefinition.Builder()

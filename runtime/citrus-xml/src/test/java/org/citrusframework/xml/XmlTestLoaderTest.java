@@ -24,7 +24,12 @@ public class XmlTestLoaderTest {
     @Test
     public void shouldApplyNamespace() {
         Assertions.assertEquals("", XmlTestLoader.applyNamespace(""));
-        Assertions.assertEquals("<test></test>", XmlTestLoader.applyNamespace("<test></test>"));
+        Assertions.assertEquals(String.format("<test xmlns=\"%s\"></test>", XmlTestLoader.TEST_NS),
+                XmlTestLoader.applyNamespace("<test></test>"));
+        Assertions.assertEquals(String.format("<test xmlns=\"%s\"><tests><test name=\"a\"></test></tests></test>", XmlTestLoader.TEST_NS),
+                XmlTestLoader.applyNamespace("<test><tests><test name=\"a\"></test></tests></test>"));
+        Assertions.assertEquals(String.format("<test xmlns=\"%s\"" + System.lineSeparator() + " name=\"FooTest\"></test>", XmlTestLoader.TEST_NS),
+                XmlTestLoader.applyNamespace("<test" + System.lineSeparator() + " name=\"FooTest\"></test>"));
         Assertions.assertEquals("<test xmlns=\"foo\"></test>", XmlTestLoader.applyNamespace("<test xmlns=\"foo\"></test>"));
         Assertions.assertEquals("<test name=\"FooTest\" xmlns=\"foo\"></test>", XmlTestLoader.applyNamespace("<test name=\"FooTest\" xmlns=\"foo\"></test>"));
         Assertions.assertEquals("<test " + System.lineSeparator() + "    name=\"FooTest\" " + System.lineSeparator() + "    xmlns=\"foo\"></test>", XmlTestLoader.applyNamespace("<test " + System.lineSeparator() + "    name=\"FooTest\" " + System.lineSeparator() + "    xmlns=\"foo\"></test>"));

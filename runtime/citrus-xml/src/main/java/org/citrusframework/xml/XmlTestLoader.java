@@ -18,6 +18,7 @@ package org.citrusframework.xml;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -52,6 +53,7 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
 
     public static final String TEST_NS = "http://citrusframework.org/schema/xml/testcase";
     private static final Pattern NAMESPACE_IS_SET = Pattern.compile(".*<(\\w+:)?test .*xmlns(:\\w+)?=\\s*\".*>.*", Pattern.DOTALL);
+    private static final Pattern ROOT_TEST_ELEMENT = Pattern.compile("<test(?=[\\s/>])");
 
     /**
      * Default constructor.
@@ -125,7 +127,15 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
 
             if (tc == null) {
                 String xmlText = FileUtils.readToString(getSource().getSourceFile());
-                tc = unmarshal(xmlText);
+                try {
+                    tc = unmarshal(xmlText);
+                } catch (CitrusRuntimeException e) {
+                    if (e.getCause() instanceof JAXBException) {
+                        throw context.handleError(testName, packageName,
+                                "Failed to load XML test with name '" + testName + "'", e);
+                    }
+                    throw e;
+                }
 
                 if (tc.isMultiTest()) {
                     runMultiTest(createMultiTestRun(xmlText, tc));
@@ -161,7 +171,8 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
             return xmlSource;
         }
 
-        return xmlSource.replace("<test ", String.format("<test xmlns=\"%s\" ", TEST_NS));
+        return ROOT_TEST_ELEMENT.matcher(xmlSource)
+                .replaceFirst(Matcher.quoteReplacement("<test xmlns=\"" + TEST_NS + "\""));
     }
 
     /**
