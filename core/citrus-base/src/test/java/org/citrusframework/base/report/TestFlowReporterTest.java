@@ -29,12 +29,15 @@ import java.util.Optional;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.TestResult;
+import org.citrusframework.CitrusSettings;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.container.Iterate;
 import org.citrusframework.container.Sequence;
+import org.citrusframework.container.SequenceAfterTest;
+import org.citrusframework.container.SequenceBeforeTest;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -557,6 +560,201 @@ public class TestFlowReporterTest {
                 "name": "receive",
                 "path": "finally.1.receive",
                 "error": "Failed to stop container"
+              }
+            ]
+          }
+        ]""");
+    }
+
+    @Test
+    public void shouldGetJsonReportWithBeforeAndAfterTestActions() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        TestCaseMetaInfo metaInfo = new TestCaseMetaInfo();
+        metaInfo.setAuthor("theAuthor");
+        metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
+
+        TestResults results = new TestResults();
+        TestResult result = TestResult.success("fooTest", "FooTest");
+        result.withDuration(Duration.ofSeconds(2));
+        results.addResult(result);
+
+        EchoAction beforeEcho = new EchoAction.Builder().build();
+        EchoAction afterEcho = new EchoAction.Builder().build();
+        SequenceBeforeTest beforeTest = new SequenceBeforeTest.Builder().actions(beforeEcho).build();
+        SequenceAfterTest afterTest = new SequenceAfterTest.Builder().actions(afterEcho).build();
+        TestContext context = createTestContext("fooTest");
+
+        when(test.getName()).thenReturn("fooTest");
+        when(test.getMetaInfo()).thenReturn(metaInfo);
+        when(test.getTestResult()).thenReturn(result);
+        when(test.getActionIndex(echo)).thenReturn(0);
+
+        reporter.onBeforeTestStart(test);
+        reporter.onNestedActionSuccess(beforeTest, beforeEcho, context);
+        reporter.onBeforeTestEnd(test);
+
+        reporter.onTestStart(test);
+
+        reporter.onTestActionStart(test, echo);
+        reporter.onTestActionFinish(test, echo);
+
+        reporter.onTestSuccess(test);
+
+        reporter.onAfterTestStart(test);
+        reporter.onNestedActionSuccess(afterTest, afterEcho, context);
+        reporter.onAfterTestEnd(test);
+
+        reporter.onTestEnd(test);
+
+        reporter.generate(results);
+        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        [
+          {
+            "name": "fooTest",
+            "result": {
+              "name": "fooTest",
+              "className": "FooTest",
+              "result": "SUCCESS",
+              "duration": 2000
+            },
+            "beforeTest": [
+              {
+                "name": "echo",
+                "path": "beforeTest.0.echo"
+              }
+            ],
+            "actions": [
+              {
+                "name": "echo",
+                "path": "actions.0.echo"
+              }
+            ],
+            "afterTest": [
+              {
+                "name": "echo",
+                "path": "afterTest.0.echo"
+              }
+            ]
+          }
+        ]""");
+    }
+
+    @Test
+    public void shouldGetYamlReportWithBeforeAndAfterTestActions() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        TestCaseMetaInfo metaInfo = new TestCaseMetaInfo();
+        metaInfo.setAuthor("theAuthor");
+        metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
+
+        TestResults results = new TestResults();
+        TestResult result = TestResult.success("fooTest", "FooTest");
+        result.withDuration(Duration.ofSeconds(2));
+        results.addResult(result);
+
+        EchoAction beforeEcho = new EchoAction.Builder().build();
+        EchoAction afterEcho = new EchoAction.Builder().build();
+        SequenceBeforeTest beforeTest = new SequenceBeforeTest.Builder().actions(beforeEcho).build();
+        SequenceAfterTest afterTest = new SequenceAfterTest.Builder().actions(afterEcho).build();
+        TestContext context = createTestContext("fooTest");
+
+        when(test.getName()).thenReturn("fooTest");
+        when(test.getMetaInfo()).thenReturn(metaInfo);
+        when(test.getTestResult()).thenReturn(result);
+        when(test.getActionIndex(echo)).thenReturn(0);
+
+        reporter.onBeforeTestStart(test);
+        reporter.onNestedActionSuccess(beforeTest, beforeEcho, context);
+        reporter.onBeforeTestEnd(test);
+
+        reporter.onTestStart(test);
+
+        reporter.onTestActionStart(test, echo);
+        reporter.onTestActionFinish(test, echo);
+
+        reporter.onTestSuccess(test);
+
+        reporter.onAfterTestStart(test);
+        reporter.onNestedActionSuccess(afterTest, afterEcho, context);
+        reporter.onAfterTestEnd(test);
+
+        reporter.onTestEnd(test);
+
+        reporter.generate(results);
+        Assertions.assertEquals("""
+        - name: "fooTest"
+          result:
+            name: "fooTest"
+            className: "FooTest"
+            result: "SUCCESS"
+            duration: 2000
+          beforeTest:
+          - name: "echo"
+            path: "beforeTest.0.echo"
+          actions:
+          - name: "echo"
+            path: "actions.0.echo"
+          afterTest:
+          - name: "echo"
+            path: "afterTest.0.echo"
+        """, reporter.getYamlReport());
+    }
+
+    @Test
+    public void shouldGetJsonReportWithFailedAfterTestAction() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        TestCaseMetaInfo metaInfo = new TestCaseMetaInfo();
+        metaInfo.setAuthor("theAuthor");
+        metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
+
+        TestResults results = new TestResults();
+        TestResult result = TestResult.success("fooTest", "FooTest");
+        result.withDuration(Duration.ofSeconds(2));
+        results.addResult(result);
+
+        EchoAction afterEcho = new EchoAction.Builder().build();
+        SequenceAfterTest afterTest = new SequenceAfterTest.Builder().actions(afterEcho).build();
+        TestContext context = createTestContext("fooTest");
+
+        when(test.getName()).thenReturn("fooTest");
+        when(test.getMetaInfo()).thenReturn(metaInfo);
+        when(test.getTestResult()).thenReturn(result);
+        when(test.getActionIndex(echo)).thenReturn(0);
+
+        reporter.onTestStart(test);
+
+        reporter.onTestActionStart(test, echo);
+        reporter.onTestActionFinish(test, echo);
+
+        reporter.onTestSuccess(test);
+
+        reporter.onAfterTestStart(test);
+        reporter.onNestedActionFailed(afterTest, afterEcho, context, new CitrusRuntimeException("Purge failed"));
+        reporter.onAfterTestEnd(test);
+
+        reporter.onTestEnd(test);
+
+        reporter.generate(results);
+        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        [
+          {
+            "name": "fooTest",
+            "result": {
+              "name": "fooTest",
+              "className": "FooTest",
+              "result": "SUCCESS",
+              "duration": 2000
+            },
+            "actions": [
+              {
+                "name": "echo",
+                "path": "actions.0.echo"
+              }
+            ],
+            "afterTest": [
+              {
+                "name": "echo",
+                "path": "afterTest.0.echo",
+                "error": "Purge failed"
               }
             ]
           }
@@ -1335,6 +1533,12 @@ public class TestFlowReporterTest {
         } else {
             System.setProperty(propertyName, previousValue);
         }
+    }
+
+    private static TestContext createTestContext(String testName) {
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getVariables().put(CitrusSettings.getTestNameVariable(), testName);
+        return context;
     }
 
 }
