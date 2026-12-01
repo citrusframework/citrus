@@ -172,8 +172,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     private void recordTestAction(TestCase test, TestAction testAction, String error) {
-        boolean finalAction = finalActionsTests.contains(test.getName());
-        ReportEntry reportEntry = getReportEntry(test.getName());
+        boolean finalAction = finalActionsTests.contains(TestUtils.getTestId(test));
+        ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(test));
+        if (reportEntry == null) {
+            return;
+        }
         String actionPath = finalAction
                 ? "finally.%d.%s".formatted(reportEntry.getFinalActions().size(), testAction.getName())
                 : getActionPath(test, testAction);
@@ -249,34 +252,34 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onFinalActionsStart(TestCase test) {
-        finalActionsTests.add(test.getName());
+        finalActionsTests.add(TestUtils.getTestId(test));
     }
 
     @Override
     public void onFinalActionsEnd(TestCase test) {
-        finalActionsTests.remove(test.getName());
+        finalActionsTests.remove(TestUtils.getTestId(test));
     }
 
     @Override
     public void onBeforeTestStart(TestCase test) {
-        lifecycleState.put(test.getName(), TestPhase.BEFORE_TEST);
+        lifecycleState.put(TestUtils.getTestId(test), TestPhase.BEFORE_TEST);
         ReportEntry reportEntry = new ReportEntry(test.getName());
-        runs.put(test.getName(), reportEntry);
+        runs.put(TestUtils.getTestId(test), reportEntry);
     }
 
     @Override
     public void onBeforeTestEnd(TestCase test) {
-        lifecycleState.remove(test.getName());
+        lifecycleState.remove(TestUtils.getTestId(test));
     }
 
     @Override
     public void onAfterTestStart(TestCase test) {
-        lifecycleState.put(test.getName(), TestPhase.AFTER_TEST);
+        lifecycleState.put(TestUtils.getTestId(test), TestPhase.AFTER_TEST);
     }
 
     @Override
     public void onAfterTestEnd(TestCase test) {
-        lifecycleState.remove(test.getName());
+        lifecycleState.remove(TestUtils.getTestId(test));
     }
 
     @Override
@@ -290,12 +293,15 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     private void recordNestedAction(TestAction action, String error, TestContext context) {
-        TestPhase phase = lifecycleState.get(TestUtils.getTestName(context));
+        TestPhase phase = lifecycleState.get(TestUtils.getTestId(context));
         if (phase == null) {
             return;
         }
 
-        ReportEntry reportEntry = getReportEntry(TestUtils.getTestName(context));
+        ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(context));
+        if (reportEntry == null) {
+            return;
+        }
         List<TestActionResult> targetList = phase == TestPhase.BEFORE_TEST
                 ? reportEntry.getBeforeTestActions()
                 : reportEntry.getAfterTestActions();
@@ -320,20 +326,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
      * Falls back to the entry with the test name for tests that did not report a test start.
      */
     private ReportEntry getReportEntry(String testId) {
-        ReportEntry reportEntry = runs.get(testId);
-        if (reportEntry == null) {
-            return flowReport.getOrCreateNew(testId);
-        }
-
-        flowReport.entries.putIfAbsent(testId, reportEntry);
-        return reportEntry;
+        return runs.get(testId);
     }
 
     private void completeReportEntry(TestCase test) {
         if (test.getTestResult() != null) {
-            ReportEntry reportEntry = getReportEntry(test.getName());
-            reportEntry.setResult(test.getTestResult());
-            flowReport.add(test.getName(), reportEntry);
+            ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(test));
+            if (reportEntry != null) {
+                reportEntry.setResult(test.getTestResult());
+                flowReport.add(test.getName(), reportEntry);
+            }
         }
     }
 
@@ -347,13 +349,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestStart(TestCase test) {
-        ReportEntry reportEntry = runs.get(test.getName());
+        ReportEntry reportEntry = runs.get(TestUtils.getTestId(test));
         if (reportEntry == null) {
             reportEntry = new ReportEntry(test.getName());
-            runs.put(test.getName(), reportEntry);
+            runs.put(TestUtils.getTestId(test), reportEntry);
         }
-        // Replace the report of a previous run with the same name
-        flowReport.entries.replace(test.getName(), reportEntry);
+        flowReport.add(test.getName(), reportEntry);
     }
 
     @Override
@@ -368,8 +369,8 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestEnd(TestCase test) {
-        runs.remove(test.getName());
-        finalActionsTests.remove(test.getName());
+        runs.remove(TestUtils.getTestId(test));
+        finalActionsTests.remove(TestUtils.getTestId(test));
     }
 
     @Override

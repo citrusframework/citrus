@@ -367,24 +367,24 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
 
     @Override
     public void onBeforeTestStart(TestCase test) {
-        lifecycleState.put(test.getName(), TestPhase.BEFORE_TEST);
+        lifecycleState.put(TestUtils.getTestId(test), TestPhase.BEFORE_TEST);
         info(LogColors.start(INDICATOR_START) + " before test " + test.getName());
     }
 
     @Override
     public void onBeforeTestEnd(TestCase test) {
-        lifecycleState.remove(test.getName());
+        lifecycleState.remove(TestUtils.getTestId(test));
     }
 
     @Override
     public void onAfterTestStart(TestCase test) {
-        lifecycleState.put(test.getName(), TestPhase.AFTER_TEST);
+        lifecycleState.put(TestUtils.getTestId(test), TestPhase.AFTER_TEST);
         info(LogColors.start(INDICATOR_START) + " after test " + test.getName());
     }
 
     @Override
     public void onAfterTestEnd(TestCase test) {
-        lifecycleState.remove(test.getName());
+        lifecycleState.remove(TestUtils.getTestId(test));
     }
 
     @Override
@@ -396,7 +396,7 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
     @Override
     public void onNestedActionSuccess(TestActionContainer container, TestAction action, TestContext context) {
         String actionName = resolveActionName(action);
-        if (lifecycleState.get(TestUtils.getTestName(context)) != null) {
+        if (lifecycleState.get(TestUtils.getTestId(context)) != null) {
             info("  " + LogColors.success(INDICATOR_SUCCESS) + " " + actionName);
         } else {
             debug("  " + LogColors.success(INDICATOR_SUCCESS) + " " + actionName);
@@ -406,7 +406,7 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
     @Override
     public void onNestedActionFailed(TestActionContainer container, TestAction action, TestContext context, Throwable cause) {
         String actionName = resolveActionName(action);
-        if (lifecycleState.get(TestUtils.getTestName(context)) != null) {
+        if (lifecycleState.get(TestUtils.getTestId(context)) != null) {
             info("  " + LogColors.failed(INDICATOR_FAILED) + " " + actionName);
             info("    " + LogColors.failed(cause.getClass().getSimpleName() + ": " + cause.getMessage()));
         } else {
@@ -418,7 +418,7 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
     @Override
     public void onNestedActionSkipped(TestActionContainer container, TestAction action, TestContext context) {
         String actionName = resolveActionName(action);
-        if (lifecycleState.get(TestUtils.getTestName(context)) != null) {
+        if (lifecycleState.get(TestUtils.getTestId(context)) != null) {
             info("  " + LogColors.skipped(INDICATOR_SKIPPED) + " " + actionName);
         } else {
             debug("  " + LogColors.skipped(INDICATOR_SKIPPED) + " " + actionName);

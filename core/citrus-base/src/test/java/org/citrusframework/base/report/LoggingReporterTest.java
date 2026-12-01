@@ -87,6 +87,7 @@ public class LoggingReporterTest {
 
         context = TestContextFactory.newInstance().getObject();
         context.getVariables().put(CitrusSettings.getTestNameVariable(), "SampleIT");
+        context.getVariables().put(CitrusSettings.getTestIdVariable(), "SampleIT@" + System.identityHashCode(test));
 
         fixture = new LoggingReporter();
 

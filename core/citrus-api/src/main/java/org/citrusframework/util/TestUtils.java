@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.Completable;
+import org.citrusframework.TestCase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.slf4j.Logger;
@@ -159,6 +160,18 @@ public abstract class TestUtils {
                     Thread.currentThread().interrupt();
                 }
             }
+        }
+    }
+
+    public static String getTestId(TestCase test) {
+        return test.getName() + "@" + System.identityHashCode(test);
+    }
+
+    public static String getTestId(TestContext context) {
+        if (context.getVariables().containsKey(CitrusSettings.getTestIdVariable())) {
+            return context.getVariable(CitrusSettings.getTestIdVariable());
+        } else {
+            return getTestName(context);
         }
     }
 

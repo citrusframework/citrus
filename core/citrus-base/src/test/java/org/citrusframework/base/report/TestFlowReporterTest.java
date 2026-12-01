@@ -582,7 +582,7 @@ public class TestFlowReporterTest {
         EchoAction afterEcho = new EchoAction.Builder().build();
         SequenceBeforeTest beforeTest = new SequenceBeforeTest.Builder().actions(beforeEcho).build();
         SequenceAfterTest afterTest = new SequenceAfterTest.Builder().actions(afterEcho).build();
-        TestContext context = createTestContext("fooTest");
+        TestContext context = createTestContext("fooTest", test);
 
         when(test.getName()).thenReturn("fooTest");
         when(test.getMetaInfo()).thenReturn(metaInfo);
@@ -655,7 +655,7 @@ public class TestFlowReporterTest {
         EchoAction afterEcho = new EchoAction.Builder().build();
         SequenceBeforeTest beforeTest = new SequenceBeforeTest.Builder().actions(beforeEcho).build();
         SequenceAfterTest afterTest = new SequenceAfterTest.Builder().actions(afterEcho).build();
-        TestContext context = createTestContext("fooTest");
+        TestContext context = createTestContext("fooTest", test);
 
         when(test.getName()).thenReturn("fooTest");
         when(test.getMetaInfo()).thenReturn(metaInfo);
@@ -713,7 +713,7 @@ public class TestFlowReporterTest {
 
         EchoAction afterEcho = new EchoAction.Builder().build();
         SequenceAfterTest afterTest = new SequenceAfterTest.Builder().actions(afterEcho).build();
-        TestContext context = createTestContext("fooTest");
+        TestContext context = createTestContext("fooTest", test);
 
         when(test.getName()).thenReturn("fooTest");
         when(test.getMetaInfo()).thenReturn(metaInfo);
@@ -1535,9 +1535,10 @@ public class TestFlowReporterTest {
         }
     }
 
-    private static TestContext createTestContext(String testName) {
+    private static TestContext createTestContext(String testName, Object testInstance) {
         TestContext context = TestContextFactory.newInstance().getObject();
         context.getVariables().put(CitrusSettings.getTestNameVariable(), testName);
+        context.getVariables().put(CitrusSettings.getTestIdVariable(), testName + "@" + System.identityHashCode(testInstance));
         return context;
     }
 

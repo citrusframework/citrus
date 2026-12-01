@@ -133,6 +133,11 @@ public final class CitrusSettings {
     @Deprecated(since = "5.1.0")
     public static final String TEST_NAME_VARIABLE = getTestNameVariable();
 
+    @CitrusConfigProperty(description = "Name of the test id variable.", defaultValue = "citrus.test.id")
+    public static final String TEST_ID_VARIABLE_PROPERTY = "citrus.test.id.variable";
+    public static final String TEST_ID_VARIABLE_ENV = "CITRUS_TEST_ID_VARIABLE";
+    public static final String TEST_ID_VARIABLE_DEFAULT = "citrus.test.id";
+
     @CitrusConfigProperty(description = "Name of the test package variable.", defaultValue = "citrus.test.package")
     public static final String TEST_PACKAGE_VARIABLE_PROPERTY = "citrus.test.package.variable";
     public static final String TEST_PACKAGE_VARIABLE_ENV = "CITRUS_TEST_PACKAGE_VARIABLE";
@@ -763,6 +768,16 @@ public final class CitrusSettings {
                 TEST_NAME_VARIABLE_PROPERTY,
                 TEST_NAME_VARIABLE_ENV,
                 TEST_NAME_VARIABLE_DEFAULT);
+    }
+
+    /**
+     * Gets the test id variable name dynamically from system properties or environment.
+     */
+    public static String getTestIdVariable() {
+        return getPropertyEnvOrDefault(
+                TEST_ID_VARIABLE_PROPERTY,
+                TEST_ID_VARIABLE_ENV,
+                TEST_ID_VARIABLE_DEFAULT);
     }
 
     /**
