@@ -214,7 +214,7 @@ public class YamlFilesIT {
 }
 ----
 
-A YAML or XML file can hold several tests (see link:#run-yaml-multiple-tests[Multiple tests in one file]).
+A YAML or XML file can hold several tests (see link:#run-yaml-multiple-tests[Multiple tests in one file] and link:#run-xml-multiple-tests[Multiple tests in one file]).
 The `packageScan(...)`, `dynamicTests(...)` and `dynamicTest(...)` methods run such a file as one JUnit test.
 To get one JUnit test per test of the file, use the methods that return dynamic nodes: `packageScanNodes(...)`, `dynamicNodes(...)` and `dynamicNode(...)`.
 They create one JUnit container per multi-test file, named after the file, with one JUnit test per test of the file, and the same JUnit test as before for every single-test file.

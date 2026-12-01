@@ -17,17 +17,21 @@
 package org.citrusframework.xml;
 
 import java.io.IOException;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
-import org.citrusframework.base.DefaultTestCaseRunner;
 import org.citrusframework.TestSource;
-import org.citrusframework.api.xml.StringSource;
-import org.citrusframework.common.DefaultTestLoader;
+import org.citrusframework.api.common.MultiTestLoader;
+import org.citrusframework.api.common.MultiTestRun;
 import org.citrusframework.api.common.TestLoader;
 import org.citrusframework.api.common.TestSourceAware;
+import org.citrusframework.api.xml.StringSource;
+import org.citrusframework.base.DefaultTestCaseRunner;
+import org.citrusframework.common.DefaultTestLoader;
+import org.citrusframework.common.MultiTestDefinition;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.spi.Resource;
@@ -35,14 +39,14 @@ import org.citrusframework.spi.Resources;
 import org.citrusframework.util.FileUtils;
 
 /**
- * Loads test case as Spring bean from XML application context file. Loader holds application context file
- * for test case and a parent application context. At runtime this class loads the Spring application context and gets
- * test case bean instance from context.
- *
+ * Loads test case from given XML source.
  */
-public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware {
+public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware, MultiTestLoader {
 
     private TestSource source;
+
+    /** Parse result of a single-test source kept by {@link #openMultiTest()} for the next load */
+    private XmlTestFile parsed;
 
     private final JAXBContext jaxbContext;
 
@@ -72,13 +76,64 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware 
     }
 
     @Override
+    public Optional<MultiTestRun> openMultiTest() {
+        initializeTestContext();
+
+        String xmlSource = readSource();
+        XmlTestFile file = unmarshal(xmlSource);
+        if (!file.isMultiTest()) {
+            parsed = file;
+            return Optional.empty();
+        }
+
+        return Optional.of(createMultiTestRun(xmlSource, file));
+    }
+
+    /**
+     * Creates the run of a multi-test file. Each test case of the run comes from a new parse of the source.
+     */
+    private MultiTestRun createMultiTestRun(String xmlSource, XmlTestFile file) {
+        MultiTestDefinition definition = file.toDefinition(testName);
+        definition.validate(definition.getName());
+
+        return createMultiTestRun(definition, () -> unmarshal(xmlSource).toDefinition(testName));
+    }
+
+    private String readSource() {
+        try {
+            return FileUtils.readToString(getSource().getSourceFile());
+        } catch (IOException e) {
+            throw new CitrusRuntimeException("Failed to load XML test with name '" + testName + "'", e);
+        }
+    }
+
+    private XmlTestFile unmarshal(String xmlSource) {
+        try {
+            return jaxbContext.createUnmarshaller()
+                    .unmarshal(new StringSource(applyNamespace(xmlSource)), XmlTestFile.class)
+                    .getValue();
+        } catch (JAXBException e) {
+            throw new CitrusRuntimeException("Failed to load XML test with name '" + testName + "'", e);
+        }
+    }
+
+    @Override
     public void doLoad() {
         try {
-            Resource xmlSource = getSource().getSourceFile();
-            testCase = jaxbContext.createUnmarshaller()
-                                    .unmarshal(new StringSource(applyNamespace(FileUtils.readToString(xmlSource))), XmlTestCase.class)
-                                    .getValue()
-                                    .getTestCase();
+            XmlTestFile tc = parsed;
+            parsed = null;
+
+            if (tc == null) {
+                String xmlText = FileUtils.readToString(getSource().getSourceFile());
+                tc = unmarshal(xmlText);
+
+                if (tc.isMultiTest()) {
+                    runMultiTest(createMultiTestRun(xmlText, tc));
+                    return;
+                }
+            }
+
+            testCase = tc.getTestCase();
             testCase.setTestClass(testClass);
             testCase.setPackageName(packageName);
             if (runner instanceof DefaultTestCaseRunner) {
@@ -93,7 +148,7 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware 
             configurer.forEach(handler -> handler.accept(testCase));
             citrus.run(testCase, context);
             handler.forEach(handler -> handler.accept(testCase));
-        } catch (JAXBException | IOException e) {
+        } catch (IOException e) {
             throw context.handleError(testName, packageName, "Failed to load XML test with name '" + testName + "'", e);
         }
     }

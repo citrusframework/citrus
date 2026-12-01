@@ -83,6 +83,47 @@ public class RunTest extends CommandTest {
     }
 
     @Test
+    public void shouldRunMultiTestXmlFile() {
+        useNewCitrusInstance();
+
+        Path source = Resources.fromClasspath("multi/multi-sample.citrus.it.xml").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("run", source.toString());
+    }
+
+    @Test
+    public void shouldFailWhenTestOfMultiTestXmlFileFails() {
+        useNewCitrusInstance();
+
+        Path source = Resources.fromClasspath("multi/multi-failing-test.citrus.it.xml").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("run", source.toString());
+    }
+
+    @Test
+    public void shouldFailWhenAfterAllOfMultiTestXmlFileFails() {
+        useNewCitrusInstance();
+
+        Path source = Resources.fromClasspath("multi/multi-failing-after-all.citrus.it.xml").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("run", source.toString());
+    }
+
+    @Test
+    public void shouldRunValidXmlFileNextToBrokenMultiTestFile() {
+        useNewCitrusInstance();
+
+        Path valid = Resources.fromClasspath("multi/multi-sample.citrus.it.xml").file().toPath();
+        Path broken = Resources.fromClasspath("multi/multi-empty.citrus.it.xml").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("run", valid.toString(), broken.toString());
+    }
+
+    @Test
     public void shouldFailWhenTestOfMultiTestFileFails() {
         useNewCitrusInstance();
 
