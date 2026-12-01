@@ -59,7 +59,7 @@ The tests share their setup and teardown through four hooks, much like the `@Bef
 .orders.citrus.it.xml
 [source,xml]
 ----
-<test name="orders" author="Christoph" status="FINAL"
+<test name="orders"
       xmlns="http://citrusframework.org/schema/xml/testcase"
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase
