@@ -24,6 +24,11 @@ import java.util.function.Consumer;
 import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.container.Sequence;
+import org.citrusframework.CitrusSettings;
+import org.citrusframework.container.SequenceAfterTest;
+import org.citrusframework.container.SequenceBeforeTest;
+import org.citrusframework.context.TestContext;
+import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.log.LogColors;
 import org.citrusframework.report.LoggingReporter;
@@ -51,6 +56,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @Isolated("Replaces LoggingReporter's static logger and resets its static banner flag")
 @ExtendWith(MockitoExtension.class)
@@ -62,6 +68,8 @@ public class LoggingReporterTest {
     private DefaultTestCase test;
 
     private EchoAction echo;
+
+    private TestContext context;
 
     private LoggingReporter fixture;
 
@@ -76,6 +84,9 @@ public class LoggingReporterTest {
         echo = new EchoAction.Builder().build();
         echo.setDescription("Test echo action");
         test.addTestAction(echo);
+
+        context = TestContextFactory.newInstance().getObject();
+        context.getVariables().put(CitrusSettings.getTestNameVariable(), "SampleIT");
 
         fixture = new LoggingReporter();
 
@@ -255,6 +266,65 @@ public class LoggingReporterTest {
 
         TestResults testResults = new TestResults();
         fixture.generate(testResults);
+    }
+
+    @Test
+    public void testLoggingReporterBeforeTest() {
+        SequenceBeforeTest beforeTest = new SequenceBeforeTest.Builder()
+                .actions(echo)
+                .build();
+
+        fixture.onBeforeTestStart(test);
+        fixture.onNestedActionSuccess(beforeTest, echo, context);
+        fixture.onBeforeTestEnd(test);
+
+        verify(logger).info("➤ before test SampleIT");
+        verify(logger).info("  ✔ echo");
+    }
+
+    @Test
+    public void testLoggingReporterAfterTest() {
+        SequenceAfterTest afterTest = new SequenceAfterTest.Builder()
+                .actions(echo)
+                .build();
+
+        fixture.onAfterTestStart(test);
+        fixture.onNestedActionSuccess(afterTest, echo, context);
+        fixture.onAfterTestEnd(test);
+
+        verify(logger).info("➤ after test SampleIT");
+        verify(logger).info("  ✔ echo");
+    }
+
+    @Test
+    public void testLoggingReporterAfterTestFailed() {
+        SequenceAfterTest afterTest = new SequenceAfterTest.Builder()
+                .actions(echo)
+                .build();
+        var cause = new CitrusRuntimeException("Purge failed!");
+
+        fixture.onAfterTestStart(test);
+        fixture.onNestedActionFailed(afterTest, echo, context, cause);
+        fixture.onAfterTestEnd(test);
+
+        verify(logger).info("➤ after test SampleIT");
+        verify(logger).info("  ✘ echo");
+        verify(logger).info("    CitrusRuntimeException: Purge failed!");
+    }
+
+    @Test
+    public void testLoggingReporterNestedActionsOutsidePhaseAtDebug() {
+        Sequence container = new Sequence.Builder().actions(echo).build();
+
+        when(logger.isDebugEnabled()).thenReturn(true);
+
+        TestContext outsideContext = TestContextFactory.newInstance().getObject();
+        outsideContext.getVariables().put(CitrusSettings.getTestNameVariable(), "OtherTest");
+
+        fixture.onNestedActionSuccess(container, echo, outsideContext);
+
+        verify(logger, never()).info("  ✔ echo");
+        verify(logger).debug("  ✔ echo");
     }
 
     @AfterEach

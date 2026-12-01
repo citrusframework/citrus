@@ -19,6 +19,7 @@ package org.citrusframework.report;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.citrusframework.CitrusSettings;
@@ -35,6 +36,7 @@ import org.citrusframework.log.LogColors;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageDirection;
 import org.citrusframework.message.MessagePayloadUtils;
+import org.citrusframework.util.TestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.NOPLoggerFactory;
@@ -55,7 +57,7 @@ import static java.util.Objects.nonNull;
  * meaning that this class should primarily focus on logging operations and not extend beyond that functionality.
  */
 public class LoggingReporter extends AbstractTestReporter implements MessageListener, TestSuiteListener,
-        TestListener, TestActionListener, ShutdownPhase {
+        TestListener, TestActionListener, TestActionContainerListener, ShutdownPhase {
 
     private static Logger logger = LoggerFactory.getLogger(LoggingReporter.class);
 
@@ -75,6 +77,10 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
     private static final String INDICATOR_SKIPPED = "⊘";
     private static final String ARROW_OUTBOUND = "→";
     private static final String ARROW_INBOUND = "←";
+
+    private enum TestPhase { BEFORE_TEST, AFTER_TEST }
+
+    private final ConcurrentHashMap<String, TestPhase> lifecycleState = new ConcurrentHashMap<>();
 
     private final boolean stackTraceOutputEnabled;
 
@@ -222,6 +228,8 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
 
     @Override
     public void onFinish() {
+        lifecycleState.clear();
+
         if (isDebugEnabled()) {
             debug(SINGLE_SEPARATOR);
             debug(LogColors.start(INDICATOR_START) + " TEST SUITE FINISH");
@@ -355,6 +363,66 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
     public void onTestActionSkipped(TestCase testCase, TestAction testAction) {
         String actionName = resolveActionName(testAction);
         debug(LogColors.skipped(INDICATOR_SKIPPED) + " " + actionName);
+    }
+
+    @Override
+    public void onBeforeTestStart(TestCase test) {
+        lifecycleState.put(test.getName(), TestPhase.BEFORE_TEST);
+        info(LogColors.start(INDICATOR_START) + " before test " + test.getName());
+    }
+
+    @Override
+    public void onBeforeTestEnd(TestCase test) {
+        lifecycleState.remove(test.getName());
+    }
+
+    @Override
+    public void onAfterTestStart(TestCase test) {
+        lifecycleState.put(test.getName(), TestPhase.AFTER_TEST);
+        info(LogColors.start(INDICATOR_START) + " after test " + test.getName());
+    }
+
+    @Override
+    public void onAfterTestEnd(TestCase test) {
+        lifecycleState.remove(test.getName());
+    }
+
+    @Override
+    public void onNestedActionStart(TestActionContainer container, TestAction action, TestContext context) {
+        String actionName = resolveActionName(action);
+        debug("  " + LogColors.start(INDICATOR_START) + " " + actionName);
+    }
+
+    @Override
+    public void onNestedActionSuccess(TestActionContainer container, TestAction action, TestContext context) {
+        String actionName = resolveActionName(action);
+        if (lifecycleState.get(TestUtils.getTestName(context)) != null) {
+            info("  " + LogColors.success(INDICATOR_SUCCESS) + " " + actionName);
+        } else {
+            debug("  " + LogColors.success(INDICATOR_SUCCESS) + " " + actionName);
+        }
+    }
+
+    @Override
+    public void onNestedActionFailed(TestActionContainer container, TestAction action, TestContext context, Throwable cause) {
+        String actionName = resolveActionName(action);
+        if (lifecycleState.get(TestUtils.getTestName(context)) != null) {
+            info("  " + LogColors.failed(INDICATOR_FAILED) + " " + actionName);
+            info("    " + LogColors.failed(cause.getClass().getSimpleName() + ": " + cause.getMessage()));
+        } else {
+            debug("  " + LogColors.failed(INDICATOR_FAILED) + " " + actionName);
+            debug("    " + LogColors.failed(cause.getClass().getSimpleName() + ": " + cause.getMessage()));
+        }
+    }
+
+    @Override
+    public void onNestedActionSkipped(TestActionContainer container, TestAction action, TestContext context) {
+        String actionName = resolveActionName(action);
+        if (lifecycleState.get(TestUtils.getTestName(context)) != null) {
+            info("  " + LogColors.skipped(INDICATOR_SKIPPED) + " " + actionName);
+        } else {
+            debug("  " + LogColors.skipped(INDICATOR_SKIPPED) + " " + actionName);
+        }
     }
 
     @Override
