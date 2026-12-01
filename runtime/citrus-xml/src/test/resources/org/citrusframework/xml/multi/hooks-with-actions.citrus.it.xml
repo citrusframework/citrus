@@ -1,0 +1,8 @@
+<test name="mixedHooks">
+  <before-all>
+    <echo message="before all"/>
+  </before-all>
+  <actions>
+    <echo message="root action"/>
+  </actions>
+</test>

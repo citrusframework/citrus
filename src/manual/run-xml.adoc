@@ -137,6 +137,8 @@ after-each:: Test actions that run at the end of every test.
 after-all:: Test actions that run once, after the last test.
 tests:: The tests. Each `<test>` entry accepts the same attributes and child elements as a single-test file (`name`, `author` and `status` attributes, `description`, `variables`, `endpoints`, `configuration`, `actions` and `finally` elements) and needs a `name` that is unique in the file.
 
+`author` and `status` are single-test attributes: on a multi-test file, set them on each `<test>` entry instead of the root.
+
 Use `create-variables` and `create-endpoint` in `before-all` for shared setup. Use `before-each` to set up each test separately.
 
 The tests of a file run one after another in the order they are declared, in this sequence:
@@ -163,7 +165,7 @@ Citrus waits for asynchronous `before-all` actions before starting the tests and
 * When `before-all` fails, none of the tests run: each test is reported as failed with an error that names the file and `before-all`. `after-all` still runs.
 * When an action, `before-each` or `after-each` fails, only this test fails. Its `finally` actions and `after-each` still run, and the next test runs normally.
 * When `after-all` fails, the results of the tests stay as they are, and one extra failed result named `<file name>.afterAll` is reported.
-* A file that has no test, a test without name, two tests with the same name, or a root element other than the ones listed above is rejected before anything runs, and reported as one failed test named after the file.
+* A file that has no test, a test without name, two tests with the same name, or a root attribute or child element other than the ones listed above is rejected before anything runs, and reported as one failed test named after the file.
 
 *Disabled tests.* A test with `status="DISABLED"` is skipped without its `before-each` and `after-each`.
 When all tests in a file are disabled, Citrus skips `before-all` and `after-all`.

@@ -128,35 +128,41 @@
     <xs:attribute name="type" type="xs:string"/>
   </xs:complexType>
 
-  <xs:complexType name="TestCaseType">
+  <xs:complexType name="VariablesType">
     <xs:sequence>
-      <xs:element name="description" type="xs:string" minOccurs="0"/>
-      <xs:element name="variables" minOccurs="0">
+      <xs:element name="variable" maxOccurs="unbounded">
         <xs:complexType>
           <xs:sequence>
-            <xs:element name="variable" maxOccurs="unbounded">
+            <xs:element name="value" minOccurs="0">
               <xs:complexType>
                 <xs:sequence>
-                  <xs:element name="value" minOccurs="0">
-                    <xs:complexType>
-                      <xs:sequence>
-                        <xs:element name="script" type="tns:ScriptType" minOccurs="0"/>
-                        <xs:element name="data" type="xs:string" minOccurs="0"/>
-                      </xs:sequence>
-                    </xs:complexType>
-                  </xs:element>
+                  <xs:element name="script" type="tns:ScriptType" minOccurs="0"/>
+                  <xs:element name="data" type="xs:string" minOccurs="0"/>
                 </xs:sequence>
-                <xs:attribute name="name" type="xs:string" use="required"/>
-                <xs:attribute name="value" type="xs:string"/>
               </xs:complexType>
             </xs:element>
           </xs:sequence>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="value" type="xs:string"/>
         </xs:complexType>
       </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:group name="SingleTestElements">
+    <xs:sequence>
+      <xs:element name="variables" type="tns:VariablesType" minOccurs="0"/>
       <xs:element name="endpoints" type="tns:TestEndpoints" minOccurs="0"/>
       <xs:element name="configuration" type="tns:TestConfiguration" minOccurs="0"/>
       <xs:element name="actions" type="tns:TestActions" minOccurs="0"/>
       <xs:element name="finally" type="tns:TestActions" minOccurs="0"/>
+    </xs:sequence>
+  </xs:group>
+
+  <xs:complexType name="TestCaseType">
+    <xs:sequence>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+      <xs:group ref="tns:SingleTestElements"/>
     </xs:sequence>
     <xs:attribute name="author" type="xs:string"/>
     <xs:attribute name="name" type="xs:string"/>
@@ -164,43 +170,19 @@
   </xs:complexType>
 
   <xs:complexType name="TestFileType">
+    <xs:annotation>
+      <xs:documentation>The author and status attributes apply to single-test files only. A multi-test file must declare them on each nested test.</xs:documentation>
+    </xs:annotation>
     <xs:sequence>
       <xs:element name="description" type="xs:string" minOccurs="0"/>
       <xs:choice>
-        <xs:sequence>
-      <xs:element name="variables" minOccurs="0">
-        <xs:complexType>
-          <xs:sequence>
-            <xs:element name="variable" maxOccurs="unbounded">
-              <xs:complexType>
-                <xs:sequence>
-                  <xs:element name="value" minOccurs="0">
-                    <xs:complexType>
-                      <xs:sequence>
-                        <xs:element name="script" type="tns:ScriptType" minOccurs="0"/>
-                        <xs:element name="data" type="xs:string" minOccurs="0"/>
-                      </xs:sequence>
-                    </xs:complexType>
-                  </xs:element>
-                </xs:sequence>
-                <xs:attribute name="name" type="xs:string" use="required"/>
-                <xs:attribute name="value" type="xs:string"/>
-              </xs:complexType>
-            </xs:element>
-          </xs:sequence>
-        </xs:complexType>
-      </xs:element>
-          <xs:element name="endpoints" type="tns:TestEndpoints" minOccurs="0"/>
-          <xs:element name="configuration" type="tns:TestConfiguration" minOccurs="0"/>
-          <xs:element name="actions" type="tns:TestActions" minOccurs="0"/>
-          <xs:element name="finally" type="tns:TestActions" minOccurs="0"/>
-        </xs:sequence>
+        <xs:group ref="tns:SingleTestElements"/>
         <xs:sequence>
           <xs:element name="before-all" type="tns:TestActions" minOccurs="0"/>
           <xs:element name="before-each" type="tns:TestActions" minOccurs="0"/>
           <xs:element name="after-each" type="tns:TestActions" minOccurs="0"/>
           <xs:element name="after-all" type="tns:TestActions" minOccurs="0"/>
-          <xs:element name="tests" minOccurs="0">
+          <xs:element name="tests">
             <xs:complexType>
               <xs:sequence>
                 <xs:element name="test" type="tns:TestCaseType" maxOccurs="unbounded"/>

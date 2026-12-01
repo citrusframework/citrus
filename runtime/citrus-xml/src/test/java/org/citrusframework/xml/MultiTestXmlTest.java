@@ -167,6 +167,12 @@ class MultiTestXmlTest {
     }
 
     @Test
+    void shouldRejectSingleTestElementsOnHooksOnlyRoot() {
+        assertRejected("hooks-with-actions", "Multi-test file 'mixedHooks' must not combine the multi-test hooks with 'actions'");
+        Assertions.assertEquals(List.of(), steps);
+    }
+
+    @Test
     void shouldReportRejectedFileAsOneFailedTest() {
         XmlTestLoader loader = loader("duplicate-names");
 
