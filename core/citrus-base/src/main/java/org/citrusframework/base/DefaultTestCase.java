@@ -49,6 +49,7 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.citrusframework.util.PropertyUtils;
 import org.citrusframework.util.ReflectionHelper;
+import org.citrusframework.util.TestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -451,6 +452,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     private void initializeTestParameters(Map<String, Object> parameters, TestContext context) {
         // add default variables for test
         context.setVariable(CitrusSettings.getTestNameVariable(), getName());
+        context.setVariable(CitrusSettings.getTestIdVariable(), TestUtils.getTestId(this));
         context.setVariable(CitrusSettings.getTestPackageVariable(), packageName);
 
         for (final Map.Entry<String, Object> paramEntry : parameters.entrySet()) {
