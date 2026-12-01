@@ -16,7 +16,6 @@
 
 package org.citrusframework.yaml;
 
-import java.util.MissingFormatArgumentException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -89,7 +88,12 @@ public final class YamlErrorTranslator {
             return nameValueShape(location, property, beanType, exception);
         }
 
-        return new CitrusRuntimeException(location + deepest.getProblem(), exception);
+        String problem = deepest.getProblem();
+        if (problem == null) {
+            return new CitrusRuntimeException(location + deepest.getClass().getSimpleName(), exception);
+        }
+
+        return new CitrusRuntimeException(location + problem.lines().findFirst().orElse(""), exception);
     }
 
     private static String location(Mark mark) {
@@ -130,38 +134,89 @@ public final class YamlErrorTranslator {
 
     /**
      * The property is a name/value list property when its type is {@code List<T>} and
-     * {@code T} has writable name and value properties.
+     * {@code T} has writable name and value properties. The YAML key may be kebab-case
+     * while the bean property is camelCase, so the lookup falls back to the same
+     * dash-to-camelCase conversion the loaders install.
      */
     private static boolean isNameValueListProperty(String beanType, String property) {
         try {
             Class<?> type = Class.forName(beanType);
-            Class<?>[] arguments = PROPERTY_UTILS.getProperty(type, property).getActualTypeArguments();
-            return arguments != null && arguments.length == 1
-                    && PROPERTY_UTILS.getProperty(arguments[0], "name").isWritable()
-                    && PROPERTY_UTILS.getProperty(arguments[0], "value").isWritable();
+            synchronized (PROPERTY_UTILS) {
+                Property listProperty;
+                try {
+                    listProperty = PROPERTY_UTILS.getProperty(type, property);
+                } catch (YAMLException e) {
+                    listProperty = PROPERTY_UTILS.getProperty(type, camelCase(property));
+                }
+
+                Class<?>[] arguments = listProperty.getActualTypeArguments();
+                return arguments != null && arguments.length == 1 && isNameValueBean(arguments[0]);
+            }
         } catch (ReflectiveOperationException | RuntimeException e) {
             return false;
         }
     }
 
     /**
+     * A bean qualifies for the shorthand when it has writable name and value properties.
+     */
+    private static boolean isNameValueBean(Class<?> type) {
+        try {
+            synchronized (PROPERTY_UTILS) {
+                return PROPERTY_UTILS.getProperty(type, "name").isWritable()
+                        && PROPERTY_UTILS.getProperty(type, "value").isWritable();
+            }
+        } catch (YAMLException e) {
+            return false;
+        }
+    }
+
+    private static String camelCase(String name) {
+        if (name.indexOf('-') < 0) {
+            return name;
+        }
+
+        StringBuilder result = new StringBuilder();
+        for (String part : name.split("-")) {
+            if (result.isEmpty()) {
+                result.append(part);
+            } else {
+                result.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+            }
+        }
+        return result.toString();
+    }
+
+    /**
      * Lists the keys the YAML loader accepts for the given bean type. SnakeYAML's
      * {@link PropertyUtils#getProperties} filters to readable properties, but the Citrus
      * YAML beans are setter-only, so this mirrors the loader's lookup: every instance
-     * setter on the type or its super types is a valid key.
+     * setter on the type, its super types and its interfaces is a valid key.
      */
     private static java.util.List<String> writableKeys(Class<?> type) {
         java.util.Set<String> keys = new java.util.TreeSet<>();
-        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            for (java.lang.reflect.Method method : current.getDeclaredMethods()) {
-                if (method.getName().startsWith("set") && method.getName().length() > 3
-                        && method.getParameterCount() == 1
-                        && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
-                    keys.add(java.beans.Introspector.decapitalize(method.getName().substring(3)));
-                }
+        collectWritableKeys(type, keys, new java.util.HashSet<>());
+        return new java.util.ArrayList<>(keys);
+    }
+
+    private static void collectWritableKeys(Class<?> type, java.util.Set<String> keys,
+            java.util.Set<Class<?>> visited) {
+        if (type == null || !visited.add(type)) {
+            return;
+        }
+
+        for (java.lang.reflect.Method method : type.getDeclaredMethods()) {
+            if (method.getName().startsWith("set") && method.getName().length() > 3
+                    && method.getParameterCount() == 1
+                    && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+                keys.add(java.beans.Introspector.decapitalize(method.getName().substring(3)));
             }
         }
-        return new java.util.ArrayList<>(keys);
+
+        collectWritableKeys(type.getSuperclass(), keys, visited);
+        for (Class<?> implemented : type.getInterfaces()) {
+            collectWritableKeys(implemented, keys, visited);
+        }
     }
 
     private static String simpleName(String fqcn) {
