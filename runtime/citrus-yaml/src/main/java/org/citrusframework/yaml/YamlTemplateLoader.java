@@ -39,7 +39,7 @@ public class YamlTemplateLoader implements TemplateLoader<org.citrusframework.co
      * Default constructor.
      */
     public YamlTemplateLoader() {
-        yaml = new Yaml(new Constructor(Template.class, new LoaderOptions()));
+        yaml = new Yaml(new CitrusYamlConstructor(Template.class, new LoaderOptions()));
     }
 
     @Override

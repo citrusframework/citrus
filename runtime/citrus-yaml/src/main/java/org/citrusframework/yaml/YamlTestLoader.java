@@ -63,7 +63,7 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
      * Default constructor.
      */
     public YamlTestLoader() {
-        Constructor constructor = new Constructor(YamlTestFile.class, new LoaderOptions());
+        Constructor constructor = new CitrusYamlConstructor(YamlTestFile.class, new LoaderOptions());
 
         constructor.setPropertyUtils(new PropertyUtils() {
             @Override
