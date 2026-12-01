@@ -1,0 +1,9 @@
+name: MapShorthandIT
+author: Christoph
+status: FINAL
+description: Map shorthand for variables in YAML test
+variables:
+  greeting: hello
+actions:
+  - echo:
+      message: "${greeting}"

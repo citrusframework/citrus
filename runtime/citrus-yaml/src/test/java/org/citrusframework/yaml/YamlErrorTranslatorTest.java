@@ -38,7 +38,8 @@ class YamlErrorTranslatorTest {
 
         assertTrue(exception.getMessage().matches("(?s)line 1, column \\d+: unknown key 'unknownKey' in 'YamlTestCase'.*"),
                 exception.getMessage());
-        assertTrue(exception.getMessage().contains("expected one of:"), exception.getMessage());
+        assertTrue(exception.getMessage().matches("(?s).*expected one of: [a-zA-Z].*"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("author"), exception.getMessage());
         assertTrue(exception.getMessage().lines().count() <= 5, exception.getMessage());
     }
 
@@ -54,7 +55,7 @@ class YamlErrorTranslatorTest {
 
         assertTrue(exception.getMessage().matches("(?s)line 3, column \\d+: unknown key 'mesage' in 'Echo'.*"),
                 exception.getMessage());
-        assertTrue(exception.getMessage().contains("expected one of:"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("expected one of: description, message"), exception.getMessage());
     }
 
     @Test

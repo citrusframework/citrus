@@ -1,0 +1,7 @@
+name: UnknownKeyIT
+author: Christoph
+status: FINAL
+description: Unknown key in YAML test
+actions:
+  - echo:
+      mesage: hello

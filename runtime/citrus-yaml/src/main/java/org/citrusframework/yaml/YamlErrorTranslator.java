@@ -103,17 +103,12 @@ public final class YamlErrorTranslator {
             YAMLException cause) {
         StringBuilder expected = new StringBuilder();
         try {
-            Class<?> type = Class.forName(beanType);
-            PROPERTY_UTILS.getProperties(type).stream()
-                    .filter(Property::isWritable)
-                    .map(Property::getName)
-                    .sorted()
-                    .forEach(name -> {
-                        if (expected.length() > 0) {
-                            expected.append(", ");
-                        }
-                        expected.append(name);
-                    });
+            writableKeys(Class.forName(beanType)).forEach(name -> {
+                if (expected.length() > 0) {
+                    expected.append(", ");
+                }
+                expected.append(name);
+            });
         } catch (ReflectiveOperationException | RuntimeException e) {
             return new CitrusRuntimeException(location + "unknown key '" + key + "'", cause);
         }
@@ -147,6 +142,26 @@ public final class YamlErrorTranslator {
         } catch (ReflectiveOperationException | RuntimeException e) {
             return false;
         }
+    }
+
+    /**
+     * Lists the keys the YAML loader accepts for the given bean type. SnakeYAML's
+     * {@link PropertyUtils#getProperties} filters to readable properties, but the Citrus
+     * YAML beans are setter-only, so this mirrors the loader's lookup: every instance
+     * setter on the type or its super types is a valid key.
+     */
+    private static java.util.List<String> writableKeys(Class<?> type) {
+        java.util.Set<String> keys = new java.util.TreeSet<>();
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            for (java.lang.reflect.Method method : current.getDeclaredMethods()) {
+                if (method.getName().startsWith("set") && method.getName().length() > 3
+                        && method.getParameterCount() == 1
+                        && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+                    keys.add(java.beans.Introspector.decapitalize(method.getName().substring(3)));
+                }
+            }
+        }
+        return new java.util.ArrayList<>(keys);
     }
 
     private static String simpleName(String fqcn) {
