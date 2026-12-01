@@ -333,6 +333,25 @@ public class CitrusSchemaGeneratorTest {
     }
 
     @Test
+    public void verifyNameValueListMapShorthand() {
+        assertValidTestCase("""
+                {"name":"MapShorthandTest","variables":{"greeting":"hello"},"actions":[{"echo":{"message":"${greeting}"}}]}
+                """);
+        assertValidTestCase("""
+                {"name":"ListFormTest","variables":[{"name":"greeting","value":"hello"}],"actions":[{"echo":{"message":"ok"}}]}
+                """);
+        assertValidTestCase("""
+                {"name":"CreateVariablesMapShorthandTest","actions":[{"createVariables":{"variables":{"greeting":"hello"}}}]}
+                """);
+        assertValidTestCase("""
+                {"tests":[{"name":"ok","variables":{"greeting":"hello"},"actions":[{"echo":{"message":"ok"}}]}]}
+                """);
+        assertInvalidTestCase("""
+                {"name":"BadMapShorthandTest","variables":{"greeting":{"value":"hello"}}}
+                """);
+    }
+
+    @Test
     public void verifyNoGenericTestActionReferences() throws IOException {
         String schema = FileUtils.readToString(Resources.create(CATALOG_DIR.resolve("citrus-testcase.json").toString()));
         Assertions.assertFalse(schema.contains("TestActionBuilder_"),

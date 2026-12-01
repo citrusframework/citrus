@@ -21,7 +21,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -54,7 +56,13 @@ public class CitrusSchemaGenerator {
     private static final String REQUIRED = "required";
     private static final String PROPERTIES = "properties";
     private static final String ANY_OF = "anyOf";
+    private static final String ONE_OF = "oneOf";
+    private static final String ALL_OF = "allOf";
+    private static final String ITEMS = "items";
+    private static final String TYPE = "type";
+    private static final String ADDITIONAL_PROPERTIES = "additionalProperties";
     private static final String NAME = "name";
+    private static final String VALUE = "value";
     private static final String TESTS = "tests";
     private static final String REF = "$ref";
     private static final String DEFINITION_REF_PREFIX = "#/definitions/";
@@ -94,6 +102,7 @@ public class CitrusSchemaGenerator {
             Catalog catalog = new Catalog();
             JsonNode jsonSchema = generateSchema(Test.class, catalog, new CitrusModule());
             allowMultiTestRoot(jsonSchema);
+            allowNameValueMapShorthand(jsonSchema);
             writeFile(versionWorkingDir, "citrus-testcase.json", jsonSchema.toString());
 
             String xsdSchema = FileUtils.readToString(Resources.fromClasspath("org/citrusframework/schema/xml/testcase/citrus-testcase.xsd"));
@@ -236,6 +245,108 @@ public class CitrusSchemaGenerator {
         addRootVariant(anyOf, TESTS, "author", "status", "variables", "endpoints", "configuration", "actions", "finally");
 
         ((ObjectNode) root.path(PROPERTIES).path(TESTS)).put("minItems", 1);
+    }
+
+    /**
+     * Name/value lists (e.g. variables, message headers, environment entries) also accept the map
+     * shorthand: a mapping of name to value instead of an array of {name, value} entries. Rewrites
+     * every array schema whose entries hold string name and value properties into a oneOf of the
+     * array form and the map form.
+     */
+    static void allowNameValueMapShorthand(JsonNode jsonSchema) {
+        ObjectNode definitions = jsonSchema.path(DEFINITIONS) instanceof ObjectNode node ? node : null;
+
+        List<ObjectNode> arrayNodes = new ArrayList<>();
+        collectArrayNodes(jsonSchema, arrayNodes);
+
+        Set<ObjectNode> rewritten = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (ObjectNode arrayNode : arrayNodes) {
+            if (!rewritten.add(arrayNode)) {
+                continue;
+            }
+
+            ObjectNode entries = resolveEntries(arrayNode.path(ITEMS), definitions);
+            if (entries == null || !isNameValueEntries(entries, definitions)) {
+                continue;
+            }
+
+            ArrayNode oneOf = arrayNode.putArray(ONE_OF);
+            ObjectNode arrayBranch = oneOf.addObject();
+            arrayBranch.put(TYPE, "array");
+            arrayBranch.set(ITEMS, arrayNode.get(ITEMS));
+            arrayNode.remove(TYPE);
+            arrayNode.remove(ITEMS);
+
+            ObjectNode mapBranch = oneOf.addObject();
+            mapBranch.put(TYPE, "object");
+            mapBranch.putObject(ADDITIONAL_PROPERTIES).put(TYPE, "string");
+        }
+    }
+
+    private static void collectArrayNodes(JsonNode node, List<ObjectNode> arrayNodes) {
+        if (node instanceof ObjectNode objectNode) {
+            if ("array".equals(objectNode.path(TYPE).asString(""))) {
+                arrayNodes.add(objectNode);
+            }
+            objectNode.properties().forEach(entry -> collectArrayNodes(entry.getValue(), arrayNodes));
+        } else if (node.isArray()) {
+            node.forEach(item -> collectArrayNodes(item, arrayNodes));
+        }
+    }
+
+    /**
+     * Resolves the entry schema of a list. Entries are either inline objects, a direct
+     * definition reference or an allOf combination of a definition reference with metadata.
+     */
+    private static ObjectNode resolveEntries(JsonNode items, ObjectNode definitions) {
+        if (!(items instanceof ObjectNode entries)) {
+            return null;
+        }
+
+        if (entries.has(REF)) {
+            return resolveReference(entries, definitions);
+        }
+
+        if (entries.path(ALL_OF).isArray()) {
+            for (JsonNode part : entries.path(ALL_OF)) {
+                if (part.has(REF)) {
+                    return resolveReference((ObjectNode) part, definitions);
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    private static ObjectNode resolveReference(ObjectNode reference, ObjectNode definitions) {
+        String ref = reference.path(REF).asString("");
+        if (definitions == null || !ref.startsWith(DEFINITION_REF_PREFIX)) {
+            return null;
+        }
+
+        return definitions.path(ref.substring(DEFINITION_REF_PREFIX.length())) instanceof ObjectNode target ? target : null;
+    }
+
+    /**
+     * The map shorthand applies to lists whose entries hold writable name and value string
+     * properties, matching the loader-side CitrusYamlConstructor rewrite.
+     */
+    private static boolean isNameValueEntries(ObjectNode entries, ObjectNode definitions) {
+        return isStringProperty(entries, NAME, definitions) && isStringProperty(entries, VALUE, definitions);
+    }
+
+    private static boolean isStringProperty(ObjectNode entries, String property, ObjectNode definitions) {
+        JsonNode propertyNode = entries.path(PROPERTIES).path(property);
+        if (propertyNode.isObject() && "string".equals(propertyNode.path(TYPE).asString(""))) {
+            return true;
+        }
+
+        if (propertyNode.has(REF) && definitions != null) {
+            ObjectNode target = resolveReference((ObjectNode) propertyNode, definitions);
+            return target != null && "string".equals(target.path(TYPE).asString(""));
+        }
+
+        return false;
     }
 
     private static void addRootVariant(ArrayNode variants, String required, String... forbiddenProperties) {
