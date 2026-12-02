@@ -29,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * A Citrus client calls a Citrus simulator.
@@ -43,9 +42,8 @@ public class GrpcClientServerIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        int port = findAvailableTcpPort(18840, 29000);
         simulator = GrpcEndpoints.grpc().server()
-                .port(port)
+                .port(0)
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .timeout(5000L)
                 .autoStart(true)
@@ -53,7 +51,7 @@ public class GrpcClientServerIT implements TestActionSupport {
                 .build();
 
         client = GrpcEndpoints.grpc().client()
-                .target("localhost:" + port)
+                .target("localhost:" + simulator.getEndpointConfiguration().getPort())
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .timeout(5000L)
                 .build();

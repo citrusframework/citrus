@@ -28,7 +28,6 @@ import org.citrusframework.endpoint.direct.DirectEndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectSyncEndpointConfiguration;
 import org.citrusframework.message.Message;
 import org.citrusframework.util.FileUtils;
-import org.citrusframework.util.SocketUtils;
 import org.citrusframework.validation.DefaultMessageHeaderValidator;
 import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
 import org.citrusframework.ws.actions.ReceiveSoapMessageAction;
@@ -50,8 +49,8 @@ import static org.citrusframework.ws.endpoint.builder.WebServiceEndpoints.soap;
 
 public class SoapClientTest extends AbstractYamlActionTest {
 
-    private final int port = SocketUtils.findAvailableTcpPort(8080, 29000);
-    private final String uri = "http://localhost:" + port + "/test";
+    private int port;
+    private String uri;
 
     private WebServiceServer soapServer;
     private WebServiceClient soapClient;
@@ -68,13 +67,16 @@ public class SoapClientTest extends AbstractYamlActionTest {
         };
 
         soapServer = soap().server()
-                .port(port)
+                .port(0)
                 .timeout(500L)
                 .endpointAdapter(endpointAdapter)
                 .autoStart(true)
                 .name("soapServer")
                 .build();
         soapServer.initialize();
+
+        port = soapServer.getPort();
+        uri = "http://localhost:" + port + "/test";
 
         soapClient = soap().client()
                 .defaultUri(uri)

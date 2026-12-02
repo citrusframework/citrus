@@ -30,7 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 
 import static org.citrusframework.json.dsl.JsonPathSupport.jsonPath;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * The {@code grpc2grpc.PetStoreService} (the Beeceptor demo service) simulated with the Citrus gRPC
@@ -50,10 +49,8 @@ public class PetStoreSimulationIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        int port = findAvailableTcpPort(18890, 29000);
-
         simulator = GrpcEndpoints.grpc().server()
-                .port(port)
+                .port(0)
                 .descriptors(DESCRIPTORS)
                 .timeout(5000L)
                 .autoStart(true)
@@ -61,7 +58,7 @@ public class PetStoreSimulationIT implements TestActionSupport {
                 .build();
 
         client = GrpcEndpoints.grpc().client()
-                .target("localhost:" + port)
+                .target("localhost:" + simulator.getEndpointConfiguration().getPort())
                 .descriptors(DESCRIPTORS)
                 .timeout(5000L)
                 .build();

@@ -143,6 +143,11 @@ public class GrpcServer extends AbstractServer {
                     String.format("Failed to start gRPC server on port %d", configuration.getPort()), e);
         }
 
+        if (configuration.getPort() == 0) {
+            // the OS has assigned the actual port - expose it for late binding in tests
+            configuration.setPort(this.server.getPort());
+        }
+
         LOG.info("Started gRPC server on port {}", configuration.getPort());
     }
 

@@ -52,7 +52,6 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 public class GrpcServerTest {
 
@@ -354,9 +353,24 @@ public class GrpcServerTest {
         return server;
     }
 
+    @Test
+    public void shouldResolveOsAssignedPortOnStartup() {
+        GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
+        configuration.setPort(0);
+        configuration.setDescriptors(List.of(DESCRIPTORS));
+        configuration.setTimeout(1000L);
+
+        GrpcServer server = new GrpcServer(configuration);
+        server.initialize();
+        server.start();
+        servers.add(server);
+
+        assertThat(configuration.getPort()).isPositive();
+    }
+
     private GrpcServerEndpointConfiguration configuration(long timeout) {
         GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
-        configuration.setPort(findAvailableTcpPort(1024, 29000));
+        configuration.setPort(0);
         configuration.setDescriptors(List.of(DESCRIPTORS));
         configuration.setTimeout(timeout);
         configuration.setResponseTimeout(timeout);

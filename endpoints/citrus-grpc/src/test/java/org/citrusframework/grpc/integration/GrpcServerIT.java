@@ -56,7 +56,6 @@ import org.springframework.test.context.ContextConfiguration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * A real grpc-java client (generated stubs) calls the Citrus simulator.
@@ -329,7 +328,7 @@ public class GrpcServerIT implements TestActionSupport {
 
     private static GrpcServer startSimulator(long timeout, String... services) {
         return GrpcEndpoints.grpc().server()
-                .port(findAvailableTcpPort(18820, 29000))
+                .port(0)
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .services(services)
                 .timeout(timeout)

@@ -52,7 +52,6 @@ import org.springframework.test.context.ContextConfiguration;
 import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.TRUNCATE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * Verifies that the gRPC client and the gRPC simulator endpoint establish a TLS connection.
@@ -157,9 +156,8 @@ public class GrpcTlsIT implements TestActionSupport {
     @Test
     @CitrusTest
     public void shouldCallTlsSimulator(@CitrusResource GherkinTestActionRunner runner) {
-        int port = findAvailableTcpPort(18896, 29000);
         simulator = GrpcEndpoints.grpc().server()
-                .port(port)
+                .port(0)
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .tls(true)
                 .certificateChain(certificateChain)
@@ -170,7 +168,7 @@ public class GrpcTlsIT implements TestActionSupport {
                 .build();
 
         client = GrpcEndpoints.grpc().client()
-                .target("localhost:" + port)
+                .target("localhost:" + simulator.getEndpointConfiguration().getPort())
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .tls(true)
                 .trustCertificate(trustCertificate)

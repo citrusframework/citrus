@@ -30,7 +30,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * The same call works with descriptors from a .proto file, a descriptor set and a generated class.
@@ -44,14 +43,15 @@ public class DescriptorSourcesIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        port = findAvailableTcpPort(18850, 29000);
         simulator = GrpcEndpoints.grpc().server()
-                .port(port)
+                .port(0)
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .timeout(5000L)
                 .autoStart(true)
                 .initialize()
                 .build();
+
+        port = simulator.getEndpointConfiguration().getPort();
     }
 
     @AfterEach

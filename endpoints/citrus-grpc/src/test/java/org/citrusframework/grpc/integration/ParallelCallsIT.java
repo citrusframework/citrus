@@ -36,7 +36,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * Two calls in flight on one client are kept apart and can be selected by their call id.
@@ -53,12 +52,10 @@ public class ParallelCallsIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        int port = findAvailableTcpPort(18860, 29000);
-
         GrpcServerBuilder serverBuilder = GrpcEndpoints.grpc().server();
         serverBuilder.setName(SERVER_NAME);
         simulator = serverBuilder
-                .port(port)
+                .port(0)
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .timeout(5000L)
                 .autoStart(true)
@@ -68,7 +65,7 @@ public class ParallelCallsIT implements TestActionSupport {
         GrpcClientBuilder clientBuilder = GrpcEndpoints.grpc().client();
         clientBuilder.setName(CLIENT_NAME);
         client = clientBuilder
-                .target("localhost:" + port)
+                .target("localhost:" + simulator.getEndpointConfiguration().getPort())
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .timeout(5000L)
                 .build();

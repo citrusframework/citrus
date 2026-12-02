@@ -40,7 +40,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * The simulator serves client-streaming and bidirectional-streaming calls: additional request
@@ -64,7 +63,7 @@ public class GrpcServerStreamingTest {
         registry = new GrpcDescriptorRegistry(List.of(DESCRIPTORS));
 
         GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
-        configuration.setPort(findAvailableTcpPort(1024, 29000));
+        configuration.setPort(0);
         configuration.setDescriptors(List.of(DESCRIPTORS));
         configuration.setTimeout(5000L);
 
@@ -191,7 +190,7 @@ public class GrpcServerStreamingTest {
     @Test
     public void shouldRejectClientStreamingCallWhenBufferBoundIsExceeded() throws Exception {
         GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
-        configuration.setPort(findAvailableTcpPort(1024, 29000));
+        configuration.setPort(0);
         configuration.setDescriptors(List.of(DESCRIPTORS));
         configuration.setTimeout(5000L);
         configuration.setMaxBufferedMessages(2);
