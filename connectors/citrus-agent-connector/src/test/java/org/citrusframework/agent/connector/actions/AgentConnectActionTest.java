@@ -25,7 +25,6 @@ import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.http.server.HttpServer;
 import org.citrusframework.http.server.HttpServerBuilder;
 import org.citrusframework.message.Message;
-import org.citrusframework.util.SocketUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.junit.jupiter.api.Assertions;
@@ -35,9 +34,8 @@ public class AgentConnectActionTest extends UnitTestSupport {
 
     @Test
     public void shouldVerifyConnection() {
-        int randomPort = SocketUtils.findAvailableTcpPort();
         HttpServer agentServer = new HttpServerBuilder()
-                .port(randomPort)
+                .port(0)
                 .endpointAdapter(healthEndpointAdapter())
                 .build();
 
@@ -46,7 +44,7 @@ public class AgentConnectActionTest extends UnitTestSupport {
 
             AgentConnectAction action = new AgentActionBuilder()
                     .connect()
-                    .port(randomPort)
+                    .port(agentServer.getPort())
                     .build();
 
             action.execute(context);
@@ -57,18 +55,17 @@ public class AgentConnectActionTest extends UnitTestSupport {
 
     @Test
     public void shouldLookupHttpClient() {
-        int randomPort = SocketUtils.findAvailableTcpPort();
         HttpServer agentServer = new HttpServerBuilder()
-                .port(randomPort)
+                .port(0)
                 .endpointAdapter(healthEndpointAdapter())
                 .build();
 
-        context.getReferenceResolver().bind("citrus-agent.client", new HttpClientBuilder()
-                .requestUrl("http://localhost:%d".formatted(randomPort))
-                .build());
-
         try {
             agentServer.start();
+
+            context.getReferenceResolver().bind("citrus-agent.client", new HttpClientBuilder()
+                    .requestUrl("http://localhost:%d".formatted(agentServer.getPort()))
+                    .build());
 
             AgentConnectAction action = new AgentActionBuilder()
                     .connect()
