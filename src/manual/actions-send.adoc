@@ -605,6 +605,26 @@ actions:
 The message headers to send are defined by a simple name and value pairs.
 Of course you can use test variables in header values as well.
 
+In the YAML DSL plain header values may also use the map shorthand:
+
+[source,yaml,indent=0]
+----
+name: MessageHeaderMapTest
+actions:
+  - send:
+      endpoint: "helloService"
+      message:
+        headers:
+          Operation: "sayHello"
+        body:
+          data: |
+            <TestMessage xmlns="http://citrusframework.org/schema">
+                <Text>Hello!</Text>
+            </TestMessage>
+----
+
+Headers that need more settings such as `type`, `data` or `resource` keep the list form with explicit `name`/`value` entries.
+
 This is basically how to send messages in Citrus.
 The test case is responsible for constructing the message content while the predefined message endpoint holds transport specific settings.
 Test cases reference endpoint components to publish messages to the outside world.

@@ -202,6 +202,23 @@ class CitrusYamlConstructorTest {
     }
 
     @Test
+    void shouldAcceptMapShorthandForMessageHeaders() {
+        org.citrusframework.yaml.actions.Message message =
+                new Yaml(new CitrusYamlConstructor(org.citrusframework.yaml.actions.Message.class, new LoaderOptions())).load("""
+                        headers:
+                          operation: sayHello
+                          requestId: 42
+                        """);
+
+        List<org.citrusframework.yaml.actions.Message.Header> headers = message.getHeaders();
+        assertEquals(2, headers.size());
+        assertEquals("operation", headers.get(0).getName());
+        assertEquals("sayHello", headers.get(0).getValue());
+        assertEquals("requestId", headers.get(1).getName());
+        assertEquals("42", headers.get(1).getValue());
+    }
+
+    @Test
     void shouldNotRewriteNonScalarShorthandValues() {
         assertThrows(YAMLException.class, () -> yaml.load("""
                 variables:
