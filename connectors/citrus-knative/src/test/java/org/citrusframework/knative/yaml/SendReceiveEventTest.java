@@ -26,7 +26,6 @@ import org.citrusframework.http.server.HttpServer;
 import org.citrusframework.knative.actions.eventing.ReceiveEventAction;
 import org.citrusframework.knative.actions.eventing.SendEventAction;
 import org.citrusframework.spi.BindToRegistry;
-import org.citrusframework.util.SocketUtils;
 import org.citrusframework.yaml.YamlTestLoader;
 import org.springframework.http.HttpStatus;
 import org.junit.jupiter.api.Assertions;
@@ -36,17 +35,12 @@ import org.junit.jupiter.api.Test;
 
 public class SendReceiveEventTest extends AbstractYamlActionTest {
 
-    private final int port = SocketUtils.findAvailableTcpPort(8081);
-
-    @BindToRegistry
-    private final HttpClient knativeClient = new HttpClientBuilder()
-            .requestUrl("http://localhost:%d".formatted(port))
-            .build();
+    private HttpClient knativeClient;
 
     @BindToRegistry
     public HttpServer knativeBroker = HttpEndpoints.http()
             .server()
-            .port(port)
+            .port(0)
             .timeout(100)
             .defaultStatus(HttpStatus.ACCEPTED)
             .autoStart(true)
@@ -57,6 +51,10 @@ public class SendReceiveEventTest extends AbstractYamlActionTest {
     public void prepareTest() {
         super.prepareTest();
         CitrusAnnotations.injectAll(this);
+
+        knativeClient = new HttpClientBuilder()
+                .requestUrl("http://localhost:%d".formatted(knativeBroker.getPort()))
+                .build();
     }
 
     @AfterEach
