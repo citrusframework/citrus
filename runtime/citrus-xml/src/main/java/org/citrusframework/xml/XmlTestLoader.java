@@ -17,11 +17,20 @@
 package org.citrusframework.xml;
 
 import java.io.IOException;
+import java.io.StringReader;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Optional;
-import java.util.regex.Pattern;
+import java.util.Set;
 import java.util.stream.Stream;
 
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
+
 import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBElement;
 import jakarta.xml.bind.JAXBException;
 import org.citrusframework.TestSource;
 import org.citrusframework.api.common.MultiTestLoader;
@@ -51,8 +60,21 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
     private final JAXBContext jaxbContext;
 
     public static final String TEST_NS = "http://citrusframework.org/schema/xml/testcase";
-    private static final Pattern NAMESPACE_IS_SET = Pattern.compile(".*<(\\w+:)?test(?:-suite)? .*xmlns(:\\w+)?=\\s*\".*>.*", Pattern.DOTALL);
-    private static final Pattern ROOT_TEST_ELEMENT = Pattern.compile("(<test(?:-suite)?)(?=[\\s/>])");
+
+    private static final XMLInputFactory XML_INPUT_FACTORY = XMLInputFactory.newFactory();
+
+    /** Elements that only a single test case accepts, never the root of a test suite */
+    private static final Set<String> MULTI_TEST_ELEMENTS = Set.of(
+            "tests", "before-all", "before-each", "after-each", "after-all");
+
+    /** Elements that a test case accepts */
+    private static final Set<String> TEST_CASE_ELEMENTS = Set.of(
+            "description", "variables", "endpoints", "configuration", "actions", "finally");
+
+    static {
+        XML_INPUT_FACTORY.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        XML_INPUT_FACTORY.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+    }
 
     /**
      * Default constructor.
@@ -81,13 +103,20 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         initializeTestContext();
 
         String xmlSource = readSource();
-        Object file = unmarshal(xmlSource);
-        if (file instanceof XmlTestFile testFile) {
-            return Optional.of(createMultiTestRun(xmlSource, testFile));
+        try {
+            Object file = parse(xmlSource);
+            if (file instanceof XmlTestFile testFile) {
+                return Optional.of(createMultiTestRun(xmlSource, testFile));
+            }
+            if (file instanceof XmlTestCase testCase) {
+                parsed = testCase;
+                return Optional.empty();
+            }
+        } catch (JAXBException e) {
+            throw new CitrusRuntimeException("Failed to load XML test with name '" + testName + "'", e);
         }
 
-        parsed = (XmlTestCase) file;
-        return Optional.empty();
+        throw unsupportedRoot(xmlSource);
     }
 
     /**
@@ -97,7 +126,15 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         MultiTestDefinition definition = file.toDefinition(testName);
         definition.validate(definition.getName());
 
-        return createMultiTestRun(definition, () -> ((XmlTestFile) unmarshal(xmlSource)).toDefinition(testName));
+        return createMultiTestRun(definition, () -> parseTestFile(xmlSource).toDefinition(testName));
+    }
+
+    private XmlTestFile parseTestFile(String xmlSource) {
+        try {
+            return (XmlTestFile) parse(xmlSource);
+        } catch (JAXBException e) {
+            throw new CitrusRuntimeException("Failed to load XML test with name '" + testName + "'", e);
+        }
     }
 
     private String readSource() {
@@ -108,13 +145,13 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         }
     }
 
-    private Object unmarshal(String xmlSource) {
-        try {
-            return jaxbContext.createUnmarshaller()
-                    .unmarshal(new StringSource(applyNamespace(xmlSource)));
-        } catch (JAXBException e) {
-            throw new CitrusRuntimeException("Failed to load XML test with name '" + testName + "'", e);
-        }
+    private Object parse(String xmlSource) throws JAXBException {
+        validateStructure(xmlSource);
+
+        Object result = jaxbContext.createUnmarshaller()
+                .unmarshal(new StringSource(applyNamespace(xmlSource)));
+
+        return result instanceof JAXBElement<?> element ? element.getValue() : result;
     }
 
     @Override
@@ -127,21 +164,21 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
                 String xmlText = FileUtils.readToString(getSource().getSourceFile());
                 Object file;
                 try {
-                    file = unmarshal(xmlText);
-                } catch (CitrusRuntimeException e) {
-                    if (e.getCause() instanceof JAXBException) {
-                        throw context.handleError(testName, packageName,
-                                "Failed to load XML test with name '" + testName + "'", e);
-                    }
-                    throw e;
+                    file = parse(xmlText);
+                } catch (JAXBException e) {
+                    throw context.handleError(testName, packageName,
+                            "Failed to load XML test with name '" + testName + "'", e);
                 }
 
                 if (file instanceof XmlTestFile testFile) {
                     runMultiTest(createMultiTestRun(xmlText, testFile));
                     return;
                 }
+                if (!(file instanceof XmlTestCase testCase)) {
+                    throw unsupportedRoot(xmlText);
+                }
 
-                tc = (XmlTestCase) file;
+                tc = testCase;
             }
 
             testCase = tc.getTestCase();
@@ -164,15 +201,117 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         }
     }
 
+    private CitrusRuntimeException unsupportedRoot(String xmlSource) {
+        RootElement root = findRootElement(xmlSource);
+        return new CitrusRuntimeException("XML test with name '%s' must have the root element 'test' or 'test-suite' but was '%s'"
+                .formatted(testName, root != null ? root.name() : "unknown"));
+    }
+
     /**
-     * Automatically applies Citrus test namespace if non is set on the root element.
+     * Rejects elements that a file does not accept. JAXB ignores such elements silently, so a misplaced
+     * {@code tests} list or an unknown child of a test would otherwise run as an empty test that passes.
+     */
+    private static void validateStructure(String xmlSource) {
+        Deque<String> path = new ArrayDeque<>();
+        String rootName = null;
+        String currentTestName = null;
+
+        try {
+            XMLStreamReader reader = createReader(xmlSource);
+            try {
+                while (reader.hasNext()) {
+                    int event = reader.next();
+
+                    if (event == XMLStreamConstants.START_ELEMENT) {
+                        String elementName = reader.getLocalName();
+
+                        if (path.isEmpty()) {
+                            rootName = elementName;
+                        } else if ("test".equals(rootName) && MULTI_TEST_ELEMENTS.contains(elementName)) {
+                            throw new CitrusRuntimeException("XML test file with the root element 'test' must not declare '%s':"
+                                    .formatted(elementName)
+                                    + " use the root element 'test-suite' to run several tests");
+                        } else if ("test-suite".equals(rootName) && "test".equals(path.peek())) {
+                            if (!TEST_CASE_ELEMENTS.contains(elementName)) {
+                                throw new CitrusRuntimeException("Test '%s' must not declare '%s'"
+                                        .formatted(currentTestName, elementName));
+                            }
+                        }
+
+                        if ("test".equals(elementName) && "tests".equals(path.peek())) {
+                            currentTestName = reader.getAttributeValue(null, "name");
+                        }
+
+                        path.push(elementName);
+                    } else if (event == XMLStreamConstants.END_ELEMENT) {
+                        path.pop();
+                    }
+                }
+            } finally {
+                reader.close();
+            }
+        } catch (XMLStreamException e) {
+            // Malformed XML is reported by the unmarshaller with the proper error message
+        }
+    }
+
+    /**
+     * Automatically applies Citrus test namespace if none is set on the root element.
      */
     public static String applyNamespace(String xmlSource) {
-        if (NAMESPACE_IS_SET.matcher(xmlSource).matches()) {
+        RootElement root = findRootElement(xmlSource);
+        if (root == null || root.hasNamespace()) {
             return xmlSource;
         }
 
-        return ROOT_TEST_ELEMENT.matcher(xmlSource).replaceFirst("$1 xmlns=\"" + TEST_NS + "\"");
+        return xmlSource.substring(0, root.insertionIndex())
+                + " xmlns=\"" + TEST_NS + "\""
+                + xmlSource.substring(root.insertionIndex());
+    }
+
+    private static RootElement findRootElement(String xmlSource) {
+        try {
+            XMLStreamReader reader = createReader(xmlSource);
+            try {
+                while (reader.getEventType() != XMLStreamConstants.START_ELEMENT) {
+                    if (!reader.hasNext()) {
+                        return null;
+                    }
+                    reader.next();
+                }
+
+                boolean hasNamespace = !reader.getPrefix().isEmpty();
+                for (int i = 0; i < reader.getNamespaceCount(); i++) {
+                    String prefix = reader.getNamespacePrefix(i);
+                    if (prefix == null || prefix.isEmpty()) {
+                        hasNamespace = true;
+                        break;
+                    }
+                }
+
+                String qualifiedName = reader.getPrefix().isEmpty()
+                        ? reader.getLocalName()
+                        : reader.getPrefix() + ":" + reader.getLocalName();
+
+                int start = xmlSource.lastIndexOf("<", Math.max(0, reader.getLocation().getCharacterOffset() - 1));
+                if (start < 0 || !xmlSource.startsWith("<" + qualifiedName, start)) {
+                    return null;
+                }
+
+                return new RootElement(reader.getLocalName(), start + qualifiedName.length() + 1, hasNamespace);
+            } finally {
+                reader.close();
+            }
+        } catch (XMLStreamException e) {
+            return null;
+        }
+    }
+
+    private static XMLStreamReader createReader(String xmlSource) throws XMLStreamException {
+        return XML_INPUT_FACTORY.createXMLStreamReader(new StringReader(xmlSource));
+    }
+
+    private record RootElement(String name, int insertionIndex, boolean hasNamespace) {
     }
 
     /**
@@ -195,6 +334,7 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
     @Override
     public void setSource(TestSource source) {
         this.source = source;
+        this.parsed = null;
     }
 
     public XmlTestLoader source(String sourceFile) {

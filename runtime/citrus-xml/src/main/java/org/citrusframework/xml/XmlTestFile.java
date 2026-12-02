@@ -17,10 +17,15 @@
 package org.citrusframework.xml;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import javax.xml.namespace.QName;
 
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
+import jakarta.xml.bind.annotation.XmlAnyAttribute;
 import jakarta.xml.bind.annotation.XmlAnyElement;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
@@ -61,6 +66,10 @@ public class XmlTestFile {
     @XmlElementWrapper(name = "tests")
     @XmlElement(name = "test")
     private List<Entry> tests;
+
+    /** Attributes that belong to a single test case, such as {@code author} or {@code status}. */
+    @XmlAnyAttribute
+    private Map<QName, String> unknownAttributes = new HashMap<>();
 
     /** Child elements that belong to a single test case, not to the suite root. */
     @XmlAnyElement
@@ -110,9 +119,10 @@ public class XmlTestFile {
     public MultiTestDefinition toDefinition(String defaultName) {
         String fileName = name != null ? name : defaultName;
 
-        if (!unknownElements.isEmpty()) {
+        String unknownDeclaration = firstUnknownDeclaration();
+        if (unknownDeclaration != null) {
             throw new CitrusRuntimeException("Multi-test file '%s' must not declare '%s' on the suite root"
-                    .formatted(fileName, unknownElements.get(0).getLocalName()));
+                    .formatted(fileName, unknownDeclaration));
         }
 
         MultiTestDefinition.Builder builder = new MultiTestDefinition.Builder()
@@ -128,6 +138,18 @@ public class XmlTestFile {
         }
 
         return builder.build();
+    }
+
+    private String firstUnknownDeclaration() {
+        if (!unknownElements.isEmpty()) {
+            return unknownElements.get(0).getLocalName();
+        }
+
+        return unknownAttributes.keySet().stream()
+                .filter(attribute -> attribute.getNamespaceURI() == null || attribute.getNamespaceURI().isEmpty())
+                .map(QName::getLocalPart)
+                .findFirst()
+                .orElse(null);
     }
 
     private static List<TestActionBuilder<?>> builders(TestActions actions) {
