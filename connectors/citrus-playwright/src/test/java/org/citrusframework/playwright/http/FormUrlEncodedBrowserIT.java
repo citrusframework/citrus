@@ -30,7 +30,6 @@ import org.citrusframework.playwright.endpoint.builder.PlaywrightEndpoints;
 import org.citrusframework.playwright.support.FixtureServer;
 import org.citrusframework.playwright.support.PlaywrightRuntime;
 import org.citrusframework.spi.SimpleReferenceResolver;
-import org.citrusframework.util.SocketUtils;
 import org.citrusframework.validation.DefaultMessageHeaderValidator;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -87,10 +86,8 @@ class FormUrlEncodedBrowserIT implements TestActionSupport {
 
     @Test
     void shouldSubmitFormFromBrowserToCitrusHttpServer() throws Exception {
-        int port = SocketUtils.findAvailableTcpPort();
-
         HttpServer httpServer = new HttpServer();
-        httpServer.setPort(port);
+        httpServer.setPort(0);
         // Installs the DirectEndpointAdapter that wires inbound servlet requests
         // into the queue consumed by receive actions (must run before start).
         httpServer.initialize();
@@ -109,7 +106,7 @@ class FormUrlEncodedBrowserIT implements TestActionSupport {
             // The form posts straight at the Citrus server, so submitting never blocks on a
             // Citrus-driven GET round-trip: the fixture only serves the page.
             fixture.route("/", (request, response) -> response.send(200, "text/html",
-                    FORM_HTML.formatted("http://127.0.0.1:" + port + "/form-test")));
+                    FORM_HTML.formatted("http://127.0.0.1:" + httpServer.getPort() + "/form-test")));
 
             start(httpServer).build().execute(context);
             try {
