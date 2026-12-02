@@ -32,7 +32,6 @@ import org.citrusframework.openapi.OpenApiSpecification;
 import org.citrusframework.openapi.integration.OpenApiClientIT.Config;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.spring.config.CitrusSpringConfig;
-import org.citrusframework.util.SocketUtils;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -140,13 +139,11 @@ public class OpenApiClientApiContextPathIT implements TestActionSupport {
     @Configuration
     public static class Config {
 
-        private final int port = SocketUtils.findAvailableTcpPort(8080);
-
         @Bean
         public HttpServer httpServer() {
 
             return new HttpServerBuilder()
-                .port(port)
+                .port(0)
                 .timeout(5000L)
                 .autoStart(true)
                 .defaultStatus(HttpStatus.NO_CONTENT)
@@ -155,8 +152,11 @@ public class OpenApiClientApiContextPathIT implements TestActionSupport {
 
         @Bean
         public HttpClient httpClient() {
+            HttpServer server = httpServer();
+            server.initialize();
+
             return new HttpClientBuilder()
-                .requestUrl("http://localhost:%d".formatted(port))
+                .requestUrl("http://localhost:%d".formatted(server.getPort()))
                 .build();
         }
 

@@ -44,7 +44,6 @@ import org.citrusframework.openapi.validation.OpenApiMessageValidationContext;
 import org.citrusframework.spi.BindToRegistry;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.util.FileUtils;
-import org.citrusframework.util.SocketUtils;
 import org.citrusframework.validation.DefaultMessageHeaderValidator;
 import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
 import org.citrusframework.validation.context.DefaultValidationContext;
@@ -77,8 +76,8 @@ public class OpenApiClientTest extends AbstractXmlActionTest {
     @BindToRegistry
     private final DefaultTextEqualsMessageValidator validator = new DefaultTextEqualsMessageValidator().enableTrim();
 
-    private final int port = SocketUtils.findAvailableTcpPort(8080);
-    private final String uri = "http://localhost:" + port + "/test";
+    private int port;
+    private String uri;
 
     private HttpServer httpServer;
     private HttpClient httpClient;
@@ -97,13 +96,16 @@ public class OpenApiClientTest extends AbstractXmlActionTest {
         };
 
         httpServer = http().server()
-            .port(port)
+            .port(0)
             .timeout(500L)
             .endpointAdapter(endpointAdapter)
             .autoStart(true)
             .name("httpServer")
             .build();
         httpServer.initialize();
+
+        port = httpServer.getPort();
+        uri = "http://localhost:" + port + "/test";
 
         httpClient = http().client()
             .requestUrl(uri)
