@@ -36,6 +36,7 @@ import org.citrusframework.http.server.HttpServer;
 import org.citrusframework.http.server.HttpServerBuilder;
 import org.citrusframework.junit.jupiter.spring.CitrusSpringExtension;
 import org.citrusframework.message.Message;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.citrusframework.api.openapi.AutoFillType;
 import org.citrusframework.openapi.actions.OpenApiClientRequestActionBuilder;
 import org.citrusframework.openapi.generator.GeneratedRestApiIT.Config;
@@ -68,7 +69,6 @@ import static org.citrusframework.http.actions.HttpActionBuilder.http;
 import static org.citrusframework.openapi.generator.util.MultipartConverter.multipartMessageToMap;
 import static org.citrusframework.util.FileUtils.copyToByteArray;
 import static org.citrusframework.util.FileUtils.readToString;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 import static org.citrusframework.util.TestUtils.waitForCompletion;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
@@ -137,19 +137,14 @@ class GeneratedRestApiIT {
     @TestConfiguration
     public static class Config {
 
-        private final int port = findAvailableTcpPort(8080);
-
-        private final int otherPort = findAvailableTcpPort(8081);
-
-        private final int wsPort = findAvailableTcpPort(8090);
-
         /**
          * Main http client for accessing the main http server.
          */
         @Bean(name = {"petstore.endpoint", "extpetstore.endpoint"})
-        public HttpClient applicationServiceClient() {
+        public HttpClient applicationServiceClient(@Qualifier("httpServer") HttpServer httpServer) {
+            httpServer.initialize();
             return new HttpClientBuilder()
-                .requestUrl("http://localhost:%d".formatted(port))
+                .requestUrl("http://localhost:%d".formatted(httpServer.getPort()))
                 .handleCookies(true)
                 .build();
         }
@@ -158,9 +153,10 @@ class GeneratedRestApiIT {
          * Http client accessing "other" server, see configuration of other server bean below.
          */
         @Bean
-        public HttpClient otherApplicationServiceClient() {
+        public HttpClient otherApplicationServiceClient(@Qualifier("otherHttpServer") HttpServer otherHttpServer) {
+            otherHttpServer.initialize();
             return new HttpClientBuilder()
-                .requestUrl("http://localhost:%d".formatted(otherPort))
+                .requestUrl("http://localhost:%d".formatted(otherHttpServer.getPort()))
                 .build();
         }
 
@@ -182,7 +178,7 @@ class GeneratedRestApiIT {
         @Bean
         public HttpServer httpServer() {
             return new HttpServerBuilder()
-                .port(port)
+                .port(0)
                 .timeout(5000L)
                 .autoStart(true)
                 .defaultStatus(NO_CONTENT)
@@ -194,7 +190,7 @@ class GeneratedRestApiIT {
         @Bean
         public WebServiceServer soapServer() {
             return WebServiceEndpoints.soap().server()
-                .port(wsPort)
+                .port(0)
                 .timeout(5000)
                 .autoStart(true)
                 .build();
@@ -207,7 +203,7 @@ class GeneratedRestApiIT {
         @Bean
         public HttpServer otherHttpServer() {
             return new HttpServerBuilder()
-                .port(otherPort)
+                .port(0)
                 .timeout(5000L)
                 .autoStart(true)
                 .defaultStatus(NO_CONTENT)
@@ -219,10 +215,13 @@ class GeneratedRestApiIT {
          * used to access to port for explicit endpoint configuration tests.
          */
         @Bean
-        public GlobalVariables globalVariables() {
+        public GlobalVariables globalVariables(@Qualifier("httpServer") HttpServer httpServer,
+                                                @Qualifier("otherHttpServer") HttpServer otherHttpServer) {
+            httpServer.initialize();
+            otherHttpServer.initialize();
             return new GlobalVariables.Builder()
-                .variable("petstoreApplicationPort", port)
-                .variable("otherPetstoreApplicationPort", otherPort).build();
+                .variable("petstoreApplicationPort", httpServer.getPort())
+                .variable("otherPetstoreApplicationPort", otherHttpServer.getPort()).build();
         }
 
         @Bean
