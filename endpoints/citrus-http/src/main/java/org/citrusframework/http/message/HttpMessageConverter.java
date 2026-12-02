@@ -16,6 +16,7 @@
 
 package org.citrusframework.http.message;
 
+import java.io.InputStream;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -76,6 +77,9 @@ public class HttpMessageConverter implements MessageConverter<HttpEntity<?>, Htt
         }
 
         Object payload = httpMessage.getPayload();
+        if (payload instanceof InputStream) {
+            payload = httpMessage.getPayload(byte[].class);
+        }
         if (httpMessage.getStatusCode() != null) {
             addDefaultContentTypeHeaderIfAbsent(httpHeaders, endpointConfiguration);
             return new ResponseEntity<>(payload, httpHeaders, httpMessage.getStatusCode());

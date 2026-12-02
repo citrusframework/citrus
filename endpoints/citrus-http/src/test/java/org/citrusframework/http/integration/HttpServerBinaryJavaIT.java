@@ -31,10 +31,12 @@ import org.citrusframework.http.server.HttpServer;
 import org.citrusframework.junit.jupiter.spring.CitrusSpringSupport;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.MessageType;
+import org.citrusframework.spi.Resources;
 import org.citrusframework.spring.config.CitrusSpringConfig;
 import org.citrusframework.util.SocketUtils;
 import org.apache.hc.core5.http.ContentType;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -136,5 +138,44 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
                 .message(new DefaultMessage(binaryData))
                 .type(MessageType.BINARY)
                 .contentType(ContentType.APPLICATION_OCTET_STREAM.getMimeType()));
+    }
+
+    @Test
+    @CitrusTest
+    public void httpServerBinaryBodyFromResource(@CitrusResource GherkinTestActionRunner runner) {
+        runner.given(http().client("echoHttpClient")
+                .send()
+                .post()
+                .fork(true)
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType(MediaType.IMAGE_PNG_VALUE)
+                .accept(MediaType.IMAGE_PNG_VALUE));
+
+        runner.when(http().server("echoHttpServer")
+                .receive()
+                .post("/echo")
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType(MediaType.IMAGE_PNG_VALUE)
+                .accept(MediaType.IMAGE_PNG_VALUE));
+
+        runner.then(http().server("echoHttpServer")
+                .send()
+                .response(HttpStatus.OK.value())
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType(MediaType.IMAGE_PNG_VALUE));
+
+        runner.then(http().client("echoHttpClient")
+                .receive()
+                .response(HttpStatus.OK)
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType(MediaType.IMAGE_PNG_VALUE));
     }
 }
