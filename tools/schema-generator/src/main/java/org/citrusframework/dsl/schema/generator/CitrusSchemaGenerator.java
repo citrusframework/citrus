@@ -279,7 +279,11 @@ public class CitrusSchemaGenerator {
 
             ObjectNode mapBranch = oneOf.addObject();
             mapBranch.put(TYPE, "object");
-            mapBranch.putObject(ADDITIONAL_PROPERTIES).put(TYPE, "string");
+            ObjectNode additionalProperties = mapBranch.putObject(ADDITIONAL_PROPERTIES);
+            ArrayNode valueTypes = additionalProperties.putArray(ONE_OF);
+            for (String valueType : List.of("string", "number", "boolean")) {
+                valueTypes.addObject().put(TYPE, valueType);
+            }
         }
     }
 

@@ -346,6 +346,9 @@ public class CitrusSchemaGeneratorTest {
         assertValidTestCase("""
                 {"tests":[{"name":"ok","variables":{"greeting":"hello"},"actions":[{"echo":{"message":"ok"}}]}]}
                 """);
+        assertValidTestCase("""
+                {"name":"ScalarMapValuesTest","variables":{"answer":42,"active":true},"actions":[{"echo":{"message":"ok"}}]}
+                """);
         assertInvalidTestCase("""
                 {"name":"BadMapShorthandTest","variables":{"greeting":{"value":"hello"}}}
                 """);
