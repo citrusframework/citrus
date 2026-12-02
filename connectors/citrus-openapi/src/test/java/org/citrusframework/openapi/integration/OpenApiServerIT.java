@@ -36,7 +36,6 @@ import org.citrusframework.openapi.actions.OpenApiServerResponseActionBuilder;
 import org.citrusframework.openapi.integration.OpenApiServerIT.Config;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.spring.config.CitrusSpringConfig;
-import org.citrusframework.util.SocketUtils;
 import org.citrusframework.validation.context.json.JsonPathMessageValidationContext.Builder;
 import org.citrusframework.validation.context.json.JsonPathMessageValidationContext;
 import org.junit.jupiter.api.BeforeAll;
@@ -621,12 +620,10 @@ public class OpenApiServerIT implements TestActionSupport {
     @Configuration
     public static class Config {
 
-        private final int port = SocketUtils.findAvailableTcpPort(8080);
-
         @Bean
         public HttpServer httpServer() {
             return new HttpServerBuilder()
-                .port(port)
+                .port(0)
                 .timeout(5000L)
                 .autoStart(true)
                 .defaultStatus(HttpStatus.NO_CONTENT)
@@ -635,8 +632,11 @@ public class OpenApiServerIT implements TestActionSupport {
 
         @Bean
         public HttpClient httpClient() {
+            HttpServer server = httpServer();
+            server.initialize();
+
             return new HttpClientBuilder()
-                .requestUrl("http://localhost:%d/petstore/v3".formatted(port))
+                .requestUrl("http://localhost:%d/petstore/v3".formatted(server.getPort()))
                 .build();
         }
 
