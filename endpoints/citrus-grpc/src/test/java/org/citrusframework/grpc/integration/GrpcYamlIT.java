@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.test.context.ContextConfiguration;
 
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * Runs gRPC client and simulator from a YAML test.
@@ -37,11 +36,9 @@ import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 @ContextConfiguration(classes = CitrusSpringConfig.class)
 public class GrpcYamlIT {
 
-    private static final int PORT = findAvailableTcpPort(18880, 29000);
-
     @BindToRegistry
     private final GrpcServer simulator = GrpcEndpoints.grpc().server()
-            .port(PORT)
+            .port(0)
             .descriptors("classpath:descriptors/test-protos.binpb", "classpath:org/citrusframework/grpc/streaming/petstore.proto")
             .timeout(5000L)
             .autoStart(true)
@@ -50,7 +47,7 @@ public class GrpcYamlIT {
 
     @BindToRegistry
     private final GrpcClient client = GrpcEndpoints.grpc().client()
-            .target("localhost:" + PORT)
+            .target("localhost:" + simulator.getEndpointConfiguration().getPort())
             .descriptors("classpath:descriptors/test-protos.binpb", "classpath:org/citrusframework/grpc/streaming/petstore.proto")
             .timeout(5000L)
             .build();
