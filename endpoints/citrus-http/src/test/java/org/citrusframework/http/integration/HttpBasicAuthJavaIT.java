@@ -49,7 +49,7 @@ public class HttpBasicAuthJavaIT implements TestActionSupport {
 
     private static HttpClient basicAuthClientInstance;
 
-    private static HttpClient basicAuthClient() {
+    private static synchronized HttpClient basicAuthClient() {
         if (basicAuthClientInstance == null) {
             basicAuthClientInstance = new HttpClientBuilder()
                     .requestUrl(basicAuthUrl())

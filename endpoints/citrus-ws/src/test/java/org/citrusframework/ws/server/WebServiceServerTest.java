@@ -30,9 +30,7 @@ public class WebServiceServerTest {
         try {
             dynamicPortServer.startup();
 
-            assertThat(dynamicPortServer.getPort())
-                    .isPositive()
-                    .isNotEqualTo(0);
+            assertThat(dynamicPortServer.getPort()).isPositive();
         } finally {
             dynamicPortServer.shutdown();
         }

@@ -16,6 +16,9 @@
 
 package org.citrusframework.grpc.server;
 
+import java.io.IOException;
+import java.net.ServerSocket;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -347,9 +350,9 @@ public class GrpcServerTest {
         configuration.setServices(List.of(services));
 
         GrpcServer server = new GrpcServer(configuration);
+        servers.add(server);
         server.initialize();
         server.start();
-        servers.add(server);
         return server;
     }
 
@@ -361,11 +364,32 @@ public class GrpcServerTest {
         configuration.setTimeout(1000L);
 
         GrpcServer server = new GrpcServer(configuration);
+        servers.add(server);
         server.initialize();
         server.start();
-        servers.add(server);
 
         assertThat(configuration.getPort()).isPositive();
+    }
+
+    @Test
+    public void shouldRebindFreshOsAssignedPortAfterRestart() throws IOException {
+        GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
+        configuration.setPort(0);
+        configuration.setDescriptors(List.of(DESCRIPTORS));
+        configuration.setTimeout(1000L);
+
+        GrpcServer server = new GrpcServer(configuration);
+        servers.add(server);
+        server.initialize();
+        server.start();
+        int firstPort = configuration.getPort();
+        server.stop();
+
+        try (ServerSocket blocker = new ServerSocket(firstPort)) {
+            server.start();
+
+            assertThat(configuration.getPort()).isNotEqualTo(firstPort).isPositive();
+        }
     }
 
     private GrpcServerEndpointConfiguration configuration(long timeout) {

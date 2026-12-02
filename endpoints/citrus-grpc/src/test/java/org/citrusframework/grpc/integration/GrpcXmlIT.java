@@ -31,7 +31,7 @@ import org.springframework.test.context.ContextConfiguration;
 /**
  * Runs gRPC client and simulator from an XML test.
  */
-@Isolated("gRPC loader ITs share the cached Citrus Spring context and bind fixed base ports under parallel classes")
+@Isolated("gRPC loader ITs share the cached Citrus Spring context under parallel classes")
 @CitrusSpringSupport
 @ContextConfiguration(classes = CitrusSpringConfig.class)
 public class GrpcXmlIT {
