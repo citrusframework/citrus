@@ -64,7 +64,7 @@ public class GrpcServerStreamingTest {
         registry = new GrpcDescriptorRegistry(List.of(DESCRIPTORS));
 
         GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
-        configuration.setPort(findAvailableTcpPort());
+        configuration.setPort(findAvailableTcpPort(1024, 29000));
         configuration.setDescriptors(List.of(DESCRIPTORS));
         configuration.setTimeout(5000L);
 
@@ -191,7 +191,7 @@ public class GrpcServerStreamingTest {
     @Test
     public void shouldRejectClientStreamingCallWhenBufferBoundIsExceeded() throws Exception {
         GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
-        configuration.setPort(findAvailableTcpPort());
+        configuration.setPort(findAvailableTcpPort(1024, 29000));
         configuration.setDescriptors(List.of(DESCRIPTORS));
         configuration.setTimeout(5000L);
         configuration.setMaxBufferedMessages(2);

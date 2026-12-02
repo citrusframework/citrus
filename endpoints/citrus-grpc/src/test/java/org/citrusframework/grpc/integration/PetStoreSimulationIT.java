@@ -50,7 +50,7 @@ public class PetStoreSimulationIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        int port = findAvailableTcpPort(18890);
+        int port = findAvailableTcpPort(18890, 29000);
 
         simulator = GrpcEndpoints.grpc().server()
                 .port(port)

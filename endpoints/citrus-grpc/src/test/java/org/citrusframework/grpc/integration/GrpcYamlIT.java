@@ -37,7 +37,7 @@ import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 @ContextConfiguration(classes = CitrusSpringConfig.class)
 public class GrpcYamlIT {
 
-    private static final int PORT = findAvailableTcpPort(18880);
+    private static final int PORT = findAvailableTcpPort(18880, 29000);
 
     @BindToRegistry
     private final GrpcServer simulator = GrpcEndpoints.grpc().server()

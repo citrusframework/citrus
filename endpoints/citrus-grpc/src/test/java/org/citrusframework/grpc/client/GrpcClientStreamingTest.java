@@ -44,7 +44,6 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.citrusframework.json.dsl.JsonPathSupport.jsonPath;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * Client streaming and bidirectional streaming calls, driven through the Citrus DSL against a real
@@ -76,7 +75,7 @@ public class GrpcClientStreamingTest extends AbstractUnitTest {
 
         registry = new GrpcDescriptorRegistry(List.of(DESCRIPTORS));
 
-        server = ServerBuilder.forPort(findAvailableTcpPort())
+        server = ServerBuilder.forPort(0)
                 .fallbackHandlerRegistry(new HandlerRegistry() {
                     @Override
                     public ServerMethodDefinition<?, ?> lookupMethod(String methodName, String authority) {

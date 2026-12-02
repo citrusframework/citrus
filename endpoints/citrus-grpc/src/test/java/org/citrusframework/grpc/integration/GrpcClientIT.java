@@ -36,7 +36,6 @@ import org.springframework.test.context.ContextConfiguration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 /**
  * A Citrus client calls a real grpc-java service implemented with generated stubs.
@@ -45,7 +44,7 @@ import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 @ContextConfiguration(classes = CitrusSpringConfig.class)
 public class GrpcClientIT implements TestActionSupport {
 
-    private static final int port = findAvailableTcpPort(18810);
+    private static int port;
 
     @BindToRegistry
     private final GrpcClient greeter = GrpcEndpoints.grpc().client()
@@ -58,12 +57,14 @@ public class GrpcClientIT implements TestActionSupport {
 
     @BeforeAll
     public static void startGrpcService() throws Exception {
-        server = ServerBuilder.forPort(port)
+        server = ServerBuilder.forPort(0)
                 .addService(new GreeterService())
                 .addService(new PricesService())
                 .intercept(new GreeterService.MetadataInterceptor())
                 .build()
                 .start();
+
+        port = server.getPort();
     }
 
     @AfterAll

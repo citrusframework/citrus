@@ -56,7 +56,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 public class GrpcClientTest {
 
@@ -79,9 +78,7 @@ public class GrpcClientTest {
 
     @BeforeAll
     public static void startServer() throws IOException {
-        port = findAvailableTcpPort();
-
-        server = ServerBuilder.forPort(port)
+        server = ServerBuilder.forPort(0)
                 .fallbackHandlerRegistry(new HandlerRegistry() {
                     @Override
                     public ServerMethodDefinition<?, ?> lookupMethod(String methodName, String authority) {
@@ -108,6 +105,8 @@ public class GrpcClientTest {
                 })
                 .build()
                 .start();
+
+        port = server.getPort();
     }
 
     @AfterAll
