@@ -16,6 +16,14 @@
 
 package org.citrusframework.yaml;
 
+import java.beans.Introspector;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -108,7 +116,7 @@ public final class YamlErrorTranslator {
         StringBuilder expected = new StringBuilder();
         try {
             writableKeys(Class.forName(beanType)).forEach(name -> {
-                if (expected.length() > 0) {
+                if (!expected.isEmpty()) {
                     expected.append(", ");
                 }
                 expected.append(name);
@@ -193,23 +201,23 @@ public final class YamlErrorTranslator {
      * YAML beans are setter-only, so this mirrors the loader's lookup: every instance
      * setter on the type, its super types and its interfaces is a valid key.
      */
-    private static java.util.List<String> writableKeys(Class<?> type) {
-        java.util.Set<String> keys = new java.util.TreeSet<>();
-        collectWritableKeys(type, keys, new java.util.HashSet<>());
-        return new java.util.ArrayList<>(keys);
+    private static List<String> writableKeys(Class<?> type) {
+        Set<String> keys = new TreeSet<>();
+        collectWritableKeys(type, keys, new HashSet<>());
+        return new ArrayList<>(keys);
     }
 
-    private static void collectWritableKeys(Class<?> type, java.util.Set<String> keys,
-            java.util.Set<Class<?>> visited) {
+    private static void collectWritableKeys(Class<?> type, Set<String> keys,
+            Set<Class<?>> visited) {
         if (type == null || !visited.add(type)) {
             return;
         }
 
-        for (java.lang.reflect.Method method : type.getDeclaredMethods()) {
+        for (Method method : type.getDeclaredMethods()) {
             if (method.getName().startsWith("set") && method.getName().length() > 3
                     && method.getParameterCount() == 1
-                    && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
-                keys.add(java.beans.Introspector.decapitalize(method.getName().substring(3)));
+                    && !Modifier.isStatic(method.getModifiers())) {
+                keys.add(Introspector.decapitalize(method.getName().substring(3)));
             }
         }
 
