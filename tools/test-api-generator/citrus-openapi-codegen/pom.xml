@@ -69,6 +69,12 @@
     <!-- Test scoped dependencies -->
     <dependency>
       <groupId>org.citrusframework</groupId>
+      <artifactId>citrus-xml</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.citrusframework</groupId>
       <artifactId>citrus-groovy</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
@@ -136,6 +142,13 @@
                 <resource>
                   <directory>${project.build.directory}/generated-test-resources</directory>
                   <targetPath>${project.build.outputDirectory}</targetPath>
+                  <excludes>
+                    <exclude>META-INF/citrus/xml/builder/**</exclude>
+                  </excludes>
+                </resource>
+                <resource>
+                  <directory>${project.build.directory}/generated-test-resources/META-INF/citrus/xml/builder</directory>
+                  <targetPath>${project.build.testOutputDirectory}/META-INF/citrus/xml/builder</targetPath>
                 </resource>
               </resources>
             </configuration>
@@ -311,6 +324,7 @@
                 <prefix>BuilderPetStore</prefix>
                 <apiEndpoint>builderpetstore.endpoint</apiEndpoint>
                 <generateBuilders>true</generateBuilders>
+                <generateXmlActionBindings>false</generateXmlActionBindings>
               </configOptions>
             </configuration>
           </execution>

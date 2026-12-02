@@ -367,3 +367,28 @@ Also, the server will verify the HTTP request method, the Content-Type header as
 The given HTTP status code defines the response that should be sent by the server.
 The server will generate a proper response according to the OpenAPI specification.
 This also includes a potential response message body (e.g. pet object).
+
+[[openapi-test-api-xml-actions]]
+== Generated test API in XML tests
+
+The Citrus test API generator (`java-citrus`) generates XML action bindings for every operation by default.
+For each API class `FooApi` the generator creates a `FooApiXmlActions` class and registers the `send-<operation>` and `receive-<operation>` actions in `META-INF/citrus/xml/builder` of the configured resource folder.
+This lets you use the generated actions in plain XML tests:
+
+[source,xml]
+----
+<petstore:send-get-pet-by-id xmlns:petstore="http://www.citrusframework.org/citrus-test-schema/petstore-api" petId="1234"/>
+----
+
+The generated XML actions require a Spring based Citrus runtime, as the generated API beans are resolved from the Spring application context.
+
+Action names are registered by name only, so operation ids must be unique across all generated APIs that share a classpath.
+The generator fails when it finds an action already registered for another namespace in the same resource folder.
+You can switch off the XML action bindings with the generator option `generateXmlActionBindings`:
+
+[source,xml]
+----
+<configOptions>
+  <generateXmlActionBindings>false</generateXmlActionBindings>
+</configOptions>
+----

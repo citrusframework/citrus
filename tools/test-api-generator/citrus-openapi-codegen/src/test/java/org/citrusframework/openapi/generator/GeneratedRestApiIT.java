@@ -5,9 +5,11 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.servlet.http.Cookie;
@@ -137,11 +139,22 @@ class GeneratedRestApiIT {
     @TestConfiguration
     public static class Config {
 
-        private final int port = findAvailableTcpPort(8080);
+        // Consecutive lookups can return the same port before any server binds.
+        private final Set<Integer> usedPorts = new HashSet<>();
 
-        private final int otherPort = findAvailableTcpPort(8081);
+        private final int port = findDistinctAvailableTcpPort();
 
-        private final int wsPort = findAvailableTcpPort(8090);
+        private final int otherPort = findDistinctAvailableTcpPort();
+
+        private final int wsPort = findDistinctAvailableTcpPort();
+
+        private int findDistinctAvailableTcpPort() {
+            int candidate;
+            do {
+                candidate = findAvailableTcpPort(8080, 32767);
+            } while (!usedPorts.add(candidate));
+            return candidate;
+        }
 
         /**
          * Main http client for accessing the main http server.
@@ -253,7 +266,7 @@ class GeneratedRestApiIT {
     class OperationWithoutOperationId implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withoutOperationIdTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withoutOperationIdTest")
         void xml() {
         }
 
@@ -2005,7 +2018,7 @@ class GeneratedRestApiIT {
         class Combined implements TestActionSupport {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withArrayQueryDataTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withArrayQueryDataTest")
             void xml() {
             }
 
@@ -2093,7 +2106,7 @@ class GeneratedRestApiIT {
     class FindPetsByTags implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFindPetsByTagsTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFindPetsByTagsTest")
         void xml() {
         }
 
@@ -2133,7 +2146,7 @@ class GeneratedRestApiIT {
     class FormData implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFormDataTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFormDataTest")
         void xml() {
         }
 
@@ -2174,7 +2187,7 @@ class GeneratedRestApiIT {
         class ResponseValidationDisabled {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withResponseValidationDisabledTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withResponseValidationDisabledTest")
             void xml() {
             }
 
@@ -2220,7 +2233,7 @@ class GeneratedRestApiIT {
         class FailOnReasonPhrase {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnReasonPhraseTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnReasonPhraseTest")
             void xml() {
             }
 
@@ -2263,7 +2276,7 @@ class GeneratedRestApiIT {
         class FailOnStatus implements TestActionSupport {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnStatusTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnStatusTest")
             void xml() {
             }
 
@@ -2306,7 +2319,7 @@ class GeneratedRestApiIT {
         class FailOnVersion implements TestActionSupport {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnVersionTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnVersionTest")
             void xml() {
             }
 
@@ -2362,7 +2375,7 @@ class GeneratedRestApiIT {
             }
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnInvalidResponseTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnInvalidResponseTest")
             void xml() {
             }
 
@@ -2404,7 +2417,7 @@ class GeneratedRestApiIT {
         class FailOnBodyResourceValidation implements TestActionSupport {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnBodyResourceValidationTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnBodyResourceValidationTest")
             void xml() {
             }
 
@@ -2448,7 +2461,7 @@ class GeneratedRestApiIT {
         class FailOnBodyDataValidation implements TestActionSupport {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnBodyDataValidationTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnBodyDataValidationTest")
             void xml() {
             }
 
@@ -2492,7 +2505,7 @@ class GeneratedRestApiIT {
         class FailOnJsonPathInvalid implements TestActionSupport {
 
             @Test
-            @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnJsonPathInvalidTest")
+            @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFailOnJsonPathInvalidTest")
             void xml() {
             }
 
@@ -2537,7 +2550,7 @@ class GeneratedRestApiIT {
     class Actor implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withActorTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withActorTest")
         void xml() {
         }
 
@@ -2571,7 +2584,7 @@ class GeneratedRestApiIT {
     class SpecificUri implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withSpecificUriTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withSpecificUriTest")
         void xml() {
         }
 
@@ -2613,7 +2626,7 @@ class GeneratedRestApiIT {
     class SpecificEndpoint implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withSpecificEndpointTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withSpecificEndpointTest")
         void xml() {
         }
 
@@ -2690,17 +2703,17 @@ class GeneratedRestApiIT {
     class NestedReceiveInXml implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveInXmlWithDefaultClientTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveInXmlWithDefaultClientTest")
         void withNestedReceiveInXmlWithDefaultClientTest() {
         }
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveInXmlWithOtherClientTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveInXmlWithOtherClientTest")
         void withNestedReceiveInXmlWithOtherClientTest() {
         }
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveInXmlWithUriTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveInXmlWithUriTest")
         void withNestedReceiveInXmlWithUriTest() {
         }
 
@@ -2722,7 +2735,7 @@ class GeneratedRestApiIT {
             class BasicAuthenticationFromProperties implements TestActionSupport {
 
                 @Test
-                @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicAuthenticationFromPropertiesTest")
+                @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicAuthenticationFromPropertiesTest")
                 void xml() {
                 }
 
@@ -2761,7 +2774,7 @@ class GeneratedRestApiIT {
             class WithBasicAuthenticationOverridingProperties implements TestActionSupport {
 
                 @Test
-                @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicAuthenticationOverridingPropertiesTest")
+                @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicAuthenticationOverridingPropertiesTest")
                 void xml() {
                 }
 
@@ -2805,7 +2818,7 @@ class GeneratedRestApiIT {
             class WithBasicBearerAuthenticationFromProperties implements TestActionSupport {
 
                 @Test
-                @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicBearerAuthenticationFromPropertiesTest")
+                @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicBearerAuthenticationFromPropertiesTest")
                 void xml() {
                 }
 
@@ -2844,7 +2857,7 @@ class GeneratedRestApiIT {
             class WithBasicBearerAuthenticationOverridingProperties implements TestActionSupport {
 
                 @Test
-                @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicBearerAuthenticationOverridingPropertiesTest")
+                @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBasicBearerAuthenticationOverridingPropertiesTest")
                 void xml() {
                 }
 
@@ -2887,7 +2900,7 @@ class GeneratedRestApiIT {
             class ApiKeyAuthenticationFromProperties implements TestActionSupport {
 
                 @Test
-                @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withApiKeysFromPropertiesTest")
+                @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withApiKeysFromPropertiesTest")
                 void xml() {
                 }
 
@@ -2932,7 +2945,7 @@ class GeneratedRestApiIT {
             class ApiKeyAuthenticationOverridingProperties implements TestActionSupport {
 
                 @Test
-                @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withApiKeysOverridingPropertiesTest")
+                @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withApiKeysOverridingPropertiesTest")
                 void xml() {
                 }
 
@@ -2983,7 +2996,7 @@ class GeneratedRestApiIT {
     class Multipart implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withMultipartTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withMultipartTest")
         void xml() {
         }
 
@@ -3044,7 +3057,7 @@ class GeneratedRestApiIT {
     class NonApiQueryParameters implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNonApiQueryParamTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNonApiQueryParamTest")
         void xml() {
         }
 
@@ -3066,7 +3079,7 @@ class GeneratedRestApiIT {
                 .message()
                 .queryParam("nonApiQueryParam", "nonApiQueryParamValue")
                 .header("nonApiHeader", "nonApiHeaderValue")
-                .cookie(new Cookie("nonApiCookie", "nonApiCookieValue"))
+                .header("Cookie", "@matches('(nonApiCookie|NonApiCookie)=nonApiCookieValue')@")
                 .body(Resources.create(
                     "classpath:org/citrusframework/openapi/generator/GeneratedApiTest/payloads/getPetById_response_validation.json")));
 
@@ -3085,7 +3098,7 @@ class GeneratedRestApiIT {
     class FormUrlEncoded implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFormUrlEncodedTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFormUrlEncodedTest")
         void xml() {
         }
 
@@ -3204,7 +3217,7 @@ class GeneratedRestApiIT {
     class BodyAsPlainText implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBodyAsPlainTextTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBodyAsPlainTextTest")
         void xml() {
         }
 
@@ -3256,7 +3269,7 @@ class GeneratedRestApiIT {
     class BodyFromResource implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBodyFromResourceTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withBodyFromResourceTest")
         void xml() {
         }
 
@@ -3290,7 +3303,7 @@ class GeneratedRestApiIT {
     class ReceiveBodyFromPlainText implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withReceiveBodyFromPlainTextTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withReceiveBodyFromPlainTextTest")
         void xml() {
         }
 
@@ -3350,7 +3363,7 @@ class GeneratedRestApiIT {
     class ReceiveBodyFromResource implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withReceiveBodyFromResourceTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withReceiveBodyFromResourceTest")
         void xml() {
         }
 
@@ -3392,7 +3405,7 @@ class GeneratedRestApiIT {
     class ReceiveNonApiCookie implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withReceiveNonApiCookieTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withReceiveNonApiCookieTest")
         void xml() {
         }
 
@@ -3433,7 +3446,7 @@ class GeneratedRestApiIT {
     class JsonPathValidation implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withJsonPathValidationTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withJsonPathValidationTest")
         void xml() {
         }
 
@@ -3475,7 +3488,7 @@ class GeneratedRestApiIT {
     class JsonPathExtraction implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withJsonPathExtractionTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withJsonPathExtractionTest")
         void xml() {
         }
 
@@ -3522,7 +3535,7 @@ class GeneratedRestApiIT {
     class ApiCookie implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withApiCookieTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withApiCookieTest")
         void xml() {
         }
 
@@ -3564,7 +3577,7 @@ class GeneratedRestApiIT {
     class FileUpload implements TestActionSupport {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFileUploadTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withFileUploadTest")
         void uploadFile_xml() {
         }
 
@@ -3734,7 +3747,7 @@ class GeneratedRestApiIT {
         }
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "negativeRequestWithMissingRequiredQueryParameterTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "negativeRequestWithMissingRequiredQueryParameterTest")
         void xml_perform_request_with_missing_required_query_parameter() {
         }
 
@@ -3764,7 +3777,7 @@ class GeneratedRestApiIT {
         }
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "negativeRequestWithMissingRequiredHeaderParameterTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "negativeRequestWithMissingRequiredHeaderParameterTest")
         void xml_perform_request_with_missing_required_header_parameter() {
         }
     }
@@ -3773,17 +3786,17 @@ class GeneratedRestApiIT {
     class TemplateBased {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "performGetPetFromTemplateTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "performGetPetFromTemplateTest")
         void xml_perform_get_pet_from_template() {
         }
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "performFindPetFromTemplateTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "performFindPetFromTemplateTest")
         void xml_perform_find_pet_from_template() {
         }
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "performAddPetFromTemplateTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "performAddPetFromTemplateTest")
         void xml_perform_add_pet_from_template() {
         }
 

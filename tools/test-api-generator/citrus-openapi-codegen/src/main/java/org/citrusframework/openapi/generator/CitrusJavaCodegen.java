@@ -17,14 +17,18 @@
 package org.citrusframework.openapi.generator;
 
 import java.io.File;
+import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
 
 import io.swagger.v3.core.util.Yaml;
@@ -85,6 +89,7 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
     public static final String PREFIX = "prefix";
     public static final String RESOURCE_FOLDER = "resourceFolder";
     public static final String TARGET_XMLNS_NAMESPACE = "targetXmlnsNamespace";
+    public static final String GENERATE_XML_ACTION_BINDINGS = "generateXmlActionBindings";
     public static final String REQUEST_BUILDER_CLASS = "requestBuilderClass";
     public static final String RESPONSE_BUILDER_CLASS = "responseBuilderClass";
     public static final String REQUEST_BUILDER_CLASS_NAME = "requestBuilderClassName";
@@ -98,6 +103,10 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
 
     protected String generatedSchemaFolder = "schema" + File.separator + "xsd";
     protected String targetXmlnsNamespace;
+
+    private final Set<String> generatedXmlActionNames = new HashSet<>();
+
+    protected boolean generateXmlActionBindings = true;
 
     protected String apiVersion = "1.0.0";
 
@@ -182,6 +191,7 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         additionalProperties.put("apiVersion", apiVersion);
         additionalProperties.put(API_TYPE, API_TYPE_REST);
         additionalProperties.put("useJakartaEe", true);
+        additionalProperties.put(GENERATE_XML_ACTION_BINDINGS, generateXmlActionBindings);
     }
 
     private void configureReservedWords() {
@@ -233,6 +243,10 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
             newString(TARGET_XMLNS_NAMESPACE,
                 "Xmlns namespace of the schema (default " + targetXmlnsNamespace + ").")
         );
+        cliOptions.add(
+            newString(GENERATE_XML_ACTION_BINDINGS,
+                "Whether to generate plain XML action bindings (default " + generateXmlActionBindings + ").")
+        );
     }
 
     private void configureTypeMappings() {
@@ -281,6 +295,16 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         setupNamespace();
         setupFolders();
         setupApiType();
+        Object xmlActionBindings = additionalProperties.get(GENERATE_XML_ACTION_BINDINGS);
+        generateXmlActionBindings = xmlActionBindings == null
+            || Boolean.parseBoolean(xmlActionBindings.toString());
+        additionalProperties.put(GENERATE_XML_ACTION_BINDINGS, generateXmlActionBindings);
+        removeStaleXmlActionResources();
+        if (generateXmlActionBindings) {
+            apiTemplateFiles().put("xml_actions.mustache", "XmlActions.java");
+        } else {
+            apiTemplateFiles().remove("xml_actions.mustache");
+        }
         addDefaultSupportingFiles();
         writeApiToResourceFolder();
     }
@@ -551,6 +575,19 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         List<CodegenOperation> operationList = operations.getOperation();
         if (operationList != null) {
             operationList.forEach(codegenOperation -> {
+                if (generateXmlActionBindings) {
+                    String actionName = kebabCase(codegenOperation.operationId);
+                    String sendActionName = "send-" + actionName;
+                    String receiveActionName = "receive-" + actionName;
+                    // An operation tagged with several tags shows up in several API classes.
+                    // Only the first occurrence is registered.
+                    if (generatedXmlActionNames.add(sendActionName)) {
+                        generatedXmlActionNames.add(receiveActionName);
+                        writeGeneratedXmlActionResources(objs, operations.getClassname(),
+                            codegenOperation, sendActionName, receiveActionName);
+                    }
+                }
+
                 if (codegenOperation instanceof CustomCodegenOperation customCodegenOperation
                     && customCodegenOperation.authMethods != null) {
                     postProcessSecurityParameters(customCodegenOperation);
@@ -573,6 +610,89 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         }
 
         return operationsMap;
+    }
+
+    private void writeGeneratedXmlActionResources(OperationsMap operationsMap, String apiClassname,
+        CodegenOperation operation, String sendActionName, String receiveActionName) {
+
+        String apiPackage = Objects.toString(operationsMap.get("package"), "");
+        String wrapperClass = (apiPackage.isEmpty() ? "" : apiPackage + ".")
+            + apiClassname + "XmlActions$" + operation.operationIdCamelCase;
+        File directory = new File(getOutputDir(),
+            resourceFolder + "/META-INF/citrus/xml/builder");
+
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw new CitrusRuntimeException(
+                "Unable to create directory for generated XML action builders: " + directory.getAbsolutePath());
+        }
+
+        writeGeneratedXmlActionResource(new File(directory, sendActionName), wrapperClass + "Send");
+        writeGeneratedXmlActionResource(new File(directory, receiveActionName), wrapperClass + "Receive");
+    }
+
+    private void writeGeneratedXmlActionResource(File file, String wrapperClass) {
+        String existingNamespace = readXmlActionNamespace(file);
+        if (existingNamespace != null && !existingNamespace.equals(targetXmlnsNamespace)) {
+            throw new CitrusRuntimeException(("XML action builder '%s' is already registered for namespace '%s'. "
+                + "Operation ids must be unique across generated APIs sharing a resource folder; "
+                + "set '%s' to false for one of them.")
+                .formatted(file.getName(), existingNamespace, GENERATE_XML_ACTION_BINDINGS));
+        }
+
+        try (FileWriter writer = new FileWriter(file)) {
+            writer.write("type=" + wrapperClass + "\n");
+            writer.write("ns=" + targetXmlnsNamespace + "\n");
+        } catch (IOException e) {
+            throw new CitrusRuntimeException(
+                "Unable to write generated XML action builder: " + file.getAbsolutePath(), e);
+        }
+    }
+
+    /**
+     * Removes builder registrations written by a previous run for this API's namespace, so that renamed
+     * or removed operations do not leave stale entries behind.
+     */
+    private void removeStaleXmlActionResources() {
+        File[] files = new File(getOutputDir(), resourceFolder + "/META-INF/citrus/xml/builder").listFiles(File::isFile);
+        if (files == null) {
+            return;
+        }
+
+        for (File file : files) {
+            if (Objects.equals(targetXmlnsNamespace, readXmlActionNamespace(file)) && !file.delete()) {
+                throw new CitrusRuntimeException(
+                    "Unable to delete stale XML action builder: " + file.getAbsolutePath());
+            }
+        }
+    }
+
+    private static String readXmlActionNamespace(File file) {
+        if (!file.isFile()) {
+            return null;
+        }
+
+        try (FileReader reader = new FileReader(file)) {
+            Properties properties = new Properties();
+            properties.load(reader);
+            return properties.getProperty("ns");
+        } catch (IOException e) {
+            throw new CitrusRuntimeException(
+                "Unable to read generated XML action builder: " + file.getAbsolutePath(), e);
+        }
+    }
+
+    /**
+     * Must stay equivalent to the mustache {@code kebabcase} lambda used by the templates;
+     * see CitrusJavaCodegenTest.
+     */
+    static String kebabCase(String value) {
+        String result = value.replaceAll("\\.", "/")
+                .replaceAll("[^A-Za-z0-9_]", "")
+                .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
+                .replaceAll("([a-z\\d])([A-Z])", "$1 $2")
+                .replace('_', '-')
+                .replace(' ', '-');
+        return result.toLowerCase(Locale.ROOT);
     }
 
     static class CustomCodegenOperation extends CodegenOperation {

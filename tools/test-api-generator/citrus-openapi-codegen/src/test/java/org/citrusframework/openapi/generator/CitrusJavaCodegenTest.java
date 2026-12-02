@@ -1,5 +1,7 @@
 package org.citrusframework.openapi.generator;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -12,14 +14,18 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.servers.Server;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.openapi.generator.CitrusJavaCodegen.CustomCodegenOperation;
 import org.citrusframework.openapi.generator.CitrusJavaCodegen.CustomCodegenParameter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.openapitools.codegen.CodegenConfigLoader;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenParameter;
 import org.openapitools.codegen.CodegenProperty;
+import org.openapitools.codegen.model.OperationMap;
+import org.openapitools.codegen.model.OperationsMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,9 +40,108 @@ class CitrusJavaCodegenTest {
 
     private CitrusJavaCodegen codegen;
 
+    @TempDir
+    private Path tempDir;
+
     @BeforeEach
     void setUp() {
         codegen = new CitrusJavaCodegen();
+    }
+
+    @Test
+    void shouldRegisterOperationSharedByMultipleApisOnce() {
+        codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
+
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+        codegen.postProcessOperationsWithModels(operationsMap("StoreApi", "getPetById"), List.of());
+
+        assertThat(tempDir.resolve(
+                "generated-test-resources/META-INF/citrus/xml/builder/send-get-pet-by-id"))
+                .content().contains("type=org.example.api.PetApiXmlActions$getPetByIdSend");
+    }
+
+    @Test
+    void shouldRejectXmlActionNameRegisteredForOtherNamespace() {
+        codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+
+        CitrusJavaCodegen other = new CitrusJavaCodegen();
+        other.setOutputDir(tempDir.toString());
+        other.setResourceFolder("generated-test-resources");
+        other.setTargetXmlnsNamespace("urn:other");
+
+        assertThatThrownBy(() -> other.postProcessOperationsWithModels(
+                operationsMap("StoreApi", "getPetById"), List.of()))
+                .isInstanceOfSatisfying(CitrusRuntimeException.class,
+                        exception -> assertThat(exception).hasMessageContaining("send-get-pet-by-id")
+                                .hasMessageContaining("urn:test"));
+    }
+
+    @Test
+    void shouldRemoveStaleXmlActionRegistrationsOnRegeneration() throws Exception {
+        codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+
+        CitrusJavaCodegen regenerated = new CitrusJavaCodegen();
+        regenerated.setOutputDir(tempDir.toString());
+        regenerated.setResourceFolder("generated-test-resources");
+        regenerated.additionalProperties().put(CitrusJavaCodegen.TARGET_XMLNS_NAMESPACE, "urn:test");
+        regenerated.additionalProperties().put(CitrusJavaCodegen.RESOURCE_FOLDER, "generated-test-resources");
+        regenerated.processOpts();
+        regenerated.postProcessOperationsWithModels(operationsMap("PetApi", "fetchPetById"), List.of());
+
+        Path builders = tempDir.resolve("generated-test-resources/META-INF/citrus/xml/builder");
+        assertThat(builders.resolve("send-get-pet-by-id")).doesNotExist();
+        assertThat(builders.resolve("send-fetch-pet-by-id")).exists();
+    }
+
+    @Test
+    void kebabCaseShouldMatchMustacheLambda() {
+        com.samskivert.mustache.Mustache.Compiler compiler = com.samskivert.mustache.Mustache.compiler();
+        for (String value : List.of("getPetById", "getPetByID", "uploadFile2", "getHTTPResponse",
+                "find_pets_by_tags", "getV2Pet", "XMLParser", "a1B")) {
+            String expected = compiler.compile("{{#k}}{{o}}{{/k}}").execute(Map.of(
+                    "k", new org.openapitools.codegen.templating.mustache.KebabCaseLambda(), "o", value));
+            assertThat(CitrusJavaCodegen.kebabCase(value)).as(value).isEqualTo(expected);
+        }
+    }
+
+    @Test
+    void shouldDisableGeneratedXmlActionBindings() {
+        codegen.setOutputDir(tempDir.toString());
+        codegen.setResourceFolder("generated-test-resources");
+        codegen.setTargetXmlnsNamespace("urn:test");
+        codegen.additionalProperties().put(CitrusJavaCodegen.GENERATE_XML_ACTION_BINDINGS, false);
+
+        codegen.processOpts();
+        codegen.postProcessOperationsWithModels(operationsMap("PetApi", "getPetById"), List.of());
+
+        assertThat(tempDir.resolve(
+                "generated-test-resources/META-INF/citrus/xml/builder/send-get-pet-by-id"))
+                .doesNotExist();
+        assertThat(codegen.apiTemplateFiles()).doesNotContainKey("xml_actions.mustache");
+    }
+
+    private OperationsMap operationsMap(String classname, String operationId) {
+        CodegenOperation operation = new CodegenOperation();
+        operation.operationId = operationId;
+        operation.operationIdCamelCase = operationId;
+
+        OperationMap operationMap = new OperationMap();
+        operationMap.setClassname(classname);
+        operationMap.setOperation(operation);
+
+        OperationsMap operations = new OperationsMap();
+        operations.put("package", "org.example.api");
+        operations.setOperation(operationMap);
+        operations.setImports(new ArrayList<>());
+        return operations;
     }
 
     @Test

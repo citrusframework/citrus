@@ -71,12 +71,12 @@ class GeneratedSoapApiIT {
     class SoapApi {
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withSoapTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withSoapTest")
         void xml() {
         }
 
         @Test
-        @CitrusTestSource(type = TestLoader.SPRING, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveDefaultClientSoapTest")
+        @CitrusTestSource(type = TestLoader.XML, packageName = "org.citrusframework.openapi.generator.GeneratedApiTest", name = "withNestedReceiveDefaultClientSoapTest")
         void withNestedReceiveInXmlWithDefaultClientTest() {
         }
 
