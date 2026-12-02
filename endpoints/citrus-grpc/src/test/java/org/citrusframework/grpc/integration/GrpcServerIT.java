@@ -137,18 +137,19 @@ public class GrpcServerIT implements TestActionSupport {
     @CitrusTest
     public void shouldRestartSimulatorAfterStop(@CitrusResource GherkinTestActionRunner runner) throws Exception {
         GrpcServer restartable = startSimulator(5000L, "helloworld.Greeter");
-        ManagedChannel restartChannel = ManagedChannelBuilder
-                .forAddress("localhost", restartable.getEndpointConfiguration().getPort())
-                .usePlaintext().build();
+        ManagedChannel restartChannel = null;
 
         try {
-            GreeterGrpc.GreeterBlockingStub restartGreeter = GreeterGrpc.newBlockingStub(restartChannel);
-
             restartable.stop();
             assertThat(restartable.isRunning()).isFalse();
 
             restartable.start();
             assertThat(restartable.isRunning()).isTrue();
+
+            restartChannel = ManagedChannelBuilder
+                    .forAddress("localhost", restartable.getEndpointConfiguration().getPort())
+                    .usePlaintext().build();
+            GreeterGrpc.GreeterBlockingStub restartGreeter = GreeterGrpc.newBlockingStub(restartChannel);
 
             CompletableFuture<HelloReply> call = async(() -> restartGreeter.sayHello(
                     HelloRequest.newBuilder().setName("Ada").build()));
@@ -165,7 +166,9 @@ public class GrpcServerIT implements TestActionSupport {
 
             assertThat(call.get(5, TimeUnit.SECONDS).getMessage()).isEqualTo("Hello Ada");
         } finally {
-            restartChannel.shutdownNow();
+            if (restartChannel != null) {
+                restartChannel.shutdownNow();
+            }
             restartable.stop();
         }
     }
