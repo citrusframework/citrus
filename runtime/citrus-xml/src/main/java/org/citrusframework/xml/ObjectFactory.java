@@ -44,6 +44,10 @@ public class ObjectFactory {
     public ObjectFactory() {
     }
 
+    /**
+     * Create an instance of {@link XmlTestFile }
+     *
+     */
     public XmlTestFile createXmlTestFile() {
         return new XmlTestFile();
     }

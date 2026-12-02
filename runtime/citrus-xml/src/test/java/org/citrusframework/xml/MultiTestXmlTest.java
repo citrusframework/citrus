@@ -154,6 +154,20 @@ class MultiTestXmlTest {
         assertRejected("empty-tests", "Multi-test file 'empty' holds no test");
         assertRejected("missing-name", "Multi-test file 'missingName' has a test without name at position 2");
         assertRejected("tests-with-actions", "Multi-test file 'mixed' must not declare 'actions' on the suite root");
+        assertRejected("unknown-element-in-test", "Test 'a' must not declare 'unknown'");
+        Assertions.assertEquals(List.of(), steps);
+    }
+
+    @Test
+    void shouldRejectMultiTestElementsOnSingleTestRoot() {
+        assertRejected("single-root-with-tests", "XML test file with the root element 'test' must not declare 'tests':"
+                + " use the root element 'test-suite' to run several tests");
+        Assertions.assertEquals(List.of(), steps);
+    }
+
+    @Test
+    void shouldRejectSuiteRootAttributes() {
+        assertRejected("tests-with-author", "Multi-test file 'mixed' must not declare 'author' on the suite root");
         Assertions.assertEquals(List.of(), steps);
     }
 
@@ -206,17 +220,15 @@ class MultiTestXmlTest {
     }
 
     @Test
-    void shouldKeepSingleTestParseForNextLoad() {
+    void shouldDiscardParseWhenSourceChanges() {
         XmlTestLoader loader = loader("../identity");
 
         Optional<MultiTestRun> run = loader.openMultiTest();
         Assertions.assertTrue(run.isEmpty());
 
         loader.setSource(TestSourceHelper.create(BASE + "does-not-exist.citrus.it.xml"));
-        loader.load();
 
-        Assertions.assertEquals("IdentityXmlTest", loader.getTestCase().getName());
-        Assertions.assertTrue(loader.getTestCase().getTestResult().isSuccess());
+        Assertions.assertThrows(RuntimeException.class, loader::load);
     }
 
     @Test

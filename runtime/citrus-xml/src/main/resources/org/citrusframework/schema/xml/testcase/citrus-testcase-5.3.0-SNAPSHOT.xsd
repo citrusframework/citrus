@@ -179,12 +179,22 @@
       <xs:element name="tests">
         <xs:complexType>
           <xs:sequence>
-            <xs:element name="test" type="tns:TestCaseType" maxOccurs="unbounded"/>
+            <xs:element name="test" type="tns:TestSuiteEntryType" maxOccurs="unbounded"/>
           </xs:sequence>
         </xs:complexType>
       </xs:element>
     </xs:sequence>
     <xs:attribute name="name" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="TestSuiteEntryType">
+    <xs:sequence>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+      <xs:group ref="tns:SingleTestElements"/>
+    </xs:sequence>
+    <xs:attribute name="author" type="xs:string"/>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="status" type="tns:StatusType"/>
   </xs:complexType>
 
   <xs:complexType name="TestConfiguration">
