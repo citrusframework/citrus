@@ -41,21 +41,13 @@ public class HttpClientParser extends AbstractEndpointParser {
     protected void parseEndpointConfiguration(BeanDefinitionBuilder endpointConfiguration, Element element, ParserContext parserContext) {
         super.parseEndpointConfiguration(endpointConfiguration, element, parserContext);
 
-        if (element.hasAttribute("rest-template") && element.hasAttribute("request-factory")) {
-            parserContext.getReaderContext().error("When providing a 'rest-template' property, " +
-                    "no 'request-factory' should be set!", element);
-        }
-
         if (!element.hasAttribute("request-url") && !element.hasAttribute("endpoint-resolver")) {
             parserContext.getReaderContext().error("One of the properties 'request-url' or " +
                     "'endpoint-resolver' is required!", element);
         }
 
-        if (element.hasAttribute("rest-template")) {
-            BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("rest-template"), "restTemplate");
-        } else {
-            BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("request-factory"), "requestFactory");
-        }
+        BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("rest-client"), "restClient");
+        BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("request-factory"), "requestFactory");
 
         BeanDefinitionParserUtils.setPropertyValue(endpointConfiguration, element.getAttribute("request-url"), "requestUrl");
         BeanDefinitionParserUtils.setPropertyValue(endpointConfiguration, element.getAttribute("default-accept-header"), "defaultAcceptHeader");

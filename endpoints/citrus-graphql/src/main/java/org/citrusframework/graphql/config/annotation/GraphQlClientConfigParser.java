@@ -29,8 +29,7 @@ import org.citrusframework.spi.ReferenceResolver;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.integration.http.support.DefaultHttpHeaderMapper;
-import org.springframework.web.client.ResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import static org.citrusframework.util.StringUtils.hasText;
 
@@ -40,16 +39,12 @@ public class GraphQlClientConfigParser implements AnnotationConfigParser<GraphQl
     public GraphQlClient parse(GraphQlClientConfig annotation, ReferenceResolver referenceResolver, TestContext context) {
         GraphQlClientBuilder builder = new GraphQlClientBuilder();
 
-        if (hasText(annotation.restTemplate()) && hasText(annotation.requestFactory())) {
-            throw new CitrusRuntimeException("When providing a 'rest-template' property, no 'request-factory' should be set!");
-        }
-
         if (!hasText(annotation.requestUrl()) && !hasText(annotation.endpointResolver())) {
             throw new CitrusRuntimeException("One of the properties 'request-url' or 'endpoint-resolver' is required!");
         }
 
-        if (hasText(annotation.restTemplate())) {
-            builder.restTemplate(referenceResolver.resolve(annotation.restTemplate(), RestTemplate.class));
+        if (hasText(annotation.restClient())) {
+            builder.restClient(referenceResolver.resolve(annotation.restClient(), RestClient.class));
         }
 
         if (hasText(annotation.requestFactory())) {
@@ -79,7 +74,7 @@ public class GraphQlClientConfigParser implements AnnotationConfigParser<GraphQl
         builder.timeout(annotation.timeout());
         builder.errorHandlingStrategy(annotation.errorStrategy());
         if (hasText(annotation.errorHandler())) {
-            builder.errorHandler(referenceResolver.resolve(annotation.errorHandler(), ResponseErrorHandler.class));
+            builder.errorHandler(referenceResolver.resolve(annotation.errorHandler(), RestClient.ResponseSpec.ErrorHandler.class));
         }
 
         builder.handleCookies(annotation.handleCookies());

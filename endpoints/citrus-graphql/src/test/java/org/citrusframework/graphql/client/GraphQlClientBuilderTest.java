@@ -26,9 +26,14 @@ import org.citrusframework.spi.SimpleReferenceResolver;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.client.RestClient;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class GraphQlClientBuilderTest {
 
@@ -80,6 +85,28 @@ public class GraphQlClientBuilderTest {
         assertThat(client.getEndpointConfiguration().getPath()).isEqualTo("/gql");
         assertThat(client.getEndpointConfiguration().getSchemaResources()).hasSize(1);
         assertThat(client.getEndpointConfiguration().isStrict()).isFalse();
+    }
+
+    @Test
+    public void shouldResolveRestClientReferenceLikeTheHttpClientBuilder() {
+        RestClient restClient = mock(RestClient.class);
+        RestClient.Builder builder = mock(RestClient.Builder.class, RETURNS_SELF);
+        RestClient configuredRestClient = mock(RestClient.class);
+        when(restClient.mutate()).thenReturn(builder);
+        when(builder.build()).thenReturn(configuredRestClient);
+
+        SimpleReferenceResolver referenceResolver = new SimpleReferenceResolver();
+        referenceResolver.bind("myRestClient", restClient);
+
+        GraphQlClientBuilder graphQlClientBuilder = new GraphQlClientBuilder();
+        graphQlClientBuilder.setRequestUrl("http://localhost:8080");
+        graphQlClientBuilder.setRestClient("myRestClient");
+        graphQlClientBuilder.setReferenceResolver(referenceResolver);
+
+        GraphQlClient client = graphQlClientBuilder.build();
+
+        assertThat(client.getEndpointConfiguration().getRestClient()).isSameAs(configuredRestClient);
+        verify(restClient).mutate();
     }
 
     /**

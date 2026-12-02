@@ -17,20 +17,22 @@
 package org.citrusframework.http.config.xml;
 
 import java.util.Map;
+
 import org.citrusframework.TestActor;
 import org.citrusframework.http.client.HttpClient;
 import org.citrusframework.http.client.HttpResponseErrorHandler;
 import org.citrusframework.http.interceptor.LoggingClientInterceptor;
+import org.citrusframework.junit.jupiter.AbstractBeanDefinitionParserTest;
 import org.citrusframework.message.DefaultMessageCorrelator;
 import org.citrusframework.message.ErrorHandlingStrategy;
-import org.citrusframework.junit.jupiter.AbstractBeanDefinitionParserTest;
 import org.citrusframework.util.ObjectHelper;
-import org.springframework.beans.factory.parsing.BeanDefinitionParsingException;
-import org.springframework.http.MediaType;
-import org.springframework.http.client.InterceptingClientHttpRequestFactory;
-import org.springframework.web.bind.annotation.RequestMethod;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.parsing.BeanDefinitionParsingException;
+import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.client.RestClient;
 
 public class HttpClientParserTest extends AbstractBeanDefinitionParserTest {
 
@@ -40,12 +42,10 @@ public class HttpClientParserTest extends AbstractBeanDefinitionParserTest {
 
         Assertions.assertEquals(4, clients.size());
 
-        // 1st message sender
         HttpClient httpClient = clients.get("httpClient1");
         Assertions.assertEquals("httpClient1", httpClient.getName());
-        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestTemplate());
+        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestClient());
         Assertions.assertEquals("http://localhost:8080/test", httpClient.getEndpointConfiguration().getRequestUrl());
-        Assertions.assertEquals(InterceptingClientHttpRequestFactory.class, httpClient.getEndpointConfiguration().getRestTemplate().getRequestFactory().getClass());
         Assertions.assertEquals(1L, httpClient.getEndpointConfiguration().getClientInterceptors().size());
         Assertions.assertEquals(LoggingClientInterceptor.class, httpClient.getEndpointConfiguration().getClientInterceptors().get(0).getClass());
         Assertions.assertEquals(6L, httpClient.getEndpointConfiguration().getBinaryMediaTypes().size());
@@ -58,11 +58,9 @@ public class HttpClientParserTest extends AbstractBeanDefinitionParserTest {
         Assertions.assertFalse(httpClient.getEndpointConfiguration().isHandleCookies());
         Assertions.assertFalse(httpClient.getEndpointConfiguration().isDisableRedirectHandling());
 
-        // 2nd message sender
         httpClient = clients.get("httpClient2");
-        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestTemplate());
+        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestClient());
         Assertions.assertEquals("http://localhost:8080/test", httpClient.getEndpointConfiguration().getRequestUrl());
-        Assertions.assertEquals(InterceptingClientHttpRequestFactory.class, httpClient.getEndpointConfiguration().getRestTemplate().getRequestFactory().getClass());
         Assertions.assertEquals(RequestMethod.GET, httpClient.getEndpointConfiguration().getRequestMethod());
         Assertions.assertEquals(DefaultMessageCorrelator.class, httpClient.getEndpointConfiguration().getCorrelator().getClass());
         Assertions.assertEquals("text/xml", httpClient.getEndpointConfiguration().getContentType());
@@ -78,32 +76,30 @@ public class HttpClientParserTest extends AbstractBeanDefinitionParserTest {
         Assertions.assertEquals(2L, httpClient.getEndpointConfiguration().getBinaryMediaTypes().size());
         Assertions.assertTrue(httpClient.getEndpointConfiguration().getBinaryMediaTypes().contains(MediaType.valueOf("application/custom")));
 
-        // 3rd message sender
         httpClient = clients.get("httpClient3");
-        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestTemplate());
-        Assertions.assertEquals(beanDefinitionContext.getBean("restTemplate"), httpClient.getEndpointConfiguration().getRestTemplate());
+        RestClient configuredClient = httpClient.getEndpointConfiguration().getRestClient();
+        Assertions.assertNotNull(configuredClient);
+        Assertions.assertNotSame(beanDefinitionContext.getBean("restClient"), configuredClient);
         Assertions.assertEquals("http://localhost:8080/test", httpClient.getEndpointConfiguration().getRequestUrl());
         Assertions.assertNotNull(httpClient.getEndpointConfiguration().getCorrelator());
         Assertions.assertEquals(beanDefinitionContext.getBean("replyMessageCorrelator"), httpClient.getEndpointConfiguration().getCorrelator());
 
-        // 4th message sender
         httpClient = clients.get("httpClient4");
         Assertions.assertNotNull(httpClient.getActor());
         Assertions.assertEquals(beanDefinitionContext.getBean("testActor", TestActor.class), httpClient.getActor());
-        Assertions.assertEquals(InterceptingClientHttpRequestFactory.class, httpClient.getEndpointConfiguration().getRestTemplate().getRequestFactory().getClass());
+        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestClient());
         Assertions.assertEquals(1L, httpClient.getEndpointConfiguration().getClientInterceptors().size());
         Assertions.assertEquals(beanDefinitionContext.getBean("clientInterceptor"), httpClient.getEndpointConfiguration().getClientInterceptors().get(0));
         Assertions.assertEquals(250L, httpClient.getEndpointConfiguration().getPollingInterval());
     }
 
     @Test
-    public void testBothRestTemplateAndRequestFactorySet() {
-        try {
-            createApplicationContext("failed1");
-            Assertions.fail("Missing bean creation exception due to rest template and request factory property set");
-        } catch (BeanDefinitionParsingException e) {
-            Assertions.assertTrue(ObjectHelper.assertNotNull(e.getMessage()).contains("no 'request-factory' should be set"), e.getMessage());
-        }
+    public void testBothRestClientAndRequestFactorySet() {
+        ApplicationContext applicationContext = createApplicationContext("restClientAndRequestFactory");
+        HttpClient httpClient = applicationContext.getBean("httpClient1", HttpClient.class);
+
+        Assertions.assertNotNull(httpClient.getEndpointConfiguration().getRestClient());
+        Assertions.assertEquals(applicationContext.getBean("soapRequestFactory"), httpClient.getEndpointConfiguration().getRequestFactory());
     }
 
     @Test

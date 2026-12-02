@@ -30,7 +30,7 @@
 
   <citrus-http:client id="httpClient3"
                           request-url="http://localhost:8080/test"
-                          rest-template="restTemplate"
+                          rest-client="restClient"
                           message-correlator="replyMessageCorrelator"/>
 
   <citrus-http:client id="httpClient4"
@@ -56,7 +56,7 @@
   </util:list>
 
   <bean id="errorHandler" class="org.mockito.Mockito" factory-method="mock">
-    <constructor-arg><value type="java.lang.Class">org.springframework.web.client.ResponseErrorHandler</value></constructor-arg>
+    <constructor-arg><value type="java.lang.Class">org.springframework.web.client.RestClient$ResponseSpec$ErrorHandler</value></constructor-arg>
     <constructor-arg value="errorHandler"/>
   </bean>
 
@@ -80,9 +80,8 @@
     <constructor-arg value="soapRequestFactory"/>
   </bean>
 
-  <bean id="restTemplate" class="org.mockito.Mockito" factory-method="mock">
-    <constructor-arg><value type="java.lang.Class">org.springframework.web.client.RestTemplate</value></constructor-arg>
-    <constructor-arg value="restTemplate"/>
-  </bean>
+  <bean id="restClientBuilder" class="org.springframework.web.client.RestClient" factory-method="builder"/>
+
+  <bean id="restClient" factory-bean="restClientBuilder" factory-method="build"/>
 
 </beans>

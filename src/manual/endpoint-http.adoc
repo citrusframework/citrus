@@ -116,9 +116,9 @@ send("httpClient")
 </send>
 ----
 
-TIP: Citrus uses the Spring REST template mechanism for sending out Http requests. This means you have great customizing
-opportunities with a special REST template configuration. You can think of basic Http authentication, read timeouts and
-special message factory implementations. Just use the custom REST template attribute in client configuration like this:
+TIP: Citrus uses Spring RestClient for sending Http requests. This provides customizing opportunities for basic Http
+authentication, read timeouts, message converters, and request interceptors. Supply a customized RestClient bean with the
+*rest-client* attribute in client configuration like this:
 
 .Java
 [source,java,indent=0,role="primary"]
@@ -129,28 +129,40 @@ public HttpClient httpClient() {
         .requestUrl("http://localhost:8080/hello")
         .requestMethod(HttpMethod.GET)
         .contentType("text/plain")
-        .restTemplate(customizedRestTemplate())
+        .restClient(customizedRestClient())
+        .errorHandler(customErrorHandler())
+        .requestFactory(customRequestFactory())
         .timeout(60000L)
         .build();
 }
 
 @Bean
-public RestTemplate customizedRestTemplate() {
-    RestTemplate restTemplate = new RestTemplate();
+public RestClient customizedRestClient() {
+    RestClient.Builder builder = RestClient.builder()
+        .configureMessageConverters(converters -> {
+            converters.registerDefaults();
+            converters.configureMessageConverters(converter -> {
+                if (converter instanceof StringHttpMessageConverter stringConverter) {
+                    stringConverter.setSupportedMediaTypes(Collections.singletonList(MediaType.TEXT_PLAIN));
+                }
+            });
+        });
 
-    StringHttpMessageConverter converter = new StringHttpMessageConverter();
-    converter.setSupportedMediaTypes(Collections.singletonList("text/plain"));
+    return builder.build();
+}
 
-    restTemplate.setMessageConverters(Collections.singletonList(converter));
-
-    restTemplate.setErrorHandler(customErrorHandler());
-
+@Bean
+public HttpComponentsClientHttpRequestFactory customRequestFactory() {
     HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
     requestFactory.setReadTimeout(9000L);
+    return requestFactory;
+}
 
-    restTemplate.setRequestFactory(requestFactory);
-
-    return restTemplate;
+@Bean
+public RestClient.ResponseSpec.ErrorHandler customErrorHandler() {
+    return (request, response) -> {
+        // Handle non-success responses.
+    };
 }
 ----
 
@@ -161,32 +173,83 @@ public RestTemplate customizedRestTemplate() {
                    request-url="http://localhost:8080/hello"
                    request-method="GET"
                    content-type="text/plain"
+                   rest-client="customizedRestClient"
+                   request-factory="customRequestFactory"
+                   error-handler="customErrorHandler"/>
+----
+
+The *customizedRestClient* bean uses `RestClient.builder()` as shown in the Java example. Citrus keeps the message
+converters, default headers and request interceptors of a supplied RestClient and adds its own client interceptors. The
+request factory is always the one configured on the Citrus client, so set timeouts and connection settings with the
+*request-factory* setting rather than on the supplied RestClient.
+
+[[http-rest-client-migration]]
+=== Migrating from RestTemplate
+
+Before Citrus 5.3 the Http client used Spring `RestTemplate`. Clients that customize the template need these changes:
+
+[cols="1,1"]
+|===
+|Before |After
+
+|`.restTemplate(restTemplate)`
+|`.restClient(restClient)`
+
+|`@HttpClientConfig(restTemplate = "...")`
+|`@HttpClientConfig(restClient = "...")`
+
+|`rest-template="..."` (XML)
+|`rest-client="..."` (XML)
+
+|`ResponseErrorHandler` bean for *error-handler*
+|`RestClient.ResponseSpec.ErrorHandler` bean
+|===
+
+Build the client bean with `RestClient.builder()`. Move the request factory and error handler from the template to the
+Citrus client settings:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+// Before
+RestTemplate restTemplate = new RestTemplate();
+restTemplate.setRequestFactory(requestFactory);
+restTemplate.setErrorHandler(errorHandler);
+restTemplate.getInterceptors().add(authInterceptor);
+
+// After
+RestClient restClient = RestClient.builder()
+    .requestInterceptor(authInterceptor)
+    .build();
+
+new HttpClientBuilder()
+    .requestUrl("http://localhost:8080/hello")
+    .restClient(restClient)
+    .requestFactory(requestFactory)
+    .errorHandler((request, response) -> {
+        // Handle non-success responses.
+    })
+    .build();
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<!-- Before -->
+<citrus-http:client id="httpClient"
+                   request-url="http://localhost:8080/hello"
                    rest-template="customizedRestTemplate"/>
 
-<!-- Customized rest template -->
-<bean name="customizedRestTemplate" class="org.springframework.web.client.RestTemplate">
-  <property name="messageConverters">
-    <util:list id="converter">
-      <bean class="org.springframework.http.converter.StringHttpMessageConverter">
-        <property name="supportedMediaTypes">
-          <util:list id="types">
-            <value>text/plain</value>
-          </util:list>
-        </property>
-      </bean>
-    </util:list>
-  </property>
-  <property name="errorHandler">
-    <!-- Custom error handler -->
-    <ref bean ="customErrorHandler"/>
-  </property>
-  <property name="requestFactory">
-    <bean class="org.springframework.http.client.HttpComponentsClientHttpRequestFactory">
-      <property name="readTimeout" value="9000"/>
-    </bean>
-  </property>
-</bean>
+<!-- After -->
+<citrus-http:client id="httpClient"
+                   request-url="http://localhost:8080/hello"
+                   rest-client="customizedRestClient"
+                   request-factory="customRequestFactory"
+                   error-handler="customErrorHandler"/>
 ----
+
+With the *throwsException* error strategy, the exception message no longer contains the request method and URL. Status,
+headers and body are still available on the exception.
 
 Up to now we have used a generic *send* test action to send Http requests as a client. This is completely valid strategy
 as the Citrus Http client is a normal message endpoint.
@@ -324,44 +387,11 @@ http().client("httpClient")
 The *receive-response* test action also uses a client component. We can expect response status code information such as
 *status* and *reason-phrase* . Of course Citrus will raise a validation exception in case Http status codes mismatch.
 
-NOTE: By default, the client component will add the *Accept* http header and set its value to a list of all supported encodings
-on the host operating system. This list can get quite big so you may want to not set this default accept header. The setting
-is done in the Spring RestTemplate:
-
-.Java
-[source,java,indent=0,role="primary"]
-----
-@Bean
-public RestTemplate customizedRestTemplate() {
-    RestTemplate restTemplate = new RestTemplate();
-
-    StringHttpMessageConverter converter = new StringHttpMessageConverter();
-    converter.setWriteAcceptCharset(false);
-
-    restTemplate.setMessageConverters(Collections.singletonList(converter));
-
-    return restTemplate;
-}
-----
-
-.XML
-[source,xml,indent=0,role="secondary"]
-----
-<bean name="customizedRestTemplate" class="org.springframework.web.client.RestTemplate">
-    <property name="messageConverters">
-        <util:list id="converter">
-            <bean class="org.springframework.http.converter.StringHttpMessageConverter">
-                <property name="writeAcceptCharset" value="false"/>
-            </bean>
-        </util:list>
-    </property>
-</bean>
-----
-
-Add this custom RestTemplate configuration and set it to the client component with *rest-template* property. Fortunately the
-Citrus client component provides a separate setting *default-accept-header* which is a Boolean setting. By default, this
-setting is set to *true* so the default accept header is automatically added to all requests. If you set this flag to *false*
-the header is not set:
+NOTE: By default, the client component adds an *Accept* header to requests that do not set one, either on the message or as
+a default header of a supplied RestClient. For text responses the value is
+`++application/json, application/*+json, text/plain, */*++`; for binary responses it is `++application/octet-stream, */*++`.
+The *default-accept-header* setting controls this behavior. By default, this setting is *true*. Set it to *false* to omit
+the header:
 
 .Java
 [source,java,indent=0,role="primary"]

@@ -35,8 +35,7 @@ import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.integration.mapping.HeaderMapper;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.client.ResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 /**
  * Builds a {@link GraphQlClient}. Every HTTP client setting of {@link HttpClientBuilder} applies; the
@@ -109,8 +108,8 @@ public class GraphQlClientBuilder extends HttpClientBuilder {
     }
 
     @Override
-    public GraphQlClientBuilder restTemplate(RestTemplate restTemplate) {
-        super.restTemplate(restTemplate);
+    public GraphQlClientBuilder restClient(RestClient restClient) {
+        super.restClient(restClient);
         return this;
     }
 
@@ -187,7 +186,7 @@ public class GraphQlClientBuilder extends HttpClientBuilder {
     }
 
     @Override
-    public GraphQlClientBuilder errorHandler(ResponseErrorHandler errorHandler) {
+    public GraphQlClientBuilder errorHandler(RestClient.ResponseSpec.ErrorHandler errorHandler) {
         super.errorHandler(errorHandler);
         return this;
     }

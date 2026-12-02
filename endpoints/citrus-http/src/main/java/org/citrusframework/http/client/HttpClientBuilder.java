@@ -37,8 +37,7 @@ import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.integration.mapping.HeaderMapper;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.client.ResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 /**
  * @since 2.5
@@ -50,7 +49,7 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
     /** Endpoint target */
     private final HttpClient endpoint;
 
-    private String restTemplate;
+    private String restClient;
     private String requestFactory;
     private String messageConverter;
     private String correlator;
@@ -76,8 +75,8 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
     @SuppressWarnings("unchecked")
     public HttpClient build() {
         if (referenceResolver != null) {
-            if (StringUtils.hasText(restTemplate)) {
-                restTemplate(referenceResolver.resolve(restTemplate, RestTemplate.class));
+            if (StringUtils.hasText(restClient)) {
+                restClient(referenceResolver.resolve(restClient, RestClient.class));
             }
 
             if (StringUtils.hasText(messageConverter)) {
@@ -97,7 +96,7 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
             }
 
             if (StringUtils.hasText(errorHandler)) {
-                errorHandler(referenceResolver.resolve(errorHandler, ResponseErrorHandler.class));
+                errorHandler(referenceResolver.resolve(errorHandler, RestClient.ResponseSpec.ErrorHandler.class));
             }
 
             if (StringUtils.hasText(headerMapper)) {
@@ -140,17 +139,17 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
     }
 
     /**
-     * Sets the rest template.
+     * Sets the REST client.
      */
-    public HttpClientBuilder restTemplate(RestTemplate restTemplate) {
-        endpoint.getEndpointConfiguration().setRestTemplate(restTemplate);
+    public HttpClientBuilder restClient(RestClient restClient) {
+        endpoint.getEndpointConfiguration().setRestClient(restClient);
         return this;
     }
 
-    @SchemaProperty(advanced = true, description = "The reference to a REST template bean.")
-    @XmlAttribute(name = "rest-template")
-    public void setRestTemplate(String restTemplate) {
-        this.restTemplate = restTemplate;
+    @SchemaProperty(advanced = true, description = "The reference to a REST client bean.")
+    @XmlAttribute(name = "rest-client")
+    public void setRestClient(String restClient) {
+        this.restClient = restClient;
     }
 
     /**
@@ -330,7 +329,7 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
     /**
      * Sets the error handler.
      */
-    public HttpClientBuilder errorHandler(ResponseErrorHandler errorHandler) {
+    public HttpClientBuilder errorHandler(RestClient.ResponseSpec.ErrorHandler errorHandler) {
         endpoint.getEndpointConfiguration().setErrorHandler(errorHandler);
         return this;
     }
@@ -378,7 +377,9 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
      * Sets a client single interceptor.
      */
     public HttpClientBuilder interceptor(ClientHttpRequestInterceptor interceptor) {
-        endpoint.getEndpointConfiguration().getClientInterceptors().add(interceptor);
+        List<ClientHttpRequestInterceptor> clientInterceptors = new ArrayList<>(endpoint.getEndpointConfiguration().getClientInterceptors());
+        clientInterceptors.add(interceptor);
+        endpoint.getEndpointConfiguration().setClientInterceptors(clientInterceptors);
         return this;
     }
 
@@ -441,6 +442,7 @@ public class HttpClientBuilder extends AbstractEndpointBuilder<HttpClient> {
         endpoint.getEndpointConfiguration()
                 .getHttpClient()
                 .setConnectionManager(conn.getClientConnectionManager());
+        endpoint.getEndpointConfiguration().invalidateDefaultRequestFactory();
         return this;
     }
 

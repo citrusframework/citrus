@@ -40,10 +40,10 @@ public @interface HttpClientConfig {
     String requestUrl();
 
     /**
-     * RestTemplate
+     * RestClient
      * @return
      */
-    String restTemplate() default "";
+    String restClient() default "";
 
     /**
      * Request factory.

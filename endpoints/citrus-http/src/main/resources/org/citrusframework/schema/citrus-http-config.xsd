@@ -66,7 +66,7 @@
         <xs:attribute name="message-correlator" type="xs:string"/>
         <xs:attribute name="endpoint-resolver" type="xs:string"/>
         <xs:attribute name="request-factory" type="xs:string"/>
-        <xs:attribute name="rest-template" type="xs:string"/>
+        <xs:attribute name="rest-client" type="xs:string"/>
         <xs:attribute name="charset" type="xs:string"/>
         <xs:attribute name="content-type" type="xs:string"/>
         <xs:attribute name="default-accept-header" type="xs:boolean"/>

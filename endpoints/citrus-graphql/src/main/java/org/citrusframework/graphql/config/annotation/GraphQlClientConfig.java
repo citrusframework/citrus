@@ -44,7 +44,7 @@ public @interface GraphQlClientConfig {
     /** GraphQL document and response checks. */
     boolean strict() default true;
 
-    String restTemplate() default "";
+    String restClient() default "";
 
     String requestFactory() default "";
 

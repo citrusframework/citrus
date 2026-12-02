@@ -35,12 +35,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
-import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.integration.http.support.DefaultHttpHeaderMapper;
 import org.springframework.integration.mapping.HeaderMapper;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.client.ResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 /**
  * @since 1.4
@@ -59,14 +57,20 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     /** Default content type */
     private String contentType = "text/plain";
 
-    /** The rest template */
-    private RestTemplate restTemplate;
+    /** The REST client */
+    private RestClient restClient;
+
+    /** Request interceptors of the user supplied REST client */
+    private List<ClientHttpRequestInterceptor> restClientInterceptors = List.of();
 
     /** Http client builder */
     private HttpClientBuilder httpClient;
 
     /** Request factory */
     private ClientHttpRequestFactory requestFactory;
+
+    /** Whether the request factory was supplied by the user */
+    private boolean requestFactorySupplied;
 
     /** Resolves dynamic endpoint uri */
     private EndpointUriResolver endpointUriResolver = new DynamicEndpointUriResolver();
@@ -84,7 +88,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     private ErrorHandlingStrategy errorHandlingStrategy = ErrorHandlingStrategy.PROPAGATE;
 
     /** Response error handler */
-    private ResponseErrorHandler errorHandler;
+    private RestClient.ResponseSpec.ErrorHandler errorHandler;
 
     /** Reply message correlator */
     private MessageCorrelator correlator = new DefaultMessageCorrelator();
@@ -149,13 +153,15 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     }
 
     /**
-     * Sets the restTemplate.
-     * @param restTemplate the restTemplate to set
+     * Sets a custom REST client.
+     * @param restClient the REST client to set
      */
-    public synchronized void setRestTemplate(RestTemplate restTemplate) {
-        clientInterceptors.addAll(restTemplate.getInterceptors());
-        restTemplate.setInterceptors(new ArrayList<>(clientInterceptors));
-        this.restTemplate = restTemplate;
+    public synchronized void setRestClient(RestClient restClient) {
+        RestClient.Builder builder = restClient.mutate();
+        builder.requestInterceptors(interceptors -> restClientInterceptors = interceptors.stream()
+                .filter(interceptor -> interceptor != DefaultAcceptHeaderInterceptor.INSTANCE)
+                .toList());
+        this.restClient = buildRestClient(builder);
     }
 
     /**
@@ -231,26 +237,45 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     }
 
     /**
-     * Gets the restTemplate.
-     * @return the restTemplate
+     * Gets the REST client.
+     * @return the REST client
      */
-    public synchronized RestTemplate getRestTemplate() {
-        if (restTemplate == null) {
-            restTemplate = new RestTemplate();
-            restTemplate.setInterceptors(new ArrayList<>(clientInterceptors));
+    public synchronized RestClient getRestClient() {
+        if (restClient == null) {
+            restClient = buildRestClient(RestClient.builder());
         }
 
-        restTemplate.setRequestFactory(getRequestFactory());
-        restTemplate.setErrorHandler(getErrorHandler());
+        return restClient;
+    }
 
-        if (!defaultAcceptHeader) {
-            restTemplate.getMessageConverters().stream()
-                    .filter(StringHttpMessageConverter.class::isInstance)
-                    .map(StringHttpMessageConverter.class::cast)
-                    .forEach(converter -> converter.setWriteAcceptCharset(defaultAcceptHeader));
+    private RestClient buildRestClient(RestClient.Builder builder) {
+        builder.requestFactory((uri, method) -> getRequestFactory().createRequest(uri, method));
+        builder.requestInterceptors(interceptors -> {
+            interceptors.clear();
+            if (defaultAcceptHeader) {
+                interceptors.add(DefaultAcceptHeaderInterceptor.INSTANCE);
+            }
+            interceptors.addAll(getRequestInterceptors());
+        });
+
+        return builder.build();
+    }
+
+    /**
+     * Gets the endpoint client interceptors followed by the interceptors of a supplied REST client.
+     */
+    synchronized List<ClientHttpRequestInterceptor> getRequestInterceptors() {
+        List<ClientHttpRequestInterceptor> interceptors = new ArrayList<>(clientInterceptors);
+        restClientInterceptors.stream()
+                .filter(interceptor -> !interceptors.contains(interceptor))
+                .forEach(interceptors::add);
+        return interceptors;
+    }
+
+    private synchronized void rebuildRestClient() {
+        if (restClient != null) {
+            restClient = buildRestClient(restClient.mutate());
         }
-
-        return restTemplate;
     }
 
     /**
@@ -278,17 +303,12 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
     }
 
     /**
-     * Sets the clientInterceptors on this implementation's rest template.
-     * @param clientInterceptors the clientInterceptors to set
+     * Sets the client interceptors.
+     * @param clientInterceptors the client interceptors to set
      */
     public synchronized void setClientInterceptors(List<ClientHttpRequestInterceptor> clientInterceptors) {
-        this.clientInterceptors = clientInterceptors;
-
-        if (restTemplate == null) {
-            getRestTemplate();
-        } else {
-            restTemplate.setInterceptors(new ArrayList<>(clientInterceptors));
-        }
+        this.clientInterceptors = new ArrayList<>(clientInterceptors);
+        rebuildRestClient();
     }
 
     /**
@@ -311,7 +331,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      * Gets the client request factory.
      * @return
      */
-    public ClientHttpRequestFactory getRequestFactory() {
+    public synchronized ClientHttpRequestFactory getRequestFactory() {
         if (requestFactory == null) {
             requestFactory = new HttpComponentsClientHttpRequestFactory(getHttpClient().build());
         }
@@ -323,8 +343,19 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      * Sets the client request factory.
      * @param requestFactory
      */
-    public void setRequestFactory(ClientHttpRequestFactory requestFactory) {
+    public synchronized void setRequestFactory(ClientHttpRequestFactory requestFactory) {
         this.requestFactory = requestFactory;
+        this.requestFactorySupplied = requestFactory != null;
+        rebuildRestClient();
+    }
+
+    /**
+     * Invalidates the default request factory after the underlying HTTP client changes.
+     */
+    synchronized void invalidateDefaultRequestFactory() {
+        if (!requestFactorySupplied) {
+            requestFactory = null;
+        }
     }
 
     public HttpClientBuilder getHttpClient() {
@@ -341,6 +372,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
 
     public void setHttpClient(HttpClientBuilder httpClient) {
         this.httpClient = httpClient;
+        invalidateDefaultRequestFactory();
     }
 
     /**
@@ -364,8 +396,9 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      *
      * @param defaultAcceptHeader
      */
-    public void setDefaultAcceptHeader(boolean defaultAcceptHeader) {
+    public synchronized void setDefaultAcceptHeader(boolean defaultAcceptHeader) {
         this.defaultAcceptHeader = defaultAcceptHeader;
+        rebuildRestClient();
     }
 
     /**
@@ -427,6 +460,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      */
     public void setDisableRedirectHandling(boolean disableRedirectHandling) {
         this.disableRedirectHandling = disableRedirectHandling;
+        invalidateDefaultRequestFactory();
     }
 
     /**
@@ -448,7 +482,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      *
      * @return
      */
-    public ResponseErrorHandler getErrorHandler() {
+    public RestClient.ResponseSpec.ErrorHandler getErrorHandler() {
         if (errorHandler == null) {
             errorHandler = new HttpResponseErrorHandler(errorHandlingStrategy);
         }
@@ -461,7 +495,7 @@ public class HttpEndpointConfiguration extends AbstractPollableEndpointConfigura
      *
      * @param errorHandler
      */
-    public void setErrorHandler(ResponseErrorHandler errorHandler) {
+    public void setErrorHandler(RestClient.ResponseSpec.ErrorHandler errorHandler) {
         this.errorHandler = errorHandler;
     }
 

@@ -16,21 +16,27 @@
 
 package org.citrusframework.http.client;
 
+import java.io.IOException;
+import java.nio.charset.Charset;
+
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.ErrorHandlingStrategy;
-import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
-import jakarta.annotation.Nullable;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-
-import java.io.IOException;
-import java.net.URI;
+import org.springframework.util.FileCopyUtils;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.UnknownHttpStatusCodeException;
 
 /**
  * @since 2.7
  */
-public class HttpResponseErrorHandler extends DefaultResponseErrorHandler {
+public class HttpResponseErrorHandler implements RestClient.ResponseSpec.ErrorHandler {
 
     private final ErrorHandlingStrategy errorHandlingStrategy;
 
@@ -42,13 +48,49 @@ public class HttpResponseErrorHandler extends DefaultResponseErrorHandler {
     }
 
     @Override
-    protected void handleError(ClientHttpResponse response, HttpStatusCode statusCode, @Nullable URI url, @Nullable HttpMethod method) throws IOException {
-        if (errorHandlingStrategy.equals(ErrorHandlingStrategy.PROPAGATE)) {
-            throw new HttpErrorPropagatingException(response.getStatusCode(), response.getStatusText(), response.getHeaders(), getResponseBody(response), getCharset(response));
-        } else if (errorHandlingStrategy.equals(ErrorHandlingStrategy.THROWS_EXCEPTION)) {
-            super.handleError(response, statusCode, url, method);
+    public void handle(HttpRequest request, ClientHttpResponse response) throws IOException {
+        if (errorHandlingStrategy == ErrorHandlingStrategy.PROPAGATE) {
+            throw new HttpErrorPropagatingException(response.getStatusCode(), response.getStatusText(), response.getHeaders(), readBody(response), getCharset(response));
+        } else if (errorHandlingStrategy == ErrorHandlingStrategy.THROWS_EXCEPTION) {
+            throw createException(response);
         } else {
             throw new CitrusRuntimeException("Unsupported error strategy: " + errorHandlingStrategy);
         }
+    }
+
+    /**
+     * Uses the RestClient exception factory when available, so the exception can convert its body
+     * with the client message converters.
+     */
+    private RestClientResponseException createException(ClientHttpResponse response) throws IOException {
+        if (response instanceof RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse convertibleResponse) {
+            return convertibleResponse.createException();
+        }
+
+        HttpStatusCode statusCode = response.getStatusCode();
+        String statusText = response.getStatusText();
+        HttpHeaders headers = response.getHeaders();
+        byte[] body = readBody(response);
+        Charset charset = getCharset(response);
+
+        if (statusCode.is4xxClientError()) {
+            return HttpClientErrorException.create(statusCode, statusText, headers, body, charset);
+        } else if (statusCode.is5xxServerError()) {
+            return HttpServerErrorException.create(statusCode, statusText, headers, body, charset);
+        }
+        return new UnknownHttpStatusCodeException(statusCode.value(), statusText, headers, body, charset);
+    }
+
+    private byte[] readBody(ClientHttpResponse response) {
+        try {
+            return FileCopyUtils.copyToByteArray(response.getBody());
+        } catch (IOException e) {
+            return new byte[0];
+        }
+    }
+
+    private Charset getCharset(ClientHttpResponse response) {
+        MediaType contentType = response.getHeaders().getContentType();
+        return contentType != null ? contentType.getCharset() : null;
     }
 }

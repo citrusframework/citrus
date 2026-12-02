@@ -23,8 +23,6 @@ import org.citrusframework.TestActor;
 import org.citrusframework.base.annotations.CitrusAnnotations;
 import org.citrusframework.annotations.CitrusEndpoint;
 import org.citrusframework.config.annotation.AnnotationConfigParser;
-import org.citrusframework.springintegration.config.annotation.ChannelEndpointConfigParser;
-import org.citrusframework.springintegration.config.annotation.ChannelSyncEndpointConfigParser;
 import org.citrusframework.endpoint.direct.annotation.DirectEndpointConfigParser;
 import org.citrusframework.endpoint.direct.annotation.DirectSyncEndpointConfigParser;
 import org.citrusframework.endpoint.resolver.EndpointUriResolver;
@@ -34,27 +32,27 @@ import org.citrusframework.http.interceptor.LoggingClientInterceptor;
 import org.citrusframework.http.message.HttpMessageConverter;
 import org.citrusframework.jms.config.annotation.JmsEndpointConfigParser;
 import org.citrusframework.jms.config.annotation.JmsSyncEndpointConfigParser;
+import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.message.DefaultMessageCorrelator;
 import org.citrusframework.message.ErrorHandlingStrategy;
 import org.citrusframework.message.MessageCorrelator;
 import org.citrusframework.spi.ReferenceResolver;
-import org.citrusframework.junit.jupiter.AbstractUnitTest;
+import org.citrusframework.springintegration.config.annotation.ChannelEndpointConfigParser;
+import org.citrusframework.springintegration.config.annotation.ChannelSyncEndpointConfigParser;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
-import org.springframework.http.client.InterceptingClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.client.ResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 public class HttpClientConfigParserTest extends AbstractUnitTest {
@@ -65,38 +63,38 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
 
     @CitrusEndpoint
     @HttpClientConfig(requestUrl = "http://localhost:8080/test",
-            requestMethod= RequestMethod.GET,
-            contentType="text/xml",
-            charset="ISO-8859-1",
-            defaultAcceptHeader=false,
-            handleCookies=true,
+            requestMethod = RequestMethod.GET,
+            contentType = "text/xml",
+            charset = "ISO-8859-1",
+            defaultAcceptHeader = false,
+            handleCookies = true,
             disableRedirectHandling = true,
-            timeout=10000L,
+            timeout = 10000L,
             errorStrategy = ErrorHandlingStrategy.THROWS_EXCEPTION,
             errorHandler = "errorHandler",
-            messageConverter="messageConverter",
+            messageConverter = "messageConverter",
             binaryMediaTypes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "application/custom"},
-            requestFactory="soapRequestFactory",
-            endpointResolver="endpointResolver")
+            requestFactory = "soapRequestFactory",
+            endpointResolver = "endpointResolver")
     private HttpClient httpClient2;
 
     @CitrusEndpoint
     @HttpClientConfig(requestUrl = "http://localhost:8080/test",
-            restTemplate="restTemplate",
-            correlator="replyMessageCorrelator")
+            restClient = "restClient",
+            requestFactory = "restRequestFactory",
+            correlator = "replyMessageCorrelator")
     private HttpClient httpClient3;
 
     @CitrusEndpoint
     @HttpClientConfig(requestUrl = "http://localhost:8080/test",
-            interceptors={ "clientInterceptor" },
-            pollingInterval=250,
-            actor="testActor")
+            interceptors = {"clientInterceptor"},
+            pollingInterval = 250,
+            actor = "testActor")
     private HttpClient httpClient4;
 
     @Mock
     private ReferenceResolver referenceResolver;
-    @Mock
-    private RestTemplate restTemplate;
+    private RestClient restClient;
     @Mock
     private ClientHttpRequestFactory requestFactory;
     @Mock
@@ -108,25 +106,25 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
     @Mock
     private ClientHttpRequestInterceptor clientInterceptor;
     @Mock
-    private ResponseErrorHandler errorHandler;
+    private RestClient.ResponseSpec.ErrorHandler errorHandler;
     @Mock
     private TestActor testActor;
 
     @BeforeEach
     public void setup() {
+        restClient = RestClient.builder().build();
         lenient().when(referenceResolver.resolve("soapRequestFactory", ClientHttpRequestFactory.class)).thenReturn(requestFactory);
+        lenient().when(referenceResolver.resolve("restRequestFactory", ClientHttpRequestFactory.class)).thenReturn(requestFactory);
         lenient().when(referenceResolver.resolve("messageConverter", HttpMessageConverter.class)).thenReturn(messageConverter);
         lenient().when(referenceResolver.resolve("endpointResolver", EndpointUriResolver.class)).thenReturn(endpointResolver);
-        lenient().when(referenceResolver.resolve("restTemplate", RestTemplate.class)).thenReturn(restTemplate);
+        lenient().when(referenceResolver.resolve("restClient", RestClient.class)).thenReturn(restClient);
         lenient().when(referenceResolver.resolve("replyMessageCorrelator", MessageCorrelator.class)).thenReturn(messageCorrelator);
         lenient().when(referenceResolver.resolve("testActor", TestActor.class)).thenReturn(testActor);
-        lenient().when(referenceResolver.resolve(new String[] {"clientInterceptor"}, ClientHttpRequestInterceptor.class)).thenReturn(Collections.singletonList(clientInterceptor));
-        lenient().when(referenceResolver.resolve("errorHandler", ResponseErrorHandler.class)).thenReturn(errorHandler);
-        lenient().when(referenceResolver.resolve("", ClientHttpRequestFactory.class)).thenThrow(new RuntimeException("Unexpected call to getBean on application context"));
-    }
-
-    @BeforeEach
-    public void setMocks() {
+        lenient().when(referenceResolver.resolve(new String[]{"clientInterceptor"}, ClientHttpRequestInterceptor.class))
+                .thenReturn(Collections.singletonList(clientInterceptor));
+        lenient().when(referenceResolver.resolve("errorHandler", RestClient.ResponseSpec.ErrorHandler.class)).thenReturn(errorHandler);
+        lenient().when(referenceResolver.resolve("", ClientHttpRequestFactory.class))
+                .thenThrow(new RuntimeException("Unexpected call to getBean on application context"));
         context.setReferenceResolver(referenceResolver);
     }
 
@@ -134,10 +132,8 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
     public void testHttpClientParser() {
         CitrusAnnotations.injectEndpoints(this, context);
 
-        // 1st message sender
-        Assertions.assertNotNull(httpClient1.getEndpointConfiguration().getRestTemplate());
+        Assertions.assertNotNull(httpClient1.getEndpointConfiguration().getRestClient());
         Assertions.assertEquals("http://localhost:8080/test", httpClient1.getEndpointConfiguration().getRequestUrl());
-        Assertions.assertEquals(InterceptingClientHttpRequestFactory.class, httpClient2.getEndpointConfiguration().getRestTemplate().getRequestFactory().getClass());
         Assertions.assertEquals(1L, httpClient1.getEndpointConfiguration().getClientInterceptors().size());
         Assertions.assertEquals(LoggingClientInterceptor.class, httpClient1.getEndpointConfiguration().getClientInterceptors().get(0).getClass());
         Assertions.assertEquals(RequestMethod.POST, httpClient1.getEndpointConfiguration().getRequestMethod());
@@ -149,10 +145,9 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
         Assertions.assertEquals(HttpResponseErrorHandler.class, httpClient1.getEndpointConfiguration().getErrorHandler().getClass());
         Assertions.assertEquals(6L, httpClient1.getEndpointConfiguration().getBinaryMediaTypes().size());
 
-        // 2nd message sender
-        Assertions.assertNotNull(httpClient2.getEndpointConfiguration().getRestTemplate());
+        Assertions.assertNotNull(httpClient2.getEndpointConfiguration().getRestClient());
+        verify(referenceResolver).resolve("soapRequestFactory", ClientHttpRequestFactory.class);
         Assertions.assertEquals("http://localhost:8080/test", httpClient2.getEndpointConfiguration().getRequestUrl());
-        Assertions.assertEquals(InterceptingClientHttpRequestFactory.class, httpClient2.getEndpointConfiguration().getRestTemplate().getRequestFactory().getClass());
         Assertions.assertEquals(RequestMethod.GET, httpClient2.getEndpointConfiguration().getRequestMethod());
         Assertions.assertEquals(DefaultMessageCorrelator.class, httpClient2.getEndpointConfiguration().getCorrelator().getClass());
         Assertions.assertEquals("text/xml", httpClient2.getEndpointConfiguration().getContentType());
@@ -168,17 +163,17 @@ public class HttpClientConfigParserTest extends AbstractUnitTest {
         Assertions.assertEquals(2L, httpClient2.getEndpointConfiguration().getBinaryMediaTypes().size());
         Assertions.assertTrue(httpClient2.getEndpointConfiguration().getBinaryMediaTypes().contains(MediaType.valueOf("application/custom")));
 
-        // 3rd message sender
-        Assertions.assertNotNull(httpClient3.getEndpointConfiguration().getRestTemplate());
-        Assertions.assertEquals(restTemplate, httpClient3.getEndpointConfiguration().getRestTemplate());
+        Assertions.assertNotNull(httpClient3.getEndpointConfiguration().getRestClient());
+        Assertions.assertNotSame(restClient, httpClient3.getEndpointConfiguration().getRestClient());
+        verify(referenceResolver).resolve("restClient", RestClient.class);
+        Assertions.assertEquals(requestFactory, httpClient3.getEndpointConfiguration().getRequestFactory());
         Assertions.assertEquals("http://localhost:8080/test", httpClient3.getEndpointConfiguration().getRequestUrl());
         Assertions.assertNotNull(httpClient3.getEndpointConfiguration().getCorrelator());
         Assertions.assertEquals(messageCorrelator, httpClient3.getEndpointConfiguration().getCorrelator());
 
-        // 4th message sender
         Assertions.assertNotNull(httpClient4.getActor());
         Assertions.assertEquals(testActor, httpClient4.getActor());
-        Assertions.assertEquals(InterceptingClientHttpRequestFactory.class, httpClient4.getEndpointConfiguration().getRestTemplate().getRequestFactory().getClass());
+        Assertions.assertNotNull(httpClient4.getEndpointConfiguration().getRestClient());
         Assertions.assertEquals(1L, httpClient4.getEndpointConfiguration().getClientInterceptors().size());
         Assertions.assertEquals(clientInterceptor, httpClient4.getEndpointConfiguration().getClientInterceptors().get(0));
         Assertions.assertEquals(250L, httpClient4.getEndpointConfiguration().getPollingInterval());
