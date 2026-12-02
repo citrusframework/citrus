@@ -21,7 +21,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 import static org.citrusframework.ws.actions.SoapActionBuilder.soap;
 
 /**
@@ -47,19 +46,18 @@ class GeneratedSoapApiIT {
     @TestConfiguration
     public static class Config {
 
-        private final int wsPort = findAvailableTcpPort(8090);
-
         @Bean(name = {"bookstore.endpoint"})
-        public WebServiceClient soapClient() {
+        public WebServiceClient soapClient(WebServiceServer soapServer) {
+            soapServer.initialize();
             return new WebServiceClientBuilder()
-                    .defaultUri("http://localhost:%d".formatted(wsPort))
+                    .defaultUri("http://localhost:%d".formatted(soapServer.getPort()))
                     .build();
         }
 
         @Bean
         public WebServiceServer soapServer() {
             return WebServiceEndpoints.soap().server()
-                    .port(wsPort)
+                    .port(0)
                     .timeout(5000)
                     .autoStart(true)
                     .build();
