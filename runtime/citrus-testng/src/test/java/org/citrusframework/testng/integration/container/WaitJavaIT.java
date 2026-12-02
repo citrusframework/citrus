@@ -29,7 +29,6 @@ import org.citrusframework.testng.integration.common.FileHelper;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.testng.spring.TestNGCitrusSpringSupport;
-import org.citrusframework.util.SocketUtils;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -37,18 +36,19 @@ import org.testng.annotations.Test;
 @Test
 public class WaitJavaIT extends TestNGCitrusSpringSupport implements TestActionSupport {
 
-    private final int serverPort = SocketUtils.findAvailableTcpPort();
+    private int serverPort;
     private HttpServer server;
 
     @BeforeClass
     public void startHttpServer() throws IOException {
-        server = HttpServer.create(new InetSocketAddress("localhost", serverPort), 0);
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/test", httpExchange -> {
             httpExchange.sendResponseHeaders(200, -1);
             httpExchange.close();
         });
         server.setExecutor(Executors.newSingleThreadExecutor());
         server.start();
+        serverPort = server.getAddress().getPort();
     }
 
     @AfterClass(alwaysRun = true)
