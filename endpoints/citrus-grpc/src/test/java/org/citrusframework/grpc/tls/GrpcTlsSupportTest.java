@@ -34,7 +34,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 public class GrpcTlsSupportTest {
 
@@ -47,8 +46,7 @@ public class GrpcTlsSupportTest {
 
     @BeforeAll
     public static void startServer() throws IOException {
-        port = findAvailableTcpPort();
-        server = Grpc.newServerBuilderForPort(port, GrpcTlsSupport.serverCredentials(SERVER_CHAIN, SERVER_KEY))
+        server = Grpc.newServerBuilderForPort(0, GrpcTlsSupport.serverCredentials(SERVER_CHAIN, SERVER_KEY))
                 .addService(new GreeterGrpc.GreeterImplBase() {
                     @Override
                     public void sayHello(HelloRequest request, StreamObserver<HelloReply> responseObserver) {
@@ -58,6 +56,8 @@ public class GrpcTlsSupportTest {
                 })
                 .build()
                 .start();
+
+        port = server.getPort();
     }
 
     @AfterAll

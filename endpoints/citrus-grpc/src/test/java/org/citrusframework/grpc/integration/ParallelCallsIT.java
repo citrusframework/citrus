@@ -53,7 +53,7 @@ public class ParallelCallsIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        int port = findAvailableTcpPort(18860);
+        int port = findAvailableTcpPort(18860, 29000);
 
         GrpcServerBuilder serverBuilder = GrpcEndpoints.grpc().server();
         serverBuilder.setName(SERVER_NAME);

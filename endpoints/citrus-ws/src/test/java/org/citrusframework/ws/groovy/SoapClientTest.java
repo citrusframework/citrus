@@ -49,7 +49,7 @@ import static org.citrusframework.ws.endpoint.builder.WebServiceEndpoints.soap;
 
 public class SoapClientTest extends AbstractGroovyActionDslTest {
 
-    private final int port = SocketUtils.findAvailableTcpPort(8080);
+    private final int port = SocketUtils.findAvailableTcpPort(8080, 29000);
     private final String uri = "http://localhost:" + port + "/test";
 
     private WebServiceServer soapServer;

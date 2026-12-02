@@ -356,7 +356,7 @@ public class GrpcServerTest {
 
     private GrpcServerEndpointConfiguration configuration(long timeout) {
         GrpcServerEndpointConfiguration configuration = new GrpcServerEndpointConfiguration();
-        configuration.setPort(findAvailableTcpPort());
+        configuration.setPort(findAvailableTcpPort(1024, 29000));
         configuration.setDescriptors(List.of(DESCRIPTORS));
         configuration.setTimeout(timeout);
         configuration.setResponseTimeout(timeout);

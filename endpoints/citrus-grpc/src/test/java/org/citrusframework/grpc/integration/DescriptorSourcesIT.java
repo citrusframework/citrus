@@ -44,7 +44,7 @@ public class DescriptorSourcesIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        port = findAvailableTcpPort(18850);
+        port = findAvailableTcpPort(18850, 29000);
         simulator = GrpcEndpoints.grpc().server()
                 .port(port)
                 .descriptors("classpath:descriptors/test-protos.binpb")

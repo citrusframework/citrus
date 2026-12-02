@@ -43,7 +43,7 @@ public class GrpcClientServerIT implements TestActionSupport {
 
     @BeforeEach
     public void startSimulator() {
-        int port = findAvailableTcpPort(18840);
+        int port = findAvailableTcpPort(18840, 29000);
         simulator = GrpcEndpoints.grpc().server()
                 .port(port)
                 .descriptors("classpath:descriptors/test-protos.binpb")

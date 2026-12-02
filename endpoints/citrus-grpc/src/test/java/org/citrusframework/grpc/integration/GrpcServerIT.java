@@ -329,7 +329,7 @@ public class GrpcServerIT implements TestActionSupport {
 
     private static GrpcServer startSimulator(long timeout, String... services) {
         return GrpcEndpoints.grpc().server()
-                .port(findAvailableTcpPort(18820))
+                .port(findAvailableTcpPort(18820, 29000))
                 .descriptors("classpath:descriptors/test-protos.binpb")
                 .services(services)
                 .timeout(timeout)
