@@ -631,12 +631,11 @@ public class OpenApiServerIT implements TestActionSupport {
         }
 
         @Bean
-        public HttpClient httpClient() {
-            HttpServer server = httpServer();
-            server.initialize();
+        public HttpClient httpClient(HttpServer httpServer) {
+            httpServer.initialize();
 
             return new HttpClientBuilder()
-                .requestUrl("http://localhost:%d/petstore/v3".formatted(server.getPort()))
+                .requestUrl("http://localhost:%d/petstore/v3".formatted(httpServer.getPort()))
                 .build();
         }
 
