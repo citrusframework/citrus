@@ -14,9 +14,9 @@
   ~ limitations under the License.
   -->
 
-<test name="empty">
+<test-suite name="empty">
   <before-all>
       <action reference="beforeAll"/>
   </before-all>
   <tests/>
-</test>
+</test-suite>

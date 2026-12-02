@@ -14,7 +14,7 @@
   ~ limitations under the License.
   -->
 
-<test name="mixed">
+<test-suite name="mixed">
   <variables>
     <variable name="forbidden">
       <value>
@@ -28,4 +28,4 @@
   <tests>
     <test name="a"/>
   </tests>
-</test>
+</test-suite>

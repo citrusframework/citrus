@@ -14,11 +14,11 @@
   ~ limitations under the License.
   -->
 
-<test name="mixedHooks">
+<test-suite name="mixedHooks">
   <before-all>
     <echo message="before all"/>
   </before-all>
   <actions>
     <echo message="root action"/>
   </actions>
-</test>
+</test-suite>

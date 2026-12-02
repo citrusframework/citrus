@@ -14,7 +14,7 @@
   ~ limitations under the License.
   -->
 
-<test name="mixed">
+<test-suite name="mixed">
   <actions>
       <action reference="a"/>
   </actions>
@@ -25,4 +25,4 @@
       </actions>
     </test>
   </tests>
-</test>
+</test-suite>

@@ -18,7 +18,6 @@ package org.citrusframework.xml;
 
 import java.io.IOException;
 import java.util.Optional;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -47,13 +46,13 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
     private TestSource source;
 
     /** Parse result of a single-test source kept by {@link #openMultiTest()} for the next load */
-    private XmlTestFile parsed;
+    private XmlTestCase parsed;
 
     private final JAXBContext jaxbContext;
 
     public static final String TEST_NS = "http://citrusframework.org/schema/xml/testcase";
-    private static final Pattern NAMESPACE_IS_SET = Pattern.compile(".*<(\\w+:)?test .*xmlns(:\\w+)?=\\s*\".*>.*", Pattern.DOTALL);
-    private static final Pattern ROOT_TEST_ELEMENT = Pattern.compile("<test(?=[\\s/>])");
+    private static final Pattern NAMESPACE_IS_SET = Pattern.compile(".*<(\\w+:)?test(?:-suite)? .*xmlns(:\\w+)?=\\s*\".*>.*", Pattern.DOTALL);
+    private static final Pattern ROOT_TEST_ELEMENT = Pattern.compile("(<test(?:-suite)?)(?=[\\s/>])");
 
     /**
      * Default constructor.
@@ -82,13 +81,13 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         initializeTestContext();
 
         String xmlSource = readSource();
-        XmlTestFile file = unmarshal(xmlSource);
-        if (!file.isMultiTest()) {
-            parsed = file;
-            return Optional.empty();
+        Object file = unmarshal(xmlSource);
+        if (file instanceof XmlTestFile testFile) {
+            return Optional.of(createMultiTestRun(xmlSource, testFile));
         }
 
-        return Optional.of(createMultiTestRun(xmlSource, file));
+        parsed = (XmlTestCase) file;
+        return Optional.empty();
     }
 
     /**
@@ -98,7 +97,7 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         MultiTestDefinition definition = file.toDefinition(testName);
         definition.validate(definition.getName());
 
-        return createMultiTestRun(definition, () -> unmarshal(xmlSource).toDefinition(testName));
+        return createMultiTestRun(definition, () -> ((XmlTestFile) unmarshal(xmlSource)).toDefinition(testName));
     }
 
     private String readSource() {
@@ -109,11 +108,10 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         }
     }
 
-    private XmlTestFile unmarshal(String xmlSource) {
+    private Object unmarshal(String xmlSource) {
         try {
             return jaxbContext.createUnmarshaller()
-                    .unmarshal(new StringSource(applyNamespace(xmlSource)), XmlTestFile.class)
-                    .getValue();
+                    .unmarshal(new StringSource(applyNamespace(xmlSource)));
         } catch (JAXBException e) {
             throw new CitrusRuntimeException("Failed to load XML test with name '" + testName + "'", e);
         }
@@ -122,13 +120,14 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
     @Override
     public void doLoad() {
         try {
-            XmlTestFile tc = parsed;
+            XmlTestCase tc = parsed;
             parsed = null;
 
             if (tc == null) {
                 String xmlText = FileUtils.readToString(getSource().getSourceFile());
+                Object file;
                 try {
-                    tc = unmarshal(xmlText);
+                    file = unmarshal(xmlText);
                 } catch (CitrusRuntimeException e) {
                     if (e.getCause() instanceof JAXBException) {
                         throw context.handleError(testName, packageName,
@@ -137,10 +136,12 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
                     throw e;
                 }
 
-                if (tc.isMultiTest()) {
-                    runMultiTest(createMultiTestRun(xmlText, tc));
+                if (file instanceof XmlTestFile testFile) {
+                    runMultiTest(createMultiTestRun(xmlText, testFile));
                     return;
                 }
+
+                tc = (XmlTestCase) file;
             }
 
             testCase = tc.getTestCase();
@@ -171,8 +172,7 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
             return xmlSource;
         }
 
-        return ROOT_TEST_ELEMENT.matcher(xmlSource)
-                .replaceFirst(Matcher.quoteReplacement("<test xmlns=\"" + TEST_NS + "\""));
+        return ROOT_TEST_ELEMENT.matcher(xmlSource).replaceFirst("$1 xmlns=\"" + TEST_NS + "\"");
     }
 
     /**

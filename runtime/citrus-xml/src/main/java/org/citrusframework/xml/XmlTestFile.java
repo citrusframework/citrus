@@ -21,39 +21,34 @@ import java.util.List;
 
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
+import jakarta.xml.bind.annotation.XmlAnyElement;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import org.citrusframework.TestActionBuilder;
-import org.citrusframework.TestCase;
-import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.common.MultiTestDefinition;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.w3c.dom.Element;
 
 /**
- * Root type of an XML test file. A file without the elements {@code tests}, {@code before-all}, {@code before-each},
- * {@code after-each} and {@code after-all} is a single test case, exactly as {@link XmlTestCase}. A file with a
- * {@code tests} list holds several test cases that share setup and teardown through the four hooks.
+ * Root of an XML file that holds several tests. A file with the root element {@code test-suite} runs one test per
+ * {@code test} entry of its {@code tests} list; the tests share setup and teardown through the four hooks.
+ * A file with the root element {@code test} is a single test case, exactly as {@link XmlTestCase}.
  *
  * @since 5.3
  */
-@XmlRootElement(name = "test")
+@XmlRootElement(name = "test-suite")
 @XmlAccessorType(XmlAccessType.NONE)
-public class XmlTestFile extends XmlTestCase {
+public class XmlTestFile {
 
+    @XmlAttribute
     private String name;
+
+    @XmlElement
     private String description;
 
-    private final List<String> singleTestKeys = new ArrayList<>();
-
-    private Variables rootVariables;
-    private boolean hasRootVariables;
-
-    @XmlElementWrapper(name = "tests")
-    @XmlElement(name = "test")
-    private List<Entry> tests;
     @XmlElement(name = "before-all")
     private TestActions beforeAll;
     @XmlElement(name = "before-each")
@@ -63,83 +58,28 @@ public class XmlTestFile extends XmlTestCase {
     @XmlElement(name = "after-all")
     private TestActions afterAll;
 
-    @Override
-    @XmlAttribute
+    @XmlElementWrapper(name = "tests")
+    @XmlElement(name = "test")
+    private List<Entry> tests;
+
+    /** Child elements that belong to a single test case, not to the suite root. */
+    @XmlAnyElement
+    private List<Element> unknownElements = new ArrayList<>();
+
+    public String getName() {
+        return name;
+    }
+
     public void setName(String name) {
         this.name = name;
-        super.setName(name);
     }
 
-    @Override
-    @XmlAttribute
-    public void setAuthor(String author) {
-        singleTestKeys.add("author");
-        super.setAuthor(author);
+    public String getDescription() {
+        return description;
     }
 
-    @Override
-    @XmlAttribute
-    public void setStatus(TestCaseMetaInfo.Status status) {
-        singleTestKeys.add("status");
-        super.setStatus(status);
-    }
-
-    @Override
-    @XmlElement
     public void setDescription(String description) {
         this.description = description;
-        super.setDescription(description);
-    }
-
-    @Override
-    @XmlElement
-    public void setVariables(Variables variables) {
-        singleTestKeys.add("variables");
-        // Only evaluate root variable scripts after the file has been identified as a single test.
-        this.rootVariables = variables;
-        this.hasRootVariables = true;
-    }
-
-    @Override
-    public TestCase getTestCase() {
-        if (hasRootVariables && !isMultiTest()) {
-            super.setVariables(rootVariables);
-            hasRootVariables = false;
-            rootVariables = null;
-        }
-        return super.getTestCase();
-    }
-
-    @Override
-    @XmlElement
-    public void setEndpoints(Endpoints endpoints) {
-        singleTestKeys.add("endpoints");
-        super.setEndpoints(endpoints);
-    }
-
-    @Override
-    @XmlElement
-    public void setConfiguration(Configuration configuration) {
-        singleTestKeys.add("configuration");
-        super.setConfiguration(configuration);
-    }
-
-    @Override
-    @XmlElement
-    public void setActions(TestActions actions) {
-        singleTestKeys.add("actions");
-        super.setActions(actions);
-    }
-
-    @Override
-    @XmlElement
-    public void setFinally(TestActions actions) {
-        singleTestKeys.add("finally");
-        super.setFinally(actions);
-    }
-
-    public void setTests(List<Entry> tests) {
-        this.tests = tests;
     }
 
     public void setBeforeAll(TestActions actions) {
@@ -158,27 +98,21 @@ public class XmlTestFile extends XmlTestCase {
         this.afterAll = actions;
     }
 
-    /**
-     * Checks whether the file holds several test cases.
-     * @return true when the file declares tests or one of the hooks.
-     */
-    public boolean isMultiTest() {
-        return tests != null || beforeAll != null || beforeEach != null || afterEach != null || afterAll != null;
+    public void setTests(List<Entry> tests) {
+        this.tests = tests;
     }
 
     /**
-     * Converts this multi-test file to its format neutral definition and validates the root keys.
+     * Converts this multi-test file to its format neutral definition.
      * @param defaultName the display name to use when the file has no name.
      * @return the definition.
-     * @throws CitrusRuntimeException when the root combines tests with single-test keys.
      */
     public MultiTestDefinition toDefinition(String defaultName) {
         String fileName = name != null ? name : defaultName;
 
-        if (!singleTestKeys.isEmpty()) {
-            String multiTestElement = tests != null ? "'tests'" : "the multi-test hooks";
-            throw new CitrusRuntimeException("Multi-test file '%s' must not combine %s with '%s'"
-                    .formatted(fileName, multiTestElement, singleTestKeys.get(0)));
+        if (!unknownElements.isEmpty()) {
+            throw new CitrusRuntimeException("Multi-test file '%s' must not declare '%s' on the suite root"
+                    .formatted(fileName, unknownElements.get(0).getLocalName()));
         }
 
         MultiTestDefinition.Builder builder = new MultiTestDefinition.Builder()
