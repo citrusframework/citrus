@@ -86,8 +86,7 @@ public class FileResourcePayloadBuilder implements MessagePayloadBuilder, Messag
 
     private Object buildFromResource(TestContext context) {
         if (MessageType.isBinary(messageType)){
-            // message content is supposed to be handled as binary content, so we skip variable placeholder replacement.
-            return resource;
+            return resource.getInputStream();
         }
 
         return context.replaceDynamicContentInString(getFileResourceContent(resource, context));
@@ -99,8 +98,7 @@ public class FileResourcePayloadBuilder implements MessagePayloadBuilder, Messag
         }
 
         if (MessageType.isBinary(messageType)){
-            // message content is supposed to be handled as binary content, so we skip variable placeholder replacement.
-            return FileUtils.getFileResource(resourcePath, context);
+            return FileUtils.getFileResource(resourcePath, context).getInputStream();
         }
 
         return context.replaceDynamicContentInString(getFileResourceContent(resourcePath, context));
