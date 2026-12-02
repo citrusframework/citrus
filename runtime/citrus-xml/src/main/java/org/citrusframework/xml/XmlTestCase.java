@@ -34,6 +34,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAnyElement;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
+import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlType;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.base.DefaultTestCase;
@@ -49,6 +50,7 @@ import org.citrusframework.variable.VariableUtils;
 import org.citrusframework.xml.actions.script.ScriptDefinitionType;
 import org.w3c.dom.Node;
 
+@XmlRootElement(name = "test")
 public class XmlTestCase {
 
     private final DefaultTestCase delegate = new DefaultTestCase();

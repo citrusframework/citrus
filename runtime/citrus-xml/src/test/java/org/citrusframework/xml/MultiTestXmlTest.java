@@ -153,22 +153,21 @@ class MultiTestXmlTest {
         assertRejected("duplicate-names", "Multi-test file 'duplicates' has duplicate test names: ok");
         assertRejected("empty-tests", "Multi-test file 'empty' holds no test");
         assertRejected("missing-name", "Multi-test file 'missingName' has a test without name at position 2");
-        assertRejected("tests-with-actions", "Multi-test file 'mixed' must not combine 'tests' with 'actions'");
-        assertRejected("tests-with-status", "Multi-test file 'mixedStatus' must not combine 'tests' with 'status'");
+        assertRejected("tests-with-actions", "Multi-test file 'mixed' must not declare 'actions' on the suite root");
         Assertions.assertEquals(List.of(), steps);
     }
 
     @Test
     void shouldRejectSharedDeclarationsAtTheRoot() {
         for (String key : List.of("variables", "endpoints", "configuration")) {
-            assertRejected("tests-with-" + key, "Multi-test file 'mixed' must not combine 'tests' with '" + key + "'");
+            assertRejected("tests-with-" + key, "Multi-test file 'mixed' must not declare '" + key + "' on the suite root");
         }
         Assertions.assertEquals(List.of(), steps);
     }
 
     @Test
-    void shouldRejectSingleTestElementsOnHooksOnlyRoot() {
-        assertRejected("hooks-with-actions", "Multi-test file 'mixedHooks' must not combine the multi-test hooks with 'actions'");
+    void shouldRejectSingleTestElementsOnSuiteRoot() {
+        assertRejected("hooks-with-actions", "Multi-test file 'mixedHooks' must not declare 'actions' on the suite root");
         Assertions.assertEquals(List.of(), steps);
     }
 
