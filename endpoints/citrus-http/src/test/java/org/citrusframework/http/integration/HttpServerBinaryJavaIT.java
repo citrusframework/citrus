@@ -33,7 +33,6 @@ import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.spring.config.CitrusSpringConfig;
-import org.citrusframework.util.SocketUtils;
 import org.apache.hc.core5.http.ContentType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -46,8 +45,6 @@ import org.junit.jupiter.api.parallel.Isolated;
 @Isolated("HTTP ITs share singleton endpoints and Citrus Spring context state under parallel classes")
 public class HttpServerBinaryJavaIT implements TestActionSupport {
 
-    /** Random http server port */
-    private final static int serverPort = SocketUtils.findAvailableTcpPort();
     private static final String MEDIA_TYPE_APPLICATION_CUSTOM = "application/custom";
 
     @CitrusEndpoint(name = "httpClient")
@@ -64,10 +61,11 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
         byte[] binaryDataUtf8 = "$&%!!Äöü".getBytes(StandardCharsets.UTF_8);
         byte[] binaryDataLatin1 = "$&%!!Äöü".getBytes(Charset.forName("latin1"));
 
-        httpClient.getEndpointConfiguration().setRequestUrl(String.format(httpClient.getEndpointConfiguration().getRequestUrl(), serverPort));
-        httpServer.setPort(serverPort);
+        httpServer.setPort(0);
 
         runner.given(start(httpServer));
+
+        httpClient.getEndpointConfiguration().setRequestUrl(String.format(httpClient.getEndpointConfiguration().getRequestUrl(), httpServer.getPort()));
 
         runner.run(doFinally().actions(stop(httpServer)));
 

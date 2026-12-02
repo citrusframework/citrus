@@ -29,7 +29,6 @@ import org.citrusframework.http.message.HttpMessageHeaders;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageHeaders;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
-import org.citrusframework.util.SocketUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -53,9 +52,6 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 public class HttpServerTest extends AbstractUnitTest {
 
-    private final int port = SocketUtils.findAvailableTcpPort(8080);
-    private final String uri = "http://localhost:" + port + "/test";
-
     private HttpClient client;
     private final HttpServer server = new HttpServer();
 
@@ -64,16 +60,16 @@ public class HttpServerTest extends AbstractUnitTest {
 
     @BeforeEach
     public void setupClient() {
-        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
-        endpointConfiguration.setRequestUrl(uri);
-        client = new HttpClient(endpointConfiguration);
-
-        server.setPort(port);
+        server.setPort(0);
         server.setReferenceResolver(new SpringBeanReferenceResolver(applicationContext));
         server.setUseRootContextAsParent(true);
         server.setContextConfigLocation("classpath:org/citrusframework/http/HttpServerTest-http-servlet.xml");
 
         server.startup();
+
+        HttpEndpointConfiguration endpointConfiguration = new HttpEndpointConfiguration();
+        endpointConfiguration.setRequestUrl("http://localhost:%d/test".formatted(server.getPort()));
+        client = new HttpClient(endpointConfiguration);
     }
 
     @AfterEach

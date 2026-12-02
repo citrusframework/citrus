@@ -30,7 +30,6 @@ import org.citrusframework.message.DefaultMessageQueue;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageQueue;
 import org.citrusframework.spi.BindToRegistry;
-import org.citrusframework.util.SocketUtils;
 import org.citrusframework.validation.DefaultMessageHeaderValidator;
 import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
 import org.citrusframework.yaml.YamlTestLoader;
@@ -53,8 +52,9 @@ public class HttpPlaintextValidationTest extends AbstractYamlActionTest {
     @BindToRegistry
     private final DefaultTextEqualsMessageValidator validator = new DefaultTextEqualsMessageValidator().enableTrim();
 
-    private final int port = SocketUtils.findAvailableTcpPort(8080);
-    private final String uri = "http://localhost:" + port + "/test";
+    private int port;
+
+    private String uri;
 
     private HttpServer httpServer;
     private HttpClient httpClient;
@@ -73,13 +73,16 @@ public class HttpPlaintextValidationTest extends AbstractYamlActionTest {
         };
 
         httpServer = http().server()
-                .port(port)
+                .port(0)
                 .timeout(500L)
                 .endpointAdapter(endpointAdapter)
                 .autoStart(true)
                 .name("httpServer")
                 .build();
         httpServer.initialize();
+
+        port = httpServer.getPort();
+        uri = "http://localhost:" + port + "/test";
 
         httpClient = http().client()
                 .requestUrl(uri)

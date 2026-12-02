@@ -33,28 +33,36 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.test.context.ContextConfiguration;
 import static org.citrusframework.http.security.HttpAuthentication.basic;
-import static org.citrusframework.util.SocketUtils.findAvailableTcpPort;
 
 @CitrusSpringSupport
 @ContextConfiguration(classes = CitrusSpringConfig.class)
 @Isolated("HTTP ITs share singleton endpoints and Citrus Spring context state under parallel classes")
 public class HttpBasicAuthJavaIT implements TestActionSupport {
 
-    private static final int port = findAvailableTcpPort(8888);
-
     @BindToRegistry
     private static final HttpServer basicAuthServer = new HttpServerBuilder()
-            .port(port)
+            .port(0)
             .autoStart(true)
             .defaultStatus(HttpStatus.NO_CONTENT)
             .authentication("/secured/*", basic("citrus", "secr3t"))
             .build();
 
-    @BindToRegistry
-    private static final HttpClient basicAuthClient = new HttpClientBuilder()
-            .requestUrl("http://localhost:%d".formatted(port))
-            .authentication(basic("citrus", "secr3t"))
-            .build();
+    private static HttpClient basicAuthClientInstance;
+
+    private static HttpClient basicAuthClient() {
+        if (basicAuthClientInstance == null) {
+            basicAuthClientInstance = new HttpClientBuilder()
+                    .requestUrl(basicAuthUrl())
+                    .authentication(basic("citrus", "secr3t"))
+                    .build();
+        }
+
+        return basicAuthClientInstance;
+    }
+
+    private static String basicAuthUrl() {
+        return "http://localhost:%d".formatted(basicAuthServer.getPort());
+    }
 
     @AfterAll
     static void stopBasicAuthServer() {
@@ -64,7 +72,7 @@ public class HttpBasicAuthJavaIT implements TestActionSupport {
     @Test
     @CitrusTest
     public void basicAuth(@CitrusResource GherkinTestActionRunner runner) {
-        runner.when(http().client(basicAuthClient)
+        runner.when(http().client(basicAuthClient())
                 .send()
                 .post("/secured")
                 .fork(true)
@@ -86,7 +94,7 @@ public class HttpBasicAuthJavaIT implements TestActionSupport {
                 .body("Hi from secured Http server")
                 .contentType("text/plain"));
 
-        runner.then(http().client(basicAuthClient)
+        runner.then(http().client(basicAuthClient())
                 .receive()
                 .response(HttpStatus.OK)
                 .message()
@@ -97,11 +105,11 @@ public class HttpBasicAuthJavaIT implements TestActionSupport {
     @Test
     @CitrusTest
     public void basicAuthPathUnprotected(@CitrusResource GherkinTestActionRunner runner) {
-        runner.when(http().client("http://localhost:%d".formatted(port))
+        runner.when(http().client(basicAuthUrl())
                 .send()
                 .get("/other"));
 
-        runner.then(http().client("http://localhost:%d".formatted(port))
+        runner.then(http().client(basicAuthUrl())
                 .receive()
                 .response(HttpStatus.NO_CONTENT)
                 .message());
@@ -110,13 +118,13 @@ public class HttpBasicAuthJavaIT implements TestActionSupport {
     @Test
     @CitrusTest
     public void basicAuthHeader(@CitrusResource GherkinTestActionRunner runner) {
-        runner.when(http().client("http://localhost:%d".formatted(port))
+        runner.when(http().client(basicAuthUrl())
                 .send()
                 .get("/secured")
                 .message()
                 .header("Authorization", "Basic citrus:encodeBase64(citrus:secr3t)"));
 
-        runner.then(http().client("http://localhost:%d".formatted(port))
+        runner.then(http().client(basicAuthUrl())
                 .receive()
                 .response(HttpStatus.NO_CONTENT)
                 .message());
@@ -125,11 +133,11 @@ public class HttpBasicAuthJavaIT implements TestActionSupport {
     @Test
     @CitrusTest
     public void basicAuthError(@CitrusResource GherkinTestActionRunner runner) {
-        runner.when(http().client("http://localhost:%d".formatted(port))
+        runner.when(http().client(basicAuthUrl())
                 .send()
                 .get("/secured"));
 
-        runner.then(http().client("http://localhost:%d".formatted(port))
+        runner.then(http().client(basicAuthUrl())
                 .receive()
                 .response(HttpStatus.UNAUTHORIZED)
                 .message()
