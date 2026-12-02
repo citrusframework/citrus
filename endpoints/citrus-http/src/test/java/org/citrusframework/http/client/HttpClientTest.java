@@ -393,6 +393,6 @@ public class HttpClientTest extends AbstractUnitTest {
 
         httpClient.initialize(context);
 
-        Assertions.assertEquals("http://myserver:8443/api", httpClient.getEndpointConfiguration().getRequestUrl());
+        assertEquals("http://myserver:8443/api", httpClient.getEndpointConfiguration().getRequestUrl());
     }
 }
