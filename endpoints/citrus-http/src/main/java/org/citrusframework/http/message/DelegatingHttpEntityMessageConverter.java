@@ -26,7 +26,8 @@ import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.http.converter.StringHttpMessageConverter;
-import org.springframework.http.converter.support.AllEncompassingFormHttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.http.converter.multipart.MultipartHttpMessageConverter;
 import org.springframework.util.MultiValueMap;
 
 import java.io.IOException;
@@ -80,7 +81,7 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
             requestMessageConverters.add(byteArrayHttpMessageConverter);
             requestMessageConverters.add(new StringHttpMessageConverter());
             requestMessageConverters.add(new FormHttpMessageConverter());
-            requestMessageConverters.add(new AllEncompassingFormHttpMessageConverter());
+            requestMessageConverters.add(new MultipartHttpMessageConverter(HttpMessageConverters.forClient().registerDefaults().build()));
         }
 
         if (responseMessageConverters.isEmpty()) {
@@ -89,7 +90,7 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
             stringHttpMessageConverter.setWriteAcceptCharset(false);
             responseMessageConverters.add(stringHttpMessageConverter);
             responseMessageConverters.add(new FormHttpMessageConverter());
-            responseMessageConverters.add(new AllEncompassingFormHttpMessageConverter());
+            responseMessageConverters.add(new MultipartHttpMessageConverter(HttpMessageConverters.forClient().registerDefaults().build()));
         }
 
         this.requestMessageConverters = requestMessageConverters;
@@ -144,6 +145,8 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
                     stringHttpMessageConverter.write(convertIfNecessary(responseBody, String.class), outputMessage.getHeaders().getContentType(), outputMessage);
             case FormHttpMessageConverter formHttpMessageConverter ->
                     formHttpMessageConverter.write(convertIfNecessary(responseBody, MultiValueMap.class), outputMessage.getHeaders().getContentType(), outputMessage);
+            case MultipartHttpMessageConverter multipartHttpMessageConverter ->
+                    multipartHttpMessageConverter.write(convertIfNecessary(responseBody, MultiValueMap.class), outputMessage.getHeaders().getContentType(), outputMessage);
             case null, default ->
                     throw new HttpMessageNotWritableException(format("Failed to find proper message converter for contentType '%s'", outputMessage.getHeaders().getContentType()));
         }
