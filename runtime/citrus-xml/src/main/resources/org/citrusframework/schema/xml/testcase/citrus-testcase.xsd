@@ -5054,8 +5054,31 @@
                         <xs:sequence>
                           <xs:element name="wait-for" minOccurs="0">
                             <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="http" minOccurs="0">
+                                  <xs:complexType>
+                                    <xs:sequence>
+                                      <xs:element name="basic-auth" minOccurs="0">
+                                        <xs:complexType>
+                                          <xs:attribute name="username" type="xs:string"/>
+                                          <xs:attribute name="password" type="xs:string"/>
+                                        </xs:complexType>
+                                      </xs:element>
+                                    </xs:sequence>
+                                    <xs:attribute name="path" type="xs:string"/>
+                                    <xs:attribute name="port" type="xs:int"/>
+                                    <xs:attribute name="status-code" type="xs:int"/>
+                                    <xs:attribute name="tls" type="xs:boolean"/>
+                                    <xs:attribute name="allow-insecure" type="xs:boolean"/>
+                                    <xs:attribute name="response-contains" type="xs:string"/>
+                                  </xs:complexType>
+                                </xs:element>
+                              </xs:sequence>
                               <xs:attribute name="log-message" type="xs:string"/>
+                              <xs:attribute name="times" type="xs:int"/>
                               <xs:attribute name="url" type="xs:string"/>
+                              <xs:attribute name="health-check" type="xs:boolean"/>
+                              <xs:attribute name="listening-port" type="xs:boolean"/>
                               <xs:attribute name="disabled" type="xs:boolean"/>
                             </xs:complexType>
                           </xs:element>
@@ -5125,8 +5148,31 @@
                     </xs:element>
                     <xs:element name="wait-for" minOccurs="0">
                       <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="http" minOccurs="0">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="basic-auth" minOccurs="0">
+                                  <xs:complexType>
+                                    <xs:attribute name="username" type="xs:string"/>
+                                    <xs:attribute name="password" type="xs:string"/>
+                                  </xs:complexType>
+                                </xs:element>
+                              </xs:sequence>
+                              <xs:attribute name="path" type="xs:string"/>
+                              <xs:attribute name="port" type="xs:int"/>
+                              <xs:attribute name="status-code" type="xs:int"/>
+                              <xs:attribute name="tls" type="xs:boolean"/>
+                              <xs:attribute name="allow-insecure" type="xs:boolean"/>
+                              <xs:attribute name="response-contains" type="xs:string"/>
+                            </xs:complexType>
+                          </xs:element>
+                        </xs:sequence>
                         <xs:attribute name="log-message" type="xs:string"/>
+                        <xs:attribute name="times" type="xs:int"/>
                         <xs:attribute name="url" type="xs:string"/>
+                        <xs:attribute name="health-check" type="xs:boolean"/>
+                        <xs:attribute name="listening-port" type="xs:boolean"/>
                         <xs:attribute name="disabled" type="xs:boolean"/>
                       </xs:complexType>
                     </xs:element>
