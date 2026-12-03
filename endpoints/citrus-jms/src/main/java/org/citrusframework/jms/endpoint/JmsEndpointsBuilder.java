@@ -29,7 +29,7 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(module = "citrus-jms")
+@SchemaType(module = "citrus-jms", description = "Connect with the Jms message broker (e.g. ActiveMQ) to produce and consume messages on queues and topics")
 @XmlType(name = "", propOrder = {
         "asynchronous",
         "synchronous"

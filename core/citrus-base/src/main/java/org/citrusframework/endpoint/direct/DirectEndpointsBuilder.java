@@ -22,12 +22,14 @@ import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlTransient;
 import jakarta.xml.bind.annotation.XmlType;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointBuilder;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 
+@SchemaType(module = "citrus-base", description = "Exchanges messages through an internal in-memory queue")
 @XmlType(name = "", propOrder = {})
 @XmlRootElement(name = "direct")
 public class DirectEndpointsBuilder implements EndpointBuilder<Endpoint>, ReferenceResolverAware {

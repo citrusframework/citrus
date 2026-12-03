@@ -31,7 +31,8 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-ftp")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-ftp",
+        description = "Upload and download files to/from an Ftp server")
 @XmlType(name = "", propOrder = {
         "client",
         "server"

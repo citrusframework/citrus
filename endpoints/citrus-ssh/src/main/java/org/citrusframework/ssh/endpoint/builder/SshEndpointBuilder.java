@@ -34,7 +34,7 @@ import org.citrusframework.api.yaml.SchemaType;
 /**
  * Endpoint builder delegates to either client od server endpoint builder.
  */
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-ssh")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-ssh", description = "Ssh client or server endpoints")
 @XmlType(name = "", propOrder = {
         "client",
         "server"

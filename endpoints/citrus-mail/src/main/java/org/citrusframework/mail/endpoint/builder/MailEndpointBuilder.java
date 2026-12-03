@@ -31,7 +31,8 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-mail")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-mail",
+        description = "Provides an SMTP mail server to verify incoming mails")
 @XmlType(name = "", propOrder = {
         "client",
         "server"

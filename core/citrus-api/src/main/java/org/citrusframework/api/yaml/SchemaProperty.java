@@ -151,7 +151,8 @@ public @interface SchemaProperty {
         FUNCTION,
         VALIDATION_MATCHER,
         INFRA_SERVICE,
-        GROUP;
+        ACTION_GROUP,
+        ENDPOINT_GROUP;
 
         public String getCatalogKind() {
             return switch (this) {
@@ -162,7 +163,8 @@ public @interface SchemaProperty {
                 case FUNCTION -> "testFunction";
                 case VALIDATION_MATCHER -> "testValidationMatcher";
                 case INFRA_SERVICE -> "testInfraService";
-                case GROUP -> "testActionGroup";
+                case ACTION_GROUP -> "testActionGroup";
+                case ENDPOINT_GROUP -> "testEndpointGroup";
             };
         }
     }

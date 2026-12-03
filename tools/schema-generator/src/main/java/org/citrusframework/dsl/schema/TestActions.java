@@ -53,7 +53,7 @@ import org.citrusframework.yaml.container.WaitFor;
 
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.CONTAINER;
-import static org.citrusframework.api.yaml.SchemaProperty.Kind.GROUP;
+import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION_GROUP;
 
 public class TestActions {
 
@@ -193,59 +193,59 @@ public class TestActions {
     public void setGroovy(Groovy builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Test actions related to Apache Camel.", module = "citrus-camel")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Test actions related to Apache Camel.", module = "citrus-camel")
     public void setCamel(Camel builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Http related test actions.", module = "citrus-http")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Http related test actions.", module = "citrus-http")
     public void setHttp(Http builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "OpenAPI related test actions.", module = "citrus-openapi")
+    @SchemaProperty(kind = ACTION_GROUP, description = "OpenAPI related test actions.", module = "citrus-openapi")
     public void setOpenapi(OpenApi builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "GraphQL related test actions.", module = "citrus-graphql")
+    @SchemaProperty(kind = ACTION_GROUP, description = "GraphQL related test actions.", module = "citrus-graphql")
     public void setGraphql(GraphQl builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "gRPC related test actions.", module = "citrus-grpc")
+    @SchemaProperty(kind = ACTION_GROUP, description = "gRPC related test actions.", module = "citrus-grpc")
     public void setGrpc(Grpc builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "SOAP Web Services related test actions.", module = "citrus-ws")
+    @SchemaProperty(kind = ACTION_GROUP, description = "SOAP Web Services related test actions.", module = "citrus-ws")
     public void setSoap(Soap builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Agent service test actions.", module = "citrus-agent-connector")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Agent service test actions.", module = "citrus-agent-connector")
     public void setAgent(Agent builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Kubernetes test actions.", module = "citrus-kubernetes")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Kubernetes test actions.", module = "citrus-kubernetes")
     public void setKubernetes(Kubernetes builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Docker test actions.", module = "citrus-docker")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Docker test actions.", module = "citrus-docker")
     public void setDocker(Docker builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Knative test actions.", module = "citrus-knative")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Knative test actions.", module = "citrus-knative")
     public void setKnative(Knative builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Selenium test actions.", module = "citrus-selenium")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Selenium test actions.", module = "citrus-selenium")
     public void setSelenium(Selenium builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Playwright test actions.", module = "citrus-playwright")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Playwright test actions.", module = "citrus-playwright")
     public void setPlaywright(Playwright builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "ZooKeeper test actions.", module = "citrus-zookeeper")
+    @SchemaProperty(kind = ACTION_GROUP, description = "ZooKeeper test actions.", module = "citrus-zookeeper")
     public void setZookeeper(Zookeeper builder) {
     }
 
-    @SchemaProperty(kind = GROUP, description = "Testcontainers test actions.", module = "citrus-testcontainers")
+    @SchemaProperty(kind = ACTION_GROUP, description = "Testcontainers test actions.", module = "citrus-testcontainers")
     public void setTestcontainers(Testcontainers builder) {
     }
 

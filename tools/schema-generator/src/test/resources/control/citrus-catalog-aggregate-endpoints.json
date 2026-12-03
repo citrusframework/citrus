@@ -1,4 +1,196 @@
 {
+  "kubernetes": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "kubernetes",
+    "module": "citrus-kubernetes",
+    "title": "Kubernetes",
+    "description": "Interact with the Kubernetes API and manage resources on the cluster"
+  },
+  "scp": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "scp",
+    "module": "citrus-ftp",
+    "title": "Scp",
+    "description": "Upload and download files to/from an FTP server using secure copy"
+  },
+  "ftp": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "ftp",
+    "module": "citrus-ftp",
+    "title": "Ftp",
+    "description": "Upload and download files to/from an Ftp server"
+  },
+  "mail": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "mail",
+    "module": "citrus-mail",
+    "title": "Mail",
+    "description": "Provides an SMTP mail server to verify incoming mails"
+  },
+  "k8s": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "k8s",
+    "module": "citrus-kubernetes",
+    "title": "K8s",
+    "description": "Interact with the Kubernetes API and manage resources on the cluster"
+  },
+  "channel": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "channel",
+    "module": "citrus-spring-integration",
+    "title": "Channel",
+    "description": "Interact with Spring Integration to process and transform messages"
+  },
+  "direct": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "direct",
+    "module": "citrus-base",
+    "title": "Direct",
+    "description": "Exchanges messages through an internal in-memory queue"
+  },
+  "ssh": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "ssh",
+    "module": "citrus-ssh",
+    "title": "Ssh",
+    "description": "Ssh client or server endpoints"
+  },
+  "vertx": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "vertx",
+    "module": "citrus-vertx",
+    "title": "Vertx",
+    "description": "Interact with the Vert.x event bus as part of a test"
+  },
+  "grpc": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "grpc",
+    "module": "citrus-grpc",
+    "title": "Grpc",
+    "description": "Invokes gRPC service methods and receives responses as a client or server "
+  },
+  "rmi": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "rmi",
+    "module": "citrus-rmi",
+    "title": "Rmi",
+    "description": "Invokes remote service interfaces via remote method invocation as a client or server"
+  },
+  "docker": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "docker",
+    "module": "citrus-docker",
+    "title": "Docker",
+    "description": "Build Docker images and start/stop Docker containers as part of the test"
+  },
+  "jms": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "jms",
+    "module": "citrus-jms",
+    "title": "Jms",
+    "description": "Connect with the Jms message broker (e.g. ActiveMQ) to produce and consume messages on queues and topics"
+  },
+  "jmx": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "jmx",
+    "module": "citrus-jmx",
+    "title": "Jmx",
+    "description": "Jmx client or server endpoints"
+  },
+  "selenium": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "selenium",
+    "module": "citrus-selenium",
+    "title": "Selenium",
+    "description": "Interact with a browser simulating user UI interaction with Selenium"
+  },
+  "playwright": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "playwright",
+    "module": "citrus-playwright",
+    "title": "Playwright",
+    "description": "Controls a Playwright browser endpoint for UI automation actions."
+  },
+  "camel": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "camel",
+    "module": "citrus-camel",
+    "title": "Camel",
+    "description": "Manage Apache Camel routes and use one of the 300+ components to exchange and transform data"
+  },
+  "websocket": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "websocket",
+    "module": "citrus-websocket",
+    "title": "Websocket",
+    "description": "Act as a client or server sending/receiving websocket request/response messages"
+  },
+  "kafka": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "kafka",
+    "module": "citrus-kafka",
+    "title": "Kafka",
+    "description": "Connect with the Apache Kafka broker to publish and consume messages via topics"
+  },
+  "context": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "context",
+    "module": "citrus-base",
+    "title": "Context",
+    "description": "Endpoints interacting with the Citrus internal test context."
+  },
+  "http": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "http",
+    "module": "citrus-http",
+    "title": "Http",
+    "description": "Endpoints acting as a client or server sending/receiving Http request/response messages"
+  },
+  "sftp": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "sftp",
+    "module": "citrus-ftp",
+    "title": "Sftp",
+    "description": "Upload and download files to/from a secured Ftp server"
+  },
+  "graphql": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "graphql",
+    "module": "citrus-graphql",
+    "title": "Graphql",
+    "description": "Endpoints as a client or server sending/receiving GraphQL messages"
+  },
+  "soap": {
+    "kind": "testEndpointGroup",
+    "version": "${citrus.version}",
+    "name": "soap",
+    "module": "citrus-ws",
+    "title": "Soap",
+    "description": "Act as a client or server to send/receive Soap WebService request/response messages"
+  },
   "kubernetes-client": {
     "kind": "testEndpoint",
     "version": "${citrus.version}",

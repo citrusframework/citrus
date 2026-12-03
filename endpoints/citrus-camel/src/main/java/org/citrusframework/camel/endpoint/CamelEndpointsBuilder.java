@@ -29,7 +29,8 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(module = "citrus-camel")
+@SchemaType(module = "citrus-camel",
+        description = "Manage Apache Camel routes and use one of the 300+ components to exchange and transform data")
 @XmlType(name = "", propOrder = {
         "asynchronous",
         "synchronous"

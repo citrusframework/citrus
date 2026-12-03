@@ -47,7 +47,7 @@ import tools.jackson.databind.JsonNode;
 
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.CONTAINER;
-import static org.citrusframework.api.yaml.SchemaProperty.Kind.GROUP;
+import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION_GROUP;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.PROPERTY;
 
 public class Catalog {
@@ -65,12 +65,12 @@ public class Catalog {
     public Map<String, CatalogEntry> getTestActionCatalog() {
         return collectedItems.entrySet()
                 .stream()
-                .filter(entry -> entry.getValue().schema.kind() == ACTION || entry.getValue().schema.kind() == GROUP)
+                .filter(entry -> entry.getValue().schema.kind() == ACTION || entry.getValue().schema.kind() == ACTION_GROUP)
                 .sorted(Map.Entry.comparingByKey())
                 .map(entry -> {
                     CatalogItem item = entry.getValue();
                     CitrusModule module = new CitrusModule();
-                    if (item.schema.kind() == GROUP) {
+                    if (item.schema.kind() == ACTION_GROUP) {
                         module.withIgnoreFilter(schema -> schema.kind() != PROPERTY);
                     }
 
@@ -121,6 +121,31 @@ public class Catalog {
 
     public Map<String, CatalogEntry> getEndpointCatalog() {
         Map<String, CatalogEntry> catalog = new LinkedHashMap<>();
+
+        Map<String, EndpointBuilder<?>> endpointGroupBuilders = EndpointBuilder.lookup()
+                .entrySet()
+                .stream()
+                .filter(entry -> !entry.getKey().contains("."))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        for (Map.Entry<String, EndpointBuilder<?>> builder : endpointGroupBuilders.entrySet()) {
+            String group = builder.getKey();
+
+            SchemaType schemaType = builder.getValue().getClass().getAnnotation(SchemaType.class);
+            String module = Optional.ofNullable(schemaType).map(SchemaType::module).filter(moduleName -> !moduleName.isBlank()).orElse("citrus-base");
+            String description = Optional.ofNullable(schemaType).map(SchemaType::description).filter(text -> !text.isBlank()).orElse(null);
+
+            catalog.put(group,
+                    new CatalogEntry(SchemaProperty.Kind.ENDPOINT_GROUP.getCatalogKind(),
+                            CitrusVersion.version(),
+                            group,
+                            null,
+                            module,
+                            StringUtils.convertFirstCharToUpperCase(group),
+                            description,
+                            null,
+                            null));
+        }
 
         Map<String, EndpointBuilder<?>> endpointBuilders = EndpointBuilder.lookup()
                 .entrySet()

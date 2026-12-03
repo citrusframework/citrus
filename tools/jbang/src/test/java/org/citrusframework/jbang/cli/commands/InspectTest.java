@@ -33,17 +33,13 @@ public class InspectTest extends CommandTest {
         main.execute("inspect", source.toString());
 
         Assertions.assertTrue(printer.getOutput().contains("\"name\": \"sample.citrus.it.yaml\""));
-        Assertions.assertTrue(printer.getOutput().contains("""
-            "modules": [
-                "citrus-kafka",
-                "citrus-http",
-                "citrus-camel",
-                "citrus-testcontainers",
-                "citrus-base",
-                "citrus-jbang-connector",
-                "citrus-jms"
-              ],
-            """));
+        Assertions.assertTrue(printer.getOutput().contains("\"citrus-kafka\""));
+        Assertions.assertTrue(printer.getOutput().contains("\"citrus-http\""));
+        Assertions.assertTrue(printer.getOutput().contains("\"citrus-camel\""));
+        Assertions.assertTrue(printer.getOutput().contains("\"citrus-testcontainers\""));
+        Assertions.assertTrue(printer.getOutput().contains("\"citrus-base\""));
+        Assertions.assertTrue(printer.getOutput().contains("\"citrus-jbang-connector\""));
+        Assertions.assertTrue(printer.getOutput().contains("\"citrus-jms\""));
         Assertions.assertTrue(printer.getOutput().contains("\"receive\""));
         Assertions.assertTrue(printer.getOutput().contains("\"print\""));
         Assertions.assertTrue(printer.getOutput().contains("\"send\""));

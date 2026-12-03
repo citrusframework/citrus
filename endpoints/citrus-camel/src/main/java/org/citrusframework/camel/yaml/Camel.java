@@ -28,7 +28,7 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
-import static org.citrusframework.api.yaml.SchemaProperty.Kind.GROUP;
+import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION_GROUP;
 
 public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAware {
 
@@ -130,20 +130,20 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
         this.delegate = builder;
     }
 
-    @SchemaProperty(kind = GROUP, group = CAMEL_GROUP, module=CAMEL_MODULE,
+    @SchemaProperty(kind = ACTION_GROUP, group = CAMEL_GROUP, module=CAMEL_MODULE,
             description = "Manage Camel infra services.")
     public void setInfra(Infra builder) {
         this.delegate = builder;
     }
 
-    @SchemaProperty(kind = GROUP, group = CAMEL_GROUP, module=CAMEL_MODULE,
+    @SchemaProperty(kind = ACTION_GROUP, group = CAMEL_GROUP, module=CAMEL_MODULE,
             description = "Connect with Camel CLI to run commands.")
     public void setCli(Cli builder) {
         this.delegate = builder;
     }
 
     @Deprecated
-    @SchemaProperty(kind = GROUP, group = CAMEL_GROUP, module=CAMEL_MODULE,
+    @SchemaProperty(kind = ACTION_GROUP, group = CAMEL_GROUP, module=CAMEL_MODULE,
             description = "Connect with Camel JBang to run commands. Deprecated, please use Camel CLI instead.")
     public void setJbang(Cli builder) {
         setCli(builder);

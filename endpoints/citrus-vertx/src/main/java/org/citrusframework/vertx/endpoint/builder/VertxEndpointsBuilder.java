@@ -32,7 +32,7 @@ import org.citrusframework.vertx.endpoint.VertxSyncEndpointBuilder;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(module = "citrus-vertx")
+@SchemaType(module = "citrus-vertx", description = "Interact with the Vert.x event bus as part of a test")
 @XmlType(name = "", propOrder = {
         "asynchronous",
         "synchronous"

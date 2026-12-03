@@ -31,7 +31,7 @@ import org.citrusframework.websocket.server.WebSocketServerBuilder;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-websocket")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-websocket", description = "Act as a client or server sending/receiving websocket request/response messages")
 @XmlType(name = "", propOrder = {
         "client",
         "server"
