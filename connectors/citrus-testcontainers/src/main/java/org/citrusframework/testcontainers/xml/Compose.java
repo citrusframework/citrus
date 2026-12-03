@@ -61,8 +61,24 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
                 WaitStrategy waitStrategy;
                 if (exposedService.getWaitFor().isDisabled()) {
                     waitStrategy = WaitStrategyHelper.getNoopStrategy();
+                } else if (exposedService.getWaitFor().getHttp() != null) {
+                    ExposedService.WaitFor.Http http = exposedService.getWaitFor().getHttp();
+                    waitStrategy = WaitStrategyHelper.waitForHttp(
+                            http.getPath(),
+                            http.getPort(),
+                            http.getStatusCode(),
+                            http.isTls(),
+                            http.isAllowInsecure(),
+                            http.getBasicAuth() != null ? http.getBasicAuth().getUsername() : null,
+                            http.getBasicAuth() != null ? http.getBasicAuth().getPassword() : null,
+                            http.getResponseContains()
+                    );
                 } else if (StringUtils.hasText(exposedService.getWaitFor().getLogMessage())) {
-                    waitStrategy = WaitStrategyHelper.waitFor(exposedService.getWaitFor().getLogMessage());
+                    waitStrategy = WaitStrategyHelper.waitFor(exposedService.getWaitFor().getLogMessage(), exposedService.getWaitFor().getTimes());
+                } else if (exposedService.getWaitFor().isHealthCheck()) {
+                    waitStrategy = WaitStrategyHelper.waitForHealthcheck();
+                } else if (exposedService.getWaitFor().isListeningPort()) {
+                    waitStrategy = WaitStrategyHelper.waitForListeningPort();
                 } else if (StringUtils.hasText(exposedService.getWaitFor().getUrl())) {
                     try {
                         waitStrategy = WaitStrategyHelper.waitFor(URI.create(exposedService.getWaitFor().getUrl()).toURL());
@@ -217,14 +233,28 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
         }
 
         @XmlAccessorType(XmlAccessType.FIELD)
-        @XmlType(name = "")
+        @XmlType(name = "", propOrder = {
+                "http"
+        })
         public static class WaitFor {
 
             @XmlAttribute(name = "log-message")
             private String logMessage;
 
             @XmlAttribute
+            private int times = 1;
+
+            @XmlAttribute
             private String url;
+
+            @XmlElement
+            private Http http;
+
+            @XmlAttribute(name = "health-check")
+            private boolean healthCheck;
+
+            @XmlAttribute(name = "listening-port")
+            private boolean listeningPort;
 
             @XmlAttribute
             private boolean disabled;
@@ -237,6 +267,14 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
                 this.logMessage = logMessage;
             }
 
+            public int getTimes() {
+                return times;
+            }
+
+            public void setTimes(int times) {
+                this.times = times;
+            }
+
             public String getUrl() {
                 return url;
             }
@@ -245,12 +283,147 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
                 this.url = url;
             }
 
+            public Http getHttp() {
+                return http;
+            }
+
+            public void setHttp(Http http) {
+                this.http = http;
+            }
+
+            public boolean isHealthCheck() {
+                return healthCheck;
+            }
+
+            public void setHealthCheck(boolean healthCheck) {
+                this.healthCheck = healthCheck;
+            }
+
+            public boolean isListeningPort() {
+                return listeningPort;
+            }
+
+            public void setListeningPort(boolean listeningPort) {
+                this.listeningPort = listeningPort;
+            }
+
             public boolean isDisabled() {
                 return disabled;
             }
 
             public void setDisabled(boolean disabled) {
                 this.disabled = disabled;
+            }
+
+            @XmlAccessorType(XmlAccessType.FIELD)
+            @XmlType(name = "", propOrder = {
+                    "basicAuth"
+            })
+            public static class Http {
+
+                @XmlAttribute
+                private String path = "/";
+
+                @XmlAttribute
+                private int port;
+
+                @XmlAttribute(name = "status-code")
+                private int statusCode;
+
+                @XmlAttribute
+                private boolean tls;
+
+                @XmlAttribute(name = "allow-insecure")
+                private boolean allowInsecure;
+
+                @XmlElement(name = "basic-auth")
+                private BasicAuth basicAuth;
+
+                @XmlAttribute(name = "response-contains")
+                private String responseContains;
+
+                public String getPath() {
+                    return path;
+                }
+
+                public void setPath(String path) {
+                    this.path = path;
+                }
+
+                public int getPort() {
+                    return port;
+                }
+
+                public void setPort(int port) {
+                    this.port = port;
+                }
+
+                public int getStatusCode() {
+                    return statusCode;
+                }
+
+                public void setStatusCode(int statusCode) {
+                    this.statusCode = statusCode;
+                }
+
+                public boolean isTls() {
+                    return tls;
+                }
+
+                public void setTls(boolean tls) {
+                    this.tls = tls;
+                }
+
+                public boolean isAllowInsecure() {
+                    return allowInsecure;
+                }
+
+                public void setAllowInsecure(boolean allowInsecure) {
+                    this.allowInsecure = allowInsecure;
+                }
+
+                public BasicAuth getBasicAuth() {
+                    return basicAuth;
+                }
+
+                public void setBasicAuth(BasicAuth basicAuth) {
+                    this.basicAuth = basicAuth;
+                }
+
+                public String getResponseContains() {
+                    return responseContains;
+                }
+
+                public void setResponseContains(String responseContains) {
+                    this.responseContains = responseContains;
+                }
+
+                @XmlAccessorType(XmlAccessType.FIELD)
+                @XmlType(name = "")
+                public static class BasicAuth {
+
+                    @XmlAttribute
+                    private String username;
+
+                    @XmlAttribute
+                    private String password;
+
+                    public String getUsername() {
+                        return username;
+                    }
+
+                    public void setUsername(String username) {
+                        this.username = username;
+                    }
+
+                    public String getPassword() {
+                        return password;
+                    }
+
+                    public void setPassword(String password) {
+                        this.password = password;
+                    }
+                }
             }
         }
     }
