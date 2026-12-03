@@ -33,7 +33,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Root builder for gRPC client and server endpoints, used by the XML and YAML endpoint builders.
  */
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-grpc")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-grpc",
+        description = "Invokes gRPC service methods and receives responses as a client or server ")
 @XmlType(name = "", propOrder = {
         "client",
         "server"

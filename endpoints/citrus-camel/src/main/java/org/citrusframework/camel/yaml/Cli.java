@@ -44,7 +44,7 @@ import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
-import static org.citrusframework.api.yaml.SchemaProperty.Kind.GROUP;
+import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION_GROUP;
 
 public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Builder<?, ?>> {
 
@@ -94,17 +94,17 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
         this.builder = verify.getBuilder();
     }
 
-    @SchemaProperty(kind = GROUP, group = CAMEL_CLI_GROUP, description = "Manage Camel CLI plugins.")
+    @SchemaProperty(kind = ACTION_GROUP, group = CAMEL_CLI_GROUP, description = "Manage Camel CLI plugins.")
     public void setPlugin(Plugin plugin) {
         this.builder = plugin.getBuilder();
     }
 
-    @SchemaProperty(kind = GROUP, group = CAMEL_CLI_GROUP, description = "Camel CLI cmd operations.")
+    @SchemaProperty(kind = ACTION_GROUP, group = CAMEL_CLI_GROUP, description = "Camel CLI cmd operations.")
     public void setCmd(Cmd cmd) {
         this.builder = cmd.getBuilder();
     }
 
-    @SchemaProperty(kind = GROUP, group = CAMEL_CLI_GROUP, description = "Camel Kubernetes plugin related operations.")
+    @SchemaProperty(kind = ACTION_GROUP, group = CAMEL_CLI_GROUP, description = "Camel Kubernetes plugin related operations.")
     public void setKubernetes(Kubernetes kubernetes) {
         this.builder = kubernetes.getBuilder();
     }

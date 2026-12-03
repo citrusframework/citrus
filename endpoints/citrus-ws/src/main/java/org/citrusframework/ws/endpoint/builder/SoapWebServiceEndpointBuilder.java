@@ -31,7 +31,7 @@ import org.citrusframework.ws.server.WebServiceServerBuilder;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-ws")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-ws", description = "Act as a client or server to send/receive Soap WebService request/response messages")
 @XmlType(name = "", propOrder = {
         "client",
         "server"

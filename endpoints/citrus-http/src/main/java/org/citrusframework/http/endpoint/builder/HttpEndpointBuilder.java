@@ -34,7 +34,8 @@ import org.citrusframework.api.yaml.SchemaType;
 /**
  * Endpoint builder delegates to either client od server endpoint builder.
  */
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-http")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-http",
+        description = "Endpoints acting as a client or server sending/receiving Http request/response messages")
 @XmlType(name = "", propOrder = {
         "client",
         "server"

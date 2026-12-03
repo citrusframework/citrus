@@ -32,7 +32,7 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(module = "citrus-spring-integration")
+@SchemaType(module = "citrus-spring-integration", description = "Interact with Spring Integration to process and transform messages")
 @XmlType(name = "", propOrder = {
         "asynchronous",
         "synchronous"

@@ -34,7 +34,8 @@ import org.citrusframework.api.yaml.SchemaType;
 /**
  * Endpoint builder delegates to either client od server endpoint builder.
  */
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-rmi")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-rmi",
+        description = "Invokes remote service interfaces via remote method invocation as a client or server")
 @XmlType(name = "", propOrder = {
         "client",
         "server"

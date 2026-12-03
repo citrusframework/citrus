@@ -21,6 +21,7 @@ import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlTransient;
 import jakarta.xml.bind.annotation.XmlType;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.docker.client.DockerClientBuilder;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointBuilder;
@@ -29,6 +30,7 @@ import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 
+@SchemaType(module = "citrus-docker", description = "Build Docker images and start/stop Docker containers as part of the test")
 @XmlType(name = "", propOrder = {
         "client"
 })

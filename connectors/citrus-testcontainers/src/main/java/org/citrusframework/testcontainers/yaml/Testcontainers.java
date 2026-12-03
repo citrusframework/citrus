@@ -27,7 +27,7 @@ import org.citrusframework.testcontainers.actions.TestcontainersAction;
 import org.citrusframework.api.yaml.SchemaProperty;
 
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
-import static org.citrusframework.api.yaml.SchemaProperty.Kind.GROUP;
+import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION_GROUP;
 
 public class Testcontainers implements TestActionBuilder<TestcontainersAction>, ReferenceResolverAware {
 
@@ -48,12 +48,12 @@ public class Testcontainers implements TestActionBuilder<TestcontainersAction>, 
         this.actor = actor;
     }
 
-    @SchemaProperty(kind = GROUP, group = "testcontainers", module = "citrus-testcontainers", description = "Docker Compose Testcontainers actions.")
+    @SchemaProperty(kind = ACTION_GROUP, group = "testcontainers", module = "citrus-testcontainers", description = "Docker Compose Testcontainers actions.")
     public void setCompose(Compose builder) {
         this.builder = builder;
     }
 
-    @SchemaProperty(kind = GROUP, group = "testcontainers", module = "citrus-testcontainers", description = "Testcontainers start actions.")
+    @SchemaProperty(kind = ACTION_GROUP, group = "testcontainers", module = "citrus-testcontainers", description = "Testcontainers start actions.")
     public void setStart(Start builder) {
         this.builder = builder;
     }

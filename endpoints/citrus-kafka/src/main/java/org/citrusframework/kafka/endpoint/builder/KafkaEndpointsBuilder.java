@@ -30,7 +30,7 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
-@SchemaType(module = "citrus-kafka")
+@SchemaType(module = "citrus-kafka", description = "Connect with the Apache Kafka broker to publish and consume messages via topics")
 @XmlType(name = "", propOrder = {
         "asynchronous",
         "synchronous"

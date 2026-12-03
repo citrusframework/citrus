@@ -30,7 +30,8 @@ import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.jspecify.annotations.Nullable;
 
-@SchemaType(oneOf = { "client", "server" }, module = "citrus-graphql")
+@SchemaType(oneOf = { "client", "server" }, module = "citrus-graphql",
+        description = "Endpoints as a client or server sending/receiving GraphQL messages")
 @XmlType(name = "", propOrder = {
         "client",
         "server"
