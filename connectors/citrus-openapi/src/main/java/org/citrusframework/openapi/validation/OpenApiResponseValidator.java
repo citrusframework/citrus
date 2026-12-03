@@ -16,18 +16,19 @@
 
 package org.citrusframework.openapi.validation;
 
-import com.atlassian.oai.validator.model.Request.Method;
-import com.atlassian.oai.validator.model.Response;
-import com.atlassian.oai.validator.model.SimpleResponse;
-import com.atlassian.oai.validator.report.ValidationReport;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.openapi.OpenApiSpecification;
 import org.citrusframework.openapi.model.OperationPathAdapter;
+import org.citrusframework.openapi.validator.model.Request.Method;
+import org.citrusframework.openapi.validator.model.Response;
+import org.citrusframework.openapi.validator.model.SimpleResponse;
+import org.citrusframework.openapi.validator.report.ValidationReport;
 import org.springframework.http.HttpStatusCode;
 
 /**
- * Specific validator, that facilitates the use of Atlassian's Swagger Request Validator,
+ * Specific validator, that facilitates the use of the OpenAPI request validator in
+ * {@code org.citrusframework.openapi.validator} (derived from Atlassian's OpenAPI Request Validator),
  * and delegates validation of OpenApi requests to instances of {@link OpenApiRequestValidator}.
  */
 public class OpenApiResponseValidator extends OpenApiValidator {

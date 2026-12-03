@@ -209,6 +209,7 @@
     <aws-java-sdk2.version>2.57.11</aws-java-sdk2.version>
     <bouncycastle.version>1.87</bouncycastle.version>
     <byte.buddy.version>1.18.16</byte.buddy.version>
+    <caffeine.version>3.2.4</caffeine.version>
     <commons.dbcp2.version>2.14.0</commons.dbcp2.version>
     <commons.cli.version>1.11.0</commons.cli.version>
     <commons.codec.version>1.23.0</commons.codec.version>
@@ -227,6 +228,7 @@
     <!-- use the jre flavour of guava - the android flavour does not contain the full api -->
     <guava.version>33.8.0-jre</guava.version>
     <hamcrest.version>3.0</hamcrest.version>
+    <hamcrest-optional.version>1.3.2</hamcrest-optional.version>
     <httpclient.version>5.6.5</httpclient.version>
     <hsqldb.version>2.7.4</hsqldb.version>
     <jackson.version>3.2.4</jackson.version>
@@ -250,6 +252,7 @@
     <jetty.version>12.1.15</jetty.version>
     <jetty.websocket-api.version>2.0.0</jetty.websocket-api.version>
     <jsch.version>0.1.55</jsch.version>
+    <jsr305.version>3.0.2</jsr305.version>
     <jsonschema-generator.version>5.0.0</jsonschema-generator.version>
     <json-path.version>3.0.0</json-path.version>
     <json-patch.version>1.13</json-patch.version>
@@ -300,7 +303,6 @@
     <sshd.version>2.20.1</sshd.version>
     <swagger.version>2.2.37</swagger.version>
     <swagger.parser.version>2.1.49</swagger.parser.version>
-    <swagger-request-validator.version>2.46.1</swagger-request-validator.version>
     <!-- Default Surefire/Failsafe test provider. Modules that run TestNG or JUnit4
          (runtime/citrus-testng, runtime/citrus-junit) override this property. -->
     <surefire.provider>surefire-junit-platform</surefire.provider>
@@ -805,9 +807,9 @@
       </dependency>
 
       <dependency>
-        <groupId>com.atlassian.oai</groupId>
-        <artifactId>swagger-request-validator-core</artifactId>
-        <version>${swagger-request-validator.version}</version>
+        <groupId>io.swagger.parser.v3</groupId>
+        <artifactId>swagger-parser</artifactId>
+        <version>${swagger.parser.version}</version>
         <exclusions>
           <!--
             force com.sun.mail:mailapi to v2 major.
@@ -815,22 +817,6 @@
             greenmail already includes v2 major.
             this is the case in citrusframework/citrus-simulator, which won't build otherwise.
           -->
-          <exclusion>
-            <groupId>com.sun.mail</groupId>
-            <artifactId>mailapi</artifactId>
-          </exclusion>
-          <exclusion>
-            <groupId>commons-logging</groupId>
-            <artifactId>commons-logging</artifactId>
-          </exclusion>
-        </exclusions>
-      </dependency>
-      <dependency>
-        <groupId>io.swagger.parser.v3</groupId>
-        <artifactId>swagger-parser</artifactId>
-        <version>${swagger.parser.version}</version>
-        <exclusions>
-          <!-- same as for com.atlassian.oai:swagger-request-validator-core above -->
           <exclusion>
             <groupId>com.sun.mail</groupId>
             <artifactId>mailapi</artifactId>

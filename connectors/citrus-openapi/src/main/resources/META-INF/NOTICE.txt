@@ -30,3 +30,16 @@
 
    dev@citrusframework.org
    https://citrusframework.org
+
+   ------------------------------------------------------------------------
+
+   This product includes software derived from the OpenAPI Request Validator
+   (com.atlassian.oai:openapi-request-validator-core 3.0.0,
+   https://github.com/atlassian/openapi-request-validator),
+   licensed under the Apache License, Version 2.0:
+
+     Copyright 2016 Atlassian Pty Ltd
+
+   The derived sources are located in package org.citrusframework.openapi.validator
+   and have been modified by the Citrus project. Modifications are marked
+   in the header of each file.
