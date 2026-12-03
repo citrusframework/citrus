@@ -1630,7 +1630,7 @@
       </xs:element>
       <xs:element name="actions" type="tns:TestActions" minOccurs="0"/>
     </xs:sequence>
-    <xs:attribute name="global-context" type="xs:boolean" use="required"/>
+    <xs:attribute name="global-context" type="xs:boolean" default="true"/>
     <xs:attribute name="name" type="xs:string"/>
   </xs:complexType>
 
