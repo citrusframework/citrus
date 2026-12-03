@@ -59,8 +59,24 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
                 WaitStrategy waitStrategy;
                 if (exposedService.getWaitFor().isDisabled()) {
                     waitStrategy = WaitStrategyHelper.getNoopStrategy();
+                } else if (exposedService.getWaitFor().getHttp() != null) {
+                    Start.HttpWait http = exposedService.getWaitFor().getHttp();
+                    waitStrategy = WaitStrategyHelper.waitForHttp(
+                            http.getPath(),
+                            http.getPort(),
+                            http.getStatusCode(),
+                            http.isTls(),
+                            http.isAllowInsecure(),
+                            http.getBasicAuth() != null ? http.getBasicAuth().getUsername() : null,
+                            http.getBasicAuth() != null ? http.getBasicAuth().getPassword() : null,
+                            http.getResponseContains()
+                    );
                 } else if (StringUtils.hasText(exposedService.getWaitFor().getLogMessage())) {
-                    waitStrategy = WaitStrategyHelper.waitFor(exposedService.getWaitFor().getLogMessage());
+                    waitStrategy = WaitStrategyHelper.waitFor(exposedService.getWaitFor().getLogMessage(), exposedService.getWaitFor().getTimes());
+                } else if (exposedService.getWaitFor().isHealthCheck()) {
+                    waitStrategy = WaitStrategyHelper.waitForHealthcheck();
+                } else if (exposedService.getWaitFor().isListeningPort()) {
+                    waitStrategy = WaitStrategyHelper.waitForListeningPort();
                 } else if (StringUtils.hasText(exposedService.getWaitFor().getUrl())) {
                     try {
                         waitStrategy = WaitStrategyHelper.waitFor(URI.create(exposedService.getWaitFor().getUrl()).toURL());
@@ -210,7 +226,15 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
 
             private String logMessage;
 
+            private int times = 1;
+
             private String url;
+
+            private Start.HttpWait http;
+
+            private boolean healthCheck;
+
+            private boolean listeningPort;
 
             private boolean disabled;
 
@@ -223,6 +247,15 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
                 this.logMessage = logMessage;
             }
 
+            public int getTimes() {
+                return times;
+            }
+
+            @SchemaProperty(description = "Number of times the log message must appear. Used with logMessage.")
+            public void setTimes(int times) {
+                this.times = times;
+            }
+
             public String getUrl() {
                 return url;
             }
@@ -230,6 +263,33 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
             @SchemaProperty(description = "Wait until this URL becomes available.")
             public void setUrl(String url) {
                 this.url = url;
+            }
+
+            public Start.HttpWait getHttp() {
+                return http;
+            }
+
+            @SchemaProperty(description = "Wait for an HTTP endpoint to become available with configurable port, status code, TLS, basic auth and response matching.")
+            public void setHttp(Start.HttpWait http) {
+                this.http = http;
+            }
+
+            public boolean isHealthCheck() {
+                return healthCheck;
+            }
+
+            @SchemaProperty(description = "Wait for the Docker health check to report healthy.")
+            public void setHealthCheck(boolean healthCheck) {
+                this.healthCheck = healthCheck;
+            }
+
+            public boolean isListeningPort() {
+                return listeningPort;
+            }
+
+            @SchemaProperty(description = "Wait for the container port to start listening.")
+            public void setListeningPort(boolean listeningPort) {
+                this.listeningPort = listeningPort;
             }
 
             public boolean isDisabled() {

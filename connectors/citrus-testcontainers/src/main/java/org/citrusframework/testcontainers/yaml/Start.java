@@ -29,6 +29,7 @@ import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.testcontainers.TestContainersSettings;
+import org.citrusframework.testcontainers.WaitStrategyHelper;
 import org.citrusframework.testcontainers.actions.AbstractTestcontainersAction;
 import org.citrusframework.testcontainers.actions.StartTestcontainersAction;
 import org.citrusframework.testcontainers.aws2.FlociSettings;
@@ -297,8 +298,24 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         if (container.getWaitFor() != null) {
             if (container.getWaitFor().isDisabled()) {
                 builder.waitStrategyDisabled();
+            } else if (container.getWaitFor().getHttp() != null) {
+                HttpWait http = container.getWaitFor().getHttp();
+                builder.waitFor(WaitStrategyHelper.waitForHttp(
+                        http.getPath(),
+                        http.getPort(),
+                        http.getStatusCode(),
+                        http.isTls(),
+                        http.isAllowInsecure(),
+                        http.getBasicAuth() != null ? http.getBasicAuth().getUsername() : null,
+                        http.getBasicAuth() != null ? http.getBasicAuth().getPassword() : null,
+                        http.getResponseContains()
+                ));
             } else if (StringUtils.hasText(container.getWaitFor().getLogMessage())) {
-                builder.waitFor(container.getWaitFor().getLogMessage());
+                builder.waitFor(container.getWaitFor().getLogMessage(), container.getWaitFor().getTimes());
+            } else if (container.getWaitFor().isHealthCheck()) {
+                builder.waitFor(WaitStrategyHelper.waitForHealthcheck());
+            } else if (container.getWaitFor().isListeningPort()) {
+                builder.waitFor(WaitStrategyHelper.waitForListeningPort());
             } else if (StringUtils.hasText(container.getWaitFor().getUrl())) {
                 try {
                     builder.waitFor(URI.create(container.getWaitFor().getUrl()).toURL());
@@ -877,7 +894,15 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
 
         private String logMessage;
 
+        private int times = 1;
+
         private String url;
+
+        private HttpWait http;
+
+        private boolean healthCheck;
+
+        private boolean listeningPort;
 
         private boolean disabled;
 
@@ -890,6 +915,15 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
             this.logMessage = logMessage;
         }
 
+        public int getTimes() {
+            return times;
+        }
+
+        @SchemaProperty(description = "Number of times the log message must appear. Used with logMessage.")
+        public void setTimes(int times) {
+            this.times = times;
+        }
+
         public String getUrl() {
             return url;
         }
@@ -899,6 +933,33 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
             this.url = url;
         }
 
+        public HttpWait getHttp() {
+            return http;
+        }
+
+        @SchemaProperty(description = "Wait for an HTTP endpoint to become available with configurable port, status code, TLS, basic auth and response matching.")
+        public void setHttp(HttpWait http) {
+            this.http = http;
+        }
+
+        public boolean isHealthCheck() {
+            return healthCheck;
+        }
+
+        @SchemaProperty(description = "Wait for the Docker health check to report healthy.")
+        public void setHealthCheck(boolean healthCheck) {
+            this.healthCheck = healthCheck;
+        }
+
+        public boolean isListeningPort() {
+            return listeningPort;
+        }
+
+        @SchemaProperty(description = "Wait for the container port to start listening.")
+        public void setListeningPort(boolean listeningPort) {
+            this.listeningPort = listeningPort;
+        }
+
         public boolean isDisabled() {
             return disabled;
         }
@@ -906,6 +967,111 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         @SchemaProperty(description = "Disable the wait strategy.")
         public void setDisabled(boolean disabled) {
             this.disabled = disabled;
+        }
+    }
+
+    public static class HttpWait {
+
+        private String path = "/";
+
+        private int port;
+
+        private int statusCode;
+
+        private boolean tls;
+
+        private boolean allowInsecure;
+
+        private BasicAuth basicAuth;
+
+        private String responseContains;
+
+        public String getPath() {
+            return path;
+        }
+
+        @SchemaProperty(description = "HTTP path to check.")
+        public void setPath(String path) {
+            this.path = path;
+        }
+
+        public int getPort() {
+            return port;
+        }
+
+        @SchemaProperty(description = "Container port to connect to. Defaults to the first exposed port.")
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        public int getStatusCode() {
+            return statusCode;
+        }
+
+        @SchemaProperty(description = "Expected HTTP status code.")
+        public void setStatusCode(int statusCode) {
+            this.statusCode = statusCode;
+        }
+
+        public boolean isTls() {
+            return tls;
+        }
+
+        @SchemaProperty(description = "Use HTTPS instead of HTTP.")
+        public void setTls(boolean tls) {
+            this.tls = tls;
+        }
+
+        public boolean isAllowInsecure() {
+            return allowInsecure;
+        }
+
+        @SchemaProperty(description = "Allow insecure HTTPS connections (self-signed certificates).")
+        public void setAllowInsecure(boolean allowInsecure) {
+            this.allowInsecure = allowInsecure;
+        }
+
+        public BasicAuth getBasicAuth() {
+            return basicAuth;
+        }
+
+        @SchemaProperty(description = "HTTP basic authentication credentials.")
+        public void setBasicAuth(BasicAuth basicAuth) {
+            this.basicAuth = basicAuth;
+        }
+
+        public String getResponseContains() {
+            return responseContains;
+        }
+
+        @SchemaProperty(description = "Required substring in the HTTP response body.")
+        public void setResponseContains(String responseContains) {
+            this.responseContains = responseContains;
+        }
+    }
+
+    public static class BasicAuth {
+
+        private String username;
+
+        private String password;
+
+        public String getUsername() {
+            return username;
+        }
+
+        @SchemaProperty(description = "Basic auth username.")
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        @SchemaProperty(description = "Basic auth password.")
+        public void setPassword(String password) {
+            this.password = password;
         }
     }
 

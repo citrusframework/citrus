@@ -19,6 +19,7 @@ package org.citrusframework.testcontainers;
 import java.net.URL;
 import java.time.Duration;
 
+import org.testcontainers.containers.wait.strategy.HttpWaitStrategy;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.containers.wait.strategy.WaitStrategy;
 import org.testcontainers.containers.wait.strategy.WaitStrategyTarget;
@@ -59,5 +60,47 @@ public final class WaitStrategyHelper {
 
     public static WaitStrategy waitFor(String logMessage, int times) {
         return Wait.forLogMessage(logMessage, times);
+    }
+
+    public static WaitStrategy waitForHealthcheck() {
+        return Wait.forHealthcheck();
+    }
+
+    public static WaitStrategy waitForListeningPort() {
+        return Wait.forListeningPort();
+    }
+
+    public static WaitStrategy waitForHttp(String path, int port, int statusCode,
+            boolean tls, boolean allowInsecure,
+            String username, String password,
+            String responseContains) {
+        HttpWaitStrategy strategy;
+        if (tls) {
+            strategy = Wait.forHttps(path);
+        } else {
+            strategy = Wait.forHttp(path);
+        }
+
+        if (port > 0) {
+            strategy.forPort(port);
+        }
+
+        if (statusCode > 0) {
+            strategy.forStatusCode(statusCode);
+        }
+
+        if (allowInsecure) {
+            strategy.allowInsecure();
+        }
+
+        if (username != null && password != null) {
+            strategy.withBasicCredentials(username, password);
+        }
+
+        if (responseContains != null) {
+            strategy.forResponsePredicate(body -> body.contains(responseContains));
+        }
+
+        return strategy;
     }
 }

@@ -36,6 +36,7 @@ import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.testcontainers.TestContainersSettings;
+import org.citrusframework.testcontainers.WaitStrategyHelper;
 import org.citrusframework.testcontainers.actions.AbstractTestcontainersAction;
 import org.citrusframework.testcontainers.actions.StartTestcontainersAction;
 import org.citrusframework.testcontainers.aws2.FlociSettings;
@@ -288,8 +289,24 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         if (container.getWaitFor() != null) {
             if (container.getWaitFor().isDisabled()) {
                 builder.waitStrategyDisabled();
+            } else if (container.getWaitFor().getHttp() != null) {
+                Container.WaitFor.Http http = container.getWaitFor().getHttp();
+                builder.waitFor(WaitStrategyHelper.waitForHttp(
+                        http.getPath(),
+                        http.getPort(),
+                        http.getStatusCode(),
+                        http.isTls(),
+                        http.isAllowInsecure(),
+                        http.getBasicAuth() != null ? http.getBasicAuth().getUsername() : null,
+                        http.getBasicAuth() != null ? http.getBasicAuth().getPassword() : null,
+                        http.getResponseContains()
+                ));
             } else if (StringUtils.hasText(container.getWaitFor().getLogMessage())) {
-                builder.waitFor(container.getWaitFor().getLogMessage());
+                builder.waitFor(container.getWaitFor().getLogMessage(), container.getWaitFor().getTimes());
+            } else if (container.getWaitFor().isHealthCheck()) {
+                builder.waitFor(WaitStrategyHelper.waitForHealthcheck());
+            } else if (container.getWaitFor().isListeningPort()) {
+                builder.waitFor(WaitStrategyHelper.waitForListeningPort());
             } else if (StringUtils.hasText(container.getWaitFor().getUrl())) {
                 try {
                     builder.waitFor(URI.create(container.getWaitFor().getUrl()).toURL());
@@ -504,14 +521,28 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         }
 
         @XmlAccessorType(XmlAccessType.FIELD)
-        @XmlType(name = "")
+        @XmlType(name = "", propOrder = {
+                "http"
+        })
         public static class WaitFor {
 
             @XmlAttribute(name = "log-message")
             private String logMessage;
 
             @XmlAttribute
+            private int times = 1;
+
+            @XmlAttribute
             private String url;
+
+            @XmlElement
+            private Http http;
+
+            @XmlAttribute(name = "health-check")
+            private boolean healthCheck;
+
+            @XmlAttribute(name = "listening-port")
+            private boolean listeningPort;
 
             @XmlAttribute
             private boolean disabled;
@@ -524,6 +555,14 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
                 this.logMessage = logMessage;
             }
 
+            public int getTimes() {
+                return times;
+            }
+
+            public void setTimes(int times) {
+                this.times = times;
+            }
+
             public String getUrl() {
                 return url;
             }
@@ -532,12 +571,147 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
                 this.url = url;
             }
 
+            public Http getHttp() {
+                return http;
+            }
+
+            public void setHttp(Http http) {
+                this.http = http;
+            }
+
+            public boolean isHealthCheck() {
+                return healthCheck;
+            }
+
+            public void setHealthCheck(boolean healthCheck) {
+                this.healthCheck = healthCheck;
+            }
+
+            public boolean isListeningPort() {
+                return listeningPort;
+            }
+
+            public void setListeningPort(boolean listeningPort) {
+                this.listeningPort = listeningPort;
+            }
+
             public boolean isDisabled() {
                 return disabled;
             }
 
             public void setDisabled(boolean disabled) {
                 this.disabled = disabled;
+            }
+
+            @XmlAccessorType(XmlAccessType.FIELD)
+            @XmlType(name = "", propOrder = {
+                    "basicAuth"
+            })
+            public static class Http {
+
+                @XmlAttribute
+                private String path = "/";
+
+                @XmlAttribute
+                private int port;
+
+                @XmlAttribute(name = "status-code")
+                private int statusCode;
+
+                @XmlAttribute
+                private boolean tls;
+
+                @XmlAttribute(name = "allow-insecure")
+                private boolean allowInsecure;
+
+                @XmlElement(name = "basic-auth")
+                private BasicAuth basicAuth;
+
+                @XmlAttribute(name = "response-contains")
+                private String responseContains;
+
+                public String getPath() {
+                    return path;
+                }
+
+                public void setPath(String path) {
+                    this.path = path;
+                }
+
+                public int getPort() {
+                    return port;
+                }
+
+                public void setPort(int port) {
+                    this.port = port;
+                }
+
+                public int getStatusCode() {
+                    return statusCode;
+                }
+
+                public void setStatusCode(int statusCode) {
+                    this.statusCode = statusCode;
+                }
+
+                public boolean isTls() {
+                    return tls;
+                }
+
+                public void setTls(boolean tls) {
+                    this.tls = tls;
+                }
+
+                public boolean isAllowInsecure() {
+                    return allowInsecure;
+                }
+
+                public void setAllowInsecure(boolean allowInsecure) {
+                    this.allowInsecure = allowInsecure;
+                }
+
+                public BasicAuth getBasicAuth() {
+                    return basicAuth;
+                }
+
+                public void setBasicAuth(BasicAuth basicAuth) {
+                    this.basicAuth = basicAuth;
+                }
+
+                public String getResponseContains() {
+                    return responseContains;
+                }
+
+                public void setResponseContains(String responseContains) {
+                    this.responseContains = responseContains;
+                }
+
+                @XmlAccessorType(XmlAccessType.FIELD)
+                @XmlType(name = "")
+                public static class BasicAuth {
+
+                    @XmlAttribute
+                    private String username;
+
+                    @XmlAttribute
+                    private String password;
+
+                    public String getUsername() {
+                        return username;
+                    }
+
+                    public void setUsername(String username) {
+                        this.username = username;
+                    }
+
+                    public String getPassword() {
+                        return password;
+                    }
+
+                    public void setPassword(String password) {
+                        this.password = password;
+                    }
+                }
             }
         }
 
