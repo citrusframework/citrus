@@ -14,16 +14,17 @@
 # limitations under the License.
 #
 
-name: multi
-beforeAll:
-  - echo:
-      message: "Before all"
-tests:
-  - name: first
-    actions:
-      - echo:
-          message: "First"
-  - name: second
-    actions:
-      - echo:
-          message: "Second"
+test-suite:
+  name: multi
+  beforeAll:
+    - echo:
+        message: "Before all"
+  tests:
+    - name: first
+      actions:
+        - echo:
+            message: "First"
+    - name: second
+      actions:
+        - echo:
+            message: "Second"

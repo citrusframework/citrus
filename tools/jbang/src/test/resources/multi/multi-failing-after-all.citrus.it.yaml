@@ -14,16 +14,17 @@
 # limitations under the License.
 #
 
-name: multi-failing-after-all
-afterAll:
-  - fail:
-      message: "Broken cleanup"
-tests:
-  - name: first
-    actions:
-      - echo:
-          message: "First"
-  - name: second
-    actions:
-      - echo:
-          message: "Second"
+test-suite:
+  name: multi-failing-after-all
+  afterAll:
+    - fail:
+        message: "Broken cleanup"
+  tests:
+    - name: first
+      actions:
+        - echo:
+            message: "First"
+    - name: second
+      actions:
+        - echo:
+            message: "Second"
