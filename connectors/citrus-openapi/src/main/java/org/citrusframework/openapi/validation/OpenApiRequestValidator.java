@@ -23,22 +23,23 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
 
-import com.atlassian.oai.validator.model.Request;
-import com.atlassian.oai.validator.model.SimpleRequest;
-import com.atlassian.oai.validator.report.ValidationReport;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.http.message.HttpMessageHeaders;
 import org.citrusframework.http.message.HttpMessageUtils;
 import org.citrusframework.openapi.OpenApiSpecification;
 import org.citrusframework.openapi.model.OperationPathAdapter;
+import org.citrusframework.openapi.validator.model.Request;
+import org.citrusframework.openapi.validator.model.SimpleRequest;
+import org.citrusframework.openapi.validator.report.ValidationReport;
 import org.citrusframework.util.StringUtils;
 import org.springframework.util.MultiValueMap;
 
 import static org.citrusframework.util.FileUtils.getDefaultCharset;
 
 /**
- * Specific validator that uses Atlassian's Swagger Request Validator underneath. It is responsible
+ * Specific validator that uses the OpenAPI request validator in {@code org.citrusframework.openapi.validator}
+ * (derived from Atlassian's OpenAPI Request Validator) underneath. It is responsible
  * for validating HTTP requests against an OpenAPI specification using the provided
  * {@code OpenApiInteractionValidator}.
  */

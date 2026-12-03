@@ -16,10 +16,10 @@
 
 package org.citrusframework.openapi.validation;
 
-import com.atlassian.oai.validator.OpenApiInteractionValidator;
-import com.atlassian.oai.validator.report.ValidationReport;
 import org.citrusframework.openapi.OpenApiSpecification;
 import org.citrusframework.openapi.model.OperationPathAdapter;
+import org.citrusframework.openapi.validator.OpenApiInteractionValidator;
+import org.citrusframework.openapi.validator.report.ValidationReport;
 
 public abstract class OpenApiValidator {
 
