@@ -185,6 +185,16 @@ class MultiTestYamlTest {
     }
 
     @Test
+    void shouldRejectFlatHookOnlyRoot() {
+        assertRejected("flat-hooks", "Multi-test file 'flatHooks': 'beforeAll' belongs under 'test-suite'");
+    }
+
+    @Test
+    void shouldRejectHookKeyBesideTestSuite() {
+        assertRejected("hooks-beside-suite", "Multi-test file 'besideSuite': 'afterEach' belongs under 'test-suite'");
+    }
+
+    @Test
     void shouldReportRejectedFileAsOneFailedTest() {
         YamlTestLoader loader = loader("duplicate-names");
 

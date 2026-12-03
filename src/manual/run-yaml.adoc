@@ -139,7 +139,7 @@ The root of a YAML test file either holds a single test as shown above, or exact
 The `test-suite` section accepts these keys, all optional except `tests`:
 
 name:: The name of the file in reports and log messages. Defaults to the file name.
-description:: The description of the file.
+description:: The description of the file. It is available to tools through the test definition, but is not shown in the reports.
 beforeAll:: Test actions that run once, before the first test.
 beforeEach:: Test actions that run at the start of every test.
 afterEach:: Test actions that run at the end of every test.
@@ -174,7 +174,7 @@ Citrus waits for asynchronous `beforeAll` actions before starting the tests and 
 
 * When `beforeAll` fails, none of the tests run: each test is reported as failed with an error that names the file and `beforeAll`. `afterAll` still runs.
 * When an action, `beforeEach` or `afterEach` fails, only this test fails. Its `finally` actions and `afterEach` still run, and the next test runs normally.
-* When `afterAll` fails, the results of the tests stay as they are, and one extra failed result named `<file name>.afterAll` is reported.
+* When `afterAll` fails, the results of the tests stay as they are, and one extra failed result named `<name>.afterAll` is reported, where `<name>` is the suite name, or the file name when the suite has no name.
 * A file that has no test, a test without name, two tests with the same name, a flat `tests` or hook key at the root, or a single-test key next to `test-suite` is rejected before anything runs, and reported as one failed test named after the file.
 
 *Disabled tests.* A test with `status: DISABLED` is skipped without its `beforeEach` and `afterEach`.
