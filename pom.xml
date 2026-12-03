@@ -273,7 +273,7 @@
     <netty.version>4.2.21.Final</netty.version>
     <okhttp.version>5.5.1</okhttp.version>
     <org.openapitools.version>7.27.0</org.openapitools.version>
-    <aesh.version>3.19.2</aesh.version>
+    <aesh.version>3.19.3</aesh.version>
     <postgresql.version>42.7.15</postgresql.version>
     <!--
       The version below is used for the protobuf-java runtime as well as for the protoc binary

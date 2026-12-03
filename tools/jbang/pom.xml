@@ -146,6 +146,19 @@
     </resources>
 
     <plugins>
+      <!--
+        Pin the generated aesh metadata registry name. Camel's test plugin loads this class
+        by name, so it must not depend on the package of the first command the processor sees.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <compilerArgs combine.children="append">
+            <arg>-AaeshRegistryClass=org.citrusframework.jbang.cli._AeshMetadataRegistry</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
