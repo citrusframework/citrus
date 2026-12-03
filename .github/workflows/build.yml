@@ -77,10 +77,11 @@ jobs:
           # tell when cached Citrus SNAPSHOTs went stale against main. Only this
           # job saves the cache; the test shards restore it.
           path: |
-            ~/.m2
+            ~/.m2/repository
+            ~/.m2/wrapper
             !~/.m2/repository/org/citrusframework
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
+          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-maven-project-repos-
       - name: Cache Maven wrapper jar
         id: mvnw-jar
         uses: actions/cache@v5
@@ -107,7 +108,7 @@ jobs:
         # release artifacts that no CI job uses; javadoc alone took two thirds
         # of this step.
         run: >-
-          ./mvnw --no-transfer-progress install -DskipTests
+          ./mvnw --ignore-transitive-repositories --no-transfer-progress install -DskipTests
           -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
           ${MAVEN_PROFILES:+"$MAVEN_PROFILES"}
         env:
@@ -166,10 +167,11 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: |
-            ~/.m2
+            ~/.m2/repository
+            ~/.m2/wrapper
             !~/.m2/repository/org/citrusframework
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
+          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-maven-project-repos-
       - name: Restore Maven wrapper jar
         id: mvnw-jar
         uses: actions/cache/restore@v5
@@ -214,7 +216,7 @@ jobs:
         # a failure so the report collects all of them. Javadoc and source
         # jars are skipped as in `compile`.
         run: >-
-          ./mvnw --no-transfer-progress --fail-at-end verify
+          ./mvnw --ignore-transitive-repositories --no-transfer-progress --fail-at-end verify
           -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
           -Pplaywright-runtimes -pl "${{ matrix.modules }}"
       - name: Upload test reports

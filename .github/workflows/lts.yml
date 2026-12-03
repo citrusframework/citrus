@@ -44,9 +44,11 @@ jobs:
       - name: Cache Maven cache
         uses: actions/cache@v5
         with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-maven-project-repos-
       - name: Info
         run: |
           java -version
@@ -61,7 +63,7 @@ jobs:
           
           jbang --version
           
-          ./mvnw --no-transfer-progress --fail-at-end -Djava.version=${{ matrix.version }} install
+          ./mvnw --ignore-transitive-repositories --no-transfer-progress --fail-at-end -Djava.version=${{ matrix.version }} install
 
       - name: Publish test report
         if: ${{ !cancelled() }}
