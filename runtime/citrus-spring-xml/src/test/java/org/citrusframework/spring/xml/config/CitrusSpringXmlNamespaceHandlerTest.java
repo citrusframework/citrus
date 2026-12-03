@@ -16,17 +16,31 @@
 
 package org.citrusframework.spring.xml.config;
 
+import java.beans.Introspector;
 import java.io.StringReader;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.UnmarshalException;
+import jakarta.xml.bind.ValidationEvent;
+import jakarta.xml.bind.annotation.XmlRootElement;
+
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.validation.SchemaFactory;
 
 import org.citrusframework.TestAction;
 import org.citrusframework.TestCase;
+import org.citrusframework.actions.CreateEndpointAction;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.actions.SendMessageAction;
+import org.citrusframework.container.SequenceBeforeSuite;
 import org.citrusframework.container.Template;
 import org.citrusframework.endpoint.direct.DirectEndpoint;
+import org.citrusframework.spring.xml.SpringXmlBeanSupport;
+import org.citrusframework.spring.xml.XmlTestActionFactoryBean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.BeanDefinitionStoreException;
@@ -40,21 +54,42 @@ import org.springframework.beans.factory.xml.XmlBeanDefinitionReader;
 import org.springframework.beans.factory.xml.XmlReaderContext;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.context.support.GenericXmlApplicationContext;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.DescriptiveResource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.type.classreading.SimpleMetadataReaderFactory;
 import org.w3c.dom.Element;
 import org.xml.sax.InputSource;
+import org.xml.sax.SAXParseException;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class CitrusSpringXmlNamespaceHandlerTest {
 
     private static final String FIXTURE_PATH = "org/citrusframework/spring/xml/config/";
+
+    private static final String SPRING_BEANS = """
+            <spring:beans xmlns="http://citrusframework.org/schema/xml/testcase"
+                          xmlns:spring="http://www.springframework.org/schema/beans"
+                          xmlns:citrus="http://www.citrusframework.org/schema/config"
+                          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                          xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                              http://www.citrusframework.org/schema/config http://www.citrusframework.org/schema/config/citrus-config.xsd
+                                              http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+              %s
+            </spring:beans>
+            """;
 
     @Test
     void shouldLoadTestTemplateAndTopLevelActionsWithXsdValidation() {
@@ -103,20 +138,105 @@ class CitrusSpringXmlNamespaceHandlerTest {
     }
 
     @Test
-    void shouldRegisterNamedActionDirectlyUnderSpringBeans() throws Exception {
-        Element beans = parseElement("""
-                <spring:beans xmlns:spring="http://www.springframework.org/schema/beans"
-                              xmlns="http://citrusframework.org/schema/xml/testcase">
-                    <echo name="namedEcho"><message>named</message></echo>
-                </spring:beans>
+    void shouldGenerateBeanNameForNamedTopLevelAction() {
+        try (var context = loadSpringBeans("<create-endpoint name=\"newEndpoint\" uri=\"direct:newEndpoint\"/>")) {
+            Map<String, CreateEndpointAction> actions = context.getBeansOfType(CreateEndpointAction.class);
+            assertThat(actions).hasSize(1);
+            assertThat(actions.keySet().iterator().next()).startsWith(XmlTestActionFactoryBean.class.getName() + "#");
+            assertThat(context.containsBean("newEndpoint")).isFalse();
+        }
+    }
+
+    @Test
+    void shouldKeepTemplateAndTopLevelApplyTemplateActionWhenNamesMatch() {
+        try (var context = loadSpringBeans("""
+                <template name="sharedName">
+                  <actions><echo message="template body"/></actions>
+                </template>
+                <apply-template name="sharedName"/>
+                """)) {
+            Template template = context.getBean("sharedName", Template.class);
+            assertEquals("sharedName", template.getTemplateName());
+            assertThat(template.getActions()).singleElement().isInstanceOf(EchoAction.class);
+
+            var actions = context.getBeansOfType(TestAction.class);
+            assertSame(template, actions.get("sharedName"));
+            assertThat(actions).hasSize(2).anySatisfy((name, action) -> {
+                assertThat(name).startsWith(XmlTestActionFactoryBean.class.getName() + "#");
+                // The apply-template builder produces a second Template instance.
+                Template application = assertInstanceOf(Template.class, action);
+                assertThat(application).isNotSameAs(template);
+                assertEquals("sharedName", application.getTemplateName());
+                assertThat(application.getActions()).singleElement().satisfies(templateAction ->
+                        assertEquals("template body", assertInstanceOf(EchoAction.class, templateAction).getMessage()));
+            });
+        }
+    }
+
+    @Test
+    void shouldLoadTestcaseNamespaceSpiActionsAtTopLevelAndInLifecycleHooks() {
+        try (var context = loadSpringBeans("""
+                <purge-channels><channel name="top-level"/></purge-channels>
+                <citrus:before-suite id="beforeSuite">
+                  <citrus:actions>
+                    <purge-channels><channel name="before-suite"/></purge-channels>
+                  </citrus:actions>
+                </citrus:before-suite>
+                """)) {
+            assertThat(context.getBeansOfType(EchoAction.class).values())
+                    .extracting(EchoAction::getMessage).containsExactly("top-level");
+            var beforeSuite = context.getBean("beforeSuite", SequenceBeforeSuite.class);
+            assertThat(beforeSuite.getActions()).singleElement().satisfies(action ->
+                    assertEquals("before-suite", assertInstanceOf(EchoAction.class, action).getMessage()));
+        }
+    }
+
+    @Test
+    void shouldRegisterAllJaxbCoreActionAndContainerRoots() throws Exception {
+        var resolver = new PathMatchingResourcePatternResolver();
+        var metadataReaderFactory = new SimpleMetadataReaderFactory(resolver);
+        Set<String> actionRoots = new HashSet<>();
+        for (String actionPackage : new String[] { "actions", "container" }) {
+            for (var resource : resolver.getResources("classpath*:org/citrusframework/xml/" + actionPackage + "/*.class")) {
+                var metadata = metadataReaderFactory.getMetadataReader(resource).getAnnotationMetadata();
+                var root = metadata.getAnnotations().get(XmlRootElement.class);
+                if (root.isPresent()) {
+                    String name = root.getString("name");
+                    String simpleName = metadata.getClassName().substring(metadata.getClassName().lastIndexOf('.') + 1);
+                    actionRoots.add("##default".equals(name) ? Introspector.decapitalize(simpleName) : name);
+                }
+            }
+        }
+        assertTrue(actionRoots.remove("template"));
+
+        var coreActions = CitrusSpringXmlNamespaceHandler.class.getDeclaredField("CORE_ACTIONS");
+        coreActions.setAccessible(true);
+        assertEquals(actionRoots, coreActions.get(null));
+    }
+
+    @Test
+    void shouldPreserveJaxbErrorForMalformedCoreAction() throws Exception {
+        Element action = parseElement("""
+                <send xmlns="http://citrusframework.org/schema/xml/testcase" endpoint="direct:test">
+                  <unexpected-child/>
+                </send>
                 """);
-        var registry = new SimpleBeanDefinitionRegistry();
+        // Validate in JAXB so the parser receives the binding error rather than Spring rejecting the DOM.
+        var schemaResource = new ClassPathResource("org/citrusframework/schema/xml/testcase/citrus-testcase.xsd");
+        var unmarshaller = SpringXmlBeanSupport.createJaxbContext().createUnmarshaller();
+        unmarshaller.setSchema(SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
+                .newSchema(schemaResource.getURL()));
+        unmarshaller.setEventHandler(event -> event.getSeverity() == ValidationEvent.WARNING);
+        var jaxbContext = mock(JAXBContext.class);
+        when(jaxbContext.createUnmarshaller()).thenReturn(unmarshaller);
 
-        BeanDefinition definition = namespaceHandler().parse((Element) beans.getElementsByTagNameNS("*", "echo").item(0),
-                parserContext(registry));
-
-        assertSame(definition, registry.getBeanDefinition("namedEcho"));
-        assertEquals(1, registry.getBeanDefinitionCount());
+        var parser = new XmlTestActionBeanDefinitionParser(jaxbContext);
+        var failure = assertThrows(BeanCreationException.class,
+                () -> parser.parse(action, parserContext(new SimpleBeanDefinitionRegistry())));
+        assertThat(failure).hasMessageContaining("Failed to unmarshal Citrus XML element 'send'")
+                .hasCauseInstanceOf(UnmarshalException.class)
+                .hasRootCauseInstanceOf(SAXParseException.class);
+        assertThat(failure.getMostSpecificCause()).hasMessageContaining("unexpected-child");
     }
 
     @Test
@@ -145,6 +265,10 @@ class CitrusSpringXmlNamespaceHandlerTest {
 
         assertThrows(BeanDefinitionParsingException.class, () -> handler.parse(unknown, parserContext(registry)));
         assertEquals(0, registry.getBeanDefinitionCount());
+    }
+
+    private static GenericXmlApplicationContext loadSpringBeans(String content) {
+        return new GenericXmlApplicationContext(new ByteArrayResource(SPRING_BEANS.formatted(content).getBytes(UTF_8)));
     }
 
     private static void assertMissingName(String fixture, String message) {

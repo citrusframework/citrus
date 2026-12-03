@@ -25,7 +25,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBElement;
 import jakarta.xml.bind.JAXBException;
-import jakarta.xml.bind.UnmarshalException;
 import jakarta.xml.bind.Unmarshaller;
 
 import org.citrusframework.endpoint.Endpoint;
@@ -78,17 +77,20 @@ public final class SpringXmlBeanSupport {
             unmarshaller.setListener(listener);
 
             Object value = null;
-            UnmarshalException unrecognizedRoot = null;
+            JAXBException coreFailure = null;
             try {
                 value = unwrap(unmarshaller.unmarshal(element));
-            } catch (UnmarshalException e) {
-                unrecognizedRoot = e;
+            } catch (JAXBException e) {
+                coreFailure = e;
             }
 
-            if (unrecognizedRoot != null || value instanceof Node) {
+            if (coreFailure != null || value instanceof Node) {
                 var actionBuilder = XmlTestActionBuilder.lookup(element.getLocalName(), element.getNamespaceURI());
                 if (actionBuilder.isEmpty()) {
-                    throw new BeanCreationException("Unrecognized Citrus XML element '" + element.getTagName() + "'", unrecognizedRoot);
+                    if (coreFailure != null) {
+                        throw coreFailure;
+                    }
+                    throw new BeanCreationException("Unrecognized Citrus XML element '" + element.getTagName() + "'");
                 }
                 endpointAwareActions.clear();
                 value = unmarshalAction(element, actionBuilder.get().getClass(), listener);

@@ -135,7 +135,7 @@ class XmlFactoryBeansTest {
             @Override
             public void doExecute(TestContext ctx) {
                 seenInAction.set(ctx.getReferenceResolver().resolve("childOnlyBean"));
-                // Review Focus #4: runtime bind stays test-local
+                // Runtime bindings stay local to the test.
                 ctx.getReferenceResolver().bind("runtimeLocal", "bound-val");
                 throw new RuntimeException("boom");
             }
@@ -148,7 +148,7 @@ class XmlFactoryBeansTest {
             }
         });
 
-        // Review Focus #3: restore originalResolver even on exception, and scope finish() too
+        // Finish uses the test resolver and restores the original resolver even on failure.
         assertThrows(TestCaseFailedException.class, () -> testCase.doExecute(context));
         assertSame(originalResolver, context.getReferenceResolver());
 

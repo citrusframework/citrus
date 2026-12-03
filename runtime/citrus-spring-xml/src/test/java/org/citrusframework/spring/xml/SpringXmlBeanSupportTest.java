@@ -17,6 +17,7 @@
 package org.citrusframework.spring.xml;
 
 import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.UnmarshalException;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -92,12 +93,16 @@ class SpringXmlBeanSupportTest {
     }
 
     @Test
-    void shouldThrowBeanCreationExceptionOnMalformedElement() throws Exception {
+    void shouldIdentifyAnUnknownRootInTheJaxbCause() throws Exception {
         Element element = parseElement("""
                 <unknown-element xmlns="http://citrusframework.org/schema/xml/testcase"/>
                 """);
-        assertThrows(BeanCreationException.class,
+        var failure = assertThrows(BeanCreationException.class,
                 () -> SpringXmlBeanSupport.unmarshal(element, jaxbContext, TestActionBuilder.class));
+        assertTrue(failure.getMessage().contains("unknown-element"));
+        var cause = assertInstanceOf(UnmarshalException.class, failure.getCause());
+        assertTrue(cause.getMessage().contains("unexpected element"));
+        assertTrue(cause.getMessage().contains("unknown-element"));
     }
 
     @Test
@@ -114,7 +119,7 @@ class SpringXmlBeanSupportTest {
         dynamicSend.setEndpoint("direct:foo");
         Receive varReceive = new Receive();
         varReceive.setEndpoint("${epVar}");
-        // Review Focus #2: bean exists with same name, but is NOT an Endpoint
+        // The matching Spring bean has the wrong type.
         ExpectTimeout nonEndpointTimeout = new ExpectTimeout();
         nonEndpointTimeout.setEndpoint("nonEndpointBean");
 
@@ -159,7 +164,7 @@ class SpringXmlBeanSupportTest {
         assertSame(childEp, resolver.resolve("childEp", Endpoint.class));
         assertSame(childOverrideEp, resolver.resolve("sharedEp", Endpoint.class));
 
-        // Review Focus #1: resolveAll merges fallback + parent + child (child wins on clash)
+        // The child bean takes precedence when names overlap.
         Map<String, Endpoint> all = resolver.resolveAll(Endpoint.class);
         assertEquals(4, all.size());
         assertSame(parentEp, all.get("parentEp"));

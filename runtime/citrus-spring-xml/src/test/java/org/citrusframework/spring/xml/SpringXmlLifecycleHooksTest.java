@@ -16,6 +16,8 @@
 
 package org.citrusframework.spring.xml;
 
+import java.io.IOException;
+
 import org.citrusframework.actions.CreateVariablesAction;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.api.container.TestActionContainer;
@@ -25,19 +27,27 @@ import org.citrusframework.container.SequenceBeforeSuite;
 import org.citrusframework.container.SequenceBeforeTest;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
-import org.junit.jupiter.api.Test;
-import org.springframework.context.support.ClassPathXmlApplicationContext;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.support.GenericXmlApplicationContext;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SpringXmlLifecycleHooksTest {
 
     private final TestContextFactory contextFactory = TestContextFactory.newInstance();
 
-    @Test
-    void shouldParseAndExecuteXmlActionsInAllLifecycleHooks() {
-        try (var applicationContext = new ClassPathXmlApplicationContext(
-                "org/citrusframework/spring/xml/lifecycle-hooks-ctx.xml")) {
+    @ParameterizedTest
+    @ValueSource(strings = { "", "-5.3.0-SNAPSHOT" })
+    void shouldParseAndExecuteXmlActionsInAllLifecycleHooks(String schemaSuffix) throws IOException {
+        var fixture = new ClassPathResource("org/citrusframework/spring/xml/lifecycle-hooks-ctx.xml");
+        String xml = fixture.getContentAsString(UTF_8)
+                .replace("/citrus-config.xsd", "/citrus-config" + schemaSuffix + ".xsd")
+                .replace("/citrus-testcase.xsd", "/citrus-testcase" + schemaSuffix + ".xsd");
+        try (var applicationContext = new GenericXmlApplicationContext(new ByteArrayResource(xml.getBytes(UTF_8)))) {
             assertHook(applicationContext.getBean("beforeSuite", SequenceBeforeSuite.class), "beforeSuite");
             assertHook(applicationContext.getBean("afterSuite", SequenceAfterSuite.class), "afterSuite");
             assertHook(applicationContext.getBean("beforeTest", SequenceBeforeTest.class), "beforeTest");

@@ -26,7 +26,6 @@ import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.xml.BeanDefinitionParser;
 import org.springframework.beans.factory.xml.BeanDefinitionParserDelegate;
 import org.springframework.beans.factory.xml.ParserContext;
-import org.springframework.util.StringUtils;
 import org.w3c.dom.Element;
 
 public class XmlTestActionBeanDefinitionParser implements BeanDefinitionParser {
@@ -47,9 +46,7 @@ public class XmlTestActionBeanDefinitionParser implements BeanDefinitionParser {
 
         if (element.getParentNode() instanceof Element parent && "beans".equals(parent.getLocalName())
                 && BeanDefinitionParserDelegate.BEANS_NAMESPACE_URI.equals(parent.getNamespaceURI())) {
-            String name = element.getAttribute("name");
-            String beanName = StringUtils.hasText(name) ? name
-                    : parserContext.getReaderContext().generateBeanName(beanDefinition);
+            String beanName = parserContext.getReaderContext().generateBeanName(beanDefinition);
             parserContext.getRegistry().registerBeanDefinition(beanName, beanDefinition);
         }
 

@@ -95,6 +95,7 @@ public class SpringXmlTestLoader extends DefaultTestLoader implements TestSource
     /**
      * Configures the CitrusNamespaceParserRegistry with custom parsers
      */
+    @SuppressWarnings("deprecation")
     private void configureCustomParsers(ApplicationContext parentApplicationContext) {
         List<SpringXmlTestLoaderConfiguration> beanDefinitionParserConfigurationList = retrieveSpringXmlTestLoaderConfigurations(
             parentApplicationContext);
