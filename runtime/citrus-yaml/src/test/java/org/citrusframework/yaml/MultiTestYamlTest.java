@@ -160,15 +160,15 @@ class MultiTestYamlTest {
         assertRejected("duplicate-names", "Multi-test file 'duplicates' has duplicate test names: ok");
         assertRejected("empty-tests", "Multi-test file 'empty' holds no test");
         assertRejected("missing-name", "Multi-test file 'missingName' has a test without name at position 2");
-        assertRejected("tests-with-actions", "Multi-test file 'mixed' must not combine 'tests' with 'actions'");
-        assertRejected("tests-with-status", "Multi-test file 'mixedStatus' must not combine 'tests' with 'status'");
+        assertRejected("tests-with-actions", "Multi-test file 'mixed' must not declare 'actions' next to 'test-suite'");
+        assertRejected("tests-with-status", "Multi-test file 'mixedStatus' must not declare 'status' next to 'test-suite'");
         Assertions.assertEquals(List.of(), steps);
     }
 
     @Test
     void shouldRejectSharedDeclarationsAtTheRoot() {
         for (String key : List.of("variables", "endpoints", "configuration")) {
-            assertRejected("tests-with-" + key, "Multi-test file 'mixed' must not combine 'tests' with '" + key + "'");
+            assertRejected("tests-with-" + key, "Multi-test file 'mixed' must not declare '" + key + "' next to 'test-suite'");
         }
         Assertions.assertEquals(List.of(), steps);
     }
@@ -177,6 +177,21 @@ class MultiTestYamlTest {
     void shouldRejectUnknownKeys() {
         Assertions.assertThrows(TestCaseFailedException.class, () -> loader("unknown-key").load());
         Assertions.assertThrows(TestCaseFailedException.class, () -> loader("nested-tests").load());
+    }
+
+    @Test
+    void shouldRejectFlatMultiTestRoot() {
+        assertRejected("flat", "Multi-test file 'flat': 'tests' belongs under 'test-suite'");
+    }
+
+    @Test
+    void shouldRejectFlatHookOnlyRoot() {
+        assertRejected("flat-hooks", "Multi-test file 'flatHooks': 'beforeAll' belongs under 'test-suite'");
+    }
+
+    @Test
+    void shouldRejectHookKeyBesideTestSuite() {
+        assertRejected("hooks-beside-suite", "Multi-test file 'besideSuite': 'afterEach' belongs under 'test-suite'");
     }
 
     @Test

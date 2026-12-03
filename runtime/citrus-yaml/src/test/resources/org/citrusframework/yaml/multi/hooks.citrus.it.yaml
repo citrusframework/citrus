@@ -14,31 +14,32 @@
 # limitations under the License.
 #
 
-name: orders
-description: Order service tests
-beforeAll:
-  - action:
-      ref: beforeAll
-beforeEach:
-  - action:
-      ref: beforeEach
-afterEach:
-  - action:
-      ref: afterEach
-afterAll:
-  - action:
-      ref: afterAll
-tests:
-  - name: a
-    description: First test
-    actions:
-      - action:
-          ref: a
-  - name: b
-    actions:
-      - action:
-          ref: b
-  - name: c
-    actions:
-      - action:
-          ref: c
+test-suite:
+  name: orders
+  description: Order service tests
+  beforeAll:
+    - action:
+        ref: beforeAll
+  beforeEach:
+    - action:
+        ref: beforeEach
+  afterEach:
+    - action:
+        ref: afterEach
+  afterAll:
+    - action:
+        ref: afterAll
+  tests:
+    - name: a
+      description: First test
+      actions:
+        - action:
+            ref: a
+    - name: b
+      actions:
+        - action:
+            ref: b
+    - name: c
+      actions:
+        - action:
+            ref: c

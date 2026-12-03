@@ -14,13 +14,14 @@
 # limitations under the License.
 #
 
-name: duplicates
-tests:
-  - name: ok
-    actions:
-      - action:
-          ref: a
-  - name: ok
-    actions:
-      - action:
-          ref: b
+test-suite:
+  name: duplicates
+  tests:
+    - name: ok
+      actions:
+        - action:
+            ref: a
+    - name: ok
+      actions:
+        - action:
+            ref: b

@@ -76,73 +76,77 @@ line 7, column 15: unknown key 'mesage' in 'Echo'
 === Multiple tests in one file
 
 One YAML file can hold several tests that share their setup, for example a success path and some error paths of the same feature.
-A file whose root has a `tests` list is a multi-test file.
+A file whose root has a `test-suite` key is a multi-test file.
 The tests share their setup and teardown through four hooks, much like the `@BeforeAll`, `@BeforeEach`, `@AfterEach` and `@AfterAll` methods of a JUnit test class.
 
 .orders.citrus.it.yaml
 [source,yaml]
 ----
-name: orders
-description: Order service tests
-beforeAll:
-  - createVariables:
+test-suite:
+  name: orders
+  description: Order service tests
+  beforeAll:
+    - createVariables:
+        variables:
+          - name: orderId
+            value: "1001"
+    - createEndpoint:
+        name: orderEndpoint
+        type: direct:multiOrders
+    - echo:
+        message: "Start order service"
+  beforeEach:
+    - echo:
+        message: "Reset orders for ${citrus.test.name}"
+  afterEach:
+    - echo:
+        message: "Clean up after ${citrus.test.name}"
+  afterAll:
+    - echo:
+        message: "Stop order service"
+  tests:
+    - name: createOrder_ok
+      description: Order is created
+      actions:
+        - send:
+            endpoint: orderEndpoint
+            message:
+              body:
+                data: "<order id=\"${orderId}\"/>"
+        - receive:
+            endpoint: orderEndpoint
+            message:
+              body:
+                data: "<order id=\"${orderId}\"/>"
+    - name: createOrder_otherId
       variables:
         - name: orderId
-          value: "1001"
-  - createEndpoint:
-      name: orderEndpoint
-      type: direct:multiOrders
-  - echo:
-      message: "Start order service"
-beforeEach:
-  - echo:
-      message: "Reset orders for ${citrus.test.name}"
-afterEach:
-  - echo:
-      message: "Clean up after ${citrus.test.name}"
-afterAll:
-  - echo:
-      message: "Stop order service"
-tests:
-  - name: createOrder_ok
-    description: Order is created
-    actions:
-      - send:
-          endpoint: orderEndpoint
-          message:
-            body:
-              data: "<order id=\"${orderId}\"/>"
-      - receive:
-          endpoint: orderEndpoint
-          message:
-            body:
-              data: "<order id=\"${orderId}\"/>"
-  - name: createOrder_otherId
-    variables:
-      - name: orderId
-        value: "1002"
-    actions:
-      - send:
-          endpoint: orderEndpoint
-          message:
-            body:
-              data: "<order id=\"${orderId}\"/>"
-      - receive:
-          endpoint: orderEndpoint
-          message:
-            body:
-              data: "<order id=\"1002\"/>"
+          value: "1002"
+      actions:
+        - send:
+            endpoint: orderEndpoint
+            message:
+              body:
+                data: "<order id=\"${orderId}\"/>"
+        - receive:
+            endpoint: orderEndpoint
+            message:
+              body:
+                data: "<order id=\"1002\"/>"
 ----
 
-The root of a multi-test file accepts these keys, all optional except `tests`:
+The root of a YAML test file either holds a single test as shown above, or exactly one `test-suite` key.
+The `test-suite` section accepts these keys, all optional except `tests`:
 
 name:: The name of the file in reports and log messages. Defaults to the file name.
-description:: The description of the file.
+description:: The description of the file. It is available to tools through the test definition, but is not shown in the reports.
 beforeAll:: Test actions that run once, before the first test.
 beforeEach:: Test actions that run at the start of every test.
 afterEach:: Test actions that run at the end of every test.
 afterAll:: Test actions that run once, after the last test.
 tests:: The tests. Each entry accepts the same keys as a single-test file (`name`, `description`, `author`, `status`, `variables`, `endpoints`, `configuration`, `actions` and `finally`) and needs a `name` that is unique in the file.
+
+The suite root takes no `author` or `status`: set them on each test entry instead.
 
 As for all other keys, you can write the hooks in camelCase (`beforeAll`) or kebab-case (`before-all`).
 Use `createVariables` and `createEndpoint` in `beforeAll` for shared setup. Use `beforeEach` to set up each test separately.
@@ -170,8 +174,8 @@ Citrus waits for asynchronous `beforeAll` actions before starting the tests and 
 
 * When `beforeAll` fails, none of the tests run: each test is reported as failed with an error that names the file and `beforeAll`. `afterAll` still runs.
 * When an action, `beforeEach` or `afterEach` fails, only this test fails. Its `finally` actions and `afterEach` still run, and the next test runs normally.
-* When `afterAll` fails, the results of the tests stay as they are, and one extra failed result named `<file name>.afterAll` is reported.
-* A file that has no test, a test without name, two tests with the same name, or a root key other than the ones listed above is rejected before anything runs, and reported as one failed test named after the file.
+* When `afterAll` fails, the results of the tests stay as they are, and one extra failed result named `<name>.afterAll` is reported, where `<name>` is the suite name, or the file name when the suite has no name.
+* A file that has no test, a test without name, two tests with the same name, a flat `tests` or hook key at the root, or a single-test key next to `test-suite` is rejected before anything runs, and reported as one failed test named after the file.
 
 *Disabled tests.* A test with `status: DISABLED` is skipped without its `beforeEach` and `afterEach`.
 When all tests in a file are disabled, Citrus skips `beforeAll` and `afterAll`.

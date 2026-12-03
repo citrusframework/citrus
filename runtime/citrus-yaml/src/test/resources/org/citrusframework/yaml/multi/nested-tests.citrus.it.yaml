@@ -14,8 +14,9 @@
 # limitations under the License.
 #
 
-name: nested
-tests:
-  - name: outer
-    tests:
-      - name: inner
+test-suite:
+  name: nested
+  tests:
+    - name: outer
+      tests:
+        - name: inner

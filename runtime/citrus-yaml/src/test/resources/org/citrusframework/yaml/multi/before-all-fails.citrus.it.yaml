@@ -14,22 +14,23 @@
 # limitations under the License.
 #
 
-name: beforeAllFails
-beforeAll:
-  - fail:
-      message: "Broken infrastructure"
-beforeEach:
-  - action:
-      ref: beforeEach
-afterAll:
-  - action:
-      ref: afterAll
-tests:
-  - name: a
-    actions:
-      - action:
-          ref: a
-  - name: b
-    actions:
-      - action:
-          ref: b
+test-suite:
+  name: beforeAllFails
+  beforeAll:
+    - fail:
+        message: "Broken infrastructure"
+  beforeEach:
+    - action:
+        ref: beforeEach
+  afterAll:
+    - action:
+        ref: afterAll
+  tests:
+    - name: a
+      actions:
+        - action:
+            ref: a
+    - name: b
+      actions:
+        - action:
+            ref: b

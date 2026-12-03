@@ -236,31 +236,33 @@ public class CitrusSchemaGeneratorTest {
     public void verifyMultiTestFiles() {
         assertValidTestCase("""
                 {
-                  "name": "OrderServiceIT",
-                  "description": "Order service tests",
-                  "beforeAll": [{"echo": {"message": "Start order service"}}],
-                  "beforeEach": [{"echo": {"message": "Reset orders"}}],
-                  "afterEach": [{"echo": {"message": "Clean up"}}],
-                  "afterAll": [{"echo": {"message": "Stop order service"}}],
-                  "tests": [
-                    {
-                      "name": "createOrder_ok",
-                      "description": "Order is created",
-                      "actions": [{"echo": {"message": "Create order"}}]
-                    },
-                    {
-                      "name": "createOrder_missingItem",
-                      "variables": [{"name": "item", "value": "none"}],
-                      "configuration": {"beans": [{"name": "myValidator", "type": "org.citrusframework.validation.DefaultTextEqualsMessageValidator"}]},
-                      "actions": [{"echo": {"message": "Create order without items"}}],
-                      "finally": [{"echo": {"message": "Done"}}]
-                    }
-                  ]
+                  "test-suite": {
+                    "name": "OrderServiceIT",
+                    "description": "Order service tests",
+                    "beforeAll": [{"echo": {"message": "Start order service"}}],
+                    "beforeEach": [{"echo": {"message": "Reset orders"}}],
+                    "afterEach": [{"echo": {"message": "Clean up"}}],
+                    "afterAll": [{"echo": {"message": "Stop order service"}}],
+                    "tests": [
+                      {
+                        "name": "createOrder_ok",
+                        "description": "Order is created",
+                        "actions": [{"echo": {"message": "Create order"}}]
+                      },
+                      {
+                        "name": "createOrder_missingItem",
+                        "variables": [{"name": "item", "value": "none"}],
+                        "configuration": {"beans": [{"name": "myValidator", "type": "org.citrusframework.validation.DefaultTextEqualsMessageValidator"}]},
+                        "actions": [{"echo": {"message": "Create order without items"}}],
+                        "finally": [{"echo": {"message": "Done"}}]
+                      }
+                    ]
+                  }
                 }
                 """);
 
         assertValidTestCase("""
-                {"tests":[{"name":"ok","actions":[{"echo":{"message":"ok"}}]}]}
+                {"test-suite":{"tests":[{"name":"ok","actions":[{"echo":{"message":"ok"}}]}]}}
                 """);
 
         assertInvalidTestCase("""
@@ -268,15 +270,19 @@ public class CitrusSchemaGeneratorTest {
                 """);
 
         assertInvalidTestCase("""
-                {"tests":[{"actions":[{"echo":{"message":"no name"}}]}]}
+                {"tests":[{"name":"ok","actions":[{"echo":{"message":"ok"}}]}]}
                 """);
 
         assertInvalidTestCase("""
-                {"tests":[{"name":"ok","configuration":{"beans":[{"name":"myValidator"}]}}]}
+                {"test-suite":{"tests":[{"actions":[{"echo":{"message":"no name"}}]}]}}
                 """);
 
         assertInvalidTestCase("""
-                {"name":"UnknownHookAction","beforeEach":[%s],"tests":[{"name":"ok"}]}
+                {"test-suite":{"tests":[{"name":"ok","configuration":{"beans":[{"name":"myValidator"}]}}]}}
+                """);
+
+        assertInvalidTestCase("""
+                {"test-suite":{"name":"UnknownHookAction","beforeEach":[%s],"tests":[{"name":"ok"}]}}
                 """.formatted(UNKNOWN_ACTION));
     }
 
@@ -286,15 +292,21 @@ public class CitrusSchemaGeneratorTest {
                 "\"variables\":[]", "\"endpoints\":[]", "\"configuration\":{}", "\"actions\":[]",
                 "\"finally\":[]", "\"author\":\"Citrus\"", "\"status\":\"FINAL\"")) {
             assertInvalidTestCase("""
-                    {"name":"mixed","tests":[{"name":"ok"}],%s}
+                    {"test-suite":{"name":"mixed","tests":[{"name":"ok"}]},%s}
                     """.formatted(property));
         }
 
         assertInvalidTestCase("""
-                {"name":"missingTests","beforeAll":[{"echo":{"message":"setup"}}]}
+                {"name":"mixed","test-suite":{"tests":[{"name":"ok"}]}}
                 """);
         assertInvalidTestCase("""
-                {"tests":[]}
+                {"test-suite":{"name":"missingTests","beforeAll":[{"echo":{"message":"setup"}}]}}
+                """);
+        assertInvalidTestCase("""
+                {"test-suite":{}}
+                """);
+        assertInvalidTestCase("""
+                {"test-suite":{"tests":[]}}
                 """);
     }
 
@@ -344,7 +356,7 @@ public class CitrusSchemaGeneratorTest {
                 {"name":"CreateVariablesMapShorthandTest","actions":[{"createVariables":{"variables":{"greeting":"hello"}}}]}
                 """);
         assertValidTestCase("""
-                {"tests":[{"name":"ok","variables":{"greeting":"hello"},"actions":[{"echo":{"message":"ok"}}]}]}
+                {"test-suite":{"tests":[{"name":"ok","variables":{"greeting":"hello"},"actions":[{"echo":{"message":"ok"}}]}]}}
                 """);
         assertValidTestCase("""
                 {"name":"ScalarMapValuesTest","variables":{"answer":42,"active":true},"actions":[{"echo":{"message":"ok"}}]}

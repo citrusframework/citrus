@@ -14,10 +14,11 @@
 # limitations under the License.
 #
 
-name: mixedStatus
+test-suite:
+  name: mixedStatus
+  tests:
+    - name: ok
+      actions:
+        - action:
+            ref: b
 status: FINAL
-tests:
-  - name: ok
-    actions:
-      - action:
-          ref: b

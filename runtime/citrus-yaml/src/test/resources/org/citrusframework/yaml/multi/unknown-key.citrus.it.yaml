@@ -14,6 +14,7 @@
 # limitations under the License.
 #
 
-name: unknown
-testz:
-  - name: ok
+test-suite:
+  name: unknown
+  testz:
+    - name: ok

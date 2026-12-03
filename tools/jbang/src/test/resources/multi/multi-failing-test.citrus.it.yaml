@@ -14,17 +14,18 @@
 # limitations under the License.
 #
 
-name: multi-failing-test
-tests:
-  - name: first
-    actions:
-      - echo:
-          message: "First"
-  - name: second
-    actions:
-      - fail:
-          message: "Second fails"
-  - name: third
-    actions:
-      - echo:
-          message: "Third"
+test-suite:
+  name: multi-failing-test
+  tests:
+    - name: first
+      actions:
+        - echo:
+            message: "First"
+    - name: second
+      actions:
+        - fail:
+            message: "Second fails"
+    - name: third
+      actions:
+        - echo:
+            message: "Third"

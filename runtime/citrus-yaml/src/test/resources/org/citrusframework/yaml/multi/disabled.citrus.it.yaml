@@ -14,20 +14,21 @@
 # limitations under the License.
 #
 
-name: disabled
-beforeEach:
-  - action:
-      ref: beforeEach
-afterEach:
-  - action:
-      ref: afterEach
-tests:
-  - name: a
-    actions:
-      - action:
-          ref: a
-  - name: b
-    status: DISABLED
-    actions:
-      - action:
-          ref: b
+test-suite:
+  name: disabled
+  beforeEach:
+    - action:
+        ref: beforeEach
+  afterEach:
+    - action:
+        ref: afterEach
+  tests:
+    - name: a
+      actions:
+        - action:
+            ref: a
+    - name: b
+      status: DISABLED
+      actions:
+        - action:
+            ref: b

@@ -14,8 +14,9 @@
 # limitations under the License.
 #
 
-name: empty
-beforeAll:
-  - action:
-      ref: beforeAll
-tests: []
+test-suite:
+  name: empty
+  beforeAll:
+    - action:
+        ref: beforeAll
+  tests: []

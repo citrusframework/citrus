@@ -14,21 +14,22 @@
 # limitations under the License.
 #
 
-name: kebab
-before-all:
-  - action:
-      ref: beforeAll
-before-each:
-  - action:
-      ref: beforeEach
-after-each:
-  - action:
-      ref: afterEach
-after-all:
-  - action:
-      ref: afterAll
-tests:
-  - name: a
-    actions:
-      - action:
-          ref: a
+test-suite:
+  name: kebab
+  before-all:
+    - action:
+        ref: beforeAll
+  before-each:
+    - action:
+        ref: beforeEach
+  after-each:
+    - action:
+        ref: afterEach
+  after-all:
+    - action:
+        ref: afterAll
+  tests:
+    - name: a
+      actions:
+        - action:
+            ref: a

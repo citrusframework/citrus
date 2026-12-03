@@ -166,13 +166,14 @@ class CitrusYamlConstructorTest {
     @Test
     void shouldAcceptMapShorthandInMultiTestRoot() {
         YamlTestFile testFile = new Yaml(new CitrusYamlConstructor(YamlTestFile.class, new LoaderOptions())).load("""
-                tests:
-                  - name: first
-                    variables:
-                      greeting: hello
-                  - name: second
-                    variables:
-                      answer: 42
+                testSuite:
+                  tests:
+                    - name: first
+                      variables:
+                        greeting: hello
+                    - name: second
+                      variables:
+                        answer: 42
                 """);
 
         assertTrue(testFile.isMultiTest());

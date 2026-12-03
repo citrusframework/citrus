@@ -14,19 +14,20 @@
 # limitations under the License.
 #
 
-name: multiParameterized
-beforeAll:
-  - echo:
-      message: "Environment ${env}"
-afterAll:
-  - echo:
-      message: "Done with ${env}"
-tests:
-  - name: first
-    actions:
-      - echo:
-          message: "First test in ${env}"
-  - name: second
-    actions:
-      - echo:
-          message: "Second test in ${env}"
+test-suite:
+  name: multiParameterized
+  beforeAll:
+    - echo:
+        message: "Environment ${env}"
+  afterAll:
+    - echo:
+        message: "Done with ${env}"
+  tests:
+    - name: first
+      actions:
+        - echo:
+            message: "First test in ${env}"
+    - name: second
+      actions:
+        - echo:
+            message: "Second test in ${env}"
