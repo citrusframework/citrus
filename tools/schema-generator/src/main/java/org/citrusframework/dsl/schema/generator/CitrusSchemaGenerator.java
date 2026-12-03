@@ -64,6 +64,7 @@ public class CitrusSchemaGenerator {
     private static final String NAME = "name";
     private static final String VALUE = "value";
     private static final String TESTS = "tests";
+    private static final String TEST_SUITE = "test-suite";
     private static final String REF = "$ref";
     private static final String DEFINITION_REF_PREFIX = "#/definitions/";
     private static final String TEST_ACTIONS_DEFINITION = "TestActions";
@@ -221,9 +222,9 @@ public class CitrusSchemaGenerator {
     }
 
     /**
-     * The test file root accepts a single test (requires name) and a multi-test file (requires tests). The root name
-     * stays optional when tests are present, so it falls back to the file name. Each form permits only its own
-     * root properties, while sharing the definitions for name, description and test actions.
+     * The test file root accepts a single test (requires name) and a multi-test file (requires test-suite). The
+     * multi-test form wraps its shared hooks and tests in the test-suite root object. Each form permits only its
+     * own root properties, while sharing the definitions for name, description and test actions.
      */
     static void allowMultiTestRoot(JsonNode jsonSchema) {
         if (!(jsonSchema instanceof ObjectNode root) || !(root.path(REQUIRED) instanceof ArrayNode required)) {
@@ -241,10 +242,16 @@ public class CitrusSchemaGenerator {
         }
 
         ArrayNode anyOf = root.putArray(ANY_OF);
-        addRootVariant(anyOf, NAME, TESTS, "beforeAll", "beforeEach", "afterEach", "afterAll");
-        addRootVariant(anyOf, TESTS, "author", "status", "variables", "endpoints", "configuration", "actions", "finally");
+        addRootVariant(anyOf, TEST_SUITE, NAME, "description", "author", "status", "variables", "endpoints", "configuration", "actions", "finally");
+        addRootVariant(anyOf, NAME, TEST_SUITE);
 
-        ((ObjectNode) root.path(PROPERTIES).path(TESTS)).put("minItems", 1);
+        ObjectNode definitions = root.path(DEFINITIONS) instanceof ObjectNode node ? node : null;
+        ObjectNode testSuite = resolveEntries(root.path(PROPERTIES).path(TEST_SUITE), definitions);
+        if (testSuite == null) {
+            throw new IllegalStateException("Missing test-suite schema in generated test case schema");
+        }
+
+        ((ObjectNode) testSuite.path(PROPERTIES).path(TESTS)).put("minItems", 1);
     }
 
     /**
