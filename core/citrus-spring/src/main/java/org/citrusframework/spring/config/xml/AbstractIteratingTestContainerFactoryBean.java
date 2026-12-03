@@ -22,6 +22,10 @@ import org.citrusframework.api.container.IteratingConditionExpression;
 
 import java.time.Duration;
 
+/**
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
+ */
+@Deprecated(since = "5.3.0")
 public abstract class AbstractIteratingTestContainerFactoryBean<T extends AbstractIteratingActionContainer, B extends AbstractIteratingContainerBuilder<?, ?>> extends AbstractTestContainerFactoryBean<T, B> {
 
     /**

@@ -33,7 +33,9 @@ import static org.springframework.util.CollectionUtils.isEmpty;
 /**
  * Bean definition parser for call template action in test case.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class CallTemplateParser implements BeanDefinitionParser {
 
     @Override

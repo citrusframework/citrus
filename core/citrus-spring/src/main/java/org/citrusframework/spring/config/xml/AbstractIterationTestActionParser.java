@@ -30,7 +30,10 @@ import static org.citrusframework.util.StringUtils.hasText;
 /**
  * Abstract parser implementation for all iterative container actions. Parser takes care of index name, aborting
  * condition, index start value and description
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public abstract class AbstractIterationTestActionParser implements BeanDefinitionParser {
 
     @Override

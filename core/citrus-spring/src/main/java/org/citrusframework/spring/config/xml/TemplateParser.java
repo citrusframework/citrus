@@ -32,7 +32,9 @@ import org.w3c.dom.Element;
 /**
  * Bean definition parser for template definition in test case.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
 public class TemplateParser implements BeanDefinitionParser {
 
@@ -63,7 +65,10 @@ public class TemplateParser implements BeanDefinitionParser {
 
     /**
      * Test action factory bean.
+     *
+     * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
      */
+    @Deprecated(since = "5.3.0")
     public static class TemplateFactoryBean extends AbstractTestActionFactoryBean<Template, Template.Builder> {
 
         private final Template.Builder builder = new Template.Builder();
