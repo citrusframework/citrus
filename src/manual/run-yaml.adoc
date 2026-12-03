@@ -42,6 +42,36 @@ actions:
       message: "${message}"
 ----
 
+Name/value lists such as the test `variables` also accept a map form: when every entry is a plain name/value pair you may
+write `name: value` entries directly instead of a list of `- name:`/`value:` items.
+
+.my.citrus.it.yaml
+[source,yaml]
+----
+name: EchoTest
+author: Christoph
+status: FINAL
+description: "Sample test in YAML"
+variables:
+  message: "Hello from Citrus!"
+actions:
+  - echo:
+      message: "${message}"
+----
+
+The same shorthand applies to all name/value lists in the YAML DSL, e.g. `createVariables`, message `headers`, system
+property or environment entries. Entries that need more than a name and a value (e.g. a variable defined by `script`)
+still use the list form.
+
+When the YAML file does not match the expected shape the loader reports one short message that names the location, the
+offending key and the expected keys, instead of a raw parser exception chain:
+
+[source,plaintext]
+----
+line 7, column 15: unknown key 'mesage' in 'Echo'
+  expected one of: description, message
+----
+
 [[run-yaml-multiple-tests]]
 === Multiple tests in one file
 

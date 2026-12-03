@@ -585,6 +585,25 @@ actions:
 
 The expected message headers are defined by a name and value pair.
 Citrus will check that the expected message header is present and will verify the value accordingly.
+In the YAML DSL plain header values may also use the map shorthand (`headers:` as a map of `name: value` entries);
+headers that need more settings such as `type`, `data` or `resource` keep the list form with explicit `name`/`value` entries.
+
+[source,yaml,indent=0]
+----
+name: MessageHeaderMapTest
+actions:
+  - receive:
+      endpoint: "helloService"
+      message:
+        headers:
+          Operation: "sayHello"
+        body:
+          data: |
+            <TestMessage xmlns="http://citrusframework.org/schema">
+                <Text>Hello!</Text>
+            </TestMessage>
+----
+
 In case the message header is not found or the value does not match Citrus will raise
 an exception and the test fails.
 You can use validation matchers (link:#validation-matcher[validation-matcher]) for a more powerful validation of header values, too.

@@ -43,6 +43,7 @@ import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.TypeDescription;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.Constructor;
+import org.yaml.snakeyaml.error.YAMLException;
 import org.yaml.snakeyaml.introspector.BeanAccess;
 import org.yaml.snakeyaml.introspector.Property;
 import org.yaml.snakeyaml.introspector.PropertyUtils;
@@ -63,7 +64,7 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
      * Default constructor.
      */
     public YamlTestLoader() {
-        Constructor constructor = new Constructor(YamlTestFile.class, new LoaderOptions());
+        Constructor constructor = new CitrusYamlConstructor(YamlTestFile.class, new LoaderOptions());
 
         constructor.setPropertyUtils(new PropertyUtils() {
             @Override
@@ -127,7 +128,12 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
         initializeTestContext();
 
         String yamlSource = readSource();
-        YamlTestFile file = yaml.load(yamlSource);
+        YamlTestFile file;
+        try {
+            file = yaml.load(yamlSource);
+        } catch (YAMLException e) {
+            throw YamlErrorTranslator.translate(e);
+        }
         if (!file.isMultiTest()) {
             parsed = file;
             return Optional.empty();
@@ -143,7 +149,13 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
         MultiTestDefinition definition = file.toDefinition(testName);
         definition.validate(definition.getName());
 
-        return createMultiTestRun(definition, () -> yaml.<YamlTestFile>load(yamlSource).toDefinition(testName));
+        return createMultiTestRun(definition, () -> {
+            try {
+                return yaml.<YamlTestFile>load(yamlSource).toDefinition(testName);
+            } catch (YAMLException e) {
+                throw YamlErrorTranslator.translate(e);
+            }
+        });
     }
 
     private String readSource() {
@@ -188,6 +200,8 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
             handler.forEach(handler -> handler.accept(testCase));
         } catch (IOException e) {
             throw context.handleError(testName, packageName, "Failed to load YAML test with name '" + testName + "'", e);
+        } catch (YAMLException e) {
+            throw YamlErrorTranslator.translate(e);
         }
     }
 

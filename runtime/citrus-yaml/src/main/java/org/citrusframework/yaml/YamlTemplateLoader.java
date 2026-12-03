@@ -28,6 +28,7 @@ import org.citrusframework.yaml.container.Template;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.Constructor;
+import org.yaml.snakeyaml.error.YAMLException;
 
 public class YamlTemplateLoader implements TemplateLoader<org.citrusframework.container.Template>, ReferenceResolverAware {
 
@@ -39,7 +40,7 @@ public class YamlTemplateLoader implements TemplateLoader<org.citrusframework.co
      * Default constructor.
      */
     public YamlTemplateLoader() {
-        yaml = new Yaml(new Constructor(Template.class, new LoaderOptions()));
+        yaml = new Yaml(new CitrusYamlConstructor(Template.class, new LoaderOptions()));
     }
 
     @Override
@@ -51,6 +52,8 @@ public class YamlTemplateLoader implements TemplateLoader<org.citrusframework.co
             return template.build();
         } catch (IOException e) {
             throw new CitrusRuntimeException("Failed to load YAML template for source '" + filePath + "'", e);
+        } catch (YAMLException e) {
+            throw YamlErrorTranslator.translate(e);
         }
     }
 
