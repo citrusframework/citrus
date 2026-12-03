@@ -124,6 +124,12 @@
     </finally>
   </test>
 
+  <test name="SpringXmlUnexpectedMessageTest">
+    <actions>
+      <expect-timeout endpoint="parentEndpoint" wait="100"/>
+    </actions>
+  </test>
+
   <test name="SpringXmlAsyncErrorTest">
     <actions>
       <async>

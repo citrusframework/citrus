@@ -22,12 +22,14 @@ import org.citrusframework.Citrus;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActor;
 import org.citrusframework.TestCase;
+import org.citrusframework.actions.ReceiveTimeoutAction;
 import org.citrusframework.container.Async;
 import org.citrusframework.container.Template;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.direct.DirectEndpoint;
 import org.citrusframework.endpoint.direct.DirectEndpointBuilder;
 import org.citrusframework.exceptions.TestCaseFailedException;
+import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.DefaultMessageQueue;
 import org.citrusframework.report.AbstractTestActionListener;
 import org.citrusframework.server.Server;
@@ -84,6 +86,34 @@ class SpringXmlTestExecutionTest {
 
                 assertThat(context.getReferenceResolver().isResolvable("testLocalBean")).isFalse();
                 assertThat(citrus.getCitrusContext().getReferenceResolver().isResolvable("testLocalBean")).isFalse();
+            } finally {
+                citrus.close();
+            }
+        }
+    }
+
+    @Test
+    void shouldFailExpectTimeoutWhenTheSpringEndpointHasAQueuedMessage() {
+        try (var parentContext = createParentContext()) {
+            parentContext.refresh();
+
+            Citrus citrus = Citrus.newInstance(new CitrusSpringContextProvider(parentContext));
+            try {
+                TestContext context = citrus.getCitrusContext().createTestContext();
+                DirectEndpoint endpoint = parentContext.getBean("parentEndpoint", DirectEndpoint.class);
+                endpoint.createProducer().send(new DefaultMessage("Unexpected queued message"), context);
+
+                var loader = loader(citrus, context, "SpringXmlUnexpectedMessageTest")
+                        .source("org/citrusframework/spring/xml/" + CORE_TEST + ".xml");
+                loader.configureTestCase(testCase -> assertThat(testCase.getActions()).singleElement()
+                        .isInstanceOfSatisfying(ReceiveTimeoutAction.class,
+                                action -> assertThat(action.getEndpoint()).isSameAs(endpoint)));
+
+                assertThatThrownBy(loader::load)
+                        .isInstanceOf(TestCaseFailedException.class)
+                        .hasRootCauseMessage("Message timeout validation failed! "
+                                + "Received message while waiting for timeout on destination");
+                assertThat(loader.getTestCase().getTestResult().isFailed()).isTrue();
             } finally {
                 citrus.close();
             }
