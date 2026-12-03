@@ -14,21 +14,22 @@
 # limitations under the License.
 #
 
-name: allDisabled
-beforeAll:
-  - action:
-      ref: beforeAll
-afterAll:
-  - action:
-      ref: afterAll
-tests:
-  - name: a
-    status: DISABLED
-    actions:
-      - action:
-          ref: a
-  - name: b
-    status: DISABLED
-    actions:
-      - action:
-          ref: b
+test-suite:
+  name: allDisabled
+  beforeAll:
+    - action:
+        ref: beforeAll
+  afterAll:
+    - action:
+        ref: afterAll
+  tests:
+    - name: a
+      status: DISABLED
+      actions:
+        - action:
+            ref: a
+    - name: b
+      status: DISABLED
+      actions:
+        - action:
+            ref: b

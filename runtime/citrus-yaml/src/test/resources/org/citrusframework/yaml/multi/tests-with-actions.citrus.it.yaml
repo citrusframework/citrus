@@ -14,12 +14,13 @@
 # limitations under the License.
 #
 
-name: mixed
+test-suite:
+  name: mixed
+  tests:
+    - name: ok
+      actions:
+        - action:
+            ref: b
 actions:
   - action:
       ref: a
-tests:
-  - name: ok
-    actions:
-      - action:
-          ref: b

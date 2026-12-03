@@ -14,10 +14,11 @@
 # limitations under the License.
 #
 
-name: mixed
+test-suite:
+  name: mixed
+  beforeAll:
+    - action:
+        ref: beforeAll
+  tests:
+    - name: a
 endpoints: []
-beforeAll:
-  - action:
-      ref: beforeAll
-tests:
-  - name: a

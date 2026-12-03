@@ -134,6 +134,7 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
         } catch (YAMLException e) {
             throw YamlErrorTranslator.translate(e);
         }
+        file.validateRoot(testName);
         if (!file.isMultiTest()) {
             parsed = file;
             return Optional.empty();
@@ -176,6 +177,7 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
                 Resource yamlSource = getSource().getSourceFile();
                 String yamlText = FileUtils.readToString(yamlSource);
                 tc = yaml.load(yamlText);
+                tc.validateRoot(testName);
 
                 if (tc.isMultiTest()) {
                     runMultiTest(createMultiTestRun(yamlText, tc));

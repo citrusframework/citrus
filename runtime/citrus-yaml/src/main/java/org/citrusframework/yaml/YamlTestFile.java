@@ -28,9 +28,9 @@ import org.citrusframework.common.MultiTestDefinition;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 
 /**
- * Root type of a YAML test file. A file without the keys {@code tests}, {@code beforeAll}, {@code beforeEach},
- * {@code afterEach} and {@code afterAll} is a single test case, exactly as {@link YamlTestCase}. A file with a
- * {@code tests} list holds several test cases that share setup and teardown through the four hooks.
+ * Root type of a YAML test file. A file without the {@code test-suite} key is a single test case, exactly as
+ * {@link YamlTestCase}. A file with a {@code test-suite} root holds several test cases that share setup and
+ * teardown through the four hooks.
  *
  * @since 5.3
  */
@@ -41,24 +41,24 @@ public class YamlTestFile extends YamlTestCase {
 
     private final List<String> singleTestKeys = new ArrayList<>();
 
+    /** Flat multi-test keys kept parseable so old files fail with a pointer to the new root */
+    private final List<String> misplacedRootKeys = new ArrayList<>();
+
     private List<Variable> rootVariables;
     private boolean hasRootVariables;
-    private boolean multiTest;
-    private List<Entry> tests;
-    private List<TestActions> beforeAll;
-    private List<TestActions> beforeEach;
-    private List<TestActions> afterEach;
-    private List<TestActions> afterAll;
+    private TestSuite testSuite;
 
     @Override
     public void setName(String name) {
         this.name = name;
+        singleTestKeys.add("name");
         super.setName(name);
     }
 
     @Override
     public void setDescription(String description) {
         this.description = description;
+        singleTestKeys.add("description");
         super.setDescription(description);
     }
 
@@ -84,7 +84,7 @@ public class YamlTestFile extends YamlTestCase {
 
     @Override
     public TestCase getTestCase() {
-        if (hasRootVariables && !multiTest) {
+        if (hasRootVariables && !isMultiTest()) {
             super.setVariables(rootVariables);
             hasRootVariables = false;
             rootVariables = null;
@@ -116,71 +116,123 @@ public class YamlTestFile extends YamlTestCase {
         super.setFinally(actions);
     }
 
-    @SchemaProperty(description = "The test cases of a multi-test file.")
+    @SchemaProperty(description = "The test suite of a multi-test file. A file with this key holds several tests that share setup and teardown.")
+    public void setTestSuite(TestSuite testSuite) {
+        this.testSuite = testSuite;
+    }
+
+    /**
+     * Flat multi-test key of the old root form. Recorded and rejected by {@link #validateRoot(String)}.
+     */
     public void setTests(List<Entry> tests) {
-        this.multiTest = true;
-        this.tests = tests;
+        misplacedRootKeys.add("tests");
     }
 
-    @SchemaProperty(description = "Test actions that run once before the first test of the file.")
+    /**
+     * Flat multi-test key of the old root form. Recorded and rejected by {@link #validateRoot(String)}.
+     */
     public void setBeforeAll(List<TestActions> actions) {
-        this.multiTest = true;
-        this.beforeAll = actions;
+        misplacedRootKeys.add("beforeAll");
     }
 
-    @SchemaProperty(description = "Test actions that run at the start of every test of the file.")
+    /**
+     * Flat multi-test key of the old root form. Recorded and rejected by {@link #validateRoot(String)}.
+     */
     public void setBeforeEach(List<TestActions> actions) {
-        this.multiTest = true;
-        this.beforeEach = actions;
+        misplacedRootKeys.add("beforeEach");
     }
 
-    @SchemaProperty(description = "Test actions that run at the end of every test of the file.")
+    /**
+     * Flat multi-test key of the old root form. Recorded and rejected by {@link #validateRoot(String)}.
+     */
     public void setAfterEach(List<TestActions> actions) {
-        this.multiTest = true;
-        this.afterEach = actions;
+        misplacedRootKeys.add("afterEach");
     }
 
-    @SchemaProperty(description = "Test actions that run once after the last test of the file.")
+    /**
+     * Flat multi-test key of the old root form. Recorded and rejected by {@link #validateRoot(String)}.
+     */
     public void setAfterAll(List<TestActions> actions) {
-        this.multiTest = true;
-        this.afterAll = actions;
+        misplacedRootKeys.add("afterAll");
     }
 
     /**
      * Checks whether the file holds several test cases.
-     * @return true when the file declares tests or one of the hooks.
+     * @return true when the file declares a {@code test-suite} root.
      */
     public boolean isMultiTest() {
-        return multiTest;
+        return testSuite != null;
     }
 
     /**
-     * Converts this multi-test file to its format neutral definition and validates the root keys.
+     * Validates the root keys of the file. A flat multi-test form without the {@code test-suite} root and
+     * single-test keys next to a {@code test-suite} root are rejected.
      * @param defaultName the display name to use when the file has no name.
-     * @return the definition.
-     * @throws CitrusRuntimeException when the root combines tests with single-test keys.
+     * @throws CitrusRuntimeException when the root mixes single-test keys with the {@code test-suite} root
+     * or declares flat multi-test keys without it.
      */
-    public MultiTestDefinition toDefinition(String defaultName) {
-        String fileName = name != null ? name : defaultName;
+    public void validateRoot(String defaultName) {
+        String fileName = resolveFileName(defaultName);
+
+        if (testSuite == null) {
+            if (!misplacedRootKeys.isEmpty()) {
+                throw new CitrusRuntimeException("Multi-test file '%s': '%s' belongs under 'test-suite'"
+                        .formatted(fileName, misplacedRootKeys.get(0)));
+            }
+            return;
+        }
 
         if (!singleTestKeys.isEmpty()) {
-            throw new CitrusRuntimeException("Multi-test file '%s' must not combine 'tests' with '%s'"
+            throw new CitrusRuntimeException("Multi-test file '%s' must not declare '%s' next to 'test-suite'"
                     .formatted(fileName, singleTestKeys.get(0)));
         }
 
-        MultiTestDefinition.Builder builder = new MultiTestDefinition.Builder()
-                .name(fileName)
-                .description(description)
-                .beforeAll(builders(beforeAll))
-                .beforeEach(builders(beforeEach))
-                .afterEach(builders(afterEach))
-                .afterAll(builders(afterAll));
+        if (!misplacedRootKeys.isEmpty()) {
+            throw new CitrusRuntimeException("Multi-test file '%s': '%s' belongs under 'test-suite'"
+                    .formatted(fileName, misplacedRootKeys.get(0)));
+        }
+    }
 
-        if (tests != null) {
-            tests.forEach(entry -> builder.test(entry.toTestCase()));
+    /**
+     * Converts this multi-test file to its format neutral definition. Callers validate the root keys with
+     * {@link #validateRoot(String)} first.
+     * @param defaultName the display name to use when the suite has no name.
+     * @return the definition.
+     * @throws CitrusRuntimeException when the file has no {@code test-suite} root.
+     */
+    public MultiTestDefinition toDefinition(String defaultName) {
+        if (testSuite == null) {
+            throw new CitrusRuntimeException("Multi-test file '%s' has no 'test-suite' root"
+                    .formatted(resolveFileName(defaultName)));
+        }
+
+        String suiteName = testSuite.getName() != null ? testSuite.getName() : defaultName;
+
+        MultiTestDefinition.Builder builder = new MultiTestDefinition.Builder()
+                .name(suiteName)
+                .description(testSuite.getDescription())
+                .beforeAll(builders(testSuite.getBeforeAll()))
+                .beforeEach(builders(testSuite.getBeforeEach()))
+                .afterEach(builders(testSuite.getAfterEach()))
+                .afterAll(builders(testSuite.getAfterAll()));
+
+        if (testSuite.getTests() != null) {
+            testSuite.getTests().forEach(entry -> builder.test(entry.toTestCase()));
         }
 
         return builder.build();
+    }
+
+    private String resolveFileName(String defaultName) {
+        if (name != null) {
+            return name;
+        }
+
+        if (testSuite != null && testSuite.getName() != null) {
+            return testSuite.getName();
+        }
+
+        return defaultName;
     }
 
     private static List<TestActionBuilder<?>> builders(List<TestActions> actions) {
@@ -213,6 +265,83 @@ public class YamlTestFile extends YamlTestCase {
                 testCase.setName(null);
             }
             return testCase;
+        }
+    }
+
+    /**
+     * The root of a multi-test file. Holds the suite name, the suite hooks and the test cases.
+     */
+    public static class TestSuite {
+
+        private String name;
+        private String description;
+        private List<TestActions> beforeAll;
+        private List<TestActions> beforeEach;
+        private List<TestActions> afterEach;
+        private List<TestActions> afterAll;
+        private List<Entry> tests;
+
+        @SchemaProperty(description = "The name of the test suite.")
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        @SchemaProperty(description = "The description of the test suite.")
+        public void setDescription(String description) {
+            this.description = description;
+        }
+
+        @SchemaProperty(description = "Test actions that run once before the first test of the file.")
+        public void setBeforeAll(List<TestActions> actions) {
+            this.beforeAll = actions;
+        }
+
+        @SchemaProperty(description = "Test actions that run at the start of every test of the file.")
+        public void setBeforeEach(List<TestActions> actions) {
+            this.beforeEach = actions;
+        }
+
+        @SchemaProperty(description = "Test actions that run at the end of every test of the file.")
+        public void setAfterEach(List<TestActions> actions) {
+            this.afterEach = actions;
+        }
+
+        @SchemaProperty(description = "Test actions that run once after the last test of the file.")
+        public void setAfterAll(List<TestActions> actions) {
+            this.afterAll = actions;
+        }
+
+        @SchemaProperty(description = "The test cases of a multi-test file.")
+        public void setTests(List<Entry> tests) {
+            this.tests = tests;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public String getDescription() {
+            return description;
+        }
+
+        public List<TestActions> getBeforeAll() {
+            return beforeAll;
+        }
+
+        public List<TestActions> getBeforeEach() {
+            return beforeEach;
+        }
+
+        public List<TestActions> getAfterEach() {
+            return afterEach;
+        }
+
+        public List<TestActions> getAfterAll() {
+            return afterAll;
+        }
+
+        public List<Entry> getTests() {
+            return tests;
         }
     }
 }

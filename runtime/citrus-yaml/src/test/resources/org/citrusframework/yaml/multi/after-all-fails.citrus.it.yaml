@@ -14,16 +14,17 @@
 # limitations under the License.
 #
 
-name: afterAllFails
-afterAll:
-  - fail:
-      message: "Broken cleanup"
-tests:
-  - name: a
-    actions:
-      - action:
-          ref: a
-  - name: b
-    actions:
-      - action:
-          ref: b
+test-suite:
+  name: afterAllFails
+  afterAll:
+    - fail:
+        message: "Broken cleanup"
+  tests:
+    - name: a
+      actions:
+        - action:
+            ref: a
+    - name: b
+      actions:
+        - action:
+            ref: b

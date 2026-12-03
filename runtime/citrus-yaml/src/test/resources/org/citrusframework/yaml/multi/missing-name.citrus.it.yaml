@@ -14,12 +14,13 @@
 # limitations under the License.
 #
 
-name: missingName
-tests:
-  - name: ok
-    actions:
-      - action:
-          ref: a
-  - actions:
-      - action:
-          ref: b
+test-suite:
+  name: missingName
+  tests:
+    - name: ok
+      actions:
+        - action:
+            ref: a
+    - actions:
+        - action:
+            ref: b

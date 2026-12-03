@@ -14,8 +14,9 @@
 # limitations under the License.
 #
 
-tests:
-  - name: a
-    actions:
-      - action:
-          ref: a
+test-suite:
+  tests:
+    - name: a
+      actions:
+        - action:
+            ref: a
