@@ -45,7 +45,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.loadX
 public class OpenAPIV3ResponseValidationTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-users.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml").build();
 
     @Test
     public void validate_withValidResponse_shouldSucceed() {
@@ -153,7 +153,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withCharsetInContentType_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
-                OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-with-complex-contenttypes.yaml").build();
+                OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-complex-contenttypes.yaml").build();
 
         final Response response = SimpleResponse.Builder
                 .ok()
@@ -167,7 +167,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withSubtypeWildcard_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
-                OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-with-complex-contenttypes.yaml").build();
+                OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-complex-contenttypes.yaml").build();
 
         final Response response = SimpleResponse.Builder
                 .ok()
@@ -181,7 +181,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withSubtypeWildcard_shouldFail_whenInvalidContentType() {
         final OpenApiInteractionValidator classUnderTest =
-                OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-with-complex-contenttypes.yaml").build();
+                OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-complex-contenttypes.yaml").build();
 
         final Response response = SimpleResponse.Builder
                 .ok()
@@ -232,7 +232,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withOneOfComposition_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                 .withLevelResolver(LevelResolverFactory.withAdditionalPropertiesIgnored())
                 .build();
 
@@ -248,7 +248,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withOneOfComposition_shouldFail_whenInvalid() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                 .withLevelResolver(LevelResolverFactory.withAdditionalPropertiesIgnored())
                 .build();
 
@@ -265,7 +265,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withFormData_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-formdata.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-formdata.yaml")
                 .build();
 
         final Response response = SimpleResponse.Builder
@@ -280,7 +280,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withFormData_shouldFail_whenInvalidSchema() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-formdata.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-formdata.yaml")
                 .build();
 
         final Response response = SimpleResponse.Builder
@@ -295,7 +295,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withCustomValidation_shouldPass() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-users.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml")
                 .withCustomResponseValidation(new TestValidator())
                 .build();
 
@@ -310,7 +310,7 @@ public class OpenAPIV3ResponseValidationTest {
     @Test
     public void validate_withCustomValidation_shouldFail() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-users.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml")
                 .withCustomResponseValidation(new TestValidator())
                 .build();
 
@@ -326,7 +326,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_anyOfWithPrimitiveMatch_mustPass() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-anyof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-anyof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -344,7 +344,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_anyOfWithPrimitiveUndefined_mustFail() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-anyof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-anyof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -361,7 +361,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_anyOfWithObjectMatch_mustPass() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-anyof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-anyof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -378,7 +378,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_anyOfWithObjectUndefined_mustFail() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-anyof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-anyof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -395,7 +395,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_anyOfWithArrayMatch_mustPass() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-anyof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-anyof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -413,7 +413,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_anyOfWithArrayUndefined_mustFail() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-anyof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-anyof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -431,7 +431,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_oneOfWithPrimitiveMatch_mustPass() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-oneof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -449,7 +449,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_oneOfWithPrimitiveUndefined_mustFail() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-oneof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -466,7 +466,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_oneOfWithObjectMatch_mustPass() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-oneof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -483,7 +483,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_oneOfWithObjectUndefined_mustFail() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-oneof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -500,7 +500,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_oneOfWithArrayMatch_mustPass() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-oneof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -518,7 +518,7 @@ public class OpenAPIV3ResponseValidationTest {
     public void validate_oneOfWithArrayUndefined_mustFail() {
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-oneof.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof.yaml")
                 .withResolveCombinators(true)
                 .build();
 
@@ -541,7 +541,7 @@ public class OpenAPIV3ResponseValidationTest {
         parseOptions.setResolveFully(true);
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-oneof-complex.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof-complex.yaml")
                 .withParseOptions(parseOptions)
                 .build();
 

@@ -39,8 +39,8 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.asser
 
 public class SchemaValidatorV31Test {
 
-    private final String apiWithPathRef = "/oai/v31/api-with-path-ref.yaml";
-    private final String apiWithMultiSchema = "/oai/v31/api-with-multi-schema.yaml";
+    private final String apiWithPathRef = "/org/citrusframework/openapi/validator/oai/v31/api-with-path-ref.yaml";
+    private final String apiWithMultiSchema = "/org/citrusframework/openapi/validator/oai/v31/api-with-multi-schema.yaml";
 
     private final SchemaValidator schemaValidatorWithPathRef = validator(apiWithPathRef);
     private final SchemaValidator schemaValidatorWithMultiSchema = validator(apiWithMultiSchema);

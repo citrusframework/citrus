@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ApiOperationResolverTest {
 
-    private static final String FILENAME_API_WITH_POST = "oai/v2/api-operation-finder-test.json";
+    private static final String FILENAME_API_WITH_POST = "org/citrusframework/openapi/validator/oai/v2/api-operation-finder-test.json";
 
     private static ApiOperationResolver classUnderTest;
 

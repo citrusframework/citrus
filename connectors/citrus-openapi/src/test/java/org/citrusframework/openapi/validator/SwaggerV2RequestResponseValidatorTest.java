@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public class SwaggerV2RequestResponseValidatorTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v2/api-users.json").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json").build();
 
     @Test
     public void validate_withNullRequest_throwsNPE() {
@@ -63,7 +63,7 @@ public class SwaggerV2RequestResponseValidatorTest {
     public void validate_withFailures_shouldPass_whenLevelResolverIgnoresFailures() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v2/api-users.json")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                         .withLevelResolver(LevelResolver
                                 .create()
                                 .withLoader(null)
@@ -85,7 +85,7 @@ public class SwaggerV2RequestResponseValidatorTest {
     @Test
     public void create_withNullAuthHeaderKey_throwsNPE() throws Exception {
         assertThrows(NullPointerException.class, () -> OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withAuthHeaderData(null, null)
                 .build());
     }
@@ -93,7 +93,7 @@ public class SwaggerV2RequestResponseValidatorTest {
     @Test
     public void create_withNullAuthHeaderValue() throws Exception {
         OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withAuthHeaderData("api-key", null)
                 .build();
     }
@@ -102,7 +102,7 @@ public class SwaggerV2RequestResponseValidatorTest {
     public void validate_withBasePathOverride() throws Exception {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v2/api-users.json")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                         .withBasePathOverride("/test")
                         .build();
 

@@ -63,7 +63,7 @@ public class OpenApiInteractionValidatorMalformedSpecTest {
     @Test
     public void givesReasonableError_whenInvalidOAI3_whenUnknownSourceType() {
         final var exception = assertThrows(OpenApiInteractionValidator.ApiLoadException.class, () ->
-            OpenApiInteractionValidator.createFor("/oai/v3/api-malformed.yaml").build()
+            OpenApiInteractionValidator.createFor("/org/citrusframework/openapi/validator/oai/v3/api-malformed.yaml").build()
         );
         assertThat(exception, hasProperty("parseMessages", hasSize(1)));
     }
@@ -71,7 +71,7 @@ public class OpenApiInteractionValidatorMalformedSpecTest {
     @Test
     public void givesReasonableError_whenInvalidSwagger2_whenUnknownSourceType() {
         final var exception = assertThrows(OpenApiInteractionValidator.ApiLoadException.class, () ->
-            OpenApiInteractionValidator.createFor("/oai/v2/api-malformed.json").build()
+            OpenApiInteractionValidator.createFor("/org/citrusframework/openapi/validator/oai/v2/api-malformed.json").build()
         );
         assertThat(exception, hasProperty("parseMessages", hasSize(1)));
     }
@@ -116,7 +116,7 @@ public class OpenApiInteractionValidatorMalformedSpecTest {
     @Test
     public void givesReasonableError_whenInvalidOAI3() {
         final var exception = assertThrows(OpenApiInteractionValidator.ApiLoadException.class, () ->
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-malformed.yaml").build()
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-malformed.yaml").build()
         );
         assertThat(exception, hasProperty("parseMessages", hasSize(1)));
     }
@@ -124,7 +124,7 @@ public class OpenApiInteractionValidatorMalformedSpecTest {
     @Test
     public void givesReasonableError_whenInvalidSwagger2() {
         final var exception = assertThrows(OpenApiInteractionValidator.ApiLoadException.class, () ->
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v2/api-malformed.json").build()
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-malformed.json").build()
         );
         assertThat(exception, hasProperty("parseMessages", hasSize(1)));
     }
