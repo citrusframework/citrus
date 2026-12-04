@@ -45,7 +45,9 @@ concurrency:
 # parallel shards on separate runners. Modules depend on each other, so a shard
 # cannot build on its own: it takes the Citrus SNAPSHOTs installed by `compile`
 # from a workflow artifact and only runs `verify` on its own modules. Separate
-# runners also keep the tests that bind fixed ports from colliding.
+# runners keep the tests that bind fixed ports from colliding across shards;
+# within a shard `-T 1C` runs modules concurrently on one runner, so tests must
+# take an OS-assigned port (port 0) or a dynamic one instead of a fixed port.
 jobs:
   compile:
     name: compile
