@@ -123,6 +123,9 @@ public final class OpenApiValidationContextLoader {
         parseOptions.setResolve(true);
         parseOptions.setResolveFully(true);
         parseOptions.setResolveCombinators(false);
+        // Do not add "type: object" to properties without a type when resolving fully. Such properties
+        // accept any value, e.g. an OpenAPI 3.1 "const" property, and would otherwise reject non-object values.
+        parseOptions.setExplicitObjectSchema(false);
         return parseOptions;
     }
 }
