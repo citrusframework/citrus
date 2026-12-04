@@ -31,6 +31,8 @@
  *     <li>moved the message bundle to {@code org/citrusframework/openapi/validator/messages.properties}</li>
  *     <li>removed the unused {@code schema.ProcessingMessageConverter} as well as the unused resources
  *     {@code swagger/validation/default-levels.properties} and {@code swagger/validation/schema-validation.properties}</li>
+ *     <li>removed {@code report.LevelLoader#defaultsLoader()}, which looked up a {@code default-levels.properties}
+ *     in the classpath root instead of the (empty) upstream defaults</li>
  * </ul>
  * Each derived file carries the original copyright notice and lists its modifications in the file header.
  * <p>
