@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: Swagger Petstore 3.1
+  summary: Petstore using OpenAPI 3.1 specific features
+  version: 1.0.0
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+paths:
+  /pet:
+    post:
+      operationId: addPet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '201':
+          description: Pet created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+  /pet/{petId}:
+    get:
+      operationId: getPetById
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+      responses:
+        '200':
+          description: Pet found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '404':
+          description: Pet not found
+webhooks:
+  newPet:
+    post:
+      operationId: newPetWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '200':
+          description: Webhook processed
+components:
+  schemas:
+    Pet:
+      type: object
+      required:
+        - id
+        - name
+        - kind
+        - status
+      properties:
+        id:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        name:
+          type: string
+          minLength: 1
+          examples:
+            - hasso
+        nickname:
+          type:
+            - string
+            - 'null'
+        kind:
+          const: pet
+        category:
+          $ref: '#/components/schemas/Category'
+          description: Category of the pet ($ref with sibling keyword)
+        tags:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+            - available
+            - pending
+            - sold
+    Category:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
