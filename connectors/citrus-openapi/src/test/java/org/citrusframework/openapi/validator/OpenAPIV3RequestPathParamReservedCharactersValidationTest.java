@@ -37,7 +37,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.asser
 public class OpenAPIV3RequestPathParamReservedCharactersValidationTest {
 
     final OpenApiInteractionValidator classUnderTest =
-            createForSpecificationUrl("/oai/v3/api-with-path-param-reserved-characters.yaml").build();
+            createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-path-param-reserved-characters.yaml").build();
 
     static Stream<TestCase> params() {
         return Stream.of(

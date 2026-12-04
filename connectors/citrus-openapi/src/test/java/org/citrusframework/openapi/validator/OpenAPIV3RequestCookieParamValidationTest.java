@@ -31,7 +31,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.asser
 public class OpenAPIV3RequestCookieParamValidationTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-with-cookie-param.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-cookie-param.yaml").build();
 
     @Test
     public void validate_withSingleValidCookieParams_shouldPass() {

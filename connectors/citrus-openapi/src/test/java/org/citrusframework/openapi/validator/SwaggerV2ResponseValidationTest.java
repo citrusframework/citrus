@@ -45,7 +45,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.loadJ
 public class SwaggerV2ResponseValidationTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v2/api-users.json").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json").build();
 
     private final Request getUserRequest = SimpleRequest.Builder
             .get("/users/1")
@@ -300,7 +300,7 @@ public class SwaggerV2ResponseValidationTest {
     @Test
     public void validate_withXmlBody_shouldNotApplySchemaValidation() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-non-json-body.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-non-json-body.json")
                 .build();
 
         final Response response = SimpleResponse.Builder
@@ -315,7 +315,7 @@ public class SwaggerV2ResponseValidationTest {
     @Test
     public void validate_withCustomValidation_shouldPass() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withCustomResponseValidation(new TestValidator())
                 .build();
 
@@ -330,7 +330,7 @@ public class SwaggerV2ResponseValidationTest {
     @Test
     public void validate_withCustomValidation_shouldFail() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withCustomResponseValidation(new TestValidator())
                 .build();
 

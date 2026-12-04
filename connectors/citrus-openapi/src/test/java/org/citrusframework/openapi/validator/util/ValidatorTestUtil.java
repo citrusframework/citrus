@@ -112,7 +112,7 @@ public class ValidatorTestUtil {
      * @return The response JSON as a String, or <code>null</code> if it cannot be loaded
      */
     public static String loadJsonResponse(final String responseName) {
-        return loadResource("/responses/" + responseName + ".json");
+        return loadResource("/org/citrusframework/openapi/validator/responses/" + responseName + ".json");
     }
 
     /**
@@ -123,7 +123,7 @@ public class ValidatorTestUtil {
      * @return The response XML as a String, or <code>null</code> if it cannot be loaded
      */
     public static String loadXmlResponse(final String responseName) {
-        return loadResource("/responses/" + responseName + ".xml");
+        return loadResource("/org/citrusframework/openapi/validator/responses/" + responseName + ".xml");
     }
 
     /**
@@ -134,7 +134,7 @@ public class ValidatorTestUtil {
      * @return The response JSON as a String, or <code>null</code> if it cannot be loaded
      */
     public static String loadJsonRequest(final String requestName) {
-        return loadResource("/requests/" + requestName + ".json");
+        return loadResource("/org/citrusframework/openapi/validator/requests/" + requestName + ".json");
     }
 
     /**
@@ -145,7 +145,7 @@ public class ValidatorTestUtil {
      * @return The response as a String, or <code>null</code> if it cannot be loaded
      */
     public static String loadRawRequest(final String requestName) {
-        return loadResource("/requests/" + requestName + ".raw");
+        return loadResource("/org/citrusframework/openapi/validator/requests/" + requestName + ".raw");
     }
 
     /**
@@ -156,7 +156,7 @@ public class ValidatorTestUtil {
      * @return The response as a String, or <code>null</code> if it cannot be loaded
      */
     public static String loadRequest(final String requestNameAndExtension) {
-        return loadResource("/requests/" + requestNameAndExtension);
+        return loadResource("/org/citrusframework/openapi/validator/requests/" + requestNameAndExtension);
     }
 
     public static String loadResource(final String path) {

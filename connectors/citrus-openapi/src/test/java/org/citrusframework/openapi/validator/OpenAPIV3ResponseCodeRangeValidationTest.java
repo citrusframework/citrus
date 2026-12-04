@@ -34,7 +34,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.asser
 public class OpenAPIV3ResponseCodeRangeValidationTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-with-response-code-range.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-response-code-range.yaml").build();
 
     @Test
     public void response_200_matching2XX_shouldPass() {

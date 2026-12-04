@@ -32,7 +32,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.asser
 public class OpenApiV31MultiTypeSchemaValidationTest {
 
     private final OpenApiInteractionValidator validator =
-        OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-multitype.yaml").build();
+        OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-multitype.yaml").build();
 
     @Test
     public void validate_withIntegerId_shouldPass() {

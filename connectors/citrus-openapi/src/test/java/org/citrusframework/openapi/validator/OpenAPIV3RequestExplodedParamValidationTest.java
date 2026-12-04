@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class OpenAPIV3RequestExplodedParamValidationTest {
 
     private final OpenApiInteractionValidator openApi3Validator =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-exploded-query-params.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-exploded-query-params.yaml").build();
 
     private static SimpleRequest buildValidBuildsRequest() {
         return SimpleRequest.Builder

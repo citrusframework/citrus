@@ -40,7 +40,7 @@ public class OpenAPIV3ValidationWithConfigurationTest {
     @Test
     public void validateWithoutConfiguration() throws NoSuchFieldException, IllegalAccessException {
         final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-users.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml").build();
         final Response response = SimpleResponse.Builder
             .ok()
             .withContentType("application/json")
@@ -69,7 +69,7 @@ public class OpenAPIV3ValidationWithConfigurationTest {
         final ValidationConfiguration validationConfiguration = new ValidationConfiguration();
         validationConfiguration.setMaxCacheSize(2);
         final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-users.yaml").withSchemaValidationConfiguration(validationConfiguration).build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml").withSchemaValidationConfiguration(validationConfiguration).build();
         final Response response = SimpleResponse.Builder
             .ok()
             .withContentType("application/json")
