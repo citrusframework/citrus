@@ -24,6 +24,7 @@ import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.apache.hc.client5.http.ssl.TrustAllStrategy;
 import org.apache.hc.core5.ssl.SSLContexts;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.openapi.model.v31.Oas31DocumentNormalizer;
 import org.citrusframework.spi.Resource;
 
 import javax.net.ssl.HttpsURLConnection;
@@ -233,11 +234,24 @@ public final class OpenApiResourceLoader {
 
         @Override
         public OasDocument resolveFromString(String specification) {
-            return (OasDocument) Library.readDocumentFromJSONString(specification);
+            try {
+                return resolveFromNode(OpenApiSupport.json().readTree(specification));
+            } catch (JsonProcessingException e) {
+                throw new CitrusRuntimeException("Unable to parse OpenApi specification!", e);
+            }
         }
 
+        /**
+         * Reads the data model. OpenAPI 3.1 documents are rewritten to their OpenAPI 3.0 equivalent before,
+         * as the data model does not support OpenAPI 3.1.
+         *
+         * @see Oas31DocumentNormalizer
+         */
         @Override
         public OasDocument resolveFromNode(JsonNode node) {
+            if (Oas31DocumentNormalizer.isOpenApi31(node)) {
+                Oas31DocumentNormalizer.normalize(node);
+            }
             return (OasDocument) Library.readDocument(node);
         }
     }
