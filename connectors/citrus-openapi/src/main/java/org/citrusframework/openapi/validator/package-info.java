@@ -33,6 +33,7 @@
  *     {@code swagger/validation/default-levels.properties} and {@code swagger/validation/schema-validation.properties}</li>
  *     <li>removed {@code report.LevelLoader#defaultsLoader()}, which looked up a {@code default-levels.properties}
  *     in the classpath root instead of the (empty) upstream defaults</li>
+ *     <li>{@code schema.SchemaValidator} throws a {@code CitrusRuntimeException} if a JSON schema cannot be constructed</li>
  * </ul>
  * Each derived file carries the original copyright notice and lists its modifications in the file header.
  * <p>
