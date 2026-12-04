@@ -18,6 +18,7 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator.whitelist.rule;
 
@@ -26,7 +27,7 @@ import org.citrusframework.openapi.validator.model.Request;
 import org.citrusframework.openapi.validator.model.Response;
 import org.citrusframework.openapi.validator.report.ValidationReport.Message;
 
-import javax.annotation.Nullable;
+import jakarta.annotation.Nullable;
 
 /**
  * A utility interface making whitelist rules that operate on either request or response data easier to implement.
