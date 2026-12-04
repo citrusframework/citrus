@@ -36,6 +36,10 @@
  * </ul>
  * Each derived file carries the original copyright notice and lists its modifications in the file header.
  * <p>
+ * <b>This package and its sub-packages are internal to Citrus.</b> They are not part of the public API and may change
+ * without notice and without deprecation between releases. Configure OpenAPI validation through the API in
+ * {@code org.citrusframework.openapi.validation} instead.
+ * <p>
  * Validation levels can still be configured as documented upstream, i.e. with a {@code swagger-validator.properties}
  * file on the classpath, a {@code .swagger-validator} file in the working directory or {@code swagger.*} system properties.
  */
