@@ -16,6 +16,7 @@
 
 package org.citrusframework.openapi;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.apicurio.datamodels.Library;
 import io.apicurio.datamodels.openapi.models.OasDocument;
@@ -24,8 +25,6 @@ import org.apache.hc.client5.http.ssl.TrustAllStrategy;
 import org.apache.hc.core5.ssl.SSLContexts;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.Resource;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -256,8 +255,8 @@ public final class OpenApiResourceLoader {
         @Override
         public String resolveFromNode(JsonNode node) {
             try {
-                return JsonMapper.shared().writeValueAsString(node);
-            } catch (JacksonException e) {
+                return OpenApiSupport.json().writeValueAsString(node);
+            } catch (JsonProcessingException e) {
                 throw new CitrusRuntimeException("Unable to write OpenApi specification node to string!", e);
             }
         }
