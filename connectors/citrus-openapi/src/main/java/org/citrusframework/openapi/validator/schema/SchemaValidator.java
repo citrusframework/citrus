@@ -328,6 +328,13 @@ public class SchemaValidator {
      * Rather than leak Jackson 2 nodes into networknt (which removed the Jackson 2 node overloads),
      * the schema and the instance being validated are handed to networknt as JSON text via its
      * {@link InputFormat#JSON} entry points.
+     * <p>
+     * The extra serialization is intended and should not be replaced by a direct conversion of the
+     * Jackson 2 tree into a Jackson 3 tree: networknt parses JSON text with its own precision aware
+     * parser, which decides whether a number becomes a decimal or a double node. This affects e.g.
+     * {@code multipleOf} and the number format validations. Passing the raw message body instead of
+     * the parsed tree would change the behavior as well, as Jackson 3 rejects input that Jackson 2
+     * accepts (e.g. trailing tokens).
      */
     private String writeAsString(final JsonNode node) {
         try {
