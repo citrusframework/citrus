@@ -96,6 +96,12 @@ The Json schema rules depend on the version of the specification:
 | OpenAPI 3.1 schema dialect (based on Json schema 2020-12)
 |===
 
+NOTE: Validation applies the full OpenAPI 3.1 semantics, e.g. type arrays such as `type: [string, 'null']`, `const` and numeric `exclusiveMinimum`/`exclusiveMaximum`.
+The generation of test data is based on an OpenAPI 3.0 data model, though.
+For OpenAPI 3.1 specifications, Citrus converts type arrays with `null` into nullable types, `const` into an `enum` with a single value and numeric exclusive bounds into their OpenAPI 3.0 form.
+If a schema allows more than one non-null type, data is generated for the first one.
+Other Json schema 2020-12 keywords (e.g. `prefixItems`, `if`/`then`/`else`) are not considered when generating data.
+
 The validation is based on a derived version of the https://github.com/atlassian/openapi-request-validator[Atlassian OpenAPI Request Validator], located in package `org.citrusframework.openapi.validator`.
 This package is internal to Citrus and may change between releases.
 
