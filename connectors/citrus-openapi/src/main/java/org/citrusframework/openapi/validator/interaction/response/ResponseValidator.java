@@ -18,6 +18,7 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator.interaction.response;
 
@@ -36,8 +37,8 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import org.slf4j.Logger;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;

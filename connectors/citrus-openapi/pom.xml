@@ -59,7 +59,6 @@
     <!--
         Dependencies of the OpenAPI request validator in org.citrusframework.openapi.validator,
         derived from com.atlassian.oai:openapi-request-validator-core.
-        Versions of caffeine and jsr305 are not managed globally on purpose.
     -->
     <dependency>
       <groupId>io.swagger.parser.v3</groupId>
@@ -89,15 +88,10 @@
       <groupId>commons-io</groupId>
       <artifactId>commons-io</artifactId>
     </dependency>
+    <!-- Bounded cache of compiled JSON schemas in schema.SchemaValidator -->
     <dependency>
       <groupId>com.github.ben-manes.caffeine</groupId>
       <artifactId>caffeine</artifactId>
-      <version>${caffeine.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.google.code.findbugs</groupId>
-      <artifactId>jsr305</artifactId>
-      <version>${jsr305.version}</version>
     </dependency>
 
     <!-- Test scoped dependencies -->

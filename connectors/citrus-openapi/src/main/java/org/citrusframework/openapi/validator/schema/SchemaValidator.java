@@ -20,6 +20,7 @@
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
  * - migrated to com.networknt:json-schema-validator 3.x, based on atlassian/openapi-request-validator#24
  * - throw a CitrusRuntimeException if a JSON schema cannot be constructed
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator.schema;
 
@@ -63,8 +64,8 @@ import io.swagger.v3.oas.models.media.Schema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDateTime;
