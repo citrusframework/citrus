@@ -123,12 +123,6 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>com.spotify</groupId>
-      <artifactId>hamcrest-optional</artifactId>
-      <version>${hamcrest-optional.version}</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
       <groupId>org.citrusframework</groupId>
       <artifactId>citrus-groovy</artifactId>
       <version>${project.version}</version>
