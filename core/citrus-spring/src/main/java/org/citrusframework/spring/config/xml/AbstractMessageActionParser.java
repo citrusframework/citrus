@@ -58,7 +58,9 @@ import static org.citrusframework.util.StringUtils.hasText;
 /**
  * Parser providing basic message element configurations used in send and receive actions.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public abstract class AbstractMessageActionParser implements BeanDefinitionParser {
 
     protected BeanDefinitionBuilder getBeanDefinitionBuilder(Element element, ParserContext parserContext) {

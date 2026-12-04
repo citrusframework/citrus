@@ -25,7 +25,9 @@ import org.springframework.beans.factory.FactoryBean;
 /**
  * Test case factory bean constructs test cases with test actions and test finally block.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class TestCaseFactory implements FactoryBean<TestCase> {
     /** Result test case object */
     private TestCase testCase;
