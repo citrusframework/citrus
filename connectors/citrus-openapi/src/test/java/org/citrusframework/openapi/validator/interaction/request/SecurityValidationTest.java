@@ -37,7 +37,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.asser
 public class SecurityValidationTest {
 
     private final OpenApiInteractionValidator validator =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-with-securityschemes.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-securityschemes.yaml").build();
 
     @Test
     public void basicAuth_shouldFail_whenMissing() {
@@ -337,7 +337,7 @@ public class SecurityValidationTest {
     @Test
     public void ignoresMissingSecuritySchemes() {
         final OpenApiInteractionValidator validator = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-with-missing-securityschemes.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-missing-securityschemes.yaml")
                 .build();
 
         final Request request = SimpleRequest.Builder

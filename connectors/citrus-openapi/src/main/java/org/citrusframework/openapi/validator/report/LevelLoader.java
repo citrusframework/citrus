@@ -18,6 +18,7 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - removed the defaults loader, it looked up a non-existing default-levels.properties in the classpath root
  */
 package org.citrusframework.openapi.validator.report;
 
@@ -73,13 +74,6 @@ public interface LevelLoader {
      */
     static LevelLoader classpathLoader() {
         return new PropertiesLoader(LevelLoader.class.getClassLoader().getResource("swagger-validator.properties"), null);
-    }
-
-    /**
-     * Loads default level values from the "default-levels.properties" file in the library's classpath.
-     */
-    static LevelLoader defaultsLoader() {
-        return new PropertiesLoader(LevelLoader.class.getResource("/default-levels.properties"), null);
     }
 
     /**

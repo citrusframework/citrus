@@ -16,6 +16,7 @@
 
 package org.citrusframework.openapi;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.apicurio.datamodels.Library;
 import io.apicurio.datamodels.openapi.models.OasDocument;
@@ -23,9 +24,8 @@ import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.apache.hc.client5.http.ssl.TrustAllStrategy;
 import org.apache.hc.core5.ssl.SSLContexts;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.openapi.model.v31.Oas31DocumentNormalizer;
 import org.citrusframework.spi.Resource;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -234,11 +234,24 @@ public final class OpenApiResourceLoader {
 
         @Override
         public OasDocument resolveFromString(String specification) {
-            return (OasDocument) Library.readDocumentFromJSONString(specification);
+            try {
+                return resolveFromNode(OpenApiSupport.json().readTree(specification));
+            } catch (JsonProcessingException e) {
+                throw new CitrusRuntimeException("Unable to parse OpenApi specification!", e);
+            }
         }
 
+        /**
+         * Reads the data model. OpenAPI 3.1 documents are rewritten to their OpenAPI 3.0 equivalent before,
+         * as the data model does not support OpenAPI 3.1.
+         *
+         * @see Oas31DocumentNormalizer
+         */
         @Override
         public OasDocument resolveFromNode(JsonNode node) {
+            if (Oas31DocumentNormalizer.isOpenApi31(node)) {
+                Oas31DocumentNormalizer.normalize(node);
+            }
             return (OasDocument) Library.readDocument(node);
         }
     }
@@ -256,8 +269,8 @@ public final class OpenApiResourceLoader {
         @Override
         public String resolveFromNode(JsonNode node) {
             try {
-                return JsonMapper.shared().writeValueAsString(node);
-            } catch (JacksonException e) {
+                return OpenApiSupport.json().writeValueAsString(node);
+            } catch (JsonProcessingException e) {
                 throw new CitrusRuntimeException("Unable to write OpenApi specification node to string!", e);
             }
         }

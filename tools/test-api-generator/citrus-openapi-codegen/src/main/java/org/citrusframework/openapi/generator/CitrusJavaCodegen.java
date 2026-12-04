@@ -28,8 +28,10 @@ import java.util.Objects;
 import java.util.Set;
 
 import io.swagger.v3.core.util.Yaml;
+import io.swagger.v3.core.util.Yaml31;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.SpecVersion;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
@@ -388,7 +390,11 @@ public class CitrusJavaCodegen extends AbstractJavaCodegen {
         File file = new File(directory, filename);
 
         try (FileWriter writer = new FileWriter(file)) {
-            String yamlContent = Yaml.pretty(openAPI);
+            // Yaml.pretty() serializes with OpenAPI 3.0 semantics and drops e.g. "type", "const" and "webhooks"
+            // of OpenAPI 3.1 documents.
+            String yamlContent = openAPI != null && SpecVersion.V31.equals(openAPI.getSpecVersion())
+                ? Yaml31.pretty(openAPI)
+                : Yaml.pretty(openAPI);
             writer.write(yamlContent);
         } catch (IOException e) {
             throw new CitrusRuntimeException(

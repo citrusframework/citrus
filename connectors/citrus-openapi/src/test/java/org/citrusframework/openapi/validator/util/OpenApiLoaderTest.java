@@ -58,7 +58,7 @@ public class OpenApiLoaderTest {
     public void loadApiByInlineSpecification() throws IOException {
         // given:
         final String inlineSpec = IOUtils.toString(
-                this.getClass().getResourceAsStream("/oai/v3/api-complex-composition.yaml"), defaultCharset());
+                this.getClass().getResourceAsStream("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml"), defaultCharset());
         final SpecSource specSource = SpecSource.inline(inlineSpec);
 
         // when:
@@ -71,7 +71,7 @@ public class OpenApiLoaderTest {
     @Test
     public void loadApiBySpecUrl() {
         // given:
-        final SpecSource specSource = SpecSource.specUrl("/oai/v2/api-ref-params.json");
+        final SpecSource specSource = SpecSource.specUrl("/org/citrusframework/openapi/validator/oai/v2/api-ref-params.json");
 
         // when:
         final OpenAPI result = classUnderTest.loadApi(specSource, emptyList(), new ParseOptions());
@@ -84,7 +84,7 @@ public class OpenApiLoaderTest {
     public void loadApiByUnknownSource_inlineSpecification() throws IOException {
         // given:
         final String inlineSpec = IOUtils.toString(
-                this.getClass().getResourceAsStream("/oai/v2/api-users.json"), defaultCharset());
+                this.getClass().getResourceAsStream("/org/citrusframework/openapi/validator/oai/v2/api-users.json"), defaultCharset());
         final SpecSource specSource = SpecSource.inline(inlineSpec);
 
         // when:
@@ -97,7 +97,7 @@ public class OpenApiLoaderTest {
     @Test
     public void loadApiByUnknownSource_specUrl() {
         // given:
-        final SpecSource specSource = SpecSource.unknown("/oai/v3/api-formdata.yaml");
+        final SpecSource specSource = SpecSource.unknown("/org/citrusframework/openapi/validator/oai/v3/api-formdata.yaml");
 
         // when:
         final OpenAPI result = classUnderTest.loadApi(specSource, emptyList(), new ParseOptions());
@@ -134,7 +134,7 @@ public class OpenApiLoaderTest {
     // Need to find a way to exclude or filter this too when we eventually start using the node
     public void removesBase64RegexPatternFromLoadedApi_Swagger() throws JsonProcessingException {
         // given:
-        final SpecSource specSource = SpecSource.specUrl("/oai/v2/api-string-byte-pattern.json");
+        final SpecSource specSource = SpecSource.specUrl("/org/citrusframework/openapi/validator/oai/v2/api-string-byte-pattern.json");
 
         // when:
         final OpenAPI result = classUnderTest.loadApi(specSource, emptyList(), new ParseOptions());
@@ -147,7 +147,7 @@ public class OpenApiLoaderTest {
     @Test
     public void removesBase64RegexPatternFromLoadedApi_OpenApi3() throws JsonProcessingException {
         // given:
-        final SpecSource specSource = SpecSource.specUrl("/oai/v3/api-string-byte-pattern.yaml");
+        final SpecSource specSource = SpecSource.specUrl("/org/citrusframework/openapi/validator/oai/v3/api-string-byte-pattern.yaml");
 
         // when:
         final OpenAPI result = classUnderTest.loadApi(specSource, emptyList(), new ParseOptions());
@@ -161,7 +161,7 @@ public class OpenApiLoaderTest {
     @Test
     public void removeTypeObjectAssociationForOneOfModel() throws JsonProcessingException {
         // given:
-        final SpecSource specSource = SpecSource.specUrl("/oai/v3/api-oneof.yaml");
+        final SpecSource specSource = SpecSource.specUrl("/org/citrusframework/openapi/validator/oai/v3/api-oneof.yaml");
         final ParseOptions parseOptions = new ParseOptions();
         parseOptions.setResolve(true);
         parseOptions.setResolveFully(true);
@@ -205,7 +205,7 @@ public class OpenApiLoaderTest {
     @Test
     public void removeTypeObjectAssociationForAnyOfModel() {
         // given:
-        final SpecSource specSource = SpecSource.specUrl("/oai/v3/api-anyof.yaml");
+        final SpecSource specSource = SpecSource.specUrl("/org/citrusframework/openapi/validator/oai/v3/api-anyof.yaml");
         final ParseOptions parseOptions = new ParseOptions();
         parseOptions.setResolve(true);
         parseOptions.setResolveFully(true);

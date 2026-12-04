@@ -18,6 +18,7 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator;
 
@@ -32,7 +33,7 @@ import org.citrusframework.openapi.validator.report.ValidationReport;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import javax.annotation.Nonnull;
+import jakarta.annotation.Nonnull;
 import java.util.Map;
 import java.util.Optional;
 
@@ -48,7 +49,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.loadR
 public class SwaggerV2RequestValidationTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v2/api-users.json").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json").build();
 
     private final Response validUserResponse =
             SimpleResponse.Builder.ok().withBody(loadJsonResponse("user-valid")).build();
@@ -116,7 +117,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withUnknownPathDueToEndingSlashWithStrictOperationPathMatching_shouldFail() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withStrictOperationPathMatching()
                 .build();
         final Request request = SimpleRequest.Builder.get("/users/1/")
@@ -782,7 +783,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRefParams_shouldPass_whenRequiredParamSupplied() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-ref-params.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-ref-params.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -797,7 +798,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRefParams_shouldFail_whenRequiredParamMissing() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-ref-params.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-ref-params.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -811,7 +812,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRefParams_shouldPass_whenSpecSuppliedAsString() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForInlineApiSpecification(loadResource("/oai/v2/api-ref-params.json"))
+                .createForInlineApiSpecification(loadResource("/org/citrusframework/openapi/validator/oai/v2/api-ref-params.json"))
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -826,7 +827,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withPartPathParams_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-operation-finder-test.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-operation-finder-test.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -839,7 +840,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withPartPathParams_shouldFail_whenMissing() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-operation-finder-test.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-operation-finder-test.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -852,7 +853,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withMultiplePathParams_shouldPass_whenAllValid() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-operation-finder-test.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-operation-finder-test.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -865,7 +866,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withMultiplePathParams_shouldFail_whenMissing() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-operation-finder-test.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-operation-finder-test.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -878,7 +879,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withXmlBody_shouldNotApplySchemaValidation() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-non-json-body.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-non-json-body.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -893,7 +894,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withPlainTextBody_shouldNotApplySchemaValidation() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-non-json-body.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-non-json-body.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -908,7 +909,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRequiredNullablePrimitive_shouldPass_whenNull() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-nullable.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-nullable.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -923,7 +924,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRequiredNullablePrimitive_shouldPass_whenProvided() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-nullable.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-nullable.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -938,7 +939,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRequiredNullablePrimitive_shouldFail_whenMissing() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-nullable.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-nullable.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -953,7 +954,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRequiredNullableProperty_shouldPass_whenNull() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-nullable.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-nullable.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -968,7 +969,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRequiredNullableProperty_shouldPass_whenNonNull() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-nullable.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-nullable.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -983,7 +984,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withRequiredNullableProperty_shouldFail_whenMissing() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-nullable.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-nullable.json")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -999,7 +1000,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withCustomValidation_shouldPass() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withCustomRequestValidation(new TestValidator())
                 .build();
 
@@ -1014,7 +1015,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withCustomValidation_shouldFail() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withCustomRequestValidation(new TestValidator())
                 .build();
 
@@ -1045,7 +1046,7 @@ public class SwaggerV2RequestValidationTest {
     @Test
     public void validate_withUnexpectedQueryParam_shouldFail() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withLevelResolver(LevelResolver.create()
                         .withLevel("validation.request.parameter.query.unexpected", ValidationReport.Level.ERROR)
                         .build()).build();
