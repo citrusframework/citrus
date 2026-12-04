@@ -116,9 +116,28 @@ You can change the level of a message key with one of the following options, whe
 Keys are hierarchical: a level set for `validation.response` applies to all keys starting with `validation.response.` that have no level of their own.
 The default level for all keys can be set with the property `defaultLevel` (`swagger.defaultLevel` as system property).
 
-IMPORTANT: Before Citrus 5.3 the body validation used java-json-tools and Swagger 2.0 specifications were validated with Swagger 2.0 schema rules.
-The validation messages have changed accordingly, e.g. `Object has missing required properties (["name"])` is now `required property 'name' not found` and `Instance type (string) does not match any allowed primitive type (allowed: ["integer"])` is now `string found, integer expected`.
+[[openapi-validation-upgrade]]
+=== Upgrading from Citrus 5.2
+
+Citrus 5.3 replaces the `com.atlassian.oai:swagger-request-validator-core` dependency with a validator derived from its successor, which adds OpenAPI 3.1 support.
+This comes with the following breaking changes:
+
+Validation messages::
+The message body is validated with networknt json-schema-validator instead of java-json-tools, so the validation messages have changed.
+For example, `Object has missing required properties (["name"])` is now `required property 'name' not found` and `Instance type (string) does not match any allowed primitive type (allowed: ["integer"])` is now `string found, integer expected`.
 Tests that assert on validation message texts need to be adapted.
+
+Swagger 2.0 schema rules::
+Swagger 2.0 specifications used to be validated with Swagger 2.0 schema rules.
+They are now validated with the OpenAPI 3.0 schema dialect, which may report a different result for edge cases, e.g. around `discriminator` and `format`.
+
+Package of the validator classes::
+The validator classes moved from package `com.atlassian.oai.validator` to the internal package `org.citrusframework.openapi.validator`.
+Code using them through Citrus has to update its imports, e.g. for the `ValidationReport` returned by `OpenApiRequestValidator#validateRequestToReport` and `OpenApiResponseValidator#validateResponseToReport`.
+
+Dependencies::
+`citrus-openapi` no longer depends on `com.atlassian.oai:swagger-request-validator-core` and `javax.mail:javax.mail-api`.
+Add them to your project explicitly, if you use them directly.
 
 [[openapi-specification]]
 == OpenAPI specification
