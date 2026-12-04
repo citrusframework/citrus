@@ -19,9 +19,11 @@
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
  * - migrated to com.networknt:json-schema-validator 3.x, based on atlassian/openapi-request-validator#24
+ * - throw a CitrusRuntimeException if a JSON schema cannot be constructed
  */
 package org.citrusframework.openapi.validator.schema;
 
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.openapi.validator.report.MessageResolver;
 import org.citrusframework.openapi.validator.report.ValidationReport;
 import org.citrusframework.openapi.validator.schema.format.Base64Format;
@@ -292,8 +294,8 @@ public class SchemaValidator {
             final JsonNode schemaObject = readAndTransformSchemaObject(schema, forRequest, forResponse, definitions);
             return schemaRegistry.getSchema(writeAsString(schemaObject), InputFormat.JSON);
         } catch (final Exception e) {
-            // TODO: Need to handle this exception
-            throw new RuntimeException("JsonSchema construction failed", e);
+            throw new CitrusRuntimeException(
+                    "Failed to construct JSON schema for validation of " + (keyPrefix == null ? "value" : keyPrefix), e);
         }
     }
 
