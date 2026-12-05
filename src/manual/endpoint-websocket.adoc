@@ -318,6 +318,155 @@ The WebSocket endpoint component handles connection handshakes automatically and
 
 With this WebSocket endpoints we change the Citrus server behavior so that clients can upgrade to WebSocket connection. Now we have a bidirectional connection where the server can push messages to the client and vice versa.
 
+[[websocket-message-selectors]]
+== WebSocket message selectors
+
+A WebSocket connection often carries different kinds of messages at the same time.
+For instance, the server answers a client request and also broadcasts events to all connected clients.
+The test cannot predict whether the response or the broadcast message arrives first.
+
+The WebSocket client and the WebSocket server endpoints support link:#receive-message-selectors[message selectors] in receive actions.
+The receive action then only consumes the first message that matches the selector.
+All other messages stay on the WebSocket endpoint in their original order, so later receive actions are still able to consume them.
+
+The selector works with all message selectors that Citrus provides, for instance link:#payload-matching-message-queue-selector[payload matching],
+link:#xpath-message-queue-selector[XPath] or link:#json-path-message-queue-selector[JsonPath] expressions.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+@CitrusTest
+public void webSocketSelectorTest() {
+    when(send()
+            .endpoint(webSocketClient)
+            .message()
+                .body("{ \"type\": \"request\", \"text\": \"Hello Citrus!\" }")
+    );
+
+    then(receive()
+            .endpoint(webSocketClient)
+            .selector("jsonPath:$.type = 'response'")
+            .message()
+                .type(MessageType.JSON)
+                .body("{ \"type\": \"response\", \"text\": \"@ignore@\" }")
+    );
+
+    then(receive()
+            .endpoint(webSocketClient)
+            .selector("jsonPath:$.type = 'broadcast'")
+            .message()
+                .type(MessageType.JSON)
+                .body("{ \"type\": \"broadcast\", \"text\": \"@ignore@\" }")
+    );
+}
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="WebSocketSelectorTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+    <actions>
+      <send endpoint="webSocketClient">
+        <message>
+            <body>
+              <data>{ "type": "request", "text": "Hello Citrus!" }</data>
+            </body>
+        </message>
+      </send>
+
+      <receive endpoint="webSocketClient">
+        <selector>
+            <element name="jsonPath:$.type" value="response"/>
+        </selector>
+        <message type="json">
+            <body>
+              <data>{ "type": "response", "text": "@ignore@" }</data>
+            </body>
+        </message>
+      </receive>
+
+      <receive endpoint="webSocketClient">
+        <selector>
+            <element name="jsonPath:$.type" value="broadcast"/>
+        </selector>
+        <message type="json">
+            <body>
+              <data>{ "type": "broadcast", "text": "@ignore@" }</data>
+            </body>
+        </message>
+      </receive>
+    </actions>
+</test>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: WebSocketSelectorTest
+actions:
+  - send:
+      endpoint: "webSocketClient"
+      message:
+        body:
+          data: '{ "type": "request", "text": "Hello Citrus!" }'
+  - receive:
+      endpoint: "webSocketClient"
+      selector:
+        element:
+          - name: "jsonPath:$.type"
+            value: "response"
+      message:
+        type: JSON
+        body:
+          data: '{ "type": "response", "text": "@ignore@" }'
+  - receive:
+      endpoint: "webSocketClient"
+      selector:
+        element:
+          - name: "jsonPath:$.type"
+            value: "broadcast"
+      message:
+        type: JSON
+        body:
+          data: '{ "type": "broadcast", "text": "@ignore@" }'
+----
+
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<testcase name="webSocketSelectorTest">
+    <actions>
+        <send endpoint="webSocketClient">
+            <message>
+                <data>{ "type": "request", "text": "Hello Citrus!" }</data>
+            </message>
+        </send>
+
+        <receive endpoint="webSocketClient">
+            <selector>
+                <element name="jsonPath:$.type" value="response"/>
+            </selector>
+            <message type="json">
+                <data>{ "type": "response", "text": "@ignore@" }</data>
+            </message>
+        </receive>
+
+        <receive endpoint="webSocketClient">
+            <selector>
+                <element name="jsonPath:$.type" value="broadcast"/>
+            </selector>
+            <message type="json">
+                <data>{ "type": "broadcast", "text": "@ignore@" }</data>
+            </message>
+        </receive>
+    </actions>
+</testcase>
+----
+
+The test sends a request and receives the response and the broadcast message in this order, no matter in which order the messages arrive on the WebSocket connection.
+The JsonPath selector does not match messages that are not JSON, so these messages also stay on the endpoint.
+When no message matches the selector within the receive timeout, the receive action fails with a timeout error.
+
 [[websocket-headers]]
 == WebSocket headers
 
