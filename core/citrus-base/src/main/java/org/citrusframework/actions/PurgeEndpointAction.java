@@ -27,6 +27,7 @@ import org.citrusframework.api.actions.PurgeEndpointActionBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.exceptions.ActionTimeoutException;
+import org.citrusframework.exceptions.NoSuchCorrelationKeyException;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageSelectorBuilder;
 import org.citrusframework.messaging.Consumer;
@@ -122,6 +123,10 @@ public class PurgeEndpointAction extends AbstractTestAction {
                 }
             } catch (ActionTimeoutException e) {
                 logger.debug("Stop purging due to timeout - {}", e.getMessage());
+                break;
+            } catch (NoSuchCorrelationKeyException e) {
+                // synchronous endpoint has not sent any request yet, so there is no reply message to purge
+                logger.debug("Stop purging as no request has been sent on endpoint {} - {}", endpoint.getName(), e.getMessage());
                 break;
             }
 

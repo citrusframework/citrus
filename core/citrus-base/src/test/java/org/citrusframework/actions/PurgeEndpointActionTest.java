@@ -21,10 +21,14 @@ import java.util.Collections;
 import org.citrusframework.base.UnitTestSupport;
 import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.endpoint.Endpoint;
+import org.citrusframework.endpoint.direct.DirectSyncEndpointConfiguration;
+import org.citrusframework.endpoint.direct.DirectSyncProducer;
 import org.citrusframework.exceptions.ActionTimeoutException;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.messaging.Consumer;
 import org.citrusframework.messaging.SelectiveConsumer;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -116,5 +120,36 @@ public class PurgeEndpointActionTest extends UnitTestSupport {
                 .selector(Collections.singletonMap("operation", "sayHello"))
                 .build();
         purgeEndpointAction.execute(context);
+    }
+
+    @Test
+    public void testPurgeSynchronousEndpointWithoutRequest() {
+        reset(mockEndpoint);
+
+        // reply consumer of a synchronous endpoint that has not sent any request yet
+        DirectSyncProducer replyConsumer = new DirectSyncProducer("syncEndpoint:producer", new DirectSyncEndpointConfiguration());
+        when(mockEndpoint.getName()).thenReturn("syncEndpoint");
+        when(mockEndpoint.createConsumer()).thenReturn(replyConsumer);
+
+        PurgeEndpointAction purgeEndpointAction = new PurgeEndpointAction.Builder()
+                .endpoints(mockEndpoint)
+                .build();
+        Assertions.assertDoesNotThrow(() -> purgeEndpointAction.execute(context));
+    }
+
+    @Test
+    public void testPurgeWithConsumerError() {
+        reset(mockEndpoint, consumer, selectiveConsumer);
+
+        when(mockEndpoint.getName()).thenReturn("mockEndpoint");
+        when(mockEndpoint.createConsumer()).thenReturn(consumer);
+        doThrow(new CitrusRuntimeException("Connection refused")).when(consumer).receive(context, 100L);
+
+        PurgeEndpointAction purgeEndpointAction = new PurgeEndpointAction.Builder()
+                .endpoints(mockEndpoint)
+                .build();
+        CitrusRuntimeException error = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> purgeEndpointAction.execute(context));
+        Assertions.assertEquals("Connection refused", error.getMessage());
     }
 }
