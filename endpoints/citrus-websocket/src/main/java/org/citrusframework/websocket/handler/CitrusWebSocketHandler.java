@@ -28,9 +28,11 @@ import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 
 import java.io.IOException;
 import java.util.HashMap;
-import java.util.LinkedList;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Predicate;
 
 /**
  * Web Socket Handler for handling incoming and sending outgoing Web Socket messages
@@ -41,7 +43,8 @@ public class CitrusWebSocketHandler extends AbstractWebSocketHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(CitrusWebSocketHandler.class);
 
-    private final Queue<WebSocketMessage<?>> inboundMessages = new LinkedList<>();
+    /** Inbound messages get added by the web socket container threads and polled by message consumers */
+    private final Queue<WebSocketMessage<?>> inboundMessages = new ConcurrentLinkedQueue<>();
 
     private final Map<String, WebSocketSession> sessions = new HashMap<>();
 
@@ -83,8 +86,27 @@ public class CitrusWebSocketHandler extends AbstractWebSocketHandler {
     /**
      * Polls message from internal cache.
      */
-    public WebSocketMessage<?> getMessage() {
+    public synchronized WebSocketMessage<?> getMessage() {
         return inboundMessages.poll();
+    }
+
+    /**
+     * Polls the first message from internal cache that matches the given filter.
+     * Messages that do not match stay in the cache in their original order, so later polls can still consume them.
+     * @param filter the filter that the polled message must match.
+     * @return the first matching message or null if no cached message matches.
+     */
+    public synchronized WebSocketMessage<?> getMessage(Predicate<WebSocketMessage<?>> filter) {
+        Iterator<WebSocketMessage<?>> cachedMessages = inboundMessages.iterator();
+        while (cachedMessages.hasNext()) {
+            WebSocketMessage<?> message = cachedMessages.next();
+            if (filter.test(message)) {
+                cachedMessages.remove();
+                return message;
+            }
+        }
+
+        return null;
     }
 
     /**

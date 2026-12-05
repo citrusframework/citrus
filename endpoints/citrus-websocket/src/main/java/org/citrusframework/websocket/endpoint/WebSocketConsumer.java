@@ -16,16 +16,22 @@
 
 package org.citrusframework.websocket.endpoint;
 
+import java.util.function.Predicate;
+
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.message.Message;
+import org.citrusframework.message.MessageSelector;
+import org.citrusframework.message.selector.DelegatingMessageSelector;
 import org.citrusframework.messaging.AbstractSelectiveMessageConsumer;
+import org.citrusframework.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.WebSocketMessage;
 
 /**
  * Consumer polls for incoming messages on web socket handler.
+ * Supports message selectors: messages that do not match the selector stay on the web socket handler for later receive operations.
  * @since 2.3
  */
 public class WebSocketConsumer extends AbstractSelectiveMessageConsumer {
@@ -51,10 +57,17 @@ public class WebSocketConsumer extends AbstractSelectiveMessageConsumer {
 
     @Override
     public Message receive(String selector, TestContext context, long timeout) {
-        logger.debug("Waiting {} ms for Web Socket message ...", timeout);
+        String destination = endpointConfiguration.getEndpointUri();
+        Predicate<WebSocketMessage<?>> filter = message -> true;
+        if (StringUtils.hasText(selector)) {
+            destination += "(" + selector + ")";
+            MessageSelector messageSelector = new DelegatingMessageSelector(selector, context);
+            filter = message -> messageSelector.accept(convertInbound(message, context));
+        }
 
-        WebSocketMessage<?> message = receive(endpointConfiguration, timeout);
-        Message receivedMessage = endpointConfiguration.getMessageConverter().convertInbound(message, endpointConfiguration, context);
+        logger.debug("Waiting {} ms for Web Socket message on '{}' ...", timeout, destination);
+
+        Message receivedMessage = convertInbound(receive(endpointConfiguration, filter, destination, timeout), context);
 
         logger.debug("Received Web Socket message");
         context.onInboundMessage(receivedMessage);
@@ -63,35 +76,47 @@ public class WebSocketConsumer extends AbstractSelectiveMessageConsumer {
     }
 
     /**
-     * Receive web socket message by polling on web socket handler for incoming message.
+     * Converts the web socket message to the internal message representation.
+     * @param message
+     * @param context
+     * @return
+     */
+    private Message convertInbound(WebSocketMessage<?> message, TestContext context) {
+        return endpointConfiguration.getMessageConverter().convertInbound(message, endpointConfiguration, context);
+    }
+
+    /**
+     * Receive web socket message by polling on web socket handler for incoming message that matches the given filter.
      * @param config
+     * @param filter
+     * @param destination
      * @param timeout
      * @return
      */
-    private WebSocketMessage<?> receive(WebSocketEndpointConfiguration config, long timeout) {
+    private WebSocketMessage<?> receive(WebSocketEndpointConfiguration config, Predicate<WebSocketMessage<?>> filter,
+                                        String destination, long timeout) {
         long timeLeft = timeout;
 
-        WebSocketMessage<?> message = config.getHandler().getMessage();
-        String endpointUri = endpointConfiguration.getEndpointUri();
+        WebSocketMessage<?> message = config.getHandler().getMessage(filter);
         while (message == null && timeLeft > 0) {
             timeLeft -= endpointConfiguration.getPollingInterval();
             long sleep = timeLeft > 0 ? endpointConfiguration.getPollingInterval() : endpointConfiguration.getPollingInterval() + timeLeft;
             if (logger.isDebugEnabled()) {
                 String msg = "Waiting for message on '%s' - retrying in %s ms";
-                logger.debug(String.format(msg, endpointUri, (sleep)));
+                logger.debug(String.format(msg, destination, (sleep)));
             }
 
             try {
                 Thread.sleep(sleep);
             } catch (InterruptedException e) {
-                logger.warn("Thread interrupted while waiting for message on '{}'", endpointUri, e);
+                logger.warn("Thread interrupted while waiting for message on '{}'", destination, e);
             }
 
-            message = config.getHandler().getMessage();
+            message = config.getHandler().getMessage(filter);
         }
 
         if (message == null) {
-            throw new MessageTimeoutException(timeout, endpointUri);
+            throw new MessageTimeoutException(timeout, destination);
         }
         return message;
     }
