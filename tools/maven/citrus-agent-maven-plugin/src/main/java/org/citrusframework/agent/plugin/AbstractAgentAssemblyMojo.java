@@ -76,7 +76,7 @@ public abstract class AbstractAgentAssemblyMojo extends AbstractAgentMojo {
     @Parameter(defaultValue = "${project.build.testOutputDirectory}", required = true, readonly = true)
     private File testClassesDirectory;
 
-    @Parameter( property = "citrus.agent.mainClass", required = true, defaultValue = "org.citrusframework.remote.CitrusRemoteServer")
+    @Parameter( property = "citrus.agent.mainClass", required = true, defaultValue = "org.citrusframework.agent.CitrusAgentServer")
     private String mainClass;
 
     /**
