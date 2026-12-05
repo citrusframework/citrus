@@ -150,7 +150,7 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
             });
             testLoader.configureTestCase(t -> testCase = t);
 
-            TestNGHelper.invokeTestMethod(this, testResult, method, testLoader, ctx, invocationCount);
+            TestNGHelper.invokeTestMethod(this, testResult, method, testLoader, ctx);
         } finally {
             testResult.removeAttribute(TestNGHelper.BUILDER_ATTRIBUTE);
         }

@@ -21,6 +21,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.citrusframework.GherkinTestActionRunner;
 import org.citrusframework.TestActionRunner;
@@ -30,13 +31,9 @@ import org.citrusframework.TestParameterAware;
 import org.citrusframework.annotations.CitrusResource;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
-import org.citrusframework.util.ReflectionHelper;
-import org.citrusframework.util.StringUtils;
 import org.testng.ITestContext;
 import org.testng.ITestResult;
-import org.testng.annotations.DataProvider;
 import org.testng.annotations.Parameters;
-import org.testng.annotations.Test;
 
 public final class TestNGParameterHelper {
 
@@ -50,42 +47,30 @@ public final class TestNGParameterHelper {
     /**
      * Resolves method arguments supporting TestNG data provider parameters as well as
      * {@link CitrusResource} annotated methods.
-     *
-     * @param testResult
-     * @param method
-     * @param context
-     * @param invocationCount
-     * @return
+     * @deprecated in favor of {@link #resolveParameter(ITestResult, Method, TestContext)} that reads the
+     * data provider parameters from the TestNG test result.
      */
+    @Deprecated(since = "5.3.0")
     public static Object[] resolveParameter(Object target, ITestResult testResult, final Method method, TestContext context, int invocationCount) {
-        Object[] dataProviderParams = null;
-        if (method.getAnnotation(Test.class) != null &&
-                StringUtils.hasText(method.getAnnotation(Test.class).dataProvider())) {
-            final Method[] dataProvider = new Method[1];
-            ReflectionHelper.doWithMethods(method.getDeclaringClass(), current -> {
-                if (current.getAnnotation(DataProvider.class) == null) {
-                    return;
-                }
+        return resolveParameter(testResult, method, context);
+    }
 
-                if (StringUtils.hasText(current.getAnnotation(DataProvider.class).name()) &&
-                        current.getAnnotation(DataProvider.class).name().equals(method.getAnnotation(Test.class).dataProvider())) {
-                    dataProvider[0] = current;
-                } else if (current.getName().equals(method.getAnnotation(Test.class).dataProvider())) {
-                    dataProvider[0] = current;
-                }
-
-            });
-
-            if (dataProvider[0] == null) {
-                throw new CitrusRuntimeException("Unable to find data provider: " + method.getAnnotation(Test.class).dataProvider());
-            }
-
-            Object[][] parameters = (Object[][]) ReflectionHelper.invokeMethod(dataProvider[0], target,
-                    resolveParameter(target, testResult, dataProvider[0], context, -1));
-            if (parameters != null) {
-                dataProviderParams = parameters[invocationCount % parameters.length];
-            }
-        }
+    /**
+     * Resolves the method arguments of the current test method invocation.
+     * <p>
+     * Parameters annotated with {@link CitrusResource} get the respective Citrus resource, parameters of type
+     * {@link ITestResult} and {@link ITestContext} get the current TestNG test result and context. All other parameters
+     * get the values that TestNG has resolved for this invocation, for instance the data provider parameters.
+     * TestNG holds these values in the test result, so each invocation receives its own parameters, also when the
+     * data provider runs in parallel, and the data provider is not invoked another time.
+     *
+     * @param testResult the TestNG result of the current test method invocation.
+     * @param method the test method.
+     * @param context the test context.
+     * @return the method arguments.
+     */
+    public static Object[] resolveParameter(ITestResult testResult, final Method method, TestContext context) {
+        Object[] testParameters = Optional.ofNullable(testResult.getParameters()).orElseGet(() -> new Object[0]);
 
         Object[] values = new Object[method.getParameterTypes().length];
         Class<?>[] parameterTypes = method.getParameterTypes();
@@ -102,8 +87,8 @@ public final class TestNGParameterHelper {
                 values[i] = testResult;
             } else if (parameterType.equals(ITestContext.class)) {
                 values[i] = testResult.getTestContext();
-            } else if (values[i] == null && dataProviderParams != null && i < dataProviderParams.length) {
-                values[i] = dataProviderParams[i];
+            } else if (values[i] == null && i < testParameters.length) {
+                values[i] = testParameters[i];
             }
         }
 
