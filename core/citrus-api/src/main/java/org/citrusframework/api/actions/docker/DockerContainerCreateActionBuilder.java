@@ -102,6 +102,12 @@ public interface DockerContainerCreateActionBuilder<R, T extends TestAction, B e
     B volumes(Object... volumes);
 
     /**
+     * Adds volume binds as command parameter. Each bind uses the Docker bind notation
+     * {@code host-path:container-path[:options]} (e.g. {@code /tmp/data:/data:ro}).
+     */
+    B binds(String... binds);
+
+    /**
      * Sets the working-dir parameter.
      */
     B workingDir(String workingDir);

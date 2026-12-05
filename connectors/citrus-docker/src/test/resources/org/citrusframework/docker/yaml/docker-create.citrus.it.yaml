@@ -1,6 +1,9 @@
 name: DockerCreateTest
 author: Christoph
 status: FINAL
+variables:
+  - name: logDir
+    value: "/var/log/citrus"
 actions:
   - docker:
       client: myDockerClient
@@ -22,3 +25,4 @@ actions:
         exposedPorts: "8080,9090"
         portBindings: "80:8080,90:9090"
         volumes: "/tmp:/tmp,/var:/var"
+        binds: "/opt/data:/data:ro;${logDir}:/logs"

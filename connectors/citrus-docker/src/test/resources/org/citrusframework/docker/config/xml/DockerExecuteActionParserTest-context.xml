@@ -49,6 +49,7 @@
                     port-specs="8080;8088"
                     port-bindings="8088:8080"
                     volumes="path/to/volume"
+                    binds="/opt/data:/data:ro;/var/log:/logs"
                     working-dir="."/>
 
             <docker:start container="container_start"/>
