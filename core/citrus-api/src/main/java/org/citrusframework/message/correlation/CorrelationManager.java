@@ -44,6 +44,7 @@ public interface CorrelationManager<T> {
      * @param correlationKeyName
      * @param context
      * @return
+     * @throws org.citrusframework.exceptions.NoSuchCorrelationKeyException in case the test context holds no correlation key with the given name.
      */
     String getCorrelationKey(String correlationKeyName, TestContext context);
 
