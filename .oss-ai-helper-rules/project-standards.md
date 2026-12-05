@@ -7,7 +7,7 @@ This rule file contains build tools, commands, and code style constraints for th
 - **Test command:** `mvn verify`
 - **Format command:** `cd <module> && mvn -DskipTests install`
 - **Module-specific build:** yes (always run `mvn` in the module directory where changes occurred)
-- **Parallelized Maven:** no (resource intensive, do NOT parallelize Maven jobs)
+- **Parallelized Maven:** local builds stay serial (resource intensive). CI runs `-T 1C` in `build.yml` compile and test shards; tests must use port 0 or a dynamic port, never a fixed one
 - **Code style restrictions:**
     - Do NOT use Lombok (unless already present in the file)
     - Do NOT change public API signatures without justification

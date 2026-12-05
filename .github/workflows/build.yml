@@ -45,7 +45,9 @@ concurrency:
 # parallel shards on separate runners. Modules depend on each other, so a shard
 # cannot build on its own: it takes the Citrus SNAPSHOTs installed by `compile`
 # from a workflow artifact and only runs `verify` on its own modules. Separate
-# runners also keep the tests that bind fixed ports from colliding.
+# runners keep the tests that bind fixed ports from colliding across shards;
+# within a shard `-T 1C` runs modules concurrently on one runner, so tests must
+# take an OS-assigned port (port 0) or a dynamic one instead of a fixed port.
 jobs:
   compile:
     name: compile
@@ -108,7 +110,7 @@ jobs:
         # release artifacts that no CI job uses; javadoc alone took two thirds
         # of this step.
         run: >-
-          ./mvnw --ignore-transitive-repositories --no-transfer-progress install -DskipTests
+          ./mvnw --ignore-transitive-repositories --no-transfer-progress -T 1C install -DskipTests
           -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
           ${MAVEN_PROFILES:+"$MAVEN_PROFILES"}
         env:
@@ -216,7 +218,7 @@ jobs:
         # a failure so the report collects all of them. Javadoc and source
         # jars are skipped as in `compile`.
         run: >-
-          ./mvnw --ignore-transitive-repositories --no-transfer-progress --fail-at-end verify
+          ./mvnw --ignore-transitive-repositories --no-transfer-progress --fail-at-end -T 1C verify
           -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
           -Pplaywright-runtimes -pl "${{ matrix.modules }}"
       - name: Upload test reports
