@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import com.github.dockerjava.api.command.CreateContainerCmd;
 import com.github.dockerjava.api.command.CreateContainerResponse;
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.model.Bind;
 import com.github.dockerjava.api.model.Capability;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.HostConfig;
@@ -32,6 +33,7 @@ import org.citrusframework.context.TestContext;
 import org.citrusframework.docker.actions.DockerExecuteAction;
 import org.citrusframework.docker.client.DockerClient;
 import org.citrusframework.docker.message.DockerMessageHeaders;
+import org.citrusframework.util.StringUtils;
 
 import static com.github.dockerjava.api.model.ExposedPort.tcp;
 import static com.github.dockerjava.api.model.ExposedPort.udp;
@@ -161,6 +163,10 @@ public class ContainerCreate extends AbstractDockerCommand<CreateContainerRespon
             }
         }
 
+        if (hasParameter("binds")) {
+            getHostConfig(command).withBinds(getBinds(testContext));
+        }
+
         if (hasParameter("working-dir")) {
             command.withWorkingDir(getParameter("working-dir", testContext));
         }
@@ -202,6 +208,32 @@ public class ContainerCreate extends AbstractDockerCommand<CreateContainerRespon
         }
 
         return volumeSpecs;
+    }
+
+    /**
+     * Gets the volume binds either from bind objects or from bind specs such as "/tmp/data:/data:ro".
+     * Bind specs given as single string are delimited by semicolon, because the bind options are delimited by comma.
+     */
+    private Bind[] getBinds(TestContext context) {
+        Object binds = getParameters().get("binds");
+        if (binds instanceof Bind[] bindArray) {
+            return bindArray;
+        }
+
+        String[] bindSpecs;
+        if (binds instanceof String[] specs) {
+            bindSpecs = Stream.of(specs)
+                    .map(context::replaceDynamicContentInString)
+                    .toArray(String[]::new);
+        } else {
+            bindSpecs = getParameter("binds", context).split(DELIMITER);
+        }
+
+        return Stream.of(bindSpecs)
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .map(Bind::parse)
+                .toArray(Bind[]::new);
     }
 
     /**
@@ -399,6 +431,22 @@ public class ContainerCreate extends AbstractDockerCommand<CreateContainerRespon
     }
 
     /**
+     * Adds volume binds as command parameter.
+     */
+    public ContainerCreate binds(Bind ... binds) {
+        getParameters().put("binds", binds);
+        return this;
+    }
+
+    /**
+     * Adds volume binds as command parameter using the Docker bind notation "host-path:container-path[:options]".
+     */
+    public ContainerCreate binds(String ... binds) {
+        getParameters().put("binds", binds);
+        return this;
+    }
+
+    /**
      * Sets the working-dir parameter.
      */
     public ContainerCreate workingDir(String workingDir) {
@@ -572,6 +620,20 @@ public class ContainerCreate extends AbstractDockerCommand<CreateContainerRespon
 
         public Builder volumes(Volume... volumes) {
             command.volumes(volumes);
+            return this;
+        }
+
+        @Override
+        public Builder binds(String... binds) {
+            command.binds(binds);
+            return this;
+        }
+
+        /**
+         * Adds volume binds as command parameter.
+         */
+        public Builder binds(Bind... binds) {
+            command.binds(binds);
             return this;
         }
 
