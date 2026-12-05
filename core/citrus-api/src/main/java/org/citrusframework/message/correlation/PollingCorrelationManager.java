@@ -18,7 +18,7 @@ package org.citrusframework.message.correlation;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.PollableEndpointConfiguration;
-import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.exceptions.NoSuchCorrelationKeyException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -90,7 +90,7 @@ public class PollingCorrelationManager<T> extends DefaultCorrelationManager<T> {
         }
 
         if (correlationKey == null) {
-            throw new CitrusRuntimeException(String.format("Failed to get correlation key for '%s'", correlationKeyName));
+            throw new NoSuchCorrelationKeyException(String.format("Failed to get correlation key for '%s'", correlationKeyName));
         }
 
         return correlationKey;

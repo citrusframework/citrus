@@ -27,7 +27,9 @@ import java.util.Random;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.hc.core5.http.ContentType;
+import org.citrusframework.actions.PurgeEndpointAction;
 import org.citrusframework.endpoint.resolver.EndpointUriResolver;
+import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.http.message.HttpMessageHeaders;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
@@ -50,6 +52,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -87,6 +90,30 @@ public class HttpClientTest extends AbstractUnitTest {
         assertRequest(HttpMethod.POST, requestUrl, requestBody);
         assertEquals("text/plain;charset=UTF-8", requestFactory.headers.getContentType().toString());
         assertEquals(DEFAULT_ACCEPT, requestFactory.headers.getAccept());
+    }
+
+    @Test
+    public void testPurgeWithoutRequest() {
+        HttpClient httpClient = new HttpClient(createConfiguration(RequestMethod.POST));
+
+        PurgeEndpointAction purgeEndpointAction = new PurgeEndpointAction.Builder()
+                .endpoints(httpClient)
+                .build();
+        assertDoesNotThrow(() -> purgeEndpointAction.execute(context));
+    }
+
+    @Test
+    public void testPurgeReplyMessage() {
+        HttpClient httpClient = new HttpClient(createConfiguration(RequestMethod.POST));
+
+        httpClient.send(new DefaultMessage(requestBody), context);
+
+        new PurgeEndpointAction.Builder()
+                .endpoints(httpClient)
+                .build()
+                .execute(context);
+
+        assertThrows(MessageTimeoutException.class, () -> httpClient.receive(context, 100L));
     }
 
     @Test

@@ -16,7 +16,10 @@
 
 package org.citrusframework.base.message.correlation;
 
+import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.direct.DirectSyncEndpointConfiguration;
+import org.citrusframework.exceptions.NoSuchCorrelationKeyException;
+import org.citrusframework.message.correlation.DefaultCorrelationManager;
 import org.citrusframework.message.correlation.ObjectStore;
 import org.citrusframework.message.correlation.PollingCorrelationManager;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,7 @@ import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 
@@ -88,5 +92,32 @@ public class PollingCorrelationManagerTest {
         when(objectStore.remove("foo")).thenReturn(null);
         assertNull(correlationManager.find("foo"));
 
+    }
+
+    @Test
+    public void testGetCorrelationKey() {
+        DirectSyncEndpointConfiguration pollableEndpointConfiguration = new DirectSyncEndpointConfiguration();
+        PollingCorrelationManager<String> correlationManager = new PollingCorrelationManager<>(pollableEndpointConfiguration, "Try again");
+
+        TestContext context = new TestContext();
+        correlationManager.saveCorrelationKey("correlationKeyName", "correlationKey", context);
+        assertEquals("correlationKey", correlationManager.getCorrelationKey("correlationKeyName", context));
+
+        NoSuchCorrelationKeyException exception = assertThrows(NoSuchCorrelationKeyException.class,
+                () -> correlationManager.getCorrelationKey("unknownKeyName", context));
+        assertEquals("Failed to get correlation key for 'unknownKeyName'", exception.getMessage());
+    }
+
+    @Test
+    public void testGetCorrelationKeyWithoutPolling() {
+        DefaultCorrelationManager<String> correlationManager = new DefaultCorrelationManager<>();
+
+        TestContext context = new TestContext();
+        correlationManager.saveCorrelationKey("correlationKeyName", "correlationKey", context);
+        assertEquals("correlationKey", correlationManager.getCorrelationKey("correlationKeyName", context));
+
+        NoSuchCorrelationKeyException exception = assertThrows(NoSuchCorrelationKeyException.class,
+                () -> correlationManager.getCorrelationKey("unknownKeyName", context));
+        assertEquals("Failed to get correlation key for 'unknownKeyName'", exception.getMessage());
     }
 }
