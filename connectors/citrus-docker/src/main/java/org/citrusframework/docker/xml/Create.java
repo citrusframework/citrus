@@ -107,6 +107,11 @@ public class Create implements DockerCommandProvider {
         delegate.withParam("volumes", volumes);
     }
 
+    @XmlAttribute
+    public void setBinds(String binds) {
+        delegate.withParam("binds", binds);
+    }
+
     @XmlAttribute(name = "working-dir")
     public void setWorkingDir(String workingDir) {
         delegate.workingDir(workingDir);

@@ -21,12 +21,15 @@ import java.util.Collections;
 import java.util.UUID;
 
 import com.github.dockerjava.api.command.*;
+import com.github.dockerjava.api.model.AccessMode;
+import com.github.dockerjava.api.model.Bind;
 import com.github.dockerjava.api.model.BuildResponseItem;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.Ports;
 import com.github.dockerjava.api.model.PullResponseItem;
 import com.github.dockerjava.api.model.ResponseItem;
+import com.github.dockerjava.api.model.SELContext;
 import com.github.dockerjava.api.model.Volume;
 import com.github.dockerjava.api.model.WaitResponse;
 import org.citrusframework.dsl.TestActionSupport;
@@ -291,6 +294,96 @@ public class DockerExecuteActionTest extends AbstractUnitTest implements TestAct
         Assertions.assertEquals(containerVolumes[i], capturedArguments[i]);
     	}
 
+    }
+
+    @Test
+    public void testCreateWithBinds() {
+        CreateContainerCmd command = Mockito.mock(CreateContainerCmd.class);
+        CreateContainerResponse response = new CreateContainerResponse();
+        response.setId(UUID.randomUUID().toString());
+
+        reset(dockerClient, command);
+
+        when(dockerClient.createContainerCmd("image_create")).thenReturn(command);
+        when(command.exec()).thenReturn(response);
+
+        context.setVariable("hostDir", "/opt/data");
+
+        DockerExecuteAction action = docker
+                .client(client)
+                .create()
+                    .image("image_create")
+                    .name("myContainer")
+                    .binds("${hostDir}:/data:ro,z", "/var/log:/logs")
+                .build();
+        action.execute(context);
+
+        ArgumentCaptor<HostConfig> hostConfig = ArgumentCaptor.forClass(HostConfig.class);
+        verify(command).withHostConfig(hostConfig.capture());
+        Assertions.assertArrayEquals(new Bind[] {
+                new Bind("/opt/data", new Volume("/data"), AccessMode.ro, SELContext.shared),
+                new Bind("/var/log", new Volume("/logs"))
+        }, hostConfig.getValue().getBinds());
+        verify(command, never()).withVolumes(any(Volume[].class));
+    }
+
+    @Test
+    public void testCreateWithBindInstances() {
+        CreateContainerCmd command = Mockito.mock(CreateContainerCmd.class);
+        HostConfig hostConfig = new HostConfig();
+        CreateContainerResponse response = new CreateContainerResponse();
+        response.setId(UUID.randomUUID().toString());
+
+        reset(dockerClient, command);
+
+        when(dockerClient.createContainerCmd("image_create")).thenReturn(command);
+        when(command.getHostConfig()).thenReturn(hostConfig);
+        when(command.exec()).thenReturn(response);
+
+        Bind[] binds = {
+                new Bind("/opt/data", new Volume("/data"), AccessMode.ro),
+                new Bind("/var/log", new Volume("/logs"))
+        };
+
+        DockerExecuteAction action = docker
+                .client(client)
+                .create()
+                    .image("image_create")
+                    .name("myContainer")
+                    .binds(binds)
+                .build();
+        action.execute(context);
+
+        Assertions.assertArrayEquals(binds, hostConfig.getBinds());
+        verify(command, never()).withHostConfig(any(HostConfig.class));
+    }
+
+    @Test
+    public void testCreateWithBindsFromString() {
+        CreateContainerCmd command = Mockito.mock(CreateContainerCmd.class);
+        HostConfig hostConfig = new HostConfig();
+        CreateContainerResponse response = new CreateContainerResponse();
+        response.setId(UUID.randomUUID().toString());
+
+        reset(dockerClient, command);
+
+        when(dockerClient.createContainerCmd("image_create")).thenReturn(command);
+        when(command.getHostConfig()).thenReturn(hostConfig);
+        when(command.exec()).thenReturn(response);
+
+        context.setVariable("hostBinds", "/opt/data:/data:ro,Z; /var/log:/logs");
+
+        ContainerCreate create = new ContainerCreate().image("image_create").name("myContainer");
+        create.getParameters().put("binds", "${hostBinds};/tmp/cache:/cache:rw;");
+
+        DockerExecuteAction action = docker.client(client).command(create).build();
+        action.execute(context);
+
+        Assertions.assertArrayEquals(new Bind[] {
+                new Bind("/opt/data", new Volume("/data"), AccessMode.ro, SELContext.single),
+                new Bind("/var/log", new Volume("/logs")),
+                new Bind("/tmp/cache", new Volume("/cache"), AccessMode.rw)
+        }, hostConfig.getBinds());
     }
 
     @Test

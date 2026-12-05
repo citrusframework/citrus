@@ -106,6 +106,11 @@ public class Create implements DockerCommandProvider {
         delegate.withParam("volumes", volumes);
     }
 
+    @SchemaProperty(description = "The volume binds of the container in the form host-path:container-path[:options], separated by semicolon")
+    public void setBinds(String binds) {
+        delegate.withParam("binds", binds);
+    }
+
     @SchemaProperty(description = "The working directory of the container")
     public void setWorkingDir(String workingDir) {
         delegate.workingDir(workingDir);

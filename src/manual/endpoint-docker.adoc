@@ -376,3 +376,78 @@ public void dockerTest() {
     docker().client(dockerClient).start("my_container");
 }
 ----
+
+[[docker-volume-binds]]
+=== Container volume binds
+
+The *docker:create* command is able to mount host directories, files or named Docker volumes into the new container.
+Each bind uses the Docker bind notation `host-path:container-path[:options]`, which is the same notation as the `--volume` option of the Docker CLI.
+The options are optional and separated by comma (e.g. `/opt/data:/data:ro,Z`).
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+@CitrusTest
+public void dockerTest() {
+    variable("logDir", "/var/log/citrus");
+
+    when(docker().create()
+        .image("busybox")
+        .name("citrus_box")
+        .binds("/opt/data:/data:ro", "${logDir}:/logs")
+    );
+}
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="DockerTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+    <variables>
+      <variable name="logDir" value="/var/log/citrus"/>
+    </variables>
+    <actions>
+      <docker>
+        <create image="busybox" name="citrus_box" binds="/opt/data:/data:ro;${logDir}:/logs"/>
+      </docker>
+    </actions>
+</test>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: DockerTest
+variables:
+  - name: "logDir"
+    value: "/var/log/citrus"
+actions:
+  - docker:
+      create:
+        image: "busybox"
+        name: "citrus_box"
+        binds: "/opt/data:/data:ro;${logDir}:/logs"
+----
+
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<testcase name="DockerTest">
+    <variables>
+      <variable name="logDir" value="/var/log/citrus"/>
+    </variables>
+
+    <actions>
+      <docker:create image="busybox"
+                     name="citrus_box"
+                     binds="/opt/data:/data:ro;${logDir}:/logs"/>
+    </actions>
+</testcase>
+----
+
+In XML and YAML tests the `binds` setting lists all binds in a single value separated by semicolon, because the bind options already use comma as a delimiter.
+Citrus resolves test variables and functions in each bind.
+The Java DSL also accepts the bind model objects of the Docker Java client (`com.github.dockerjava.api.model.Bind`).
+
+NOTE: The `volumes` setting only declares the volume paths inside the container (e.g. `/data`) and Docker creates an anonymous volume for each of them.
+Use `binds` when the container should access a specific host path or named volume.

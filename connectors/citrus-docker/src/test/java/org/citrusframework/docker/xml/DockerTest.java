@@ -18,6 +18,8 @@ package org.citrusframework.docker.xml;
 
 import java.util.Map;
 
+import com.github.dockerjava.api.model.AccessMode;
+import com.github.dockerjava.api.model.Bind;
 import com.github.dockerjava.api.model.Capability;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.Ports;
@@ -107,6 +109,7 @@ public class DockerTest extends AbstractXmlActionTest {
         Assertions.assertEquals("8080,9090", parameters.get("exposed-ports"));
         Assertions.assertEquals("80:8080,90:9090", parameters.get("port-bindings"));
         Assertions.assertEquals("/tmp:/tmp,/var:/var", parameters.get("volumes"));
+        Assertions.assertEquals("/opt/data:/data:ro;${logDir}:/logs", parameters.get("binds"));
         Assertions.assertEquals("Create a container from an image", action.getDescription());
         Assertions.assertSame(client, action.getDockerClient());
     }
@@ -128,6 +131,9 @@ public class DockerTest extends AbstractXmlActionTest {
         verify(command.getHostConfig(), atLeastOnce()).withPortBindings(any(Ports.class));
         verify(command.getHostConfig(), atLeastOnce()).withCapAdd(Capability.NET_ADMIN, Capability.SYS_ADMIN);
         verify(command.getHostConfig(), atLeastOnce()).withCapDrop(Capability.MKNOD);
+        verify(command.getHostConfig(), atLeastOnce()).withBinds(
+                new Bind("/opt/data", new Volume("/data"), AccessMode.ro),
+                new Bind("/var/log/citrus", new Volume("/logs")));
     }
 
     @Test
