@@ -144,7 +144,7 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
                     ((TestGroupAware) t).setGroups(testResult.getMethod().getGroups());
                 }
             });
-            TestNGHelper.invokeTestMethod(this, testResult, method, testLoader, ctx, invocationCount);
+            TestNGHelper.invokeTestMethod(this, testResult, method, testLoader, ctx);
         } finally {
             testResult.removeAttribute(TestNGHelper.BUILDER_ATTRIBUTE);
         }

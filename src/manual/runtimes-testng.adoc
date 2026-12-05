@@ -135,6 +135,40 @@ provided parameter list. Each execution is shipped with the respective parameter
 
 According to the *@CitrusParameter* annotation the test will have test variables called `message` and `delay`.
 
+TestNG invokes the data provider once, and each test execution receives the parameter values that TestNG passes to this execution.
+
+[[testng-dataproviders-parallel]]
+==== Parallel data providers
+
+TestNG is able to run the test executions of a data provider in parallel (`@DataProvider(parallel = true)`).
+The parallel test executions must not share the test action runner of the test class.
+Use the link:#testng-parallel[resource injection] so each test execution works with its own test action runner and test context.
+
+.Parallel TestNG Citrus data provider test
+[source,java]
+----
+public class ParallelDataProviderIT extends TestNGCitrusSupport implements TestActionSupport {
+
+    @CitrusTest
+    @CitrusParameters({"message", "runner"})
+    @Test(dataProvider = "messageDataProvider")
+    public void parallelDataProvider(String message, @CitrusResource TestCaseRunner runner) {
+        runner.run(echo("${message}"));
+    }
+
+    @DataProvider(parallel = true)
+    public Object[][] messageDataProvider() {
+        return new Object[][] {
+                { "Hello World!", null },
+                { "Citrus rocks!", null },
+                { "Hi from Citrus!", null },
+        };
+    }
+}
+----
+
+The data provider passes `null` for the injected test action runner and Citrus replaces this value with the runner of the test execution.
+
 [[testng-dataproviders-sharded]]
 ==== With Sharding
 

@@ -57,19 +57,28 @@ public final class TestNGHelper {
 
     /**
      * Invokes test method.
+     * @deprecated in favor of {@link #invokeTestMethod(Object, ITestResult, Method, TestLoader, TestContext)} that
+     * reads the data provider parameters from the TestNG test result.
+     */
+    @Deprecated(since = "5.3.0")
+    public static void invokeTestMethod(Object target, ITestResult testResult, Method method,
+                                        TestLoader testLoader, TestContext context, int invocationCount) {
+        invokeTestMethod(target, testResult, method, testLoader, context);
+    }
+
+    /**
+     * Invokes test method with the parameters that TestNG has resolved for this invocation and the Citrus resources.
      * @param target
      * @param testResult
      * @param method
      * @param testLoader
      * @param context
-     * @param invocationCount
      */
     public static void invokeTestMethod(Object target, ITestResult testResult, Method method,
-                                        TestLoader testLoader, TestContext context, int invocationCount) {
+                                        TestLoader testLoader, TestContext context) {
 
         try {
-            Object[] params = TestNGParameterHelper.resolveParameter(target, testResult, method,
-                context, invocationCount);
+            Object[] params = TestNGParameterHelper.resolveParameter(testResult, method, context);
             testLoader.configureTestCase(
                 t -> TestNGParameterHelper.injectTestParameters(method, t, params));
             testLoader.doWithTestCase(t -> ReflectionHelper.invokeMethod(method, target, params));
