@@ -6953,6 +6953,11 @@
           "title": "AttachStdOut",
           "description": "Attach standard output to the container"
         },
+        "binds": {
+          "type": "string",
+          "title": "Binds",
+          "description": "The volume binds of the container in the form host-path:container-path[:options], separated by semicolon"
+        },
         "cmd": {
           "type": "string",
           "title": "Cmd",

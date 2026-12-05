@@ -18,6 +18,9 @@
       xmlns="http://citrusframework.org/schema/xml/testcase"
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <variables>
+    <variable name="logDir" value="/var/log/citrus"/>
+  </variables>
   <actions>
     <docker client="myDockerClient">
       <description>Create a container from an image</description>
@@ -26,7 +29,8 @@
               cmd="sleep 5;echo done" env="JAVA_HOME=/opt/java;PATH=/usr/bin"
               hostname="citrusHost" domain-name="citrusframework.org" working-dir="/tmp"
               entrypoint="/bin/sh" port-specs="8080;9090" exposed-ports="8080,9090"
-              port-bindings="80:8080,90:9090" volumes="/tmp:/tmp,/var:/var"/>
+              port-bindings="80:8080,90:9090" volumes="/tmp:/tmp,/var:/var"
+              binds="/opt/data:/data:ro;${logDir}:/logs"/>
     </docker>
   </actions>
 </test>
