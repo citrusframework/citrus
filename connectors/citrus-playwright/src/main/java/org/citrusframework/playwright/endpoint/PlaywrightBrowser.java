@@ -135,14 +135,19 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
     /**
      * Starts Playwright, launches the configured browser, creates the default
      * context/page aliases, and registers the endpoint for failure evidence.
+     *
+     * <p>When the connection to a remote browser fails, the failure is rethrown
+     * as a {@link CitrusRuntimeException} whose message masks user info, path,
+     * query and fragment of the connection endpoint, because the Playwright
+     * error message contains the full endpoint URL.</p>
      */
     public synchronized void start() {
         if (isStarted()) {
             return;
         }
 
+        PlaywrightBrowserConfiguration config = getEndpointConfiguration();
         try {
-            PlaywrightBrowserConfiguration config = getEndpointConfiguration();
             playwright = createPlaywright(config);
             browser = launchBrowser(playwright, config);
             currentContext = createBrowserContext(browser, config);
@@ -162,8 +167,30 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
             ActivePlaywrightBrowsers.register(this);
         } catch (RuntimeException e) {
             stop();
-            throw e;
+            throw redactConnectionFailure(e);
         }
+    }
+
+    /**
+     * Masks the configured connection endpoints in the message of a failed start.
+     * Returns a new exception without the original cause when the message changed,
+     * because the cause holds the unmasked endpoint URL. Returns the original
+     * failure when the message does not mention a configured endpoint.
+     */
+    private RuntimeException redactConnectionFailure(RuntimeException failure) {
+        String message = failure.getMessage();
+        if (message == null) {
+            return failure;
+        }
+        PlaywrightBrowserConfiguration config = getEndpointConfiguration();
+        SecretPatternRedactor redactor = createRedactor();
+        String sanitized = redactor.sanitizeText(message);
+        for (String endpoint : new String[] {config.getConnectWsEndpoint(), config.getConnectOverCdpEndpoint()}) {
+            if (StringUtils.hasText(endpoint)) {
+                sanitized = redactor.sanitizeEndpoint(sanitized, endpoint);
+            }
+        }
+        return sanitized.equals(message) ? failure : new CitrusRuntimeException(sanitized);
     }
 
     /**

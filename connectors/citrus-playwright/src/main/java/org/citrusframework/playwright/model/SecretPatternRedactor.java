@@ -23,6 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.citrusframework.log.CitrusLogSettings;
@@ -139,6 +142,54 @@ public class SecretPatternRedactor {
             sanitized = pattern.matcher(sanitized).replaceAll(MASK);
         }
         return sanitized;
+    }
+
+    /**
+     * Masks user info, path, query and fragment of every URL in a diagnostic message that
+     * has the host and port of the given connection endpoint. Scheme, host and port stay
+     * readable, so the failing endpoint can still be told apart from other URLs. The
+     * {@code http} and {@code ws} schemes of the same host and port are treated as the same
+     * endpoint.
+     *
+     * @param message diagnostic message
+     * @param endpoint configured connection endpoint
+     * @return sanitized message, or the original message when it is null, the endpoint is
+     * not a URL, or the endpoint has no user info, path, query or fragment
+     */
+    public String sanitizeEndpoint(String message, String endpoint) {
+        if (message == null || message.isBlank() || endpoint == null || endpoint.isBlank()) {
+            return message;
+        }
+        URI uri;
+        try {
+            uri = new URI(endpoint.trim());
+        } catch (URISyntaxException e) {
+            return message;
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!List.of("http", "https", "ws", "wss").contains(scheme) || uri.getHost() == null) {
+            return message;
+        }
+        boolean secretFree = uri.getUserInfo() == null
+                && (uri.getPath() == null || uri.getPath().isEmpty() || "/".equals(uri.getPath()))
+                && uri.getQuery() == null
+                && uri.getFragment() == null;
+        if (secretFree) {
+            return message;
+        }
+        String authority = Pattern.quote(uri.getHost()) + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+        Pattern endpointUrl = Pattern.compile(
+                "(https?|wss?)://(?:[^\\s/@]*@)?" + authority + "(?![\\w.\\-:\\]])[^\\s]*",
+                Pattern.CASE_INSENSITIVE);
+        Matcher matcher = endpointUrl.matcher(message);
+        StringBuilder sanitized = new StringBuilder();
+        while (matcher.find()) {
+            String replacement = matcher.group(1).toLowerCase(Locale.ROOT) + "://" + uri.getHost()
+                    + (uri.getPort() < 0 ? "" : ":" + uri.getPort()) + "/" + MASK;
+            matcher.appendReplacement(sanitized, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(sanitized);
+        return sanitized.toString();
     }
 
     /**
