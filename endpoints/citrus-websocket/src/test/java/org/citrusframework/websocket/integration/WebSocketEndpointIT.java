@@ -34,4 +34,8 @@ public class WebSocketEndpointIT {
     @Test
     @CitrusTestSource(type = TestLoader.XML, name = "WebSocketEndpoint_2_IT")
     public void testWebSocketEndpoint2() {}
+
+    @Test
+    @CitrusTestSource(type = TestLoader.XML, name = "WebSocketEndpoint_3_IT")
+    public void testWebSocketEndpointMessageSelector() {}
 }

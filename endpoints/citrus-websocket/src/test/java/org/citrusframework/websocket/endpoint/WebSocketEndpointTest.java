@@ -20,6 +20,7 @@ import org.citrusframework.exceptions.ActionTimeoutException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
+import org.citrusframework.messaging.SelectiveConsumer;
 import org.citrusframework.websocket.handler.CitrusWebSocketHandler;
 import org.citrusframework.websocket.message.WebSocketMessage;
 import org.citrusframework.websocket.server.WebSocketServerEndpointConfiguration;
@@ -154,6 +155,70 @@ public class WebSocketEndpointTest extends AbstractUnitTest {
             Assertions.assertTrue(e.getMessage().contains(endpointUri));
         }
 
+    }
+
+    @Test
+    public void testWebSocketEndpointMessageSelector() throws Exception {
+        WebSocketServerEndpointConfiguration endpointConfiguration = new WebSocketServerEndpointConfiguration();
+        WebSocketEndpoint webSocketEndpoint = new WebSocketEndpoint(endpointConfiguration);
+
+        CitrusWebSocketHandler handler = new CitrusWebSocketHandler();
+        endpointConfiguration.setHandler(handler);
+        endpointConfiguration.setEndpointUri("/test");
+
+        final String broadcast = "{ \"type\": \"broadcast\", \"text\": \"Hello everyone!\" }";
+        final String response = "{ \"type\": \"response\", \"text\": \"Hello Citrus!\" }";
+
+        reset(session);
+        when(session.getId()).thenReturn("test-socket-1");
+        handler.afterConnectionEstablished(session);
+
+        handler.handleMessage(session, new TextMessage("Hello World!"));
+        handler.handleMessage(session, new TextMessage(broadcast));
+        handler.handleMessage(session, new TextMessage(response));
+
+        SelectiveConsumer consumer = webSocketEndpoint.createConsumer();
+
+        WebSocketMessage receivedMessage = (WebSocketMessage) consumer.receive("jsonPath:$.type = 'response'", context, 1000L);
+        Assertions.assertEquals(response, receivedMessage.getPayload());
+        Assertions.assertTrue(receivedMessage.isLast());
+
+        receivedMessage = (WebSocketMessage) consumer.receive("payload = '@contains(broadcast)@'", context, 1000L);
+        Assertions.assertEquals(broadcast, receivedMessage.getPayload());
+
+        // message not matching any of the selectors is still available
+        receivedMessage = (WebSocketMessage) consumer.receive(context, 1000L);
+        Assertions.assertEquals("Hello World!", receivedMessage.getPayload());
+    }
+
+    @Test
+    public void testWebSocketEndpointMessageSelectorTimeout() throws Exception {
+        WebSocketServerEndpointConfiguration endpointConfiguration = new WebSocketServerEndpointConfiguration();
+        WebSocketEndpoint webSocketEndpoint = new WebSocketEndpoint(endpointConfiguration);
+        String endpointUri = "/test";
+
+        CitrusWebSocketHandler handler = new CitrusWebSocketHandler();
+        endpointConfiguration.setHandler(handler);
+        endpointConfiguration.setEndpointUri(endpointUri);
+
+        final String broadcast = "{ \"type\": \"broadcast\", \"text\": \"Hello everyone!\" }";
+
+        reset(session);
+        when(session.getId()).thenReturn("test-socket-1");
+        handler.afterConnectionEstablished(session);
+        handler.handleMessage(session, new TextMessage(broadcast));
+
+        SelectiveConsumer consumer = webSocketEndpoint.createConsumer();
+
+        try {
+            consumer.receive("jsonPath:$.type = 'response'", context, 1000L);
+            Assertions.fail("Missing timeout exception on web socket endpoint");
+        } catch (ActionTimeoutException e) {
+            Assertions.assertTrue(e.getMessage().contains(endpointUri + "(jsonPath:$.type = 'response')"));
+        }
+
+        WebSocketMessage receivedMessage = (WebSocketMessage) consumer.receive(context, 1000L);
+        Assertions.assertEquals(broadcast, receivedMessage.getPayload());
     }
 
     @Test
