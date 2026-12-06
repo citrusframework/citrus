@@ -269,6 +269,8 @@ When writing tests in Java you can use one of the classpath or file system resou
 In XML and other languages you may use a resource path given as: `file=&quot;classpath:path/to/request.xml&quot;`.
 The file path prefix indicates the file resource type (`file:` or `classpath:`), so the file location is resolved either as file system resource (`file:`)
 or classpath resource (`classpath:`).
+Resource file paths in XML, YAML, and Groovy DSL definitions support Citrus test variables (for example, `file: "${orderFile}"`), which are resolved at test execution time.
+In XML and YAML DSL, this applies to both message body and header resources and also honors an optional `charset` attribute.
 
 .Java
 [source,java,indent=0,role="primary"]

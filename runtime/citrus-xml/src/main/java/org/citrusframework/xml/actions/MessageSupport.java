@@ -26,9 +26,10 @@ import org.citrusframework.message.DelegatingPathExpressionProcessor;
 import org.citrusframework.message.MessageHeaderType;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.message.ScriptPayloadBuilder;
+import org.citrusframework.message.builder.FileResourceHeaderDataBuilder;
+import org.citrusframework.message.builder.FileResourcePayloadBuilder;
 import org.citrusframework.base.message.builder.MessageBuilderSupport;
 import org.citrusframework.base.message.builder.ReceiveMessageBuilderSupport;
-import org.citrusframework.util.FileUtils;
 import org.citrusframework.util.StringUtils;
 import org.citrusframework.validation.DelegatingPayloadVariableExtractor;
 import org.citrusframework.validation.interceptor.BinaryMessageProcessor;
@@ -64,9 +65,9 @@ public final class MessageSupport {
 
             if (message.body.resource != null) {
                 if (message.body.resource.charset != null) {
-                    builder.message().body(FileUtils.getFileResource(message.body.resource.file + FileUtils.FILE_PATH_CHARSET_PARAMETER + message.body.resource.charset));
+                    builder.message().body(new FileResourcePayloadBuilder(message.body.resource.file, message.body.resource.charset));
                 } else {
-                    builder.message().body(FileUtils.getFileResource(message.body.resource.file));
+                    builder.message().body(new FileResourcePayloadBuilder(message.body.resource.file));
                 }
             }
 
@@ -127,9 +128,9 @@ public final class MessageSupport {
 
                 if (header.resource != null) {
                     if (header.resource.charset != null) {
-                        builder.message().header(FileUtils.getFileResource(header.resource.file + FileUtils.FILE_PATH_CHARSET_PARAMETER + header.resource.charset));
+                        builder.message().header(new FileResourceHeaderDataBuilder(header.resource.file, header.resource.charset));
                     } else {
-                        builder.message().header(FileUtils.getFileResource(header.resource.file));
+                        builder.message().header(new FileResourceHeaderDataBuilder(header.resource.file));
                     }
                 }
             }

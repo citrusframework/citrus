@@ -53,6 +53,25 @@ public class SendTest extends AbstractGroovyActionDslTest {
     private final DefaultTextEqualsMessageValidator validator = new DefaultTextEqualsMessageValidator().enableTrim().normalizeLineEndings();
 
     @Test
+    public void shouldResolveVariableInBodyResourceFile() throws IOException {
+        GroovyTestLoader testLoader = createTestLoader("classpath:org/citrusframework/groovy/dsl/send-resource-variable.citrus.test.groovy");
+
+        MessageQueue helloQueue = new DefaultMessageQueue("helloQueue");
+        context.getReferenceResolver().bind("helloEndpoint", direct().asynchronous().queue(helloQueue).build());
+
+        testLoader.load();
+
+        SendMessageAction action = (SendMessageAction) testLoader.getTestCase().getTestAction(0);
+        DefaultMessageBuilder messageBuilder = (DefaultMessageBuilder) action.getMessageBuilder();
+
+        String expected = FileUtils.readToString(FileUtils.getFileResource("classpath:org/citrusframework/groovy/test-request-payload.xml"));
+        Assertions.assertEquals(expected, messageBuilder.buildMessagePayload(context, action.getMessageType()));
+
+        Message receivedMessage = helloQueue.receive();
+        Assertions.assertEquals(expected, receivedMessage.getPayload(String.class));
+    }
+
+    @Test
     public void shouldLoadSend() throws IOException {
         GroovyTestLoader testLoader = createTestLoader("classpath:org/citrusframework/groovy/dsl/send.citrus.test.groovy");
 

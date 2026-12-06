@@ -1,0 +1,19 @@
+name: SendResourceVariableTest
+author: Christoph
+status: FINAL
+variables:
+  - name: "bodyFile"
+    value: "classpath:org/citrusframework/yaml/test-request-payload.xml"
+  - name: "headerFile"
+    value: "classpath:org/citrusframework/yaml/test-request-payload.xml"
+actions:
+  - send:
+      endpoint: helloEndpoint
+      message:
+        headers:
+          - resource:
+              file: "${headerFile}"
+        body:
+          resource:
+            file: "${bodyFile}"
+            charset: "UTF-8"
