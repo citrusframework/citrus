@@ -41,7 +41,7 @@ public class ValidationErrorWhitelistingTest {
     @Test
     public void whitelistedRequestFailuresShouldBeIgnored() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 // The "entityIs" rule uses the ref - make sure we don't resolve them away
                 .withResolveRefs(false)
                 .withWhitelist(ValidationErrorsWhitelist.create()
@@ -66,7 +66,7 @@ public class ValidationErrorWhitelistingTest {
     @Test
     public void whitelistedResponseFailuresShouldBeIgnored() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withWhitelist(ValidationErrorsWhitelist.create()
                         .withRule("Ignore PATCH operation missing", WhitelistRules.messageContains("PATCH operation not allowed"))
                         .withRule("Ignore schema type", WhitelistRules.messageHasKey("validation.response.body.schema.type")))

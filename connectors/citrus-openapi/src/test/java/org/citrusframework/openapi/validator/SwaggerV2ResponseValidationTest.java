@@ -18,6 +18,7 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator;
 
@@ -31,7 +32,7 @@ import org.citrusframework.openapi.validator.report.ValidationReport;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import javax.annotation.Nonnull;
+import jakarta.annotation.Nonnull;
 import java.util.Map;
 import java.util.Optional;
 
@@ -45,7 +46,7 @@ import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.loadJ
 public class SwaggerV2ResponseValidationTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v2/api-users.json").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json").build();
 
     private final Request getUserRequest = SimpleRequest.Builder
             .get("/users/1")
@@ -300,7 +301,7 @@ public class SwaggerV2ResponseValidationTest {
     @Test
     public void validate_withXmlBody_shouldNotApplySchemaValidation() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-non-json-body.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-non-json-body.json")
                 .build();
 
         final Response response = SimpleResponse.Builder
@@ -315,7 +316,7 @@ public class SwaggerV2ResponseValidationTest {
     @Test
     public void validate_withCustomValidation_shouldPass() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withCustomResponseValidation(new TestValidator())
                 .build();
 
@@ -330,7 +331,7 @@ public class SwaggerV2ResponseValidationTest {
     @Test
     public void validate_withCustomValidation_shouldFail() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v2/api-users.json")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-users.json")
                 .withCustomResponseValidation(new TestValidator())
                 .build();
 

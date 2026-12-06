@@ -19,7 +19,7 @@ package org.citrusframework.openapi.validation;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import javax.annotation.Nullable;
+import jakarta.annotation.Nullable;
 
 import io.swagger.parser.OpenAPIParser;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -123,6 +123,9 @@ public final class OpenApiValidationContextLoader {
         parseOptions.setResolve(true);
         parseOptions.setResolveFully(true);
         parseOptions.setResolveCombinators(false);
+        // Do not add "type: object" to properties without a type when resolving fully. Such properties
+        // accept any value, e.g. an OpenAPI 3.1 "const" property, and would otherwise reject non-object values.
+        parseOptions.setExplicitObjectSchema(false);
         return parseOptions;
     }
 }

@@ -19,9 +19,12 @@
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
  * - migrated to com.networknt:json-schema-validator 3.x, based on atlassian/openapi-request-validator#24
+ * - throw a CitrusRuntimeException if a JSON schema cannot be constructed
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator.schema;
 
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.openapi.validator.report.MessageResolver;
 import org.citrusframework.openapi.validator.report.ValidationReport;
 import org.citrusframework.openapi.validator.schema.format.Base64Format;
@@ -61,8 +64,8 @@ import io.swagger.v3.oas.models.media.Schema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDateTime;
@@ -292,8 +295,8 @@ public class SchemaValidator {
             final JsonNode schemaObject = readAndTransformSchemaObject(schema, forRequest, forResponse, definitions);
             return schemaRegistry.getSchema(writeAsString(schemaObject), InputFormat.JSON);
         } catch (final Exception e) {
-            // TODO: Need to handle this exception
-            throw new RuntimeException("JsonSchema construction failed", e);
+            throw new CitrusRuntimeException(
+                    "Failed to construct JSON schema for validation of " + (keyPrefix == null ? "value" : keyPrefix), e);
         }
     }
 
@@ -326,6 +329,13 @@ public class SchemaValidator {
      * Rather than leak Jackson 2 nodes into networknt (which removed the Jackson 2 node overloads),
      * the schema and the instance being validated are handed to networknt as JSON text via its
      * {@link InputFormat#JSON} entry points.
+     * <p>
+     * The extra serialization is intended and should not be replaced by a direct conversion of the
+     * Jackson 2 tree into a Jackson 3 tree: networknt parses JSON text with its own precision aware
+     * parser, which decides whether a number becomes a decimal or a double node. This affects e.g.
+     * {@code multipleOf} and the number format validations. Passing the raw message body instead of
+     * the parsed tree would change the behavior as well, as Jackson 3 rejects input that Jackson 2
+     * accepts (e.g. trailing tokens).
      */
     private String writeAsString(final JsonNode node) {
         try {

@@ -18,14 +18,15 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator.report;
 
 import org.citrusframework.openapi.validator.util.StringUtils;
 import java.util.ArrayList;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;

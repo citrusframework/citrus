@@ -18,13 +18,15 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - no longer loads defaults from a non-existing default-levels.properties in the classpath root
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator.report;
 
 import static java.lang.Math.max;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -213,7 +215,6 @@ public class LevelResolver {
                 this.loader = LevelLoader.defaultLoaderChain();
             }
             ValidationReport.Level defaultLevel = this.defaultLevel;
-            levels.putAll(LevelLoader.defaultsLoader().loadLevels());
             levels.putAll(this.levels);
             if (loader != null) {
                 levels.putAll(loader.loadLevels());

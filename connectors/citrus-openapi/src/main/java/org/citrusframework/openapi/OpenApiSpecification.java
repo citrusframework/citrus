@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 import io.apicurio.datamodels.core.models.Extension;
 import io.apicurio.datamodels.core.models.common.Info;
@@ -245,17 +244,16 @@ public class OpenApiSpecification implements Specification {
     public static OpenApiSpecification from(URL specUrl,
         OpenApiValidationPolicy openApiValidationPolicy) {
         OpenApiSpecification specification = new OpenApiSpecification(openApiValidationPolicy);
-        OasDocument openApiDoc;
-        OpenApiValidationContext openApiValidationContext;
+        String rawSpec;
         if (specUrl.getProtocol().startsWith(HTTPS)) {
-            openApiDoc = OpenApiResourceLoader.fromSecuredWebResource(specUrl);
+            rawSpec = OpenApiResourceLoader.rawFromSecuredWebResource(specUrl);
         } else {
-            openApiDoc = OpenApiResourceLoader.fromWebResource(specUrl);
+            rawSpec = OpenApiResourceLoader.rawFromWebResource(specUrl);
         }
+        OasDocument openApiDoc = OpenApiResourceLoader.fromString(rawSpec);
 
-        openApiValidationContext = OpenApiValidationContextLoader.fromSpec(
-            OasModelHelper.toJson(openApiDoc), openApiValidationPolicy);
-        specification.setOpenApiValidationContext(openApiValidationContext);
+        specification.setOpenApiValidationContext(
+            OpenApiValidationContextLoader.fromSpec(rawSpec, openApiValidationPolicy));
 
         determineUrlAlias(specUrl).ifPresent(specification::addAlias);
 
@@ -292,11 +290,11 @@ public class OpenApiSpecification implements Specification {
     public static OpenApiSpecification from(Resource resource, OpenApiValidationPolicy openApiValidationPolicy) {
         OpenApiSpecification specification = new OpenApiSpecification(openApiValidationPolicy);
 
-        OasDocument openApiDoc = OpenApiResourceLoader.fromFile(resource);
+        String rawSpec = OpenApiResourceLoader.rawFromFile(resource);
+        OasDocument openApiDoc = OpenApiResourceLoader.fromString(rawSpec);
 
         specification.setOpenApiValidationContext(
-            OpenApiValidationContextLoader.fromSpec(OasModelHelper.toJson(openApiDoc),
-                openApiValidationPolicy));
+            OpenApiValidationContextLoader.fromSpec(rawSpec, openApiValidationPolicy));
         specification.setOpenApiDoc(openApiDoc);
 
         determineResourceAlias(resource).ifPresent(specification::addAlias);
@@ -365,6 +363,7 @@ public class OpenApiSpecification implements Specification {
             return openApiDoc;
         }
 
+        String rawSpec = null;
         if (specUrl != null) {
             String resolvedSpecUrl = context.replaceDynamicContentInString(specUrl);
 
@@ -392,10 +391,11 @@ public class OpenApiSpecification implements Specification {
             if (resolvedSpecUrl.startsWith(HTTP)) {
                 URL specWebResource = toSpecUrl(resolvedSpecUrl);
                 if (resolvedSpecUrl.startsWith(HTTPS)) {
-                    initApiDoc(() -> OpenApiResourceLoader.fromSecuredWebResource(specWebResource));
+                    rawSpec = OpenApiResourceLoader.rawFromSecuredWebResource(specWebResource);
                 } else {
-                    initApiDoc(() -> OpenApiResourceLoader.fromWebResource(specWebResource));
+                    rawSpec = OpenApiResourceLoader.rawFromWebResource(specWebResource);
                 }
+                initApiDoc(rawSpec);
 
                 if (requestUrl == null) {
                     setRequestUrl(format("%s://%s%s%s", specWebResource.getProtocol(),
@@ -405,8 +405,8 @@ public class OpenApiSpecification implements Specification {
                 }
 
             } else {
-                Resource resource = Resources.create(resolvedSpecUrl);
-                initApiDoc(() -> OpenApiResourceLoader.fromFile(resource));
+                rawSpec = OpenApiResourceLoader.rawFromFile(Resources.create(resolvedSpecUrl));
+                initApiDoc(rawSpec);
 
                 if (requestUrl == null) {
                     String schemeToUse = Optional.ofNullable(OasModelHelper.getSchemes(openApiDoc))
@@ -423,9 +423,11 @@ public class OpenApiSpecification implements Specification {
             }
         }
 
+        // Validate against the original specification, as the data model does not support all
+        // features of OpenAPI 3.1, see OpenApiResourceLoader.
         setOpenApiValidationContext(
-            OpenApiValidationContextLoader.fromSpec(OasModelHelper.toJson(openApiDoc),
-                openApiValidationPolicy));
+            OpenApiValidationContextLoader.fromSpec(
+                rawSpec != null ? rawSpec : OasModelHelper.toJson(openApiDoc), openApiValidationPolicy));
 
         return openApiDoc;
     }
@@ -451,11 +453,15 @@ public class OpenApiSpecification implements Specification {
     }
 
     void setOpenApiDoc(OasDocument openApiDoc) {
-        initApiDoc(() -> openApiDoc);
+        initApiDoc(openApiDoc);
     }
 
-    private void initApiDoc(Supplier<OasDocument> openApiDocSupplier) {
-        this.openApiDoc = openApiDocSupplier.get();
+    private void initApiDoc(String rawSpec) {
+        initApiDoc(OpenApiResourceLoader.fromString(rawSpec));
+    }
+
+    private void initApiDoc(OasDocument openApiDoc) {
+        this.openApiDoc = openApiDoc;
 
         this.aliases.addAll(collectAliases(openApiDoc));
         initPathLookups();

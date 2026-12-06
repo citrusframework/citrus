@@ -31,8 +31,18 @@
  *     <li>moved the message bundle to {@code org/citrusframework/openapi/validator/messages.properties}</li>
  *     <li>removed the unused {@code schema.ProcessingMessageConverter} as well as the unused resources
  *     {@code swagger/validation/default-levels.properties} and {@code swagger/validation/schema-validation.properties}</li>
+ *     <li>removed {@code report.LevelLoader#defaultsLoader()}, which looked up a {@code default-levels.properties}
+ *     in the classpath root instead of the (empty) upstream defaults</li>
+ *     <li>replaced the jsr305 annotations {@code javax.annotation.Nonnull} and {@code Nullable} by
+ *     {@code jakarta.annotation}, and removed the {@code package-info} files that only declared
+ *     {@code @ParametersAreNonnullByDefault}</li>
+ *     <li>{@code schema.SchemaValidator} throws a {@code CitrusRuntimeException} if a JSON schema cannot be constructed</li>
  * </ul>
  * Each derived file carries the original copyright notice and lists its modifications in the file header.
+ * <p>
+ * <b>This package and its sub-packages are internal to Citrus.</b> They are not part of the public API and may change
+ * without notice and without deprecation between releases. Configure OpenAPI validation through the API in
+ * {@code org.citrusframework.openapi.validation} instead.
  * <p>
  * Validation levels can still be configured as documented upstream, i.e. with a {@code swagger-validator.properties}
  * file on the classpath, a {@code .swagger-validator} file in the working directory or {@code swagger.*} system properties.

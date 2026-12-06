@@ -18,6 +18,7 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - replaced the jsr305 annotations javax.annotation.Nonnull and Nullable by jakarta.annotation
  */
 package org.citrusframework.openapi.validator;
 
@@ -31,7 +32,7 @@ import io.swagger.v3.parser.core.models.ParseOptions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import javax.annotation.Nonnull;
+import jakarta.annotation.Nonnull;
 import java.util.Map;
 import java.util.Optional;
 
@@ -46,7 +47,7 @@ import static io.swagger.v3.core.util.Json.pretty;
 public class OpenAPIV3RequestValidationTest {
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-users.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml").build();
 
     @Test
     public void validate_withValidRequest_shouldSucceed() {
@@ -198,7 +199,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfComposition_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -215,7 +216,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfComposition_shouldPass_whenValid_withNesting() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -232,7 +233,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfComposition_shouldPass_whenValid_withNestedArrays() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -249,7 +250,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfComposition_fails_whenAdditionalPropertiesNotIgnored() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -265,7 +266,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfComposition_shouldFail_whenInvalidAccordingToSchema() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -283,7 +284,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfComposition_shouldFail_whenInvalidSchema_withNesting() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -301,7 +302,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfComposition_shouldFail_whenMatchingMultiple() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -319,7 +320,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAllOfComposition_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -336,7 +337,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAllOfComposition_passes_whenAdditionalPropertiesNotIgnored() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withResolveCombinators(true)
                         .build();
 
@@ -353,7 +354,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAllOfComposition_passes_whenResolveCombinatorsOptionUsed() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withResolveCombinators(true)
                         .build();
 
@@ -370,7 +371,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAllOfComposition_shouldFail_whenInvalidAccordingToSchema() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -388,7 +389,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAllOfComposition_shouldFail_whenDoesNotMatchAll() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -406,7 +407,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAnyOfComposition_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -423,7 +424,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAnyOfComposition_shouldPass_whenValid_withNesting() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -440,7 +441,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAnyOfComposition_passes_whenAdditionalPropertiesNotIgnored() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -456,7 +457,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAnyOfComposition_shouldFail_whenInvalidAccordingToSchema() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -475,7 +476,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAnyOfComposition_shouldPass_whenInvalidSchema_withNesting() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -493,7 +494,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withAnyOfComposition_shouldFail_whenMatchesNone() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-complex-composition.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-complex-composition.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -512,7 +513,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfDiscriminators_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createFor("/oai/v3/api-discriminator.yaml")
+                        .createFor("/org/citrusframework/openapi/validator/oai/v3/api-discriminator.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -529,7 +530,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfDiscriminators_shouldFail_whenUnknownDiscriminator() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createFor("/oai/v3/api-discriminator.yaml")
+                        .createFor("/org/citrusframework/openapi/validator/oai/v3/api-discriminator.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -546,7 +547,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfDiscriminators_shouldFail_whenMismatchingDiscriminator() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createFor("/oai/v3/api-discriminator.yaml")
+                        .createFor("/org/citrusframework/openapi/validator/oai/v3/api-discriminator.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -564,7 +565,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withOneOfDiscriminatorsWithMapping_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createFor("/oai/v3/api-discriminator.yaml")
+                        .createFor("/org/citrusframework/openapi/validator/oai/v3/api-discriminator.yaml")
                         .withLevelResolver(withAdditionalPropertiesIgnored())
                         .build();
 
@@ -580,7 +581,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withFormData_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest =
-                OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-formdata.yaml").build();
+                OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-formdata.yaml").build();
 
         final Request request = SimpleRequest.Builder
                 .post("/formdata")
@@ -594,7 +595,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withFormData_shouldFail_whenInvalidSchema() {
         final OpenApiInteractionValidator classUnderTest =
-                OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-formdata.yaml").build();
+                OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-formdata.yaml").build();
 
         final Request request = SimpleRequest.Builder
                 .post("/formdata")
@@ -608,7 +609,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withFormData_shouldFail_whenMissingRequiredField() {
         final OpenApiInteractionValidator classUnderTest =
-                OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-formdata.yaml").build();
+                OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-formdata.yaml").build();
 
         final Request request = SimpleRequest.Builder
                 .post("/formdata")
@@ -623,7 +624,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withNullablePrimitive_shouldPass_whenNullProvided() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -639,7 +640,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withNullablePrimitive_shouldPass_whenValueProvided() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -655,7 +656,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withRequiredNullableProperty_shouldPass_whenNullProvided() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -671,7 +672,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withRequiredNullableProperty_shouldPass_whenValueProvided() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -687,7 +688,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withRequiredNullableProperty_shouldFail_whenMissing() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -704,7 +705,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withNullableArrayItem_shouldPass_whenNullProvided() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -720,7 +721,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withNullableArrayItem_shouldPass_whenValueProvided() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -736,7 +737,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withNullableArrayItem_shouldFail_whenNotProvided() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-nullable.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-nullable.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -753,7 +754,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withReferencedRequestBody_shouldPass_whenValidBody() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-referenced-requestbody.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-referenced-requestbody.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -769,7 +770,7 @@ public class OpenAPIV3RequestValidationTest {
     public void validate_withReferencedRequestBody_shouldFail_whenInvalidBody() {
         final OpenApiInteractionValidator classUnderTest =
                 OpenApiInteractionValidator
-                        .createForSpecificationUrl("/oai/v3/api-referenced-requestbody.yaml")
+                        .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-referenced-requestbody.yaml")
                         .build();
 
         final Request request = SimpleRequest.Builder
@@ -785,7 +786,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withCustomValidation_shouldPass() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-users.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml")
                 .withCustomRequestValidation(new TestValidator())
                 .build();
 
@@ -800,7 +801,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withCustomValidation_shouldFail() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-users.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml")
                 .withCustomRequestValidation(new TestValidator())
                 .build();
 
@@ -815,7 +816,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withPatterns_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-with-patterns.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-patterns.yaml")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -830,7 +831,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withPatterns_shouldFail_whenInvalidInline() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-with-patterns.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-patterns.yaml")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -845,7 +846,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withPatterns_shouldFail_whenInvalidByRef() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-with-patterns.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-patterns.yaml")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -860,7 +861,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withNonRequired_minLength_shouldPass() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-with-minlength-properties.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-minlength-properties.yaml")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -876,7 +877,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withExamples_shouldPass_whenValid() {
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-with-examples.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-examples.yaml")
                 .build();
 
         final Request request = SimpleRequest.Builder
@@ -897,7 +898,7 @@ public class OpenAPIV3RequestValidationTest {
         parseOptions.setResolve(true);
 
         final OpenApiInteractionValidator classUnderTest = OpenApiInteractionValidator
-                .createForSpecificationUrl("/oai/v3/api-referenced-queryparam.yaml")
+                .createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-referenced-queryparam.yaml")
                 .withParseOptions(parseOptions)
                 .build();
 
@@ -929,7 +930,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withUnexpectedQueryParam_shouldFail() {
         final OpenApiInteractionValidator classUnderTest =
-                OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-users.yaml")
+                OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-users.yaml")
                         .withLevelResolver(LevelResolver.create()
                                 .withLevel("validation.request.parameter.query.unexpected", ValidationReport.Level.ERROR)
                                 .build()).build();
@@ -945,7 +946,7 @@ public class OpenAPIV3RequestValidationTest {
     @Test
     public void validate_withNullStringValue_shouldPass() {
         final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-non-nullable-string.yaml")
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-non-nullable-string.yaml")
                 .withLevelResolver(LevelResolver.create()
                     .withLevel("validation.request.parameter.schema.type", ValidationReport.Level.ERROR)
                     .build()).build();

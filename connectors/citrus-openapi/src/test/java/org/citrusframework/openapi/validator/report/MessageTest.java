@@ -18,6 +18,7 @@
  * (https://github.com/atlassian/openapi-request-validator).
  * Modified by the Citrus project:
  * - moved from package com.atlassian.oai.validator to org.citrusframework.openapi.validator
+ * - replaced com.spotify:hamcrest-optional by util.OptionalMatchers
  */
 package org.citrusframework.openapi.validator.report;
 
@@ -27,8 +28,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.citrusframework.openapi.validator.report.ValidationReport.MessageContext.Location.REQUEST;
 import static org.citrusframework.openapi.validator.util.ParameterGenerator.stringParam;
-import static com.spotify.hamcrest.optional.OptionalMatchers.emptyOptional;
-import static com.spotify.hamcrest.optional.OptionalMatchers.optionalWithValue;
+import static org.citrusframework.openapi.validator.util.OptionalMatchers.emptyOptional;
+import static org.citrusframework.openapi.validator.util.OptionalMatchers.optionalWithValue;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.is;

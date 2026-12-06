@@ -37,7 +37,7 @@ public class OpenAPIV3RequestArrayParamValidationTest {
     // fail if parsing is done incorrectly (as they will become String valued)
 
     private final OpenApiInteractionValidator classUnderTest =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-with-array-params.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-with-array-params.yaml").build();
 
     @Test
     public void simpleParam_inPath_shouldPass_whenValid() {

@@ -63,7 +63,7 @@ import static org.mockito.Mockito.when;
 
 public class SchemaValidatorTest {
 
-    private final SchemaValidator classUnderTest = validator("/oai/v2/api-users.json");
+    private final SchemaValidator classUnderTest = validator("/org/citrusframework/openapi/validator/oai/v2/api-users.json");
 
     @Test
     public void validate_withNullValue_shouldThrowException() {
@@ -317,7 +317,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withJsonSchemaComposition_shouldWork_whenAdditionalPropertyValidationIgnored() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v2/api-composition.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v2/api-composition.yaml");
 
         final Schema schema = new Schema().$ref("#/components/schemas/User");
         final String value = "{\"firstname\":\"user_firstname\", \"lastname\":\"user_lastname\", \"city\":\"user_city\"}";
@@ -328,7 +328,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withAllOf_shouldAddInfoOnNestedFailures_whenSubSchemaValidationFails() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v2/api-composition.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v2/api-composition.yaml");
 
         final Schema schema = new Schema().$ref("#/components/schemas/User");
         final String value = "{\"firstname\":\"user_firstname\", \"city\":1}";
@@ -340,7 +340,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withJsonSchemaComposition_shouldPass_whenAdditionalPropertyValidationNotIgnored() {
 
-        final SchemaValidator classUnderTest = validatorWithResolveCombinators("/oai/v3/api-composition.yaml");
+        final SchemaValidator classUnderTest = validatorWithResolveCombinators("/org/citrusframework/openapi/validator/oai/v3/api-composition.yaml");
 
         final Schema schema = new Schema().$ref("#/components/schemas/User");
         final String value = "{\"firstname\":\"user_firstname\", \"lastname\":\"user_lastname\", \"city\":\"user_city\"}";
@@ -352,7 +352,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withJsonSchemaComposition_shouldFail_whenAdditionalPropertyValidationNotIgnored_andUndefinedPropertyReturnedInResponse() {
 
-        final SchemaValidator classUnderTest = validatorWithResolveCombinators("/oai/v3/api-composition.yaml");
+        final SchemaValidator classUnderTest = validatorWithResolveCombinators("/org/citrusframework/openapi/validator/oai/v3/api-composition.yaml");
 
         final Schema schema = new Schema().$ref("#/components/schemas/User");
         final String value = "{\"firstname\":\"user_firstname\", \"lastname\":\"user_lastname\", \"city\":\"user_city\", \"zip\":\"97201\"}";
@@ -526,7 +526,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withDiscriminator_shouldPass_whenValid() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v2/api-discriminator.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v2/api-discriminator.yaml");
         final Schema schema = new Schema().$ref("#/components/schemas/Pet");
         final String value = "{\"name\": \"Moggy\", \"petType\": \"Cat\", \"huntingSkill\":\"clueless\"}";
 
@@ -536,7 +536,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withDiscriminator_shouldPass_everyTime_whenInvokedMultipleTimes() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v2/api-discriminator.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v2/api-discriminator.yaml");
         final Schema schema = new Schema().$ref("#/components/schemas/Pet");
         final String value = "{\"name\": \"Moggy\", \"petType\": \"Cat\", \"huntingSkill\":\"clueless\"}";
 
@@ -548,7 +548,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withDiscriminator_shouldFail_whenInvalid() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v2/api-discriminator.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v2/api-discriminator.yaml");
         final Schema schema = new Schema().$ref("#/components/schemas/Pet");
         final String value = "{\"name\": \"Moggy\", \"petType\": \"Cat\", \"huntingSkill\":\"ruthless\"}";
 
@@ -560,7 +560,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withDiscriminator_shouldFail_everyTime_whenInvokedMultipleTimes() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v2/api-discriminator.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v2/api-discriminator.yaml");
         final Schema schema = new Schema().$ref("#/components/schemas/Pet");
         final String value = "{\"name\": \"Moggy\", \"petType\": \"Cat\", \"huntingSkill\":\"ruthless\"}";
 
@@ -579,7 +579,7 @@ public class SchemaValidatorTest {
     @Test
     public void validate_withEnumDiscriminator_shouldPass_whenValid() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v2/api-discriminator-enum.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v2/api-discriminator-enum.yaml");
         final Schema schema = new Schema().$ref("#/components/schemas/Pet");
         final String value = "{\"name\": \"Moggy\", \"petType\": \"Cat\", \"huntingSkill\":\"clueless\"}";
 
@@ -638,7 +638,7 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_withNoDefinitionsBlock_shouldPass_whenValid() {
-        final SchemaValidator classUnderTest = validator("/oai/v2/api-no-definitions.json");
+        final SchemaValidator classUnderTest = validator("/org/citrusframework/openapi/validator/oai/v2/api-no-definitions.json");
 
         final String value = "{\"id\":123}";
         final Schema schema = new ObjectSchema().addProperties("id", new IntegerSchema());
@@ -648,7 +648,7 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_withNoComponentsBlock_shouldPass_whenValid() {
-        final SchemaValidator classUnderTest = validator("/oai/v3/api-no-components.yaml");
+        final SchemaValidator classUnderTest = validator("/org/citrusframework/openapi/validator/oai/v3/api-no-components.yaml");
 
         final String value = "{\"id\":123}";
         final Schema schema = new ObjectSchema().addProperties("id", new IntegerSchema());
@@ -692,8 +692,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isRequired_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
 
         final String value = "{\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}";
 
@@ -703,8 +703,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isNotRequired_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
 
         final String value = "{\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}";
 
@@ -713,8 +713,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isRequired_inOtherLocation() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
 
         final String value = "{\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}";
 
@@ -724,8 +724,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isRequired_withNesting_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
 
         final String value = "{\"nestedRef\": {\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}, \"nestedInline\": {\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}}";
 
@@ -735,8 +735,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isNotRequired_withNesting_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
 
         final String value = "{\"nestedRef\": {\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}, \"nestedInline\": {\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}}";
 
@@ -745,8 +745,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isRequired_withArray_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
 
         final String value = "[{\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}]";
 
@@ -756,8 +756,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isNotRequired_withArray_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
 
         final String value = "[{\"notReadOnly\":\"abc\", \"writeOnly\": \"123\"}]";
 
@@ -766,8 +766,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isRequired_withAllOfComposition_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
 
         final String value = "{\"id\": \"test\", \"notReadOnly\":\"abc\", \"writeOnly\":\"123\"}";
 
@@ -777,8 +777,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_readOnly_isNotRequired_withAllOfComposition_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
 
         final String value = "{\"id\": \"test\", \"notReadOnly\":\"abc\", \"writeOnly\":\"123\"}";
 
@@ -787,8 +787,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isRequired_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
 
         final String value = "{\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}";
 
@@ -798,8 +798,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isNotRequired_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
 
         final String value = "{\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}";
 
@@ -808,8 +808,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isRequired_inOtherLocation() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnly");
 
         final String value = "{\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}";
 
@@ -819,8 +819,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isRequired_withNesting_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
 
         final String value = "{\"nestedRef\": {\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}, \"nestedInline\": {\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}}";
 
@@ -830,8 +830,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isNotRequired_withNesting_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyNested");
 
         final String value = "{\"nestedRef\": {\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}, \"nestedInline\": {\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}}";
 
@@ -840,8 +840,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isRequired_withArray_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
 
         final String value = "[{\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}]";
 
@@ -851,8 +851,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isNotRequired_withArray_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyArray");
 
         final String value = "[{\"notReadOnly\":\"abc\", \"readOnly\": \"123\"}]";
 
@@ -861,8 +861,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isRequired_withAllOfComposition_inRequest() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
 
         final String value = "{\"id\": \"test\", \"notReadOnly\":\"abc\", \"readOnly\":\"123\"}";
 
@@ -872,8 +872,8 @@ public class SchemaValidatorTest {
 
     @Test
     public void validate_writeOnly_isNotRequired_withAllOfComposition_inResponse() {
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-required-readonly-writeonly.yaml");
-        final Schema schema = getSchemasFrom("/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-required-readonly-writeonly.yaml").get("ReadOnlyAllOf");
 
         final String value = "{\"id\": \"test\", \"notReadOnly\":\"abc\", \"readOnly\":\"123\"}";
 
@@ -883,9 +883,9 @@ public class SchemaValidatorTest {
     @Test
     public void validate_nestedProperties() {
 
-        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/oai/v3/api-with-deeply-nested-elements.yaml");
+        final SchemaValidator classUnderTest = validatorWithAdditionalPropertiesIgnored("/org/citrusframework/openapi/validator/oai/v3/api-with-deeply-nested-elements.yaml");
 
-        final Schema schema = getSchemasFrom("/oai/v3/api-with-deeply-nested-elements.yaml").get("Pet");
+        final Schema schema = getSchemasFrom("/org/citrusframework/openapi/validator/oai/v3/api-with-deeply-nested-elements.yaml").get("Pet");
 
         final String deeplyNested = "{\"details\": { \"type\": \"Doggo\", \"breed\": \"lappie\", \"colour\": \"tan\" } }";
         final String shallowNested = "{\"sibling\": { \"type\": \"Doggo\", \"breed\": \"lappie\" } }";
@@ -931,7 +931,7 @@ public class SchemaValidatorTest {
             .addProperties("requiredField", new StringSchema().minLength(1))
             .addProperties("nonRequiredField", new StringSchema().minLength(3))
             .addRequiredItem("requiredField");
-        final SchemaValidator tester = validatorWithCacheSize("/oai/v2/api-users.json", 0);
+        final SchemaValidator tester = validatorWithCacheSize("/org/citrusframework/openapi/validator/oai/v2/api-users.json", 0);
         final Field jsonSchemaField = SchemaValidator.class.getDeclaredField("jsonSchemaCache");
         jsonSchemaField.setAccessible(true);
 
@@ -949,7 +949,7 @@ public class SchemaValidatorTest {
             .addProperties("nonRequiredField", new StringSchema().minLength(3))
             .addRequiredItem("requiredField");
 
-        final SchemaValidator tester = validatorWithCacheSize("/oai/v2/api-users.json", 3);
+        final SchemaValidator tester = validatorWithCacheSize("/org/citrusframework/openapi/validator/oai/v2/api-users.json", 3);
         final Field jsonSchemaField = SchemaValidator.class.getDeclaredField("jsonSchemaCache");
         jsonSchemaField.setAccessible(true);
 

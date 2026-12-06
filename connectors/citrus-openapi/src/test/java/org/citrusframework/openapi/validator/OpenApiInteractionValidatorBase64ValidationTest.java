@@ -36,9 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class OpenApiInteractionValidatorBase64ValidationTest {
 
     private final OpenApiInteractionValidator swaggerValidator =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v2/api-string-byte-pattern.json").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-string-byte-pattern.json").build();
     private final OpenApiInteractionValidator openApi3Validator =
-            OpenApiInteractionValidator.createForSpecificationUrl("/oai/v3/api-string-byte-pattern.yaml").build();
+            OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v3/api-string-byte-pattern.yaml").build();
 
     private static SimpleRequest buildValidBase64Request() {
         return SimpleRequest.Builder

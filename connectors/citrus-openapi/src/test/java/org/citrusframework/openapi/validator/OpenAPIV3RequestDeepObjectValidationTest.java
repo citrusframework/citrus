@@ -42,7 +42,7 @@ public class OpenAPIV3RequestDeepObjectValidationTest {
 
         final OpenApiInteractionValidator classUnderTest =
             OpenApiInteractionValidator
-                .createFor("/oai/v3/api-with-deepobject-param.yaml")
+                .createFor("/org/citrusframework/openapi/validator/oai/v3/api-with-deepobject-param.yaml")
                 .withLevelResolver(allErrorsResolver)
                 .build();
 
@@ -59,7 +59,7 @@ public class OpenAPIV3RequestDeepObjectValidationTest {
 
         final OpenApiInteractionValidator classUnderTest =
             OpenApiInteractionValidator
-                .createFor("/oai/v3/api-with-deepobject-param.yaml")
+                .createFor("/org/citrusframework/openapi/validator/oai/v3/api-with-deepobject-param.yaml")
                 .withLevelResolver(allErrorsResolver)
                 .build();
 
@@ -76,7 +76,7 @@ public class OpenAPIV3RequestDeepObjectValidationTest {
 
         final OpenApiInteractionValidator classUnderTest =
             OpenApiInteractionValidator
-                .createFor("/oai/v3/api-with-deepobject-param.yaml")
+                .createFor("/org/citrusframework/openapi/validator/oai/v3/api-with-deepobject-param.yaml")
                 .withLevelResolver(allErrorsResolver)
                 .build();
 
@@ -92,7 +92,7 @@ public class OpenAPIV3RequestDeepObjectValidationTest {
 
         final OpenApiInteractionValidator classUnderTest =
             OpenApiInteractionValidator
-                .createFor("/oai/v3/api-with-deepobject-param.yaml")
+                .createFor("/org/citrusframework/openapi/validator/oai/v3/api-with-deepobject-param.yaml")
                 .withLevelResolver(allErrorsResolver)
                 .build();
 
@@ -110,7 +110,7 @@ public class OpenAPIV3RequestDeepObjectValidationTest {
 
         final OpenApiInteractionValidator classUnderTest =
             OpenApiInteractionValidator
-                .createFor("/oai/v3/api-with-deepobject-param.yaml")
+                .createFor("/org/citrusframework/openapi/validator/oai/v3/api-with-deepobject-param.yaml")
                 .withLevelResolver(allErrorsResolver)
                 .build();
 
