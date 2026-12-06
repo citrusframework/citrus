@@ -21,6 +21,7 @@ import org.apache.camel.impl.DefaultCamelContext;
 import org.citrusframework.api.actions.camel.CamelCreateContextActionBuilder;
 import org.citrusframework.camel.CamelSettings;
 import org.citrusframework.camel.context.CamelReferenceResolver;
+import org.citrusframework.camel.util.CamelUtils;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.spi.ReferenceResolver;
 
@@ -44,6 +45,7 @@ public class CreateCamelContextAction  extends AbstractCamelAction {
         try {
             CamelContext camelContext = new DefaultCamelContext();
             ReferenceResolver referenceResolver = context.getReferenceResolver();
+            CamelUtils.attachCitrusBeanRepository(camelContext, referenceResolver);
 
             if (referenceResolver instanceof CamelReferenceResolver camelReferenceResolver) {
                 camelReferenceResolver.setCamelContext(camelContext);

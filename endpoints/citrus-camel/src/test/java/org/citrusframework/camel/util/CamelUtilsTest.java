@@ -17,10 +17,14 @@
 package org.citrusframework.camel.util;
 
 import org.apache.camel.CamelContext;
+import org.apache.camel.support.DefaultRegistry;
 import org.apache.camel.support.SimpleRegistry;
 import org.citrusframework.camel.UnitTestSupport;
+import org.citrusframework.camel.actions.CreateCamelContextAction;
 import org.citrusframework.camel.context.CamelReferenceResolver;
+import org.citrusframework.camel.context.CitrusBeanRepository;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
+import org.citrusframework.spi.SimpleReferenceResolver;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -28,6 +32,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -94,5 +100,61 @@ public class CamelUtilsTest extends UnitTestSupport {
         CamelUtils.resolveEndpointUri(context, endpointConfiguration);
 
         assertEquals(existingBean, registry.lookupByName("myBean"));
+    }
+
+    @Test
+    public void shouldExposeBoundCitrusBeansInAutoCreatedDefaultCamelContext() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        Object client = new Object();
+        resolver.bind("ordersDb", client);
+
+        CamelContext resolved = CamelUtils.resolveCamelContext(resolver, new CamelEndpointConfiguration());
+        try {
+            assertTrue(resolved.isStarted());
+            assertSame(client, resolved.getRegistry().lookupByName("ordersDb"));
+        } finally {
+            resolved.close();
+        }
+    }
+
+    @Test
+    public void shouldNotDuplicateCitrusBeanRepositoryOnRepeatedResolve() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        CamelEndpointConfiguration config = new CamelEndpointConfiguration();
+
+        CamelContext first = CamelUtils.resolveCamelContext(resolver, config);
+        try {
+            CamelContext second = CamelUtils.resolveCamelContext(resolver, config);
+            assertSame(first, second);
+
+            DefaultRegistry registry = (DefaultRegistry) first.getRegistry();
+            long count = registry.getRepositories().stream()
+                    .filter(CitrusBeanRepository.class::isInstance)
+                    .count();
+            assertEquals(1, count);
+        } finally {
+            first.close();
+        }
+    }
+
+    @Test
+    public void shouldAttachCitrusBeanRepositoryToCreateCamelContextAction() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        Object client = new Object();
+        resolver.bind("ordersDb", client);
+        context.setReferenceResolver(resolver);
+
+        CreateCamelContextAction action = new CreateCamelContextAction.Builder()
+                .withReferenceResolver(resolver)
+                .contextName("customCamelContext")
+                .build();
+        action.execute(context);
+
+        CamelContext created = resolver.resolve("customCamelContext", CamelContext.class);
+        try {
+            assertSame(client, created.getRegistry().lookupByName("ordersDb"));
+        } finally {
+            created.close();
+        }
     }
 }
