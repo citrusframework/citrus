@@ -74,7 +74,12 @@ class CamelMongoDbIT {
     @BindToRegistry
     private final MongoClient ordersDb = MongoDbTestSupport.getMongoClient();
 
+    private final java.util.Set<String> cleanedCollections = new java.util.HashSet<>();
+
     private EndpointProducerBuilder mongoEndpoint(String collection, String operation) {
+        if (cleanedCollections.add(collection)) {
+            ordersDb.getDatabase(DATABASE).getCollection(collection).drop();
+        }
         return mongodb("ordersDb")
                 .database(DATABASE)
                 .collection(collection)

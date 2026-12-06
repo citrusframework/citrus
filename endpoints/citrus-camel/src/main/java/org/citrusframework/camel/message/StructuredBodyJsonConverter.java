@@ -186,7 +186,7 @@ public final class StructuredBodyJsonConverter {
         Optional<Method> toJsonMethod = PUBLIC_TO_JSON_METHOD.get(value.getClass());
         if (toJsonMethod.isPresent()) {
             String json = invokeToJson(toJsonMethod.get(), value);
-            if (json != null && !json.isBlank()) {
+            if (isJsonValue(json)) {
                 out.append(json);
                 return true;
             }
@@ -412,6 +412,31 @@ public final class StructuredBodyJsonConverter {
                 || (trimmed.startsWith("[") && trimmed.endsWith("]"));
     }
 
+    private static boolean isJsonValue(String json) {
+        if (json == null) {
+            return false;
+        }
+        String trimmed = json.trim();
+        if (trimmed.isEmpty()) {
+            return false;
+        }
+        if (isJsonContainer(trimmed)
+                || "true".equals(trimmed)
+                || "false".equals(trimmed)
+                || "null".equals(trimmed)) {
+            return true;
+        }
+        if (trimmed.length() >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
+            return true;
+        }
+        try {
+            new BigDecimal(trimmed);
+            return true;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
     private static Optional<Method> findPublicToJsonMethod(Class<?> type) {
         Queue<Class<?>> queue = new ArrayDeque<>();
         Set<Class<?>> seen = new HashSet<>();
@@ -466,8 +491,7 @@ public final class StructuredBodyJsonConverter {
             try {
                 if (serializer != null && serializer.supports(value)) {
                     String json = serializer.toJson(value);
-                    if (json != null && !json.isBlank()
-                            && (!requireJsonContainer || isJsonContainer(json))) {
+                    if (requireJsonContainer ? isJsonContainer(json) : isJsonValue(json)) {
                         return json;
                     }
                 }

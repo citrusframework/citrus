@@ -95,7 +95,24 @@ public class CamelReferenceResolver implements ReferenceResolver {
 
     @Override
     public <T> Map<String, T> resolveAll(Class<T> requiredType) {
-        return camelContext.getRegistry().findByTypeWithName(requiredType);
+        Map<String, T> resolved = new java.util.LinkedHashMap<>();
+        if (camelContext != null && camelContext.getRegistry() != null) {
+            Map<String, T> fromCamel = camelContext.getRegistry().findByTypeWithName(requiredType);
+            if (fromCamel != null) {
+                resolved.putAll(fromCamel);
+            }
+        }
+        if (fallback != null) {
+            try {
+                Map<String, T> fromFallback = fallback.resolveAll(requiredType);
+                if (fromFallback != null) {
+                    fromFallback.forEach(resolved::putIfAbsent);
+                }
+            } catch (RuntimeException ignored) {
+                // ignore fallback errors
+            }
+        }
+        return resolved;
     }
 
     @Override

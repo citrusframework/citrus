@@ -213,6 +213,31 @@ public class CamelEndpointTest extends org.citrusframework.junit.jupiter.Abstrac
     }
 
     @Test
+    public void shouldResolveAndStartCamelContextViaCamelUtilsInCamelConsumer() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        context.setReferenceResolver(resolver);
+
+        CamelEndpointConfiguration endpointConfiguration = new CamelEndpointConfiguration();
+        endpointConfiguration.setEndpointUri("direct:consumer-auto");
+
+        CamelEndpoint camelEndpoint = new CamelEndpoint(endpointConfiguration);
+        CamelConsumer consumer = (CamelConsumer) camelEndpoint.createConsumer();
+
+        ConsumerTemplate template = consumer.getConsumerTemplate(context);
+        try {
+            Assertions.assertNotNull(template);
+            Assertions.assertNotNull(endpointConfiguration.getCamelContext());
+            Assertions.assertTrue(endpointConfiguration.getCamelContext().isStarted());
+            Assertions.assertSame(endpointConfiguration.getCamelContext(),
+                    resolver.resolve(CamelSettings.getContextName(), CamelContext.class));
+        } finally {
+            if (endpointConfiguration.getCamelContext() != null) {
+                endpointConfiguration.getCamelContext().close();
+            }
+        }
+    }
+
+    @Test
     public void shouldConvertNonPublicForeignPackageBsonDocumentSubclass() {
         Document customDoc = new Document("status", "OK") {
             @Override

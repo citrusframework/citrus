@@ -419,4 +419,63 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
 
         Assertions.assertEquals("[{\"id\":\"A1\"},{\"id\":\"A2\"}]", result.getPayload());
     }
+
+    @Test
+    public void shouldMergeSerializersFromSpringBeanReferenceResolverAndBindToRegistryFallback() {
+        record DriverRow(String id) {}
+
+        org.springframework.context.support.StaticApplicationContext appContext =
+                new org.springframework.context.support.StaticApplicationContext();
+        StructuredBodyJsonSerializer springSerializer = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof DriverRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "{\"source\":\"spring\",\"id\":\"" + ((DriverRow) value).id() + "\"}";
+            }
+
+            @Override
+            public int order() {
+                return 10;
+            }
+        };
+        appContext.getBeanFactory().registerSingleton("springSerializer", springSerializer);
+        appContext.refresh();
+
+        org.citrusframework.spring.context.SpringBeanReferenceResolver springResolver =
+                new org.citrusframework.spring.context.SpringBeanReferenceResolver(appContext);
+        StructuredBodyJsonSerializer boundOverride = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof DriverRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "{\"source\":\"bound\",\"id\":\"" + ((DriverRow) value).id() + "\"}";
+            }
+
+            @Override
+            public int order() {
+                return -10;
+            }
+        };
+        springResolver.bind("boundOverride", boundOverride);
+
+        org.citrusframework.camel.context.CamelReferenceResolver camelResolver =
+                new org.citrusframework.camel.context.CamelReferenceResolver(new org.apache.camel.impl.DefaultCamelContext())
+                        .withFallback(springResolver);
+        context.setReferenceResolver(camelResolver);
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new DriverRow("R-9"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals("{\"source\":\"bound\",\"id\":\"R-9\"}", result.getPayload());
+    }
 }

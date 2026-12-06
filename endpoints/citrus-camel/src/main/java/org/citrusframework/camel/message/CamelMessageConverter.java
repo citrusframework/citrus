@@ -219,12 +219,45 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
         if (context == null || context.getReferenceResolver() == null) {
             return Collections.emptyList();
         }
+        Map<Object, StructuredBodyJsonSerializer> collected = new java.util.IdentityHashMap<>();
+        collectSerializersFromResolver(context.getReferenceResolver(), collected,
+                Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+        return collected.isEmpty() ? Collections.emptyList() : new ArrayList<>(collected.values());
+    }
+
+    private void collectSerializersFromResolver(org.citrusframework.spi.ReferenceResolver resolver,
+                                                Map<Object, StructuredBodyJsonSerializer> collected,
+                                                java.util.Set<org.citrusframework.spi.ReferenceResolver> visited) {
+        if (resolver == null || !visited.add(resolver)) {
+            return;
+        }
         try {
             Map<String, StructuredBodyJsonSerializer> serializers =
-                    context.getReferenceResolver().resolveAll(StructuredBodyJsonSerializer.class);
-            return serializers != null ? serializers.values() : Collections.emptyList();
-        } catch (RuntimeException e) {
-            return Collections.emptyList();
+                    resolver.resolveAll(StructuredBodyJsonSerializer.class);
+            if (serializers != null) {
+                for (StructuredBodyJsonSerializer serializer : serializers.values()) {
+                    if (serializer != null) {
+                        collected.putIfAbsent(serializer, serializer);
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // continue inspecting fallback resolvers
+        }
+
+        if (resolver instanceof org.citrusframework.camel.context.CamelReferenceResolver camelResolver) {
+            collectSerializersFromResolver(camelResolver.getFallback(), collected, visited);
+        } else {
+            try {
+                java.lang.reflect.Field fallbackField = resolver.getClass().getDeclaredField("fallback");
+                fallbackField.setAccessible(true);
+                Object fallback = fallbackField.get(resolver);
+                if (fallback instanceof org.citrusframework.spi.ReferenceResolver fallbackResolver) {
+                    collectSerializersFromResolver(fallbackResolver, collected, visited);
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // resolver has no fallback field
+            }
         }
     }
 }

@@ -54,7 +54,12 @@ public class CamelMongoDbSpringIT {
         }
     }
 
+    private final java.util.Set<String> cleanedCollections = new java.util.HashSet<>();
+
     private MongoDbEndpointBuilder mongoEndpoint(String collection, String operation) {
+        if (cleanedCollections.add(collection)) {
+            MongoDbTestSupport.getMongoClient().getDatabase(MongoDbTestSupport.DATABASE).getCollection(collection).drop();
+        }
         return mongodb(CONNECTION_BEAN)
                 .database(MongoDbTestSupport.DATABASE)
                 .collection(collection)

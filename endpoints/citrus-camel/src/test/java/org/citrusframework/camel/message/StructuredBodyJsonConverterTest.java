@@ -234,6 +234,26 @@ class StructuredBodyJsonConverterTest {
         CustomJsonDocument nonJson = () -> "plain-not-json";
         assertSame(nonJson, StructuredBodyJsonConverter.convertIfStructured(nonJson));
 
+        List<CustomJsonDocument> nestedNonJsonList = List.of(nonJson);
+        assertSame(nestedNonJsonList, StructuredBodyJsonConverter.convertIfStructured(nestedNonJsonList));
+
+        Map<String, CustomJsonDocument> nestedNonJsonMap = Map.of("item", nonJson);
+        assertSame(nestedNonJsonMap, StructuredBodyJsonConverter.convertIfStructured(nestedNonJsonMap));
+
+        StructuredBodyJsonSerializer badNestedSerializer = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof CustomRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "unquoted-invalid-json";
+            }
+        };
+        List<CustomRow> badRowList = List.of(new CustomRow("r1", 1));
+        assertSame(badRowList, StructuredBodyJsonConverter.convertIfStructured(badRowList, List.of(badNestedSerializer)));
+
         CustomJsonDocument nullJson = () -> null;
         assertSame(nullJson, StructuredBodyJsonConverter.convertIfStructured(nullJson));
     }
