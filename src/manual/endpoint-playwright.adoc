@@ -51,7 +51,74 @@ public PlaywrightBrowser playwrightBrowser() {
 
 Redaction is configured entirely through the Citrus-wide log masking settings: name patterns come from `citrus.logger.mask.keywords` (default `password,secret,secretKey` - add browser-relevant entries such as `authorization`, `token`, or `cookie` when relying on defaults) and the mask value follows `citrus.logger.mask.value`. Endpoint-specific `secretPatterns(...)` extend the defaults per browser and additionally scrub their literal occurrences from free text.
 
-Remote browsers are supported via WebSocket or CDP endpoints (`connectWsEndpoint(...)` / `connectOverCdpEndpoint(...)`), and extra secret name/value patterns can be supplied with `secretPatterns(...)` so diagnostics redact sensitive values.
+=== Remote browsers
+
+Instead of launching a local browser, the endpoint can connect to a browser that runs somewhere else.
+Two builder methods select the connection type:
+
+* `connectOverCdpEndpoint(...)` takes the HTTP DevTools URL of a Chromium browser started with `--remote-debugging-port`.
+  Remote CDP connections are supported for Chromium only.
+* `connectWsEndpoint(...)` takes the Playwright WebSocket URL that `BrowserType.launchServer()` returns.
+
+Configure one of the two.
+Setting both fails with `Configure either Playwright WebSocket connection or CDP connection, not both`.
+
+Keep the endpoint URL out of the source code, for example in an environment variable.
+A missing value would silently start a local browser instead, so fail fast when it is absent:
+
+.Citrus Bean
+[source,java,indent=0,role="primary"]
+----
+@BindToRegistry
+
+public PlaywrightBrowser remoteBrowser() {
+    String cdpEndpoint = System.getenv("TEST_CDP_ENDPOINT");
+    if (cdpEndpoint == null || cdpEndpoint.isBlank()) {
+        throw new IllegalStateException("TEST_CDP_ENDPOINT is not set - a local browser would be started instead");
+    }
+    return PlaywrightEndpoints.playwright()
+            .browser()
+            .browserType("chromium")
+            .connectOverCdpEndpoint(cdpEndpoint)
+            .build();
+}
+----
+
+.Spring Bean
+[source,java,indent=0,role="secondary"]
+----
+@Bean
+
+public PlaywrightBrowser remoteBrowser() {
+    String cdpEndpoint = System.getenv("TEST_CDP_ENDPOINT");
+    if (cdpEndpoint == null || cdpEndpoint.isBlank()) {
+        throw new IllegalStateException("TEST_CDP_ENDPOINT is not set - a local browser would be started instead");
+    }
+    return PlaywrightEndpoints.playwright()
+            .browser()
+            .browserType("chromium")
+            .connectOverCdpEndpoint(cdpEndpoint)
+            .build();
+}
+----
+
+The endpoint owns only its own context and page:
+
+* On `start()` Citrus opens a new browser context and a new page in the remote browser and registers them under the default aliases.
+  Pages that already exist in the remote browser are not touched.
+* On `stop()` Citrus closes the context and the page it created and disconnects.
+  The remote browser keeps running, so a later endpoint can connect to it again.
+
+Settings differ between local and remote connections:
+
+* Ignored for remote connections: `headless`, `channel`, `slowMo`, `downloadsPath` and `launchOptions`, because no browser is launched.
+* Still applied: `baseUrl`, `httpCredentials`, `contextOptions`, `defaultTimeout`, `defaultNavigationTimeout`, `tracingEnabled` and `startPageUrl`.
+
+Remote connections are configured on the Java endpoint builder, on the `PlaywrightBrowserConfiguration` setters, or as parameters of a `playwright:` endpoint URI.
+The `@PlaywrightBrowserConfig` annotation, the `playwright().start()` action and the YAML and XML DSL start a local browser only.
+
+When the connection fails, `start()` raises a `CitrusRuntimeException` whose message keeps the scheme, host and port of the endpoint but masks user info, path, query and fragment, for example `http://browser.example.test:9222/****`.
+Pass the secret parts again with `secretPatterns(...)` to scrub them from the rest of the message.
 
 [[playwright-annotation]]
 == Browser annotation config
