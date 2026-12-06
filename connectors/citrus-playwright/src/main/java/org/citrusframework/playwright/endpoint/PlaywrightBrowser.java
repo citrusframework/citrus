@@ -183,9 +183,14 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
             return failure;
         }
         PlaywrightBrowserConfiguration config = getEndpointConfiguration();
+        String[] endpoints = {config.getConnectWsEndpoint(), config.getConnectOverCdpEndpoint()};
+        boolean remote = StringUtils.hasText(endpoints[0]) || StringUtils.hasText(endpoints[1]);
+        if (!remote) {
+            return failure;
+        }
         SecretPatternRedactor redactor = createRedactor();
         String sanitized = redactor.sanitizeText(message);
-        for (String endpoint : new String[] {config.getConnectWsEndpoint(), config.getConnectOverCdpEndpoint()}) {
+        for (String endpoint : endpoints) {
             if (StringUtils.hasText(endpoint)) {
                 sanitized = redactor.sanitizeEndpoint(sanitized, endpoint);
             }

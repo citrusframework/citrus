@@ -110,6 +110,28 @@ class PlaywrightBrowserLifecycleTest {
     }
 
     @Test
+    void shouldRethrowLocalStartFailureUnchanged() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.connectFailure = new PlaywrightException("launch failed for build=abc123");
+        browser.getEndpointConfiguration().setSecretPatterns(List.of("abc123"));
+
+        RuntimeException thrown = assertThrows(PlaywrightException.class, browser::start);
+
+        assertSame(browser.connectFailure, thrown);
+    }
+
+    @Test
+    void shouldRethrowStartFailureWithNullMessage() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.connectFailure = new PlaywrightException((String) null);
+        browser.getEndpointConfiguration().setConnectOverCdpEndpoint("http://127.0.0.1:9333/v1/SECRET-TOKEN");
+
+        RuntimeException thrown = assertThrows(PlaywrightException.class, browser::start);
+
+        assertSame(browser.connectFailure, thrown);
+    }
+
+    @Test
     void shouldRethrowStartFailureWithUnparseableEndpoint() {
         ConnectionModeBrowser browser = new ConnectionModeBrowser();
         browser.connectFailure = new PlaywrightException("context creation failed");
@@ -536,6 +558,9 @@ class PlaywrightBrowserLifecycleTest {
                 if ("launch".equals(method)) {
                     launches.incrementAndGet();
                     connectionMode = "launch";
+                    if (connectFailure != null) {
+                        throw connectFailure;
+                    }
                     return browserProxy();
                 }
                 return null;

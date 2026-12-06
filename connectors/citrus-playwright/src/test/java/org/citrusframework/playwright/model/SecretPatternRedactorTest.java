@@ -143,6 +143,18 @@ class SecretPatternRedactorTest {
     }
 
     @Test
+    void shouldMaskEndpointWithUnderscoreHost() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        String mask = SecretPatternRedactor.MASK;
+
+        String sanitized = redactor.sanitizeEndpoint(
+                "retrieving websocket url from http://my_cdp:9333/v1/SECRET-TOKEN", "http://my_cdp:9333/v1/SECRET-TOKEN");
+
+        assertEquals("retrieving websocket url from http://my_cdp:9333/" + mask, sanitized);
+        assertFalse(sanitized.contains("SECRET-TOKEN"));
+    }
+
+    @Test
     void shouldLeaveSecretFreeAndUnparseableEndpointsAlone() {
         SecretPatternRedactor redactor = new SecretPatternRedactor();
 
