@@ -16,6 +16,7 @@
 
 package org.citrusframework.http.message;
 
+import org.springframework.core.ResolvableType;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpOutputMessage;
 import org.springframework.http.MediaType;
@@ -26,7 +27,8 @@ import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.http.converter.StringHttpMessageConverter;
-import org.springframework.http.converter.support.AllEncompassingFormHttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.http.converter.multipart.MultipartHttpMessageConverter;
 import org.springframework.util.MultiValueMap;
 
 import java.io.IOException;
@@ -80,7 +82,7 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
             requestMessageConverters.add(byteArrayHttpMessageConverter);
             requestMessageConverters.add(new StringHttpMessageConverter());
             requestMessageConverters.add(new FormHttpMessageConverter());
-            requestMessageConverters.add(new AllEncompassingFormHttpMessageConverter());
+            requestMessageConverters.add(new MultipartHttpMessageConverter(defaultMultipartPartConverters()));
         }
 
         if (responseMessageConverters.isEmpty()) {
@@ -89,7 +91,7 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
             stringHttpMessageConverter.setWriteAcceptCharset(false);
             responseMessageConverters.add(stringHttpMessageConverter);
             responseMessageConverters.add(new FormHttpMessageConverter());
-            responseMessageConverters.add(new AllEncompassingFormHttpMessageConverter());
+            responseMessageConverters.add(new MultipartHttpMessageConverter(defaultMultipartPartConverters()));
         }
 
         this.requestMessageConverters = requestMessageConverters;
@@ -121,6 +123,8 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
             return ((StringHttpMessageConverter)delegate).read(String.class, inputMessage);
         } else if (delegate instanceof FormHttpMessageConverter) {
             return ((FormHttpMessageConverter)delegate).read(MultiValueMap.class, inputMessage);
+        } else if (delegate instanceof MultipartHttpMessageConverter multipartHttpMessageConverter) {
+            return multipartHttpMessageConverter.read(ResolvableType.forClass(MultiValueMap.class), inputMessage, null);
         } else {
             return delegate.read(null, inputMessage);
         }
@@ -144,9 +148,20 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
                     stringHttpMessageConverter.write(convertIfNecessary(responseBody, String.class), outputMessage.getHeaders().getContentType(), outputMessage);
             case FormHttpMessageConverter formHttpMessageConverter ->
                     formHttpMessageConverter.write(convertIfNecessary(responseBody, MultiValueMap.class), outputMessage.getHeaders().getContentType(), outputMessage);
+            case MultipartHttpMessageConverter multipartHttpMessageConverter -> {
+                Object multipartBody = convertIfNecessary(responseBody, MultiValueMap.class);
+                if (!(multipartBody instanceof MultiValueMap<?, ?>)) {
+                    throw new HttpMessageNotWritableException(format("Failed to convert body to multipart for contentType '%s'", outputMessage.getHeaders().getContentType()));
+                }
+                multipartHttpMessageConverter.write((MultiValueMap<String, ?>) multipartBody, outputMessage.getHeaders().getContentType(), outputMessage);
+            }
             case null, default ->
                     throw new HttpMessageNotWritableException(format("Failed to find proper message converter for contentType '%s'", outputMessage.getHeaders().getContentType()));
         }
+    }
+
+    private static HttpMessageConverters defaultMultipartPartConverters() {
+        return HttpMessageConverters.forClient().registerDefaults().build();
     }
 
     /**
