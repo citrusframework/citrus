@@ -68,11 +68,13 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
         implements GherkinTestActionRunner {
 
     /** Citrus instance */
-    protected Citrus citrus;
+    protected volatile Citrus citrus;
+
+    private final Object citrusLock = new Object();
 
     /** Test builder delegate */
-    private TestCaseRunner delegate;
-    private TestCase testCase;
+    private final ThreadLocal<TestCaseRunner> delegate = new ThreadLocal<>();
+    private final ThreadLocal<TestCase> testCase = new ThreadLocal<>();
 
     @Override
     public void run(final IHookCallBack callBack, ITestResult testResult) {
@@ -116,44 +118,59 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
      * @param invocationCount
      */
     protected void run(ITestResult testResult, Method method, List<TestLoader> methodTestLoaders, int invocationCount) {
-        if (citrus == null) {
-            var suite = TestNGSuiteState.resolveSuite(testResult);
-            citrus = TestNGSuiteState.resolveCitrus(suite, applicationContext,
-                    () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
-            TestNGSuiteState.ensureBeforeSuite(suite, citrus);
-            CitrusAnnotations.injectCitrusFramework(this, citrus);
-        }
+        Citrus currentCitrus = getOrInitializeCitrus(testResult);
 
         try {
-            TestContext ctx = prepareTestContext(citrus.getCitrusContext().createTestContext());
+            TestContext ctx = prepareTestContext(currentCitrus.getCitrusContext().createTestContext());
 
             TestCaseRunner runner = TestNGHelper.createTestCaseRunner(this, method, ctx);
             runner.groups(testResult.getMethod().getGroups());
             testResult.setAttribute(TestNGHelper.BUILDER_ATTRIBUTE, runner);
 
-            delegate = runner;
+            delegate.set(runner);
 
-            CitrusAnnotations.injectAll(this, citrus, ctx);
+            CitrusAnnotations.injectAll(this, currentCitrus, ctx);
 
-            TestLoader testLoader ;
+            TestLoader testLoader;
             if (method.getAnnotation(CitrusTestSource.class) != null && !methodTestLoaders.isEmpty()) {
                 testLoader = methodTestLoaders.get(invocationCount % methodTestLoaders.size());
             } else {
                 testLoader = new DefaultTestLoader();
             }
 
-            CitrusAnnotations.injectAll(testLoader, citrus, ctx);
+            CitrusAnnotations.injectAll(testLoader, currentCitrus, ctx);
             CitrusAnnotations.injectTestRunner(testLoader, runner);
             testLoader.configureTestCase(t -> {
                 if (t instanceof TestGroupAware testGroupAware) {
                     testGroupAware.setGroups(testResult.getMethod().getGroups());
                 }
             });
-            testLoader.configureTestCase(t -> testCase = t);
+            testLoader.configureTestCase(testCase::set);
 
             TestNGHelper.invokeTestMethod(this, testResult, method, testLoader, ctx, invocationCount);
         } finally {
             testResult.removeAttribute(TestNGHelper.BUILDER_ATTRIBUTE);
+            delegate.remove();
+            testCase.remove();
+        }
+    }
+
+    private Citrus getOrInitializeCitrus(ITestResult testResult) {
+        Citrus current = citrus;
+        if (current != null) {
+            return current;
+        }
+
+        synchronized (citrusLock) {
+            if (citrus == null) {
+                var suite = TestNGSuiteState.resolveSuite(testResult);
+                Citrus resolved = TestNGSuiteState.resolveCitrus(suite, applicationContext,
+                        () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
+                TestNGSuiteState.ensureBeforeSuite(suite, resolved);
+                CitrusAnnotations.injectCitrusFramework(this, resolved);
+                citrus = resolved;
+            }
+            return citrus;
         }
     }
 
@@ -163,15 +180,9 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
         // We need to consider the possibility, that one test has meanwhile modified the current citrus instance,
         // as there can be plenty of tests running between @BeforeSuite and the execution of an actual subclass of
         // this support. The citrus instance may even have a mocked context.
-        if (citrus == null) {
-            var suite = TestNGSuiteState.resolveSuite(null);
-            citrus = TestNGSuiteState.resolveCitrus(suite, applicationContext,
-                    () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
-            TestNGSuiteState.ensureBeforeSuite(suite, citrus);
-            CitrusAnnotations.injectCitrusFramework(this, citrus);
-        }
+        Citrus currentCitrus = getOrInitializeCitrus(null);
 
-        before(citrus.getCitrusContext());
+        before(currentCitrus.getCitrusContext());
     }
 
     /**
@@ -183,8 +194,9 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
 
     @AfterClass(alwaysRun = true)
     public final void after() {
-        if (citrus != null) {
-            after(citrus.getCitrusContext());
+        Citrus currentCitrus = citrus;
+        if (currentCitrus != null) {
+            after(currentCitrus.getCitrusContext());
         }
     }
 
@@ -205,11 +217,12 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
         ObjectHelper.assertNotNull(applicationContext, "Missing proper application context in before suite initialization");
 
         var suite = TestNGSuiteState.resolveSuite(null);
-        citrus = TestNGSuiteState.resolveCitrus(suite, applicationContext,
+        Citrus resolved = TestNGSuiteState.resolveCitrus(suite, applicationContext,
                 () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
-        CitrusAnnotations.injectCitrusFramework(this, citrus);
-        beforeSuite(citrus.getCitrusContext());
-        TestNGSuiteState.beforeSuite(suite, citrus,
+        CitrusAnnotations.injectCitrusFramework(this, resolved);
+        citrus = resolved;
+        beforeSuite(resolved.getCitrusContext());
+        TestNGSuiteState.beforeSuite(suite, resolved,
                 TestNGSuiteState.resolveSuiteName(null),
                 TestNGSuiteState.resolveTestGroups(null));
     }
@@ -223,9 +236,10 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
 
     @AfterSuite(alwaysRun = true)
     public final void afterSuite() {
-        if (citrus != null) {
-            afterSuite(citrus.getCitrusContext());
-            TestNGSuiteState.afterSuite(TestNGSuiteState.resolveSuite(null), citrus,
+        Citrus currentCitrus = citrus;
+        if (currentCitrus != null) {
+            afterSuite(currentCitrus.getCitrusContext());
+            TestNGSuiteState.afterSuite(TestNGSuiteState.resolveSuite(null), currentCitrus,
                     TestNGSuiteState.resolveSuiteName(null),
                     TestNGSuiteState.resolveTestGroups(null));
         }
@@ -277,12 +291,14 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
      * @return
      */
     protected TestCase getTestCase() {
-        if (testCase != null) {
-            return testCase;
+        TestCase currentTestCase = testCase.get();
+        if (currentTestCase != null) {
+            return currentTestCase;
         }
 
-        if (delegate != null) {
-            return delegate.getTestCase();
+        TestCaseRunner currentDelegate = delegate.get();
+        if (currentDelegate != null) {
+            return currentDelegate.getTestCase();
         }
 
         return null;
@@ -318,35 +334,35 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
 
     @Override
     public <T extends TestAction> TestActionRunner run(TestActionBuilder<T> builder) {
-        return delegate.run(builder);
+        return delegate.get().run(builder);
     }
 
     @Override
     public <T extends TestAction> TestActionBuilder<T> applyBehavior(TestBehavior behavior) {
-        return delegate.applyBehavior(behavior);
+        return delegate.get().applyBehavior(behavior);
     }
 
     public <T> T variable(String name, T value) {
-        return delegate.variable(name, value);
+        return delegate.get().variable(name, value);
     }
 
     public void name(String name) {
-        delegate.name(name);
+        delegate.get().name(name);
     }
 
     public void description(String description) {
-        delegate.description(description);
+        delegate.get().description(description);
     }
 
     public void author(String author) {
-        delegate.author(author);
+        delegate.get().author(author);
     }
 
     public void status(TestCaseMetaInfo.Status status) {
-        delegate.status(status);
+        delegate.get().status(status);
     }
 
     public void creationDate(Date date) {
-        delegate.creationDate(date);
+        delegate.get().creationDate(date);
     }
 }

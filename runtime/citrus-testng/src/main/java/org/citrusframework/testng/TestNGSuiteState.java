@@ -30,13 +30,24 @@ import org.citrusframework.Citrus;
 import org.citrusframework.api.container.AfterSuite;
 import org.testng.ISuite;
 import org.testng.ITestContext;
+import org.testng.ITestNGMethod;
 import org.testng.ITestResult;
 import org.testng.Reporter;
 
 /**
- * Tracks Citrus instances participating in a TestNG suite so that every distinct
- * {@link org.citrusframework.CitrusContext} runs its suite lifecycle hooks once and all
- * test results are aggregated into a single final summary report.
+ * Thread-safe coordinator for Citrus instances participating in a TestNG suite.
+ * Ensures every distinct {@link org.citrusframework.CitrusContext} runs its suite lifecycle hooks
+ * once and all test results are aggregated into a single final summary report, including under
+ * TestNG parallel execution modes ({@code classes}, {@code methods}, {@code tests}, {@code instances})
+ * and concurrent suites.
+ *
+ * <p>Lock hierarchy (strictly acyclic):
+ * <ol>
+ *   <li>Per-scope-key lock ({@code scopeLocks}) -&gt; {@link SuiteEntry}</li>
+ *   <li>Per-context lock ({@link ContextEntry#lock}) -&gt; {@link SuiteEntry}</li>
+ * </ol>
+ * The global {@code SUITES} lock is never acquired while holding another lock, and {@link SuiteEntry}
+ * is never held across Citrus or Spring callbacks.
  */
 public final class TestNGSuiteState {
 
@@ -61,23 +72,30 @@ public final class TestNGSuiteState {
      * Resolves the suite name from the current TestNG result.
      */
     public static String resolveSuiteName(ITestResult testResult) {
-        ITestResult current = testResult != null ? testResult : Reporter.getCurrentTestResult();
-        if (current != null && current.getTestContext() != null && current.getTestContext().getSuite() != null) {
-            return current.getTestContext().getSuite().getName();
-        }
-        return null;
+        ISuite suite = resolveSuite(testResult);
+        return suite != null ? suite.getName() : null;
     }
 
     /**
-     * Resolves the test groups from the current TestNG result.
+     * Resolves the test groups across the suite (falling back to the current {@link ITestContext}).
      */
     public static String[] resolveTestGroups(ITestResult testResult) {
         ITestResult current = testResult != null ? testResult : Reporter.getCurrentTestResult();
         if (current != null && current.getTestContext() != null) {
             ITestContext testContext = current.getTestContext();
+            ISuite suite = testContext.getSuite();
+            if (suite != null) {
+                List<ITestNGMethod> suiteMethods = suite.getAllMethods();
+                if (suiteMethods != null && !suiteMethods.isEmpty()) {
+                    return suiteMethods.stream()
+                            .flatMap(method -> Arrays.stream(method.getGroups()))
+                            .collect(Collectors.toCollection(LinkedHashSet::new))
+                            .toArray(new String[0]);
+                }
+            }
             return Arrays.stream(testContext.getAllTestMethods())
                     .flatMap(method -> Arrays.stream(method.getGroups()))
-                    .collect(Collectors.toSet())
+                    .collect(Collectors.toCollection(LinkedHashSet::new))
                     .toArray(new String[0]);
         }
         return new String[0];
@@ -87,6 +105,10 @@ public final class TestNGSuiteState {
      * Resolves or creates a {@link Citrus} instance scoped to the given TestNG suite and scope key
      * (for example a Spring {@code ApplicationContext}). When {@code scopeKey} is {@code null},
      * instances are deduplicated by their {@link org.citrusframework.CitrusContext} identity.
+     *
+     * <p>Concurrent calls for distinct scope keys execute {@code supplier} in parallel without
+     * blocking each other; concurrent calls for the same scope key serialize so {@code supplier}
+     * executes once.
      */
     public static Citrus resolveCitrus(ISuite suite, Object scopeKey, Supplier<Citrus> supplier) {
         if (suite == null) {
@@ -94,8 +116,27 @@ public final class TestNGSuiteState {
         }
 
         SuiteEntry entry = getOrCreate(suite);
+        if (scopeKey == null) {
+            Citrus created = supplier.get();
+            synchronized (entry) {
+                Citrus existing = entry.scopedInstances.putIfAbsent(created.getCitrusContext(), created);
+                Citrus resolved = existing != null ? existing : created;
+                entry.contexts.computeIfAbsent(resolved, ignored -> new ContextEntry());
+                return resolved;
+            }
+        }
+
+        Object keyLock;
         synchronized (entry) {
-            if (scopeKey != null) {
+            Citrus existing = entry.scopedInstances.get(scopeKey);
+            if (existing != null) {
+                return existing;
+            }
+            keyLock = entry.scopeLocks.computeIfAbsent(scopeKey, ignored -> new Object());
+        }
+
+        synchronized (keyLock) {
+            synchronized (entry) {
                 Citrus existing = entry.scopedInstances.get(scopeKey);
                 if (existing != null) {
                     return existing;
@@ -103,19 +144,16 @@ public final class TestNGSuiteState {
             }
 
             Citrus created = supplier.get();
-            Object effectiveKey = scopeKey != null ? scopeKey : created.getCitrusContext();
-            Citrus existing = entry.scopedInstances.get(effectiveKey);
-            if (existing != null) {
-                return existing;
+            synchronized (entry) {
+                entry.scopedInstances.put(scopeKey, created);
+                entry.contexts.computeIfAbsent(created, ignored -> new ContextEntry());
+                return created;
             }
-
-            entry.scopedInstances.put(effectiveKey, created);
-            return created;
         }
     }
 
     /**
-     * Marks suite startup for the primary Citrus instance invoked from {@code @BeforeSuite}.
+     * Marks suite startup for a primary Citrus instance invoked from {@code @BeforeSuite}.
      */
     public static void beforeSuite(ISuite suite, Citrus citrus, String suiteName, String[] groups) {
         if (suite == null) {
@@ -124,24 +162,26 @@ public final class TestNGSuiteState {
         }
 
         SuiteEntry entry = getOrCreate(suite);
-        synchronized (citrus) {
-            boolean shouldRun;
-            synchronized (entry) {
-                entry.activeBeforeSuites++;
-                if (entry.suiteName == null) {
-                    entry.suiteName = suiteName;
-                }
-                if (entry.groups.length == 0 && groups != null && groups.length > 0) {
-                    entry.groups = groups.clone();
-                }
-                shouldRun = !entry.beforeSuiteCompleted.contains(citrus);
+        ContextEntry contextEntry;
+        synchronized (entry) {
+            entry.activeBeforeSuites++;
+            if (entry.suiteName == null) {
+                entry.suiteName = suiteName;
             }
+            if (groups != null) {
+                entry.groups.addAll(Arrays.asList(groups));
+            }
+            contextEntry = entry.contexts.computeIfAbsent(citrus, ignored -> new ContextEntry());
+        }
 
-            if (shouldRun) {
-                citrus.beforeSuite(suiteName, groups);
-                synchronized (entry) {
-                    entry.beforeSuiteCompleted.add(citrus);
-                }
+        synchronized (contextEntry.lock) {
+            if (contextEntry.beforeSuiteCompleted) {
+                return;
+            }
+            citrus.beforeSuite(suiteName, groups);
+            synchronized (entry) {
+                entry.beforeSuiteCompleted.add(citrus);
+                contextEntry.beforeSuiteCompleted = true;
             }
         }
     }
@@ -149,6 +189,8 @@ public final class TestNGSuiteState {
     /**
      * Ensures {@link Citrus#beforeSuite(String, String...)} has executed once for a secondary
      * {@link Citrus} instance created during class setup or test execution within an active suite.
+     * Threads sharing the same {@link Citrus} instance wait until its {@code beforeSuite} finishes;
+     * threads using distinct {@link Citrus} instances execute concurrently.
      */
     public static void ensureBeforeSuite(ISuite suite, Citrus citrus) {
         if (suite == null || citrus == null) {
@@ -163,20 +205,37 @@ public final class TestNGSuiteState {
             return;
         }
 
-        synchronized (citrus) {
+        ContextEntry contextEntry;
+        synchronized (entry) {
+            if (entry.activeBeforeSuites <= 0) {
+                return;
+            }
+            contextEntry = entry.contexts.computeIfAbsent(citrus, ignored -> new ContextEntry());
+        }
+
+        if (contextEntry.beforeSuiteCompleted) {
+            return;
+        }
+
+        synchronized (contextEntry.lock) {
+            if (contextEntry.beforeSuiteCompleted) {
+                return;
+            }
+
             String effectiveSuiteName;
             String[] effectiveGroups;
             synchronized (entry) {
-                if (entry.activeBeforeSuites <= 0 || entry.beforeSuiteCompleted.contains(citrus)) {
+                if (entry.activeBeforeSuites <= 0) {
                     return;
                 }
                 effectiveSuiteName = entry.suiteName != null ? entry.suiteName : suite.getName();
-                effectiveGroups = entry.groups;
+                effectiveGroups = entry.groups.toArray(new String[0]);
             }
 
             citrus.beforeSuite(effectiveSuiteName, effectiveGroups);
             synchronized (entry) {
                 entry.beforeSuiteCompleted.add(citrus);
+                contextEntry.beforeSuiteCompleted = true;
             }
         }
     }
@@ -211,7 +270,10 @@ public final class TestNGSuiteState {
             }
             completed = new ArrayList<>(entry.beforeSuiteCompleted);
             effectiveSuiteName = suiteName != null ? suiteName : entry.suiteName;
-            effectiveGroups = (groups != null && groups.length > 0) ? groups : entry.groups;
+            if (groups != null && groups.length > 0) {
+                entry.groups.addAll(Arrays.asList(groups));
+            }
+            effectiveGroups = entry.groups.toArray(new String[0]);
         }
 
         try {
@@ -259,11 +321,18 @@ public final class TestNGSuiteState {
         }
     }
 
+    private static final class ContextEntry {
+        private final Object lock = new Object();
+        private volatile boolean beforeSuiteCompleted;
+    }
+
     private static final class SuiteEntry {
         private final Map<Object, Citrus> scopedInstances = new IdentityHashMap<>();
+        private final Map<Object, Object> scopeLocks = new IdentityHashMap<>();
+        private final Map<Citrus, ContextEntry> contexts = new IdentityHashMap<>();
         private final Set<Citrus> beforeSuiteCompleted = new LinkedHashSet<>();
+        private final Set<String> groups = new LinkedHashSet<>();
         private int activeBeforeSuites;
         private String suiteName;
-        private String[] groups = new String[0];
     }
 }

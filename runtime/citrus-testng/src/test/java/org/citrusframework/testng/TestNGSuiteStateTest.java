@@ -20,8 +20,17 @@ import org.testng.SuiteRunner;
 import org.testng.internal.Configuration;
 import org.testng.xml.XmlSuite;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.Citrus;
@@ -143,6 +152,171 @@ public class TestNGSuiteStateTest {
 
         Assert.assertEquals(beforeCount.get(), 1);
         Assert.assertEquals(afterCount.get(), 1);
+    }
+
+    @Test
+    public void shouldNotBlockDistinctScopeKeysDuringConcurrentResolveCitrus() throws Exception {
+        ISuite suite = stubSuite("concurrent-resolve-suite");
+        CountDownLatch supplierAEntered = new CountDownLatch(1);
+        CountDownLatch supplierBEntered = new CountDownLatch(1);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Citrus> futureA = pool.submit(() -> TestNGSuiteState.resolveCitrus(suite, new Object(), () -> {
+                supplierAEntered.countDown();
+                try {
+                    if (!supplierBEntered.await(2, TimeUnit.SECONDS)) {
+                        throw new AssertionError("Concurrent resolveCitrus for distinct scope keys blocked each other");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(e);
+                }
+                return Citrus.newInstance(CitrusContext::create);
+            }));
+
+            Assert.assertTrue(supplierAEntered.await(2, TimeUnit.SECONDS), "Supplier A should have entered");
+
+            Future<Citrus> futureB = pool.submit(() -> TestNGSuiteState.resolveCitrus(suite, new Object(), () -> {
+                supplierBEntered.countDown();
+                return Citrus.newInstance(CitrusContext::create);
+            }));
+
+            Citrus citrusA = futureA.get(5, TimeUnit.SECONDS);
+            Citrus citrusB = futureB.get(5, TimeUnit.SECONDS);
+            Assert.assertNotNull(citrusA);
+            Assert.assertNotNull(citrusB);
+            Assert.assertNotSame(citrusA, citrusB);
+
+            TestNGSuiteState.beforeSuite(suite, citrusA, "concurrent-resolve-suite", new String[0]);
+            TestNGSuiteState.ensureBeforeSuite(suite, citrusB);
+            TestNGSuiteState.afterSuite(suite, citrusA, "concurrent-resolve-suite", new String[0]);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    public void shouldInitializeSameScopeKeyAndBeforeSuiteOnceUnderConcurrentContention() throws Exception {
+        ISuite suite = stubSuite("shared-scope-contention-suite");
+        Citrus primary = Citrus.newInstance(CitrusContext::create);
+        TestNGSuiteState.resolveCitrus(suite, new Object(), () -> primary);
+        TestNGSuiteState.beforeSuite(suite, primary, "shared-scope-contention-suite", new String[0]);
+
+        Object sharedScope = new Object();
+        AtomicInteger supplierCalls = new AtomicInteger();
+        AtomicInteger beforeSuiteCalls = new AtomicInteger();
+        AtomicBoolean beforeSuiteCompleted = new AtomicBoolean();
+
+        int threads = 8;
+        CyclicBarrier startBarrier = new CyclicBarrier(threads);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<Citrus>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    startBarrier.await(5, TimeUnit.SECONDS);
+                    Citrus resolved = TestNGSuiteState.resolveCitrus(suite, sharedScope, () -> {
+                        supplierCalls.incrementAndGet();
+                        CitrusContext ctx = CitrusContext.create();
+                        ctx.getBeforeSuite().add(new SequenceBeforeSuite.Builder()
+                                .actions((TestContext context) -> {
+                                    beforeSuiteCalls.incrementAndGet();
+                                    try {
+                                        Thread.sleep(50);
+                                    } catch (InterruptedException e) {
+                                        Thread.currentThread().interrupt();
+                                    }
+                                    beforeSuiteCompleted.set(true);
+                                })
+                                .build());
+                        return Citrus.newInstance(() -> ctx);
+                    });
+                    TestNGSuiteState.ensureBeforeSuite(suite, resolved);
+                    Assert.assertTrue(beforeSuiteCompleted.get(),
+                            "ensureBeforeSuite must not return before beforeSuite completes");
+                    return resolved;
+                }));
+            }
+
+            Citrus first = futures.get(0).get(10, TimeUnit.SECONDS);
+            for (Future<Citrus> future : futures) {
+                Assert.assertSame(future.get(10, TimeUnit.SECONDS), first);
+            }
+
+            Assert.assertEquals(supplierCalls.get(), 1, "Supplier must execute once per scope key");
+            Assert.assertEquals(beforeSuiteCalls.get(), 1, "BeforeSuite must execute once per context");
+        } finally {
+            pool.shutdownNow();
+            TestNGSuiteState.afterSuite(suite, primary, "shared-scope-contention-suite", new String[0]);
+        }
+    }
+
+    @Test
+    public void shouldIsolateConcurrentSuites() throws Exception {
+        ISuite suite1 = stubSuite("suite-one");
+        ISuite suite2 = stubSuite("suite-two");
+
+        List<TestResult> results1 = Collections.synchronizedList(new ArrayList<>());
+        List<TestResult> results2 = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger reports1 = new AtomicInteger();
+        AtomicInteger reports2 = new AtomicInteger();
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> f1 = pool.submit(() -> {
+                CitrusContext pCtx = CitrusContext.create();
+                pCtx.addTestReporter(new CapturingReporter(reports1, results1));
+                Citrus p = Citrus.newInstance(() -> pCtx);
+                CitrusContext sCtx = CitrusContext.create();
+                Citrus s = Citrus.newInstance(() -> sCtx);
+
+                TestNGSuiteState.resolveCitrus(suite1, new Object(), () -> p);
+                TestNGSuiteState.beforeSuite(suite1, p, "suite-one", new String[0]);
+                TestNGSuiteState.resolveCitrus(suite1, new Object(), () -> s);
+                TestNGSuiteState.ensureBeforeSuite(suite1, s);
+                barrier.await(5, TimeUnit.SECONDS);
+
+                pCtx.getTestResults().addResult(TestResult.success("S1.a", "S1"));
+                sCtx.getTestResults().addResult(TestResult.success("S1.b", "S1"));
+                barrier.await(5, TimeUnit.SECONDS);
+
+                TestNGSuiteState.afterSuite(suite1, p, "suite-one", new String[0]);
+                return null;
+            });
+
+            Future<?> f2 = pool.submit(() -> {
+                CitrusContext pCtx = CitrusContext.create();
+                pCtx.addTestReporter(new CapturingReporter(reports2, results2));
+                Citrus p = Citrus.newInstance(() -> pCtx);
+                CitrusContext sCtx = CitrusContext.create();
+                Citrus s = Citrus.newInstance(() -> sCtx);
+
+                TestNGSuiteState.resolveCitrus(suite2, new Object(), () -> p);
+                TestNGSuiteState.beforeSuite(suite2, p, "suite-two", new String[0]);
+                TestNGSuiteState.resolveCitrus(suite2, new Object(), () -> s);
+                TestNGSuiteState.ensureBeforeSuite(suite2, s);
+                barrier.await(5, TimeUnit.SECONDS);
+
+                pCtx.getTestResults().addResult(TestResult.success("S2.a", "S2"));
+                sCtx.getTestResults().addResult(TestResult.success("S2.b", "S2"));
+                barrier.await(5, TimeUnit.SECONDS);
+
+                TestNGSuiteState.afterSuite(suite2, p, "suite-two", new String[0]);
+                return null;
+            });
+
+            f1.get(10, TimeUnit.SECONDS);
+            f2.get(10, TimeUnit.SECONDS);
+
+            Assert.assertEquals(reports1.get(), 1);
+            Assert.assertEquals(reports2.get(), 1);
+            Assert.assertEquals(Set.copyOf(results1.stream().map(TestResult::getTestName).toList()), Set.of("S1.a", "S1.b"));
+            Assert.assertEquals(Set.copyOf(results2.stream().map(TestResult::getTestName).toList()), Set.of("S2.a", "S2.b"));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private static ISuite stubSuite(String name) {

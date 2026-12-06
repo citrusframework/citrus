@@ -16,6 +16,8 @@
 
 package org.citrusframework.testng.spring;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 
 import org.testng.Assert;
@@ -23,10 +25,16 @@ import org.testng.TestListenerAdapter;
 import org.testng.TestNG;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.testng.xml.XmlClass;
+import org.testng.xml.XmlSuite;
+import org.testng.xml.XmlTest;
 
 import static org.citrusframework.testng.spring.MultiContextSamples.AFTER_SUITE_EVENTS;
 import static org.citrusframework.testng.spring.MultiContextSamples.BEFORE_SUITE_EVENTS;
 import static org.citrusframework.testng.spring.MultiContextSamples.FirstSpringSample;
+import static org.citrusframework.testng.spring.MultiContextSamples.FourthSpringSample;
+import static org.citrusframework.testng.spring.MultiContextSamples.ParallelMethodsPlainSample;
+import static org.citrusframework.testng.spring.MultiContextSamples.ParallelMethodsSpringSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.PlainSupportSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.REPORTED_SUMMARIES;
 import static org.citrusframework.testng.spring.MultiContextSamples.REPORT_CALLS;
@@ -118,6 +126,101 @@ public class TestNGMultipleSpringContextsTest {
                 Set.of("FirstSpringSample.firstTest", "PlainSupportSample.plainTest"),
                 "Summary report should include both Spring and plain TestNG support tests"
         );
+    }
+
+    @Test
+    public void shouldAggregateTestResultsAcrossParallelClasses() {
+        XmlSuite xmlSuite = new XmlSuite();
+        xmlSuite.setName("parallel-classes-suite");
+        xmlSuite.setParallel(XmlSuite.ParallelMode.CLASSES);
+        xmlSuite.setThreadCount(4);
+
+        XmlTest xmlTest = new XmlTest(xmlSuite);
+        xmlTest.setName("parallel-classes");
+        xmlTest.setXmlClasses(Arrays.asList(
+                new XmlClass(FirstSpringSample.class),
+                new XmlClass(SecondSpringSample.class),
+                new XmlClass(ThirdSpringSample.class),
+                new XmlClass(FourthSpringSample.class)
+        ));
+
+        TestListenerAdapter adapter = runXmlSuite(xmlSuite);
+
+        Assert.assertEquals(adapter.getFailedTests().size(), 0, "Expected no failed tests");
+        Assert.assertEquals(adapter.getPassedTests().size(), 4, "Expected all four tests to pass");
+        Assert.assertEquals(REPORT_CALLS.get(), 1, "Expected exactly one summary report for parallel classes");
+        Assert.assertEquals(
+                Set.copyOf(REPORTED_SUMMARIES.get(0)),
+                Set.of("FirstSpringSample.firstTest", "SecondSpringSample.secondTest",
+                        "ThirdSpringSample.thirdTest", "FourthSpringSample.fourthTest")
+        );
+        Assert.assertEquals(REPORTED_SUMMARIES.get(0).size(), 4);
+        Assert.assertEquals(BEFORE_SUITE_EVENTS.size(), 2, "BeforeSuite should run once per Spring context");
+        Assert.assertEquals(AFTER_SUITE_EVENTS.size(), 2, "AfterSuite should run once per Spring context");
+    }
+
+    @Test
+    public void shouldIsolateRunnerAndTestCaseAcrossParallelMethods() {
+        XmlSuite xmlSuite = new XmlSuite();
+        xmlSuite.setName("parallel-methods-suite");
+        xmlSuite.setParallel(XmlSuite.ParallelMode.METHODS);
+        xmlSuite.setThreadCount(4);
+
+        XmlTest xmlTest = new XmlTest(xmlSuite);
+        xmlTest.setName("parallel-methods");
+        xmlTest.setXmlClasses(Arrays.asList(
+                new XmlClass(ParallelMethodsSpringSample.class),
+                new XmlClass(ParallelMethodsPlainSample.class)
+        ));
+
+        TestListenerAdapter adapter = runXmlSuite(xmlSuite);
+
+        Assert.assertEquals(adapter.getFailedTests().size(), 0, "Expected no failed tests in parallel methods");
+        Assert.assertEquals(adapter.getPassedTests().size(), 4, "Expected all four parallel methods to pass");
+        Assert.assertEquals(REPORT_CALLS.get(), 1, "Expected exactly one summary report for parallel methods");
+        Assert.assertEquals(
+                Set.copyOf(REPORTED_SUMMARIES.get(0)),
+                Set.of("ParallelMethodsSpringSample.methodOne", "ParallelMethodsSpringSample.methodTwo",
+                        "ParallelMethodsPlainSample.plainMethodOne", "ParallelMethodsPlainSample.plainMethodTwo")
+        );
+    }
+
+    @Test
+    public void shouldAggregateTestResultsAcrossParallelTests() {
+        XmlSuite xmlSuite = new XmlSuite();
+        xmlSuite.setName("parallel-tests-suite");
+        xmlSuite.setParallel(XmlSuite.ParallelMode.TESTS);
+        xmlSuite.setThreadCount(2);
+
+        XmlTest testA = new XmlTest(xmlSuite);
+        testA.setName("test-a");
+        testA.setXmlClasses(List.of(new XmlClass(FirstSpringSample.class)));
+
+        XmlTest testB = new XmlTest(xmlSuite);
+        testB.setName("test-b");
+        testB.setXmlClasses(List.of(new XmlClass(SecondSpringSample.class)));
+
+        TestListenerAdapter adapter = runXmlSuite(xmlSuite);
+
+        Assert.assertEquals(adapter.getFailedTests().size(), 0, "Expected no failed tests");
+        Assert.assertEquals(adapter.getPassedTests().size(), 2, "Expected both parallel <test> blocks to pass");
+        Assert.assertEquals(REPORT_CALLS.get(), 1, "Expected exactly one summary report for parallel tests");
+        Assert.assertEquals(
+                Set.copyOf(REPORTED_SUMMARIES.get(0)),
+                Set.of("FirstSpringSample.firstTest", "SecondSpringSample.secondTest")
+        );
+        Assert.assertEquals(BEFORE_SUITE_EVENTS.size(), 2);
+        Assert.assertEquals(AFTER_SUITE_EVENTS.size(), 2);
+    }
+
+    private TestListenerAdapter runXmlSuite(XmlSuite xmlSuite) {
+        TestNG testNG = new TestNG();
+        testNG.setUseDefaultListeners(false);
+        TestListenerAdapter adapter = new TestListenerAdapter();
+        testNG.addListener(adapter);
+        testNG.setXmlSuites(List.of(xmlSuite));
+        testNG.run();
+        return adapter;
     }
 
     private TestListenerAdapter runSuite(Class<?>... testClasses) {

@@ -19,6 +19,8 @@ package org.citrusframework.testng.spring;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -45,6 +47,8 @@ public final class MultiContextSamples {
     static final List<String> BEFORE_SUITE_EVENTS = new CopyOnWriteArrayList<>();
     static final List<String> AFTER_SUITE_EVENTS = new CopyOnWriteArrayList<>();
     static final AtomicInteger REPORT_CALLS = new AtomicInteger();
+    static volatile CountDownLatch PARALLEL_METHODS_BARRIER = new CountDownLatch(2);
+    static volatile CountDownLatch PLAIN_PARALLEL_METHODS_BARRIER = new CountDownLatch(2);
 
     private MultiContextSamples() {
     }
@@ -54,6 +58,8 @@ public final class MultiContextSamples {
         BEFORE_SUITE_EVENTS.clear();
         AFTER_SUITE_EVENTS.clear();
         REPORT_CALLS.set(0);
+        PARALLEL_METHODS_BARRIER = new CountDownLatch(2);
+        PLAIN_PARALLEL_METHODS_BARRIER = new CountDownLatch(2);
     }
 
     private static TestReporter capturingReporter() {
@@ -141,6 +147,40 @@ public final class MultiContextSamples {
         }
     }
 
+    @ContextConfiguration(classes = {CitrusSpringConfig.class, ConfigB.class})
+    public static class FourthSpringSample extends TestNGCitrusSpringSupport {
+        @Test
+        @CitrusTest
+        public void fourthTest() {
+            run(echo("fourth"));
+        }
+    }
+
+    @ContextConfiguration(classes = {CitrusSpringConfig.class, ConfigA.class})
+    public static class ParallelMethodsSpringSample extends TestNGCitrusSpringSupport {
+        @Test
+        @CitrusTest
+        public void methodOne() throws InterruptedException {
+            PARALLEL_METHODS_BARRIER.countDown();
+            if (!PARALLEL_METHODS_BARRIER.await(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("Expected parallel methods to overlap");
+            }
+            run(echo("methodOne"));
+            org.testng.Assert.assertEquals(getTestCase().getName(), "ParallelMethodsSpringSample.methodOne");
+        }
+
+        @Test
+        @CitrusTest
+        public void methodTwo() throws InterruptedException {
+            PARALLEL_METHODS_BARRIER.countDown();
+            if (!PARALLEL_METHODS_BARRIER.await(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("Expected parallel methods to overlap");
+            }
+            run(echo("methodTwo"));
+            org.testng.Assert.assertEquals(getTestCase().getName(), "ParallelMethodsSpringSample.methodTwo");
+        }
+    }
+
     public static class PlainSupportSample extends TestNGCitrusSupport {
         @Override
         protected void before(org.citrusframework.CitrusContext context) {
@@ -151,6 +191,35 @@ public final class MultiContextSamples {
         @CitrusTest
         public void plainTest() {
             run(echo("plain"));
+        }
+    }
+
+    public static class ParallelMethodsPlainSample extends TestNGCitrusSupport {
+        @Override
+        protected void before(org.citrusframework.CitrusContext context) {
+            context.addTestReporter(capturingReporter());
+        }
+
+        @Test
+        @CitrusTest
+        public void plainMethodOne() throws InterruptedException {
+            PLAIN_PARALLEL_METHODS_BARRIER.countDown();
+            if (!PLAIN_PARALLEL_METHODS_BARRIER.await(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("Expected parallel plain methods to overlap");
+            }
+            variable("who", "one");
+            run(echo("${who}"));
+        }
+
+        @Test
+        @CitrusTest
+        public void plainMethodTwo() throws InterruptedException {
+            PLAIN_PARALLEL_METHODS_BARRIER.countDown();
+            if (!PLAIN_PARALLEL_METHODS_BARRIER.await(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("Expected parallel plain methods to overlap");
+            }
+            variable("who", "two");
+            run(echo("${who}"));
         }
     }
 }
