@@ -32,6 +32,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Tracing;
 
 import java.lang.reflect.Proxy;
@@ -68,6 +69,55 @@ class PlaywrightBrowserLifecycleTest {
         assertEquals(1, browser.browserCreated.get());
         assertEquals(1, browser.browserClosed.get());
         assertEquals(1, browser.playwrightClosed.get());
+    }
+
+    @Test
+    void shouldMaskCdpEndpointInFailedStart() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.connectFailure = new PlaywrightException(
+                "Call log: - <ws preparing> retrieving websocket url from http://127.0.0.1:9333/v1/SECRET-TOKEN");
+        browser.getEndpointConfiguration().setConnectOverCdpEndpoint("http://127.0.0.1:9333/v1/SECRET-TOKEN");
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertTrue(exception.getMessage().contains("http://127.0.0.1:9333/"));
+        assertFalse(exception.getMessage().contains("SECRET-TOKEN"));
+        assertNull(exception.getCause());
+        assertEquals(1, browser.cdpConnects.get());
+        assertEquals(1, browser.playwrightClosed.get());
+    }
+
+    @Test
+    void shouldMaskWsEndpointInFailedStart() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.connectFailure = new PlaywrightException("Failed to connect to ws://127.0.0.1:9333/session/SECRET-TOKEN");
+        browser.getEndpointConfiguration().setConnectWsEndpoint("ws://127.0.0.1:9333/session/SECRET-TOKEN");
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertFalse(exception.getMessage().contains("SECRET-TOKEN"));
+    }
+
+    @Test
+    void shouldRethrowStartFailureWithoutEndpointUnchanged() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.connectFailure = new PlaywrightException("context creation failed");
+        browser.getEndpointConfiguration().setConnectOverCdpEndpoint("http://127.0.0.1:9333/v1/SECRET-TOKEN");
+
+        RuntimeException thrown = assertThrows(PlaywrightException.class, browser::start);
+
+        assertSame(browser.connectFailure, thrown);
+    }
+
+    @Test
+    void shouldRethrowStartFailureWithUnparseableEndpoint() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.connectFailure = new PlaywrightException("context creation failed");
+        browser.getEndpointConfiguration().setConnectOverCdpEndpoint("not a url");
+
+        RuntimeException thrown = assertThrows(PlaywrightException.class, browser::start);
+
+        assertSame(browser.connectFailure, thrown);
     }
 
     @Test
@@ -460,6 +510,7 @@ class PlaywrightBrowserLifecycleTest {
         final AtomicInteger launches = new AtomicInteger();
         String connectionMode;
         String connectionEndpoint;
+        RuntimeException connectFailure;
 
         @Override
         protected Playwright createPlaywright(PlaywrightBrowserConfiguration config) {
@@ -468,12 +519,18 @@ class PlaywrightBrowserLifecycleTest {
                     connects.incrementAndGet();
                     connectionMode = "connect";
                     connectionEndpoint = String.valueOf(args[0]);
+                    if (connectFailure != null) {
+                        throw connectFailure;
+                    }
                     return browserProxy();
                 }
                 if ("connectOverCDP".equals(method)) {
                     cdpConnects.incrementAndGet();
                     connectionMode = "connectOverCDP";
                     connectionEndpoint = String.valueOf(args[0]);
+                    if (connectFailure != null) {
+                        throw connectFailure;
+                    }
                     return browserProxy();
                 }
                 if ("launch".equals(method)) {

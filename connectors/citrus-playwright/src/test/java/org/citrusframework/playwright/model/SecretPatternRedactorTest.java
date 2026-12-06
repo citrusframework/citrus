@@ -18,6 +18,7 @@ package org.citrusframework.playwright.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -93,5 +94,63 @@ class SecretPatternRedactorTest {
                 System.setProperty("citrus.logger.mask.keywords", original);
             }
         }
+    }
+
+    @Test
+    void shouldMaskEndpointPathQueryAndFragmentInMessage() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        String mask = SecretPatternRedactor.MASK;
+
+        String sanitized = redactor.sanitizeEndpoint(
+                "Call log:\n  - <ws preparing> retrieving websocket url from http://127.0.0.1:9333/v1/SECRET-TOKEN",
+                "http://127.0.0.1:9333/v1/SECRET-TOKEN");
+
+        assertEquals("Call log:\n  - <ws preparing> retrieving websocket url from http://127.0.0.1:9333/" + mask, sanitized);
+        assertFalse(sanitized.contains("SECRET-TOKEN"));
+    }
+
+    @Test
+    void shouldMatchHttpAndWsFormsOfTheSameEndpoint() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        String mask = SecretPatternRedactor.MASK;
+        String endpoint = "ws://cdp.example.test:9222/session/abc?token=xyz";
+
+        String sanitized = redactor.sanitizeEndpoint(
+                "connecting to http://cdp.example.test:9222/session/abc?token=xyz and wss://cdp.example.test:9222/session/abc#frag",
+                endpoint);
+
+        assertEquals("connecting to http://cdp.example.test:9222/" + mask + " and wss://cdp.example.test:9222/" + mask, sanitized);
+    }
+
+    @Test
+    void shouldMaskUserInfoOfEndpoint() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        String mask = SecretPatternRedactor.MASK;
+
+        assertEquals("failed https://cdp.example.test/" + mask,
+                redactor.sanitizeEndpoint("failed https://user:pass@cdp.example.test", "https://user:pass@cdp.example.test"));
+    }
+
+    @Test
+    void shouldLeaveOtherEndpointsUntouched() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        String endpoint = "http://127.0.0.1:9333/v1/SECRET-TOKEN";
+
+        String sanitized = redactor.sanitizeEndpoint(
+                "tried http://127.0.0.1:9444/v1/SECRET-TOKEN and http://127.0.0.2:9333/v1/SECRET-TOKEN", endpoint);
+
+        assertEquals("tried http://127.0.0.1:9444/v1/SECRET-TOKEN and http://127.0.0.2:9333/v1/SECRET-TOKEN", sanitized);
+    }
+
+    @Test
+    void shouldLeaveSecretFreeAndUnparseableEndpointsAlone() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+
+        assertEquals("no devtools at http://localhost:9222/x",
+                redactor.sanitizeEndpoint("no devtools at http://localhost:9222/x", "http://localhost:9222"));
+        assertEquals("connect ws://127.0.0.1:9333/devtools/browser/abc",
+                redactor.sanitizeEndpoint("connect ws://127.0.0.1:9333/devtools/browser/abc", "http://127.0.0.1:9333"));
+        assertEquals("not a url", redactor.sanitizeEndpoint("not a url", "not a url"));
+        assertNull(redactor.sanitizeEndpoint(null, "http://127.0.0.1:9333/secret"));
     }
 }
