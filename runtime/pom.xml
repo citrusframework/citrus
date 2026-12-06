@@ -22,6 +22,7 @@
     <module>citrus-quarkus</module>
     <module>citrus-main</module>
     <module>citrus-xml</module>
+    <module>citrus-spring-xml</module>
     <module>citrus-yaml</module>
     <module>citrus-groovy</module>
     <module>citrus-cucumber</module>

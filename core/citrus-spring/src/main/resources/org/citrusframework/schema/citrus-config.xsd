@@ -348,6 +348,7 @@
               <xs:sequence>
                 <xs:choice minOccurs="1" maxOccurs="unbounded">
                   <xs:any namespace="http://www.citrusframework.org/schema/testcase" processContents="strict"/>
+                  <xs:any namespace="http://citrusframework.org/schema/xml/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/jms/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/ws/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/http/testcase" processContents="strict"/>
@@ -380,6 +381,7 @@
               <xs:sequence>
                 <xs:choice minOccurs="1" maxOccurs="unbounded">
                   <xs:any namespace="http://www.citrusframework.org/schema/testcase" processContents="strict"/>
+                  <xs:any namespace="http://citrusframework.org/schema/xml/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/jms/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/ws/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/http/testcase" processContents="strict"/>
@@ -412,6 +414,7 @@
               <xs:sequence>
                 <xs:choice minOccurs="1" maxOccurs="unbounded">
                   <xs:any namespace="http://www.citrusframework.org/schema/testcase" processContents="strict"/>
+                  <xs:any namespace="http://citrusframework.org/schema/xml/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/jms/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/ws/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/http/testcase" processContents="strict"/>
@@ -445,6 +448,7 @@
               <xs:sequence>
                 <xs:choice minOccurs="1" maxOccurs="unbounded">
                   <xs:any namespace="http://www.citrusframework.org/schema/testcase" processContents="strict"/>
+                  <xs:any namespace="http://citrusframework.org/schema/xml/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/jms/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/ws/testcase" processContents="strict"/>
                   <xs:any namespace="http://www.citrusframework.org/schema/http/testcase" processContents="strict"/>

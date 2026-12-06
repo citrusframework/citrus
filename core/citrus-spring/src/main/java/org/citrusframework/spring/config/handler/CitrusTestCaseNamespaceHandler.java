@@ -25,7 +25,10 @@ import org.springframework.beans.factory.xml.NamespaceHandlerSupport;
 /**
  * Namespace handler registers bean definition parser
  * for Citrus testcase schema elements.
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class CitrusTestCaseNamespaceHandler extends NamespaceHandlerSupport {
 
     @Override

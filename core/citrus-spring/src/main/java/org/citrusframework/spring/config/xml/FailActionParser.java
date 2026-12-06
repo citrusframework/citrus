@@ -27,7 +27,9 @@ import org.w3c.dom.Element;
 /**
  * Bean definition parser for fail action in test case.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class FailActionParser implements BeanDefinitionParser {
 
     @Override

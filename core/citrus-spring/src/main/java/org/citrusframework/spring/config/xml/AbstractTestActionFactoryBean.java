@@ -21,6 +21,10 @@ import org.citrusframework.TestAction;
 import org.citrusframework.TestActor;
 import org.springframework.beans.factory.FactoryBean;
 
+/**
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
+ */
+@Deprecated(since = "5.3.0")
 public abstract class AbstractTestActionFactoryBean<T extends TestAction, B extends AbstractTestActionBuilder<?, ?>> implements FactoryBean<T> {
 
     /**

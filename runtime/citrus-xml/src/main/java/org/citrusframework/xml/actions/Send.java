@@ -18,10 +18,12 @@ package org.citrusframework.xml.actions;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
+import jakarta.xml.bind.annotation.XmlTransient;
 
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActor;
 import org.citrusframework.actions.SendMessageAction;
+import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 
@@ -30,6 +32,7 @@ public class Send implements TestActionBuilder<SendMessageAction>, ReferenceReso
 
     private final SendMessageAction.SendMessageActionBuilder<?, ?, ?> builder;
 
+    private String endpoint;
     private String actor;
     private ReferenceResolver referenceResolver;
 
@@ -65,9 +68,25 @@ public class Send implements TestActionBuilder<SendMessageAction>, ReferenceReso
         MessageSupport.configureExtract(builder, value);
     }
 
-    @XmlAttribute
+    @XmlAttribute(name = "endpoint")
+    private void setEndpointAttribute(String value) {
+        setEndpoint(value);
+    }
+
     public void setEndpoint(String value) {
+        this.endpoint = value;
         builder.endpoint(value);
+    }
+
+    @XmlTransient
+    public String getEndpoint() {
+        return endpoint;
+    }
+
+    @XmlTransient
+    public void setEndpoint(Endpoint endpoint) {
+        builder.endpoint((String) null);
+        builder.endpoint(endpoint);
     }
 
     @XmlAttribute

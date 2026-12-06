@@ -58,8 +58,10 @@ public class Template implements TestActionBuilder<org.citrusframework.container
     }
 
     @XmlAttribute(name = "global-context")
-    public void setGlobalContext(boolean globalContext) {
-        builder.globalContext(globalContext);
+    public void setGlobalContext(Boolean globalContext) {
+        if (globalContext != null) {
+            builder.globalContext(globalContext);
+        }
     }
 
     @XmlElement

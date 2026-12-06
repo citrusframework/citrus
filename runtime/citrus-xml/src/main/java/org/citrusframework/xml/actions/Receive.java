@@ -27,10 +27,12 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
+import jakarta.xml.bind.annotation.XmlTransient;
 import jakarta.xml.bind.annotation.XmlType;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActor;
 import org.citrusframework.actions.ReceiveMessageAction;
+import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
@@ -51,6 +53,7 @@ public class Receive implements TestActionBuilder<ReceiveMessageAction>, Referen
 
     private final ReceiveMessageAction.ReceiveMessageActionBuilder<?, ?, ?> builder;
 
+    private String endpoint;
     private String actor;
     private ReferenceResolver referenceResolver;
     private final List<String> validators = new ArrayList<>();
@@ -358,9 +361,25 @@ public class Receive implements TestActionBuilder<ReceiveMessageAction>, Referen
         MessageSupport.configureExtract(builder, value);
     }
 
-    @XmlAttribute
+    @XmlAttribute(name = "endpoint")
+    private void setEndpointAttribute(String value) {
+        setEndpoint(value);
+    }
+
     public void setEndpoint(String value) {
+        this.endpoint = value;
         builder.endpoint(value);
+    }
+
+    @XmlTransient
+    public String getEndpoint() {
+        return endpoint;
+    }
+
+    @XmlTransient
+    public void setEndpoint(Endpoint endpoint) {
+        builder.endpoint((String) null);
+        builder.endpoint(endpoint);
     }
 
     @XmlAttribute
