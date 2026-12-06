@@ -121,7 +121,7 @@ public abstract class AbstractCamelEndpointBuilder<T extends CamelEndpoint, B ex
         return (B) this;
     }
 
-    @SchemaProperty(advanced = true, description = "When enabled converts structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.")
+    @SchemaProperty(advanced = true, description = "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.")
     @XmlAttribute(name = "convert-structured-body-to-json")
     public void setConvertStructuredBodyToJson(boolean convertStructuredBodyToJson) {
         convertStructuredBodyToJson(convertStructuredBodyToJson);

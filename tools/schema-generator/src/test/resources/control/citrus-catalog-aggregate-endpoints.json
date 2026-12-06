@@ -2507,7 +2507,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.",
+          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
           "$comment": "group:advanced"
         },
         "correlator": {
@@ -2705,7 +2705,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.",
+          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
           "$comment": "group:advanced"
         },
         "endpointUri": {
@@ -3129,7 +3129,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.",
+          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
           "$comment": "group:advanced"
         },
         "endpointUri": {
@@ -3612,7 +3612,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.",
+          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
           "$comment": "group:advanced"
         },
         "correlator": {

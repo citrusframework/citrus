@@ -58,7 +58,7 @@ public final class CamelSettings {
     private static final String FILTER_INTERNAL_HEADERS_ENV = CAMEL_ENV_PREFIX + "FILTER_INTERNAL_HEADERS";
     private static final String FILTER_INTERNAL_HEADERS_DEFAULT = "true";
 
-    @CitrusConfigProperty(description = "When enabled the Camel message converter will convert structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.", type = "java.lang.Boolean", defaultValue = "true")
+    @CitrusConfigProperty(description = "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.", type = "java.lang.Boolean", defaultValue = "true")
     private static final String CONVERT_STRUCTURED_BODY_TO_JSON_PROPERTY = CAMEL_PROPERTY_PREFIX + "convert.structured.body.to.json";
     private static final String CONVERT_STRUCTURED_BODY_TO_JSON_ENV = CAMEL_ENV_PREFIX + "CONVERT_STRUCTURED_BODY_TO_JSON";
     private static final String CONVERT_STRUCTURED_BODY_TO_JSON_DEFAULT = "true";
@@ -117,8 +117,8 @@ public final class CamelSettings {
     }
 
     /**
-     * When enabled the Camel message converter will convert structured inbound payloads (BSON documents,
-     * collections, and JSON-compatible maps) to JSON strings.
+     * When enabled the Camel message converter converts structured inbound payloads (collections,
+     * maps, arrays, objects exposing {@code toJson()}, and custom {@code StructuredBodyJsonSerializer} types) to JSON strings.
      */
     public static boolean isConvertStructuredBodyToJson() {
         return Boolean.parseBoolean(System.getProperty(CONVERT_STRUCTURED_BODY_TO_JSON_PROPERTY,

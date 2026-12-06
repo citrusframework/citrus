@@ -18,6 +18,8 @@ package org.citrusframework.camel.message;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Map;
 
 import org.apache.camel.CamelException;
@@ -154,7 +156,7 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
                 ? endpointConfiguration.isConvertStructuredBodyToJson()
                 : CamelSettings.isConvertStructuredBodyToJson();
         if (convertStructured) {
-            payload = StructuredBodyJsonConverter.convertIfStructured(payload);
+            payload = StructuredBodyJsonConverter.convertIfStructured(payload, resolveJsonSerializers(context));
         }
 
         Message message = new DefaultMessage(payload, exchange.getMessage().getHeaders())
@@ -211,5 +213,18 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
         // Return a new MappingNode holding the list of tuples
         // Tag.MAP indicates it's a map, and FlowStyle.BLOCK outputs it nicely formatted on separate lines
         return new MappingNode(Tag.MAP, tuples, FlowStyle.BLOCK);
+    }
+
+    private Collection<StructuredBodyJsonSerializer> resolveJsonSerializers(TestContext context) {
+        if (context == null || context.getReferenceResolver() == null) {
+            return Collections.emptyList();
+        }
+        try {
+            Map<String, StructuredBodyJsonSerializer> serializers =
+                    context.getReferenceResolver().resolveAll(StructuredBodyJsonSerializer.class);
+            return serializers != null ? serializers.values() : Collections.emptyList();
+        } catch (RuntimeException e) {
+            return Collections.emptyList();
+        }
     }
 }

@@ -18,6 +18,7 @@ package org.citrusframework.camel.message;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 import org.apache.camel.CamelException;
@@ -391,5 +392,31 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
         Message result = messageConverter.convertInbound(exchange, null, context);
 
         Assertions.assertEquals(doc.toJson(), result.getPayload());
+    }
+
+    @Test
+    public void shouldUseStructuredBodyJsonSerializerFromReferenceResolver() {
+        record DriverRow(String id) {}
+
+        StructuredBodyJsonSerializer rowSerializer = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof DriverRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "{\"id\":\"" + ((DriverRow) value).id() + "\"}";
+            }
+        };
+        context.getReferenceResolver().bind("driverRowSerializer", rowSerializer);
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(List.of(new DriverRow("A1"), new DriverRow("A2")));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals("[{\"id\":\"A1\"},{\"id\":\"A2\"}]", result.getPayload());
     }
 }

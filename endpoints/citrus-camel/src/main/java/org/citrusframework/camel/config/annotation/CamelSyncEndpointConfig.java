@@ -50,7 +50,7 @@ public @interface CamelSyncEndpointConfig {
     String messageConverter() default "";
 
     /**
-     * Convert structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.
+     * Convert structured inbound payloads (collections, maps, arrays, objects exposing {@code toJson()}, and custom serializers) to JSON strings.
      * @return
      */
     boolean convertStructuredBodyToJson() default true;

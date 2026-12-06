@@ -2961,35 +2961,62 @@ Camel provides support for many data formats as you can see in the link:https://
 
 Many Apache Camel components return structured Java objects instead of raw JSON strings on inbound exchanges — for example `camel-mongodb` returns `org.bson.Document` or `List<Document>`, and `camel-sql` returns `List<Map<String, Object>>`.
 
-By default, `CamelMessageConverter` automatically converts structured inbound payloads to JSON strings so standard Citrus JSON body validation, JsonPath assertions, and JsonPath variable extraction work out of the box in Java, YAML, and XML tests without extra message processors:
+By default, `CamelMessageConverter` automatically converts structured inbound payloads to JSON strings using a dependency-free, generic converter so standard Citrus JSON body validation, JsonPath assertions, and JsonPath variable extraction work out of the box in Java, YAML, and XML tests without extra message processors:
 
-* BSON documents (`org.bson.Document`, `org.bson.BsonDocument`) are serialized via `toJson()` (preserving extended JSON representations such as `{"$oid": "..."}` and `{"$numberDecimal": "..."}`).
-* `Collection` instances and JSON-compatible `Map<String, ?>` instances (including nested collections, maps, and BSON documents) are serialized to JSON arrays and objects.
-* Strings, primitives, numbers (`Long` counts), binary payloads (`byte[]`, `InputStream`, `Reader`), driver result objects (`UpdateResult`, `DeleteResult`, `BulkWriteResult`), cyclic containers, and containers with non-JSON values are left untouched as raw Java objects.
+* Registered `StructuredBodyJsonSerializer` SPI implementations are consulted first (both at top level and recursively inside collections, maps, and arrays).
+* Any object exposing a public zero-argument `String toJson()` method returning a JSON object or array (for example MongoDB `org.bson.Document` / `BsonDocument` or Camel `JsonObject`) is serialized via `toJson()`.
+* Standard JDK structured containers (`Collection`, `Map<String, ?>`, and non-byte arrays) with JSON-compatible values (primitives, finite numbers, `CharSequence`, `Enum`, `UUID`, `Date`, `java.time` ISO-8601 temporals, nested containers, `toJson()` objects, or SPI-supported types) are serialized to JSON arrays and objects.
+* Strings, primitives, numbers (`Long` counts), binary payloads (`byte[]`, `InputStream`, `Reader`), unsupported driver result objects (`UpdateResult`, `DeleteResult`, `BulkWriteResult`), cyclic containers, and containers with non-JSON values are left untouched as raw Java objects.
+
+=== Custom structured payload serializers (SPI)
+
+To serialize custom or driver-specific payload types that do not expose `toJson()` (for example Cassandra `Row` or DynamoDB `AttributeValue`), implement `org.citrusframework.camel.message.StructuredBodyJsonSerializer`:
+
+[source,java,indent=0]
+----
+public class CustomRowJsonSerializer implements StructuredBodyJsonSerializer {
+
+    @Override
+    public boolean supports(Object value) {
+        return value instanceof MyDriverRow;
+    }
+
+    @Override
+    public String toJson(Object value) {
+        MyDriverRow row = (MyDriverRow) value;
+        return "{\"id\":\"" + row.getId() + "\"}";
+    }
+}
+----
+
+Serializers are discovered automatically in priority order (lowest `order()` first) from:
+
+* Citrus `ReferenceResolver` beans (e.g. `@BindToRegistry` in JUnit 5 tests or a Spring `@Bean`) — consulted first so per-test overrides take precedence.
+* Citrus resource path SPI files under `META-INF/citrus/camel/json/serializer/<name>` (`type=...`).
+* Standard Java `ServiceLoader` files under `META-INF/services/org.citrusframework.camel.message.StructuredBodyJsonSerializer`.
 
 === Disabling structured JSON conversion
 
-If a test needs the raw Java object payload (for example, to inspect an `org.bson.Document` in a custom validation callback), you can disable conversion per endpoint or globally.
+If a test needs the raw Java object payload (for example, to inspect a driver object in a custom validation callback), you can disable conversion per endpoint or globally.
 
 .Dynamic URI parameter
 [source,java,indent=0,role="primary"]
 ----
-String uri = camel.endpoints()
-        .mongodb("ordersDb")
+String uri = mongodb("ordersDb")
         .database("test")
         .collection("orders")
         .operation("findOneByQuery")
         .getRawUri() + "&convertStructuredBodyToJson=false";
 
 runner.when(
-    camel.send()
+    camel().send()
         .endpoint(uri, true)
         .message()
         .body("{ \"orderId\": \"${orderId}\" }")
 );
 
 runner.then(
-    camel.receive()
+    camel().receive()
         .endpoint(uri, true)
         .validate((message, context) -> {
             assertInstanceOf(org.bson.Document.class, message.getPayload());
@@ -3032,7 +3059,7 @@ You can also disable structured JSON conversion globally using system properties
 |System property |Description
 
 | citrus.camel.convert.structured.body.to.json
-| When set to `true`, `CamelMessageConverter` converts structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings. (default=`"true"`)
+| When set to `true`, `CamelMessageConverter` converts structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) to JSON strings. (default=`"true"`)
 |===
 
 .Environment variables
@@ -3040,7 +3067,7 @@ You can also disable structured JSON conversion globally using system properties
 |Environment variable |Description
 
 | CITRUS_CAMEL_CONVERT_STRUCTURED_BODY_TO_JSON
-| When set to `true`, `CamelMessageConverter` converts structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings. (default=`"true"`)
+| When set to `true`, `CamelMessageConverter` converts structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) to JSON strings. (default=`"true"`)
 |===
 
 [[camel-mongodb-testing]]

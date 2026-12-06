@@ -18,11 +18,20 @@ package org.citrusframework.camel.message;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import com.mongodb.bulk.BulkWriteResult;
 import com.mongodb.client.result.DeleteResult;
@@ -192,5 +201,156 @@ class StructuredBodyJsonConverterTest {
         List<Object> cyclicList = new ArrayList<>();
         cyclicList.add(cyclicList);
         assertSame(cyclicList, StructuredBodyJsonConverter.convertIfStructured(cyclicList));
+    }
+
+    public interface CustomJsonDocument {
+        String toJson();
+    }
+
+    private enum SampleStatus {
+        OPEN, CLOSED
+    }
+
+    private record CustomRow(String key, int score) {
+    }
+
+    @Test
+    void shouldConvertAnyObjectExposingPublicZeroArgToJsonMethod() {
+        CustomJsonDocument impl = new CustomJsonDocument() {
+            @Override
+            public String toJson() {
+                return "{\"source\":\"generic\",\"ok\":true}";
+            }
+        };
+
+        assertEquals("{\"source\":\"generic\",\"ok\":true}",
+                StructuredBodyJsonConverter.convertIfStructured(impl));
+        assertEquals("[{\"source\":\"generic\",\"ok\":true}]",
+                StructuredBodyJsonConverter.convertIfStructured(List.of(impl)));
+    }
+
+    @Test
+    void shouldPreserveObjectWhenToJsonReturnsNonJsonAtTopLevel() {
+        CustomJsonDocument nonJson = () -> "plain-not-json";
+        assertSame(nonJson, StructuredBodyJsonConverter.convertIfStructured(nonJson));
+
+        CustomJsonDocument nullJson = () -> null;
+        assertSame(nullJson, StructuredBodyJsonConverter.convertIfStructured(nullJson));
+    }
+
+    @Test
+    void shouldConvertStandardJdkValueTypesAndNonByteArrays() {
+        UUID uuid = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+        Instant instant = Instant.parse("2026-12-06T12:30:00Z");
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("status", SampleStatus.OPEN);
+        payload.put("id", uuid);
+        payload.put("instant", instant);
+        payload.put("date", Date.from(instant));
+        payload.put("localDate", LocalDate.of(2026, 12, 6));
+        payload.put("localTime", LocalTime.of(12, 30, 15));
+        payload.put("localDateTime", LocalDateTime.of(2026, 12, 6, 12, 30, 15));
+        payload.put("offsetDateTime", OffsetDateTime.of(2026, 12, 6, 12, 30, 0, 0, ZoneOffset.UTC));
+        payload.put("zonedDateTime", ZonedDateTime.ofInstant(instant, ZoneOffset.UTC));
+        payload.put("ints", new int[]{1, 2, 3});
+        payload.put("bools", new boolean[]{true, false});
+        payload.put("objs", new Object[]{"a", 5});
+        payload.put("ctrl", "a\bb\fc\rd\te\u0007");
+
+        String json = assertInstanceOf(String.class, StructuredBodyJsonConverter.convertIfStructured(payload));
+        assertTrue(MessagePayloadUtils.isJson(json));
+        assertTrue(json.contains("\"status\":\"OPEN\""));
+        assertTrue(json.contains("\"id\":\"123e4567-e89b-12d3-a456-426614174000\""));
+        assertTrue(json.contains("\"instant\":\"2026-12-06T12:30:00Z\""));
+        assertTrue(json.contains("\"date\":\"2026-12-06T12:30:00Z\""));
+        assertTrue(json.contains("\"localDate\":\"2026-12-06\""));
+        assertTrue(json.contains("\"ints\":[1,2,3]"));
+        assertTrue(json.contains("\"bools\":[true,false]"));
+        assertTrue(json.contains("\"objs\":[\"a\",5]"));
+        assertTrue(json.contains("\"ctrl\":\"a\\bb\\fc\\rd\\te\\u0007\""));
+
+        assertEquals("[10,20]", StructuredBodyJsonConverter.convertIfStructured(new int[]{10, 20}));
+        assertEquals("[\"x\",true]", StructuredBodyJsonConverter.convertIfStructured(new Object[]{"x", true}));
+
+        double[] badDoubles = new double[]{1.0, Double.NaN};
+        assertSame(badDoubles, StructuredBodyJsonConverter.convertIfStructured(badDoubles));
+    }
+
+    @Test
+    void shouldUsePluggableSerializerAtTopLevelAndInsideContainersWithPriority() {
+        StructuredBodyJsonSerializer lowPriority = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof CustomRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "{\"winner\":\"low\"}";
+            }
+
+            @Override
+            public int order() {
+                return 10;
+            }
+        };
+
+        StructuredBodyJsonSerializer highPriority = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof CustomRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                CustomRow row = (CustomRow) value;
+                return "{\"key\":\"" + row.key() + "\",\"score\":" + row.score() + "}";
+            }
+
+            @Override
+            public int order() {
+                return -5;
+            }
+        };
+
+        CustomRow row = new CustomRow("r1", 99);
+        assertSame(row, StructuredBodyJsonConverter.convertIfStructured(row));
+
+        Object single = StructuredBodyJsonConverter.convertIfStructured(row, List.of(lowPriority, highPriority));
+        assertEquals("{\"key\":\"r1\",\"score\":99}", single);
+
+        Object nestedList = StructuredBodyJsonConverter.convertIfStructured(
+                List.of(row, new CustomRow("r2", 42)), List.of(lowPriority, highPriority));
+        assertEquals("[{\"key\":\"r1\",\"score\":99},{\"key\":\"r2\",\"score\":42}]", nestedList);
+    }
+
+    @Test
+    void shouldFallBackWhenPluggableSerializerReturnsNull() {
+        StructuredBodyJsonSerializer declining = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof Map<?, ?>;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return null;
+            }
+        };
+
+        assertEquals("{\"k\":\"v\"}",
+                StructuredBodyJsonConverter.convertIfStructured(Map.of("k", "v"), List.of(declining)));
+    }
+
+    @Test
+    void shouldDiscoverSerializersFromResourcePathAndServiceLoaderSpi() {
+        Object resourcePathResult = StructuredBodyJsonConverter.convertIfStructured(
+                new TestSpiSerializers.ResourcePathPayload("alpha"));
+        assertEquals("{\"via\":\"resourcePath\",\"name\":\"alpha\"}", resourcePathResult);
+
+        Object serviceLoaderResult = StructuredBodyJsonConverter.convertIfStructured(
+                List.of(new TestSpiSerializers.ServiceLoaderPayload(7)));
+        assertEquals("[{\"via\":\"serviceLoader\",\"code\":7}]", serviceLoaderResult);
     }
 }
