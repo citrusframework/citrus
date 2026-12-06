@@ -149,7 +149,15 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
             return null;
         }
 
-        Message message = new DefaultMessage(exchange.getMessage().getBody(), exchange.getMessage().getHeaders())
+        Object payload = exchange.getMessage().getBody();
+        boolean convertStructured = endpointConfiguration != null
+                ? endpointConfiguration.isConvertStructuredBodyToJson()
+                : CamelSettings.isConvertStructuredBodyToJson();
+        if (convertStructured) {
+            payload = StructuredBodyJsonConverter.convertIfStructured(payload);
+        }
+
+        Message message = new DefaultMessage(payload, exchange.getMessage().getHeaders())
                 .setHeader(CamelMessageHeaders.EXCHANGE_ID, exchange.getExchangeId())
                 .setHeader(CamelMessageHeaders.MESSAGE_ID, exchange.getMessage().getMessageId())
                 .setHeader(CamelMessageHeaders.ROUTE_ID, exchange.getFromRouteId())

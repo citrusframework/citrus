@@ -32,6 +32,7 @@ import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
+import org.bson.Document;
 import org.citrusframework.util.StringUtils;
 import org.mockito.Mockito;
 import org.junit.jupiter.api.Assertions;
@@ -353,5 +354,42 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
         Assertions.assertEquals(CitrusRuntimeException.class.getName(), result.getHeader(CamelMessageHeaders.EXCHANGE_EXCEPTION));
         Assertions.assertEquals("Something went wrong", result.getHeader(CamelMessageHeaders.EXCHANGE_EXCEPTION_MESSAGE));
         Assertions.assertEquals("sayHello", result.getHeader("operation"));
+    }
+
+    @Test
+    public void shouldConvertInboundDocumentToJsonByDefault() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        Document doc = new Document("orderId", "ORD-42").append("status", "NEW");
+        exchange.getIn().setBody(doc);
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals(doc.toJson(), result.getPayload());
+    }
+
+    @Test
+    public void shouldSkipInboundJsonConversionWhenDisabledOnConfiguration() {
+        endpointConfiguration.setConvertStructuredBodyToJson(false);
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        Document doc = new Document("orderId", "ORD-42").append("status", "NEW");
+        exchange.getIn().setBody(doc);
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertSame(doc, result.getPayload());
+    }
+
+    @Test
+    public void shouldFallbackToCamelSettingsWhenEndpointConfigurationIsNull() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        Document doc = new Document("orderId", "ORD-99");
+        exchange.getIn().setBody(doc);
+
+        Message result = messageConverter.convertInbound(exchange, null, context);
+
+        Assertions.assertEquals(doc.toJson(), result.getPayload());
     }
 }
