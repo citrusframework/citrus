@@ -23,8 +23,8 @@ import org.citrusframework.groovy.dsl.actions.model.HeaderSpec;
 import org.citrusframework.groovy.dsl.actions.model.JsonBodySpec;
 import org.citrusframework.groovy.dsl.actions.model.XmlBodySpec;
 import org.citrusframework.message.builder.DefaultPayloadBuilder;
+import org.citrusframework.message.builder.FileResourcePayloadBuilder;
 import org.citrusframework.base.message.builder.ReceiveMessageBuilderSupport;
-import org.citrusframework.util.FileUtils;
 
 public class ReceiveActionBuilderWrapper extends ReceiveMessageAction.ReceiveMessageActionBuilder<ReceiveMessageAction, ReceiveActionBuilderWrapper.ReceiveMessageActionBuilderSupport, ReceiveActionBuilderWrapper> {
 
@@ -84,7 +84,7 @@ public class ReceiveActionBuilderWrapper extends ReceiveMessageAction.ReceiveMes
         public class GroovyMessageBuilderSupport {
 
             public ReceiveMessageActionBuilderSupport resource(String filePath) {
-                return ReceiveMessageActionBuilderSupport.this.body(FileUtils.getFileResource(filePath));
+                return ReceiveMessageActionBuilderSupport.this.body(new FileResourcePayloadBuilder(filePath));
             }
 
             public ReceiveMessageActionBuilderSupport json(Closure<?> callable) {

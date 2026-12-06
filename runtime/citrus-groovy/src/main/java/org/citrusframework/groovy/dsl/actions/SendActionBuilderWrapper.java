@@ -22,9 +22,9 @@ import org.citrusframework.groovy.dsl.actions.model.HeaderSpec;
 import org.citrusframework.groovy.dsl.actions.model.JsonBodySpec;
 import org.citrusframework.groovy.dsl.actions.model.XmlBodySpec;
 import org.citrusframework.message.builder.DefaultPayloadBuilder;
+import org.citrusframework.message.builder.FileResourcePayloadBuilder;
 import org.citrusframework.base.message.builder.SendMessageBuilderSupport;
 import groovy.lang.Closure;
-import org.citrusframework.util.FileUtils;
 
 public class SendActionBuilderWrapper extends SendMessageAction.SendMessageActionBuilder<SendMessageAction, SendActionBuilderWrapper.SendMessageActionBuilderSupport, SendActionBuilderWrapper> {
 
@@ -84,7 +84,7 @@ public class SendActionBuilderWrapper extends SendMessageAction.SendMessageActio
         public class GroovyMessageBuilderSupport {
 
             public SendMessageActionBuilderSupport resource(String filePath) {
-                return SendMessageActionBuilderSupport.this.body(FileUtils.getFileResource(filePath));
+                return SendMessageActionBuilderSupport.this.body(new FileResourcePayloadBuilder(filePath));
             }
 
             public SendMessageActionBuilderSupport json(Closure<?> callable) {

@@ -66,6 +66,29 @@ public class SendTest extends AbstractXmlActionTest {
     }
 
     @Test
+    public void shouldResolveVariablesInBodyAndHeaderResourceFile() throws IOException {
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/xml/actions/send-resource-variable.citrus.it.xml");
+
+        MessageQueue helloQueue = new DefaultMessageQueue("helloQueue");
+        context.getReferenceResolver().bind("helloEndpoint", direct().asynchronous().queue(helloQueue).build());
+
+        testLoader.load();
+
+        SendMessageAction action = (SendMessageAction) testLoader.getTestCase().getTestAction(0);
+        DefaultMessageBuilder messageBuilder = (DefaultMessageBuilder) action.getMessageBuilder();
+
+        String expected = FileUtils.readToString(FileUtils.getFileResource("classpath:org/citrusframework/xml/test-request-payload.xml"));
+        Assertions.assertEquals(expected, messageBuilder.buildMessagePayload(context, action.getMessageType()));
+        Assertions.assertEquals(1, messageBuilder.buildMessageHeaderData(context).size());
+        Assertions.assertEquals(expected.trim(), messageBuilder.buildMessageHeaderData(context).get(0).trim());
+
+        Message receivedMessage = helloQueue.receive();
+        Assertions.assertEquals(expected, receivedMessage.getPayload(String.class));
+        Assertions.assertEquals(1, receivedMessage.getHeaderData().size());
+        Assertions.assertEquals(expected.trim(), receivedMessage.getHeaderData().get(0).trim());
+    }
+
+    @Test
     public void shouldLoadSend() throws IOException {
         XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/xml/actions/send.citrus.it.xml");
 

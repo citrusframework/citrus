@@ -265,7 +265,7 @@ public abstract class FileUtils {
     }
 
     /**
-     * Reads file resource from path with variable replacement support.
+     * Reads file resource from path.
      * @param filePath
      * @return
      */
