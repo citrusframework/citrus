@@ -25,7 +25,9 @@ import java.util.*;
 /**
  * Bean definition parser for message selector elements of test actions.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public abstract class MessageSelectorParser {
 
     /**

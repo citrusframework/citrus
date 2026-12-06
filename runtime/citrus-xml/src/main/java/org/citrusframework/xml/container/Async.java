@@ -16,6 +16,10 @@
 
 package org.citrusframework.xml.container;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
 
@@ -29,11 +33,15 @@ public class Async implements TestActionBuilder<org.citrusframework.container.As
 
     private final org.citrusframework.container.Async.Builder builder = new org.citrusframework.container.Async.Builder();
 
+    private final List<TestActionBuilder<?>> successActions = new ArrayList<>();
+    private final List<TestActionBuilder<?>> errorActions = new ArrayList<>();
+
     private ReferenceResolver referenceResolver;
 
     @Override
     public org.citrusframework.container.Async build() {
-        builder.getActions().stream()
+        Stream.of(builder.getActions(), successActions, errorActions)
+                .flatMap(List::stream)
                 .filter(action -> action instanceof ReferenceResolverAware)
                 .forEach(action -> ((ReferenceResolverAware) action).setReferenceResolver(referenceResolver));
 
@@ -52,12 +60,16 @@ public class Async implements TestActionBuilder<org.citrusframework.container.As
 
     @XmlElement
     public void setSuccess(TestActions actions) {
-        builder.successActions(actions.getActionBuilders().toArray(TestActionBuilder<?>[]::new));
+        List<TestActionBuilder<?>> actionBuilders = actions.getActionBuilders();
+        successActions.addAll(actionBuilders);
+        builder.successActions(actionBuilders.toArray(TestActionBuilder<?>[]::new));
     }
 
     @XmlElement
     public void setError(TestActions actions) {
-        builder.errorActions(actions.getActionBuilders().toArray(TestActionBuilder<?>[]::new));
+        List<TestActionBuilder<?>> actionBuilders = actions.getActionBuilders();
+        errorActions.addAll(actionBuilders);
+        builder.errorActions(actionBuilders.toArray(TestActionBuilder<?>[]::new));
     }
 
     @Override

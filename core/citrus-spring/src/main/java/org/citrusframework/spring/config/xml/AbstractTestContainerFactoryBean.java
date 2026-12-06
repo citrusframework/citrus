@@ -23,6 +23,10 @@ import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.api.container.TestActionContainer;
 
+/**
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
+ */
+@Deprecated(since = "5.3.0")
 public abstract class AbstractTestContainerFactoryBean<T extends TestActionContainer, B extends AbstractTestContainerBuilder<?, ?>> extends AbstractTestActionFactoryBean<T, B> {
 
     private List<TestAction> actions = new ArrayList<>();

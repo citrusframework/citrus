@@ -66,7 +66,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * Registers bean definition parser for beans in test case, handled by {@link CitrusTestCaseNamespaceHandler}
  *
  * @since 2007
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public final class CitrusNamespaceParserRegistry {
 
     /** Logger */

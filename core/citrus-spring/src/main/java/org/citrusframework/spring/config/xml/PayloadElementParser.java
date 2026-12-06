@@ -35,7 +35,9 @@ import org.w3c.dom.Element;
  * Bean definition parser for payload element used in message
  * elements in send and receive action.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public abstract class PayloadElementParser {
 
     /**

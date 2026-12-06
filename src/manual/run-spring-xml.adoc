@@ -1,62 +1,90 @@
 [[run-spring-xml-tests]]
 == Spring Bean XML
 
-IMPORTANT: The Spring bean XML domain specific language for writing tests is deprecated.
-Please consider using the arbitrary XML test language syntax instead (see chapter link:#run-xml-tests[Run XML tests]]).
-Citrus provides a link:#run-spring-xml-migration[migration tool] that converts existing Spring bean XML tests to the XML test language.
+Use `citrus-spring-xml` to write Citrus XML tests and Spring bean configuration in the same file.
+The Spring application context loads the endpoints, templates, and tests as Spring beans.
+Citrus runs the test bean with a test runtime such as link:#runtime-junit-jupiter[JUnit Jupiter] or link:#runtime-testng[TestNG].
 
-The Spring bean XML domain specific language is a variation of the arbitrary XML domain specific language in Citrus.
-The Spring XML file holds all test actions in the form of Spring XML beans.
+.Maven dependency
+[source,xml]
+----
+<dependency>
+  <groupId>org.citrusframework</groupId>
+  <artifactId>citrus-spring-xml</artifactId>
+  <version>${citrus.version}</version>
+  <scope>test</scope>
+</dependency>
+----
 
-NOTE: You need to have the runtime module `citrus-spring` enabled in your project to use the Spring bean XML test case language.
-
-Citrus uses Spring bean definition parsers to load the XML test actions.
-The Spring application context loads the Spring XML test case file as a set of Spring bean configurations.
-Citrus runs the resulting test Spring bean as a normal unit test using one of the provided runtimes like link:#runtime-junit-jupiter[JUnit Jupiter] or link:#runtime-testng[TestNG].
-
-You define the complete test logic in the Spring bean XML file:
+Use the testcase namespace `http://citrusframework.org/schema/xml/testcase` with the schema
+`http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd`.
+The `citrus` prefix in this example identifies the Spring configuration namespace for endpoints and lifecycle hooks.
 
 .MyFirstCitrus_IT.xml
 [source,xml]
 ----
 <?xml version="1.0" encoding="UTF-8"?>
 <spring:beans
-    xmlns="http://www.citrusframework.org/schema/testcase"
+    xmlns="http://citrusframework.org/schema/xml/testcase"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:spring="http://www.springframework.org/schema/beans"
+    xmlns:citrus="http://www.citrusframework.org/schema/config"
     xsi:schemaLocation="http://www.springframework.org/schema/beans
             http://www.springframework.org/schema/beans/spring-beans.xsd
-            http://www.citrusframework.org/schema/testcase
-            http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd">
+            http://www.citrusframework.org/schema/config
+            http://www.citrusframework.org/schema/config/citrus-config.xsd
+            http://citrusframework.org/schema/xml/testcase
+            http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
 
-    <testcase name="MyFirstCitrus_IT">
-      <description>
-          First example showing the basic test case definition elements!
-      </description>
-      <variables>
-        <variable name="text" value="Hello Test Framework"/>
-      </variables>
-      <actions>
-        <echo>
-          <message>${text}</message>
-        </echo>
-      </actions>
-    </testcase>
+  <citrus:message-queue id="localQueue"/>
+  <citrus:direct-endpoint id="localEndpoint" queue="localQueue"/>
+
+  <citrus:before-suite id="announceSuite">
+    <citrus:actions>
+      <echo message="Starting the suite"/>
+    </citrus:actions>
+  </citrus:before-suite>
+
+  <template name="announceMessage">
+    <actions>
+      <echo message="Sending a message to the local endpoint"/>
+    </actions>
+  </template>
+
+  <test name="MyFirstCitrus_IT">
+    <description>Send and receive a message using a Spring endpoint.</description>
+    <actions>
+      <apply-template name="announceMessage"/>
+      <send endpoint="localEndpoint">
+        <message type="plaintext">
+          <body><data>Hello Citrus!</data></body>
+        </message>
+      </send>
+      <receive endpoint="localEndpoint">
+        <message type="plaintext">
+          <body><data>Hello Citrus!</data></body>
+        </message>
+      </receive>
+    </actions>
+  </test>
 </spring:beans>
 ----
 
-All Spring XML test definitions use a custom Spring XML schema that aims to reach the convenience of a domain specific language (DSL).
+The `<test>` element represents the Citrus test. Its `name` is required and must be unique within the project.
+Choose a name without whitespace, such as `TestFeature_1`.
 
-The definition uses the `&lt;spring:beans&gt;` root element that declares all XML namespaces used in the file.
-This is because the XML file will be loaded as a Spring bean definition.
-The root element defines a `testcase` element which represents the actual Citrus test.
+Core actions and containers work inside `<test>`, `<template>`, and the Spring lifecycle hooks
+`<citrus:before-suite>`, `<citrus:after-suite>`, `<citrus:before-test>`, and `<citrus:after-test>`.
+They also work at the top level under `<spring:beans>`, where Spring registers them as action beans with generated names.
+Declare hooks in the runner's shared Spring context so they are available when the corresponding lifecycle event occurs.
 
-The test case itself gets a mandatory name that must be unique throughout all test cases in a project.
-You will receive errors when using duplicate test names.
-The test name has to follow the common Java naming conventions and rules for Java classes.
-This means names must not contain whitespace characters except `'-'`, `'.'` and `'_'`.
+Endpoint and connector actions registered through the SPI in the testcase namespace work in all of those positions.
+SPI actions in other namespaces, such as `http://citrusframework.org/schema/xml/http`, are supported inside `<test><actions>` and `<test><finally>`.
+Add the dependency that supplies the SPI action you use.
 
-For example, *_TestFeature_1_* is valid but *_Test Feature 1_* is not because of the space characters.
+IMPORTANT: The legacy Spring XML testcase namespace `http://www.citrusframework.org/schema/testcase` from `citrus-spring` is deprecated as of `5.3.0`.
+Legacy tests can coexist with `citrus-spring-xml` on the same classpath.
+Use the link:#run-spring-xml-migration[XSLT migration tool] from `citrus-xml` to convert legacy tests to the XML test language.
 
 [[run-spring-xml-java-class]]
 === Java test runner
@@ -77,93 +105,46 @@ src/test/resources/org/citrusframework/MyFirstCitrus_IT.xml
 
 The files above represent a test called `MyFirstCitrus_IT`.
 The `.java` file defines the runtime that should be used to execute the test.
-This Java file does not have any test logic and is not likely to be changed.
-In fact, you can generate the Java file from Citrus (e.g. Maven plugin).
-
-.Generate test files via Maven plugin
-[source,shell]
-----
-mvn citrus:create-test
-----
-
-.Interactive test creation
-[source,shell]
-----
-Enter test name:: MyFirstCitrus_IT
-Enter test author: Unknown::
-Enter test description:: Sample XML test
-Enter test package: org.citrusframework::
-Choose unit test framework: (testng/junit/junit-jupiter/junit4) testng::
-Choose target code base type: (java/xml) java:: xml
-Create test with XML schema? (y/n) n::
-Create test with WSDL? (y/n) n::
-Create test with Swagger API? (y/n) n::
-
-Confirm test creation:
-type: xml
-framework: testng
-name: MyFirstCitrus_IT
-author: Unknown
-description:
-package: org.citrusframework
- (y/n) y:: y
-
-[INFO] Successfully created new test case org.citrusframework.MyFirstCitrus_IT
-----
-
-The command above creates the two test files (`.java` and `.xml`) using an interactive mode.
-The user provides the test case information such as test name, package, runtime and so on.
+For TestNG, extend `TestNGCitrusSpringSupport` and select the Spring XML loader.
 
 .MyFirstCitrus_IT.java
 [source,java]
 ----
 package org.citrusframework;
 
-import org.citrusframework.annotations.CitrusResource;
 import org.citrusframework.annotations.CitrusTestSource;
-import org.citrusframework.testng.TestNGCitrusSupport;
-import org.testng.annotations.Optional;
-import org.testng.annotations.Parameters;
+import org.citrusframework.api.common.TestLoader;
+import org.citrusframework.testng.spring.TestNGCitrusSpringSupport;
 import org.testng.annotations.Test;
 
 public class MyFirstCitrus_IT extends TestNGCitrusSpringSupport {
 
     @Test
-    @CitrusTestSource(type = "spring", name="MyFirstCitrus_IT")
+    @CitrusTestSource(type = TestLoader.SPRING, name = "MyFirstCitrus_IT")
     public void myFirstCitrus_IT() {
     }
 }
 ----
 
-The purpose of the generated Java class is to load the XML file as a Spring bean test and execute the test case.
+The purpose of the Java class is to load the XML file as a Spring bean test and execute the test case.
 
-The default naming convention requires the XML file with the test name in the same package as the generated Java class.
+The default naming convention requires the XML file with the test name in the same package as the Java class.
 This makes sure that the Java class is able to find the XML file when loading and running the test.
 
 [[run-spring-xml-test-meta-info]]
 === Test meta information
 
-The user is able to provide some additional information about the test case.
-The meta-info section at the very beginning of the test case holds information like author, status or creation date.
+Use the `author` and `status` attributes and the `<description>` element to describe a test.
 
 .Test meta information
 [source,xml]
 ----
-<testcase name="metaInfoTest">
-    <meta-info>
-        <author>Christoph Deppisch</author>
-        <creationdate>2008-01-11</creationdate>
-        <status>FINAL</status>
-        <last-updated-by>Christoph Deppisch</last-updated-by>
-        <last-updated-on>2008-01-11T10:00:00</last-updated-on>
-    </meta-info>
-    <description>
-        ...
-    </description>
-    <actions>
-        ...
-    </actions>
-</testcase>
+<test name="metaInfoTest" author="Christoph Deppisch" status="FINAL">
+  <description>Verify that a message reaches the endpoint.</description>
+  <actions>
+    <echo message="Run the test"/>
+  </actions>
+</test>
 ----
 
 The status allows the following values:
@@ -206,20 +187,21 @@ This is the right place to tidy up things that were previously created by the te
 
 As an example imagine that you have prepared some data inside the database at the beginning of the test and you need to make
 sure the data is cleaned up at the end of the test case.
+This example uses the `citrus-sql` module and a Spring data source bean named `testDataSource`.
 
 .Finally block example
 [source,xml]
 ----
-<testcase name="finallyTest">
+<test name="finallyTest">
     <variables>
         <variable name="orderId" value="citrus:randomNumber(5)"/>
         <variable name="date" value="citrus:currentDate('dd.MM.yyyy')"/>
     </variables>
     <actions>
         <sql datasource="testDataSource">
-            <statement>
-                INSERT INTO ORDERS VALUES (${orderId}, 1, 1, '${date}')
-            </statement>
+            <statements>
+                <statement>INSERT INTO ORDERS VALUES (${orderId}, 1, 1, '${date}')</statement>
+            </statements>
         </sql>
 
         <echo>
@@ -230,12 +212,12 @@ sure the data is cleaned up at the end of the test case.
     </actions>
     <finally>
         <sql datasource="testDataSource">
-            <statement>
-              DELETE FROM ORDERS WHERE ORDER_ID='${orderId}'
-            </statement>
+            <statements>
+                <statement>DELETE FROM ORDERS WHERE ORDER_ID='${orderId}'</statement>
+            </statements>
         </sql>
     </finally>
-</testcase>
+</test>
 ----
 
 In the example the first action creates an entry in the database using an *_INSERT_* statement.
@@ -330,165 +312,59 @@ You can add additional engine implementations to your project and support other 
 [[run-spring-xml-templates]]
 === Templates
 
-Templates group action sequences to a logical unit.
-You can think of templates as reusable components that are used in several XML tests.
-The maintenance is much more efficient because you need to apply changes only on the templates and all referenced use cases are updated automatically.
+Templates group actions into reusable sequences.
+Define a template with a unique name, then call it with `<apply-template>` from a test or another template.
+The template can live in the test's Spring XML file or in shared Spring bean configuration.
 
-The template always has a unique name.
-Inside a test case we call the template by this unique name.
-Have a look at a first example:
-
-.XML templates
+.XML template
 [source,xml]
 ----
-<template name="doCreateVariables">
-    <create-variables>
-        <variable name="var" value="123456789"/>
-    </create-variables>
-
-    <call-template name="doTraceVariables"/>
-</template>
-
-<template name="doTraceVariables">
-    <echo>
-        <message>Current time is: ${time}</message>
-    </echo>
-
+<template name="printTime">
+  <actions>
+    <echo message="Current time is: ${time}"/>
     <trace-variables/>
+  </actions>
 </template>
 ----
 
-The code example above describes two template definitions.
-Templates hold a sequence of test actions or call other templates themselves as seen in the example above.
+Use `<parameters>` to pass values to the template, including values from test variables.
+Use a nested `<value>` element with CDATA when a parameter contains an XML fragment.
 
-NOTE: The `<call-template>` action calls other templates by their name.
-The called template not necessarily has to be located in the same test case XML file.
-The template might be defined in a separate XML file other than the test case itself:
-
-.Call XML templates
+.Call an XML template
 [source,xml]
 ----
-<testcase name="templateTest">
-    <variables>
-        <variable name="myTime" value="citrus:currentDate()"/>
-    </variables>
-    <actions>
-        <call-template name="doCreateVariables"/>
-
-        <call-template name="doTraceVariables">
-            <parameter name="time" value="${myTime}">
-        </call-template>
-    </actions>
-</testcase>
+<test name="templateTest">
+  <variables>
+    <variable name="myTime" value="citrus:currentDate('HH:mm:ss')"/>
+  </variables>
+  <actions>
+    <apply-template name="printTime">
+      <parameters>
+        <parameter name="time" value="${myTime}"/>
+      </parameters>
+    </apply-template>
+  </actions>
+</test>
 ----
 
-There is an open question when dealing with templates that are defined somewhere else outside the test case.
-How to handle variables? A templates may use different variable names then the test and vice versa.
-No doubt the template will fail as soon as special variables with respective values are not present.
-Unknown variables cause the template and the whole test to fail with errors.
-
-So a first approach would be to harmonize variable usage across templates and test cases, so that templates and test cases
-do use the same variable naming.
-But this approach might lead to high calibration effort.
-Therefore, templates support parameters to solve this problem.
-When a template is called the calling actor is able to set some parameters.
-Let us discuss an example for this issue.
-
-The template "doDateConversion" in the next sample uses the variable ${date}.
-The calling test case can set this variable as a parameter without actually declaring the variable in the test itself:
-
-.Template parameter
-[source,xml]
-----
-<call-template name="doDateConversion">
-    <parameter name="date" value="${sampleDate}"/>
-</call-template>
-----
-
-The variable *sampleDate* is already present in the test case and gets translated into the *date* parameter.
-Following from that the template works fine although test and template do work on different variable namings.
-
-With template parameters you are able to solve the calibration effort when working with templates and variables.
-It is always a good idea to check the used variables/parameters inside a template when calling it.
-There might be a variable that is not declared yet inside your test.
-So you need to define this value as a parameter.
-
-Template parameters may contain more complex values like XML fragments.
-The call-template action offers following CDATA variation for defining complex parameter values:
-
-.Complex parameter values
-[source,xml]
-----
-<call-template name="printXMLPayload">
-    <parameter name="payload">
-      <value>
-        <![CDATA[
-          <HelloRequest xmlns="http://citrusframework.org/schemas/samples/sayHello.xsd">
-            <Text>Hello South ${var}</Text>
-          </HelloRequest>
-        ]]>
-      </value>
-    </parameter>
-</call-template>
-----
-
-IMPORTANT: When a template works on variable values and parameters changes to these variables will automatically affect the
-variables in the whole test. So if you change a variable's value inside a template and the variable is defined inside the
-test case the changes will affect the variable in a global context. We have to be careful with this when executing a template
-several times in a test, especially in combination with parallel containers (see link:#containers-parallel[containers-parallel]).
-
-.Global scope parameter
-[source,xml]
-----
-<parallel>
-    <call-template name="print">
-        <parameter name="param1" value="1"/>
-        <parameter name="param2" value="Hello Europe"/>
-    </call-template>
-    <call-template name="print">
-        <parameter name="param1" value="2"/>
-        <parameter name="param2" value="Hello Asia"/>
-    </call-template>
-    <call-template name="print">
-        <parameter name="param1" value="3"/>
-        <parameter name="param2" value="Hello Africa"/>
-    </call-template>
-</parallel>
-----
-
-In the listing above a template *print* is called several times in a parallel container.
-The parameter values will be handled in a global context, so it is quite likely to happen that the template instances influence each other during execution. We might get such print messages:
-
-.Output
-[source,xml]
-----
-2. Hello Europe
-2. Hello Africa
-3. Hello Africa
-----
-
-Index parameters do not fit and the message *'Hello Asia'* is completely gone.
-This is because templates overwrite parameters to each other as they are executed in parallel at the same time.
-To avoid this behavior we need to tell the template that it should handle parameters as well as variables in a local context.
-This will enforce that each template instance is working on a dedicated local context. See the *global-context* attribute that is set to *false* in this example:
+By default, template parameters and variable changes affect the test context.
+Set `global-context="false"` on a template to isolate its parameters and variable changes.
+This is useful when calling the same template from a link:#containers-parallel[parallel container].
 
 .Local scope parameter
 [source,xml]
 ----
 <template name="print" global-context="false">
-    <echo>
-        <message>${param1}.${param2}</message>
-    </echo>
+  <actions>
+    <echo message="${param1}.${param2}"/>
+  </actions>
 </template>
 ----
-
-After that template instances won't influence each other anymore.
-But notice that variable changes inside the template then do not affect the test case neither.
 
 [[run-spring-xml-migration]]
 === Migrate to the XML DSL
 
-Citrus provides a migration tool that converts Spring bean XML tests to the link:#run-xml-tests[XML test language].
+Citrus provides a migration tool that converts legacy Spring bean XML tests to the link:#run-xml-tests[XML test language].
 The tool uses an XSLT stylesheet to transform the tests and is part of the `citrus-xml` module.
 
 .Maven dependency
@@ -584,6 +460,8 @@ It takes care of the structural differences between the two languages, for insta
 
 Templates defined in a Spring bean XML test are migrated to separate template files named after the test file and the template name (e.g. `TemplateIT-myTemplate.xml`).
 Please make these templates available to the `apply-template` action, for instance with the `file` attribute (see link:#run-xml-templates[XML templates]).
+To keep using Spring bean XML, place the migrated `<test>` and any named `<template>` definitions under `<spring:beans>` using the testcase namespace shown above.
+Keep the Spring endpoint configuration and wire template references and lifecycle hooks as needed.
 
 The migration copies elements that have no counterpart in the XML test language as they are and marks them with a `MIGRATION WARNING` comment.
 This applies to any test actions from other Spring bean XML namespaces that have no XML test language counterpart.

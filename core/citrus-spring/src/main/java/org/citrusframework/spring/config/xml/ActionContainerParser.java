@@ -48,6 +48,7 @@ public abstract class ActionContainerParser implements BeanDefinitionParser {
         doParse(element, parserContext, builder, "actions");
     }
 
+    @SuppressWarnings("deprecation")
     public static void doParse(Element element, ParserContext parserContext, BeanDefinitionBuilder builder, String propertyName) {
         ManagedList<BeanDefinition> actions = new ManagedList<>();
 

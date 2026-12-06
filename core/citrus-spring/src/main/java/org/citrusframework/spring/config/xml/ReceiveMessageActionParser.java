@@ -57,7 +57,9 @@ import static org.citrusframework.util.StringUtils.hasText;
 /**
  * Bean definition parser for receive action in test case.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
 public class ReceiveMessageActionParser extends AbstractMessageActionParser {
 

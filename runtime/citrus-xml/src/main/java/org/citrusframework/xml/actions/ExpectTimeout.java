@@ -21,6 +21,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
+import jakarta.xml.bind.annotation.XmlTransient;
 import jakarta.xml.bind.annotation.XmlType;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,11 +30,14 @@ import java.util.Map;
 
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.actions.ReceiveTimeoutAction;
+import org.citrusframework.endpoint.Endpoint;
 
 @XmlRootElement(name = "expect-timeout")
 public class ExpectTimeout implements TestActionBuilder<ReceiveTimeoutAction> {
 
     private final ReceiveTimeoutAction.Builder builder = new ReceiveTimeoutAction.Builder();
+
+    private String endpoint;
 
     @XmlAttribute
     public void setWait(long milliseconds) {
@@ -61,9 +65,25 @@ public class ExpectTimeout implements TestActionBuilder<ReceiveTimeoutAction> {
         }
     }
 
-    @XmlAttribute(required = true)
+    @XmlAttribute(name = "endpoint", required = true)
+    private void setEndpointAttribute(String value) {
+        setEndpoint(value);
+    }
+
     public void setEndpoint(String endpointUri) {
+        this.endpoint = endpointUri;
         builder.endpoint(endpointUri);
+    }
+
+    @XmlTransient
+    public String getEndpoint() {
+        return endpoint;
+    }
+
+    @XmlTransient
+    public void setEndpoint(Endpoint endpoint) {
+        builder.endpoint((String) null);
+        builder.endpoint(endpoint);
     }
 
     @Override

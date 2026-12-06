@@ -21,7 +21,9 @@ import org.citrusframework.base.DefaultTestCase;
 /**
  * Bean definition parser for test case.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
 public class TestCaseParser extends BaseTestCaseParser<DefaultTestCase> {
 
