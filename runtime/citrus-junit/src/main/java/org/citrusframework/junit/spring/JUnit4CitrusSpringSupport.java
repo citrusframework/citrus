@@ -34,6 +34,7 @@ import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.CitrusFrameworkMethod;
 import org.citrusframework.junit.JUnit4Helper;
+import org.citrusframework.junit.TestSuiteState;
 import org.citrusframework.message.DefaultMessageProcessors;
 import org.citrusframework.message.Processors;
 import org.citrusframework.spring.CitrusSpringContext;
@@ -71,7 +72,8 @@ public class JUnit4CitrusSpringSupport extends AbstractJUnit4SpringContextTests
         }
 
         if (citrus == null) {
-            citrus = Citrus.newInstance(new CitrusSpringContextProvider(applicationContext));
+            citrus = TestSuiteState.resolveCitrus(applicationContext,
+                    () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
         }
 
         TestContext ctx = prepareTestContext(citrus.getCitrusContext().createTestContext());
