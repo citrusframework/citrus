@@ -16,6 +16,7 @@
 
 package org.citrusframework.camel.endpoint;
 
+import org.citrusframework.camel.CamelSettings;
 import org.citrusframework.camel.message.CamelMessageConverter;
 import org.citrusframework.endpoint.AbstractEndpointConfiguration;
 import org.apache.camel.*;
@@ -36,6 +37,9 @@ public class CamelEndpointConfiguration extends AbstractEndpointConfiguration {
 
     /** Camel endpoint as destination */
     private Endpoint endpoint;
+
+    /** Whether to convert structured inbound payloads to JSON strings */
+    private boolean convertStructuredBodyToJson = CamelSettings.isConvertStructuredBodyToJson();
 
     /**
      * Gets the Camel context.
@@ -99,5 +103,19 @@ public class CamelEndpointConfiguration extends AbstractEndpointConfiguration {
      */
     public void setMessageConverter(CamelMessageConverter messageConverter) {
         this.messageConverter = messageConverter;
+    }
+
+    /**
+     * Gets whether structured inbound payloads are converted to JSON strings.
+     */
+    public boolean isConvertStructuredBodyToJson() {
+        return convertStructuredBodyToJson;
+    }
+
+    /**
+     * Sets whether structured inbound payloads are converted to JSON strings.
+     */
+    public void setConvertStructuredBodyToJson(boolean convertStructuredBodyToJson) {
+        this.convertStructuredBodyToJson = convertStructuredBodyToJson;
     }
 }
