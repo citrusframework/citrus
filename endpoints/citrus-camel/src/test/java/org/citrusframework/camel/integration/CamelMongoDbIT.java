@@ -16,6 +16,7 @@
 
 package org.citrusframework.camel.integration;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -38,19 +39,23 @@ import org.bson.types.ObjectId;
 import org.citrusframework.TestCaseRunner;
 import org.citrusframework.annotations.CitrusResource;
 import org.citrusframework.annotations.CitrusTest;
-import org.citrusframework.camel.dsl.CamelSupport;
 import org.citrusframework.camel.message.CamelMessageHeaders;
-import org.citrusframework.json.dsl.JsonPathSupport;
-import org.citrusframework.message.DefaultMessage;
-import org.citrusframework.dsl.TestActionSupport;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.json.dsl.JsonPathSupport;
 import org.citrusframework.junit.jupiter.CitrusSupport;
+import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.spi.BindToRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.parallel.Isolated;
 
+import static org.apache.camel.builder.endpoint.StaticEndpointBuilders.mongodb;
+import static org.citrusframework.actions.CreateVariablesAction.Builder.createVariable;
+import static org.citrusframework.camel.dsl.CamelSupport.camel;
 import static org.citrusframework.camel.integration.MongoDbTestSupport.DATABASE;
+import static org.citrusframework.container.Assert.Builder.assertException;
+import static org.citrusframework.container.FinallySequence.Builder.doFinally;
+import static org.citrusframework.container.RepeatOnErrorUntilTrue.Builder.repeatOnError;
 import static org.citrusframework.dsl.MessageSupport.MessageBodySupport.fromBody;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -64,16 +69,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @CitrusSupport
 @Isolated("Uses shared Testcontainers MongoDB instance")
 @EnabledIf("org.citrusframework.camel.integration.MongoDbTestSupport#isDockerAvailable")
-class CamelMongoDbIT implements TestActionSupport {
-
-    private final CamelSupport camel = new CamelSupport();
+class CamelMongoDbIT {
 
     @BindToRegistry
     private final MongoClient ordersDb = MongoDbTestSupport.getMongoClient();
 
     private EndpointProducerBuilder mongoEndpoint(String collection, String operation) {
-        return camel.endpoints()
-                .mongodb("ordersDb")
+        return mongodb("ordersDb")
                 .database(DATABASE)
                 .collection(collection)
                 .operation(operation);
@@ -91,14 +93,14 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, true)
                         .message()
                         .body("{ \"orderId\": \"${orderId}\", \"status\": \"NEW\", \"customer\": \"alice\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(insertEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -107,14 +109,14 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .body("{ \"orderId\": \"${orderId}\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .body("{ \"_id\": \"@ignore@\", \"orderId\": \"${orderId}\", \"status\": \"NEW\", \"customer\": \"alice\" }")
@@ -148,13 +150,13 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, true)
                         .message(new DefaultMessage(docs))
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(insertEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -162,7 +164,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findAllEndpoint, true)
                         .message()
                         .header(MongoDbConstants.CRITERIA, "{ \"status\": \"PAID\" }")
@@ -174,7 +176,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findAllEndpoint, true)
                         .message()
                         .header(MongoDbConstants.RESULT_PAGE_SIZE, 2)
@@ -196,7 +198,7 @@ class CamelMongoDbIT implements TestActionSupport {
         EndpointProducerBuilder countEndpoint = mongoEndpoint(collection, "count");
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, false)
                         .message(new DefaultMessage(List.of(
                                 new Document("_id", "id-1").append("category", "books").append("status", "PAID"),
@@ -207,14 +209,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // findById
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findByIdEndpoint, true)
                         .message()
                         .body("id-2")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findByIdEndpoint, true)
                         .message()
                         .body("{ \"_id\": \"id-2\", \"category\": \"music\", \"status\": \"PAID\" }")
@@ -224,7 +226,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // findDistinct
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findDistinctEndpoint, true)
                         .message()
                         .header(MongoDbConstants.DISTINCT_QUERY_FIELD, "category")
@@ -232,7 +234,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findDistinctEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -241,14 +243,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // count
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(countEndpoint, true)
                         .message()
                         .body("{ \"status\": \"PAID\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(countEndpoint, true)
                         .message()
                         .body("2")
@@ -267,14 +269,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // save (insert new)
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(saveEndpoint, true)
                         .message()
                         .body("{ \"_id\": \"save-1\", \"status\": \"DRAFT\", \"tier\": \"std\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(saveEndpoint, true)
                         .message()
                         .header(MongoDbConstants.OID, "save-1")
@@ -282,14 +284,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // save (replace existing)
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(saveEndpoint, true)
                         .message()
                         .body("{ \"_id\": \"save-1\", \"status\": \"NEW\", \"tier\": \"gold\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(saveEndpoint, true)
                         .message()
                         .header(MongoDbConstants.OID, "save-1")
@@ -297,7 +299,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // save second doc for multi-update
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(saveEndpoint, false)
                         .message()
                         .body("{ \"_id\": \"save-2\", \"status\": \"NEW\", \"tier\": \"std\" }")
@@ -305,7 +307,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // update single with $set
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(updateEndpoint, true)
                         .message()
                         .header(MongoDbConstants.CRITERIA, "{ \"_id\": \"save-1\" }")
@@ -313,7 +315,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(updateEndpoint, true)
                         .message()
                         .header(MongoDbConstants.RECORDS_MATCHED, 1L)
@@ -322,7 +324,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // update multi
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(updateEndpoint, true)
                         .message()
                         .header(MongoDbConstants.CRITERIA, "{ \"status\": { \"$in\": [\"CONFIRMED\", \"NEW\"] } }")
@@ -331,7 +333,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(updateEndpoint, true)
                         .message()
                         .header(MongoDbConstants.RECORDS_MATCHED, 2L)
@@ -340,7 +342,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // update upsert
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(updateEndpoint, true)
                         .message()
                         .header(MongoDbConstants.CRITERIA, "{ \"_id\": \"save-3\" }")
@@ -349,21 +351,21 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(updateEndpoint, true)
                         .message()
                         .header(MongoDbConstants.RECORDS_MATCHED, 0L)
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findByIdEndpoint, true)
                         .message()
                         .body("save-3")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findByIdEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -373,14 +375,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // remove all shipped
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(removeEndpoint, true)
                         .message()
                         .body("{ \"status\": \"SHIPPED\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(removeEndpoint, true)
                         .message()
                         .header(MongoDbConstants.RECORDS_AFFECTED, 3L)
@@ -388,14 +390,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // count == 0
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(countEndpoint, true)
                         .message()
                         .body("{}")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(countEndpoint, true)
                         .message()
                         .body("0")
@@ -412,7 +414,7 @@ class CamelMongoDbIT implements TestActionSupport {
         EndpointProducerBuilder findOneAndDeleteEndpoint = mongoEndpoint(collection, "findOneAndDelete");
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, false)
                         .message()
                         .body("{ \"_id\": \"foa-1\", \"status\": \"NEW\", \"version\": 1 }")
@@ -420,7 +422,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // findOneAndUpdate returning AFTER document
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneAndUpdateEndpoint, true)
                         .message()
                         .header(MongoDbConstants.CRITERIA, "{ \"_id\": \"foa-1\" }")
@@ -429,7 +431,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneAndUpdateEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -440,7 +442,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // findOneAndReplace returning AFTER document
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneAndReplaceEndpoint, true)
                         .message()
                         .header(MongoDbConstants.CRITERIA, "{ \"_id\": \"foa-1\" }")
@@ -449,7 +451,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneAndReplaceEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -460,14 +462,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // findOneAndDelete returning deleted document
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneAndDeleteEndpoint, true)
                         .message()
                         .body("{ \"_id\": \"foa-1\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneAndDeleteEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -491,14 +493,14 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(bulkWriteEndpoint, true)
                         .message(new DefaultMessage(bulkOps)
                                 .setHeader(MongoDbConstants.BULK_ORDERED, true))
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(bulkWriteEndpoint, true)
                         .validate((message, context) -> {
                             BulkWriteResult result = assertInstanceOf(BulkWriteResult.class, message.getPayload());
@@ -509,14 +511,14 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findAllEndpoint, true)
                         .message()
                         .body("")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findAllEndpoint, true)
                         .message()
                         .body("[ { \"_id\": \"bw-1\", \"status\": \"DONE\" } ]")
@@ -531,7 +533,7 @@ class CamelMongoDbIT implements TestActionSupport {
         EndpointProducerBuilder aggregateEndpoint = mongoEndpoint(collection, "aggregate");
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, false)
                         .message(new DefaultMessage(List.of(
                                 new Document("region", "EU").append("status", "PAID").append("amount", 100),
@@ -550,14 +552,14 @@ class CamelMongoDbIT implements TestActionSupport {
                 """.trim();
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(aggregateEndpoint, true)
                         .message()
                         .body(pipeline)
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(aggregateEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -585,7 +587,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // Ensure collection exists for colStats
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, false)
                         .message()
                         .body("{ \"_id\": \"stats-1\" }")
@@ -593,14 +595,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // getDbStats
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(dbStatsEndpoint, true)
                         .message()
                         .body("")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(dbStatsEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -610,14 +612,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // getColStats
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(colStatsEndpoint, true)
                         .message()
                         .body("")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(colStatsEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -627,14 +629,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // command (ping)
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(commandEndpoint, true)
                         .message()
                         .body("{ \"ping\": 1 }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(commandEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -659,20 +661,20 @@ class CamelMongoDbIT implements TestActionSupport {
                 .append("coupon", null);
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, false)
                         .message(new DefaultMessage(richDoc))
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .body("{ \"orderId\": \"BSON-1\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .validate(JsonPathSupport.jsonPath()
@@ -687,7 +689,7 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // Empty findAll -> "[]"
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findAllEndpoint, true)
                         .message()
                         .header(MongoDbConstants.CRITERIA, "{ \"orderId\": \"DOES-NOT-EXIST\" }")
@@ -695,7 +697,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findAllEndpoint, true)
                         .message()
                         .body("[]")
@@ -703,14 +705,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // Miss on findOneByQuery -> null/empty body
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .body("{ \"orderId\": \"DOES-NOT-EXIST\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneEndpoint, true)
                         .validate((message, context) -> {
                             Object payload = message.getPayload();
@@ -742,13 +744,13 @@ class CamelMongoDbIT implements TestActionSupport {
         runner.then(
                 repeatOnError()
                         .until("i = 15")
-                        .autoSleep(150)
+                        .autoSleep(Duration.ofMillis(150))
                         .actions(
-                                camel.send()
+                                camel().send()
                                         .endpoint(findOneEndpoint, true)
                                         .message()
                                         .body("{ \"orderId\": \"ASYNC-1\" }"),
-                                camel.receive()
+                                camel().receive()
                                         .endpoint(findOneEndpoint, true)
                                         .message()
                                         .validate(JsonPathSupport.jsonPath()
@@ -768,14 +770,14 @@ class CamelMongoDbIT implements TestActionSupport {
 
         // Invalid JSON query on inOut sync endpoint -> EXCHANGE_FAILED=true
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .body("{ invalid json")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .header(CamelMessageHeaders.EXCHANGE_FAILED, true)
@@ -786,7 +788,7 @@ class CamelMongoDbIT implements TestActionSupport {
         EndpointProducerBuilder invalidOpEndpoint = mongoEndpoint(collection, "count");
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(invalidOpEndpoint, true)
                         .message()
                         .header(MongoDbConstants.OPERATION_HEADER, "nonExistentOperation")
@@ -794,7 +796,7 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(invalidOpEndpoint, true)
                         .message()
                         .header(CamelMessageHeaders.EXCHANGE_FAILED, true)
@@ -805,10 +807,9 @@ class CamelMongoDbIT implements TestActionSupport {
         MongoClient unreachableClient = MongoClients.create(
                 "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=500&connectTimeoutMS=500");
         runner.given(doFinally().actions(context -> unreachableClient.close()));
-        runner.given(camel.bind("unreachableMongo", unreachableClient));
+        runner.given(camel().bind("unreachableMongo", unreachableClient));
 
-        EndpointProducerBuilder unreachableEndpoint = camel.endpoints()
-                .mongodb("unreachableMongo")
+        EndpointProducerBuilder unreachableEndpoint = mongodb("unreachableMongo")
                 .mongoConnection("#unreachableMongo")
                 .database(DATABASE)
                 .collection(collection)
@@ -818,7 +819,7 @@ class CamelMongoDbIT implements TestActionSupport {
                 assertException()
                         .exception(CitrusRuntimeException.class)
                         .when(
-                                camel.send()
+                                camel().send()
                                         .endpoint(unreachableEndpoint, false)
                                         .message()
                                         .body("{}")
@@ -826,14 +827,14 @@ class CamelMongoDbIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(unreachableEndpoint, true)
                         .message()
                         .body("{}")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(unreachableEndpoint, true)
                         .message()
                         .header(CamelMessageHeaders.EXCHANGE_FAILED, true)
@@ -851,21 +852,21 @@ class CamelMongoDbIT implements TestActionSupport {
                 + "&operation=findOneByQuery&convertStructuredBodyToJson=false";
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, false)
                         .message()
                         .body("{ \"orderId\": \"RAW-1\", \"status\": \"RAW\" }")
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(rawFindOneUri)
                         .message()
                         .body("{ \"orderId\": \"RAW-1\" }")
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(rawFindOneUri)
                         .validate((message, context) -> {
                             Document doc = assertInstanceOf(Document.class, message.getPayload());

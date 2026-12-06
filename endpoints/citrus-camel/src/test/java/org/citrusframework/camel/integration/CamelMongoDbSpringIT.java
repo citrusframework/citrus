@@ -22,8 +22,6 @@ import org.apache.camel.component.mongodb.MongoDbConstants;
 import org.citrusframework.TestCaseRunner;
 import org.citrusframework.annotations.CitrusResource;
 import org.citrusframework.annotations.CitrusTest;
-import org.citrusframework.camel.dsl.CamelSupport;
-import org.citrusframework.dsl.TestActionSupport;
 import org.citrusframework.junit.jupiter.spring.CitrusSpringSupport;
 import org.citrusframework.spring.config.CitrusSpringConfig;
 import org.junit.jupiter.api.Test;
@@ -33,6 +31,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.ContextConfiguration;
 
+import static org.apache.camel.builder.endpoint.StaticEndpointBuilders.mongodb;
+import static org.citrusframework.actions.CreateVariablesAction.Builder.createVariable;
+import static org.citrusframework.camel.dsl.CamelSupport.camel;
 import static org.citrusframework.dsl.MessageSupport.MessageBodySupport.fromBody;
 import static org.citrusframework.json.dsl.JsonPathSupport.jsonPath;
 
@@ -40,11 +41,9 @@ import static org.citrusframework.json.dsl.JsonPathSupport.jsonPath;
 @ContextConfiguration(classes = { CitrusSpringConfig.class, CamelMongoDbSpringIT.MongoDbSpringConfig.class })
 @Isolated("Uses shared Testcontainers MongoDB instance")
 @EnabledIf("org.citrusframework.camel.integration.MongoDbTestSupport#isDockerAvailable")
-public class CamelMongoDbSpringIT implements TestActionSupport {
+public class CamelMongoDbSpringIT {
 
     private static final String CONNECTION_BEAN = "springOrdersDb";
-
-    private final CamelSupport camel = new CamelSupport();
 
     @Configuration
     static class MongoDbSpringConfig {
@@ -56,8 +55,7 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
     }
 
     private MongoDbEndpointBuilder mongoEndpoint(String collection, String operation) {
-        return camel.endpoints()
-                .mongodb(CONNECTION_BEAN)
+        return mongodb(CONNECTION_BEAN)
                 .database(MongoDbTestSupport.DATABASE)
                 .collection(collection)
                 .operation(operation);
@@ -78,7 +76,7 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
         MongoDbEndpointBuilder removeEndpoint = mongoEndpoint(collection, "remove");
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(insertEndpoint, true)
                         .message()
                         .body("""
@@ -87,7 +85,7 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(insertEndpoint, true)
                         .message()
                         .validate(jsonPath()
@@ -96,7 +94,7 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .body("""
@@ -105,7 +103,7 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(findOneEndpoint, true)
                         .message()
                         .body("""
@@ -118,7 +116,7 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(countEndpoint, true)
                         .message()
                         .body("""
@@ -127,14 +125,14 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(countEndpoint, true)
                         .message()
                         .body("1")
         );
 
         runner.when(
-                camel.send()
+                camel().send()
                         .endpoint(removeEndpoint, true)
                         .message()
                         .body("""
@@ -143,7 +141,7 @@ public class CamelMongoDbSpringIT implements TestActionSupport {
         );
 
         runner.then(
-                camel.receive()
+                camel().receive()
                         .endpoint(removeEndpoint, true)
                         .message()
                         .header(MongoDbConstants.RECORDS_AFFECTED, 1L)
