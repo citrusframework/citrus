@@ -102,7 +102,7 @@ public class DockerExecuteActionParserTest extends AbstractActionParserTest<Dock
         action = getNextTestActionFromTest();
         Assertions.assertNotNull(action.getCommand());
         Assertions.assertEquals(ContainerCreate.class, action.getCommand().getClass());
-        Assertions.assertEquals(17, action.getCommand().getParameters().size());
+        Assertions.assertEquals(18, action.getCommand().getParameters().size());
         Assertions.assertEquals("image_create", action.getCommand().getParameters().get("image"));
         Assertions.assertEquals("echo 'Hello World'", action.getCommand().getParameters().get("cmd"));
         Assertions.assertEquals("CHOWN,KILL", action.getCommand().getParameters().get("capability-add"));
@@ -112,6 +112,7 @@ public class DockerExecuteActionParserTest extends AbstractActionParserTest<Dock
         Assertions.assertEquals("8088:8080", action.getCommand().getParameters().get("port-bindings"));
         Assertions.assertEquals("foo_host", action.getCommand().getParameters().get("hostname"));
         Assertions.assertEquals("foo_container", action.getCommand().getParameters().get("name"));
+        Assertions.assertEquals("/opt/data:/data:ro;/var/log:/logs", action.getCommand().getParameters().get("binds"));
         Assertions.assertEquals(".", action.getCommand().getParameters().get("working-dir"));
 
         action = getNextTestActionFromTest();

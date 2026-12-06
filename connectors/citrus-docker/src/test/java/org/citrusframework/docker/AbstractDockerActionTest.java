@@ -24,6 +24,7 @@ import com.github.dockerjava.api.command.PullImageCmd;
 import com.github.dockerjava.api.command.PullImageResultCallback;
 import com.github.dockerjava.api.command.WaitContainerCmd;
 import com.github.dockerjava.api.command.WaitContainerResultCallback;
+import com.github.dockerjava.api.model.Bind;
 import com.github.dockerjava.api.model.BuildResponseItem;
 import com.github.dockerjava.api.model.Capability;
 import com.github.dockerjava.api.model.HostConfig;
@@ -130,6 +131,7 @@ public abstract class AbstractDockerActionTest extends AbstractUnitTest {
             lenient().doReturn(hostConfig).when(hostConfig).withCapDrop(any(Capability[].class));
             lenient().doReturn(hostConfig).when(hostConfig).withPortBindings(any(Ports.class));
             lenient().doReturn(hostConfig).when(hostConfig).withPortBindings(any(PortBinding[].class));
+            lenient().doReturn(hostConfig).when(hostConfig).withBinds(any(Bind[].class));
             lenient().doReturn(createCmd).when(docker).createContainerCmd(anyString());
 
             BuildImageCmd buildCmd = mock(BuildImageCmd.class);
