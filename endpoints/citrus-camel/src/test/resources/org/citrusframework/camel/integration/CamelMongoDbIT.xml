@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test name="CamelMongoDbIT" xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <variables>
+    <variable name="orderId" value="ORD-XML-2001"/>
+    <variable name="secondOrderId" value="ORD-XML-2002"/>
+  </variables>
+
+  <actions>
+    <!-- Clean collection for idempotent reruns -->
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=remove">
+      <message>
+        <body>
+          <data>{}</data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=remove"/>
+
+    <!-- Insert two documents -->
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=insert">
+      <message>
+        <body>
+          <data><![CDATA[{ "orderId": "${orderId}", "status": "NEW", "region": "US", "amount": 75 }]]></data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=insert">
+      <message type="json"/>
+      <validate>
+        <json-path expression="$.orderId" value="${orderId}"/>
+        <json-path expression="$._id.$oid" value="@notEmpty()@"/>
+      </validate>
+    </receive>
+
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=insert">
+      <message>
+        <body>
+          <data><![CDATA[{ "orderId": "${secondOrderId}", "status": "NEW", "region": "US", "amount": 25 }]]></data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=insert"/>
+
+    <!-- findOneByQuery with JSON body validation, JsonPath matchers, and extraction -->
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=findOneByQuery">
+      <message>
+        <body>
+          <data><![CDATA[{ "orderId": "${orderId}" }]]></data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=findOneByQuery">
+      <message type="json">
+        <body>
+          <data><![CDATA[{ "_id": "@ignore@", "orderId": "${orderId}", "status": "NEW", "region": "US", "amount": 75 }]]></data>
+        </body>
+      </message>
+      <validate>
+        <json-path expression="$.orderId" value="@startsWith('ORD-XML-')@"/>
+        <json-path expression="$.status" value="NEW"/>
+        <json-path expression="$._id.$oid" value="@notEmpty()@"/>
+      </validate>
+      <extract>
+        <body path="$._id.$oid" variable="extractedId"/>
+      </extract>
+    </receive>
+
+    <!-- findAll with criteria and limit headers -->
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=findAll">
+      <message>
+        <headers>
+          <header name="CamelMongoDbCriteria" value='{ "region": "US" }'/>
+          <header name="CamelMongoDbLimit" value="1" type="integer"/>
+        </headers>
+        <body>
+          <data/>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=findAll">
+      <message type="json"/>
+      <validate>
+        <json-path expression="$.length()" value="1"/>
+        <json-path expression="$[0].region" value="US"/>
+      </validate>
+    </receive>
+
+    <!-- update document -->
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=update">
+      <message>
+        <headers>
+          <header name="CamelMongoDbCriteria" value='{ "orderId": "${orderId}" }'/>
+        </headers>
+        <body>
+          <data><![CDATA[{ "$set": { "status": "PAID" } }]]></data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=update">
+      <message>
+        <headers>
+          <header name="CamelMongoDbRecordsAffected" value="1"/>
+        </headers>
+      </message>
+    </receive>
+
+    <!-- count updated documents -->
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=count">
+      <message>
+        <body>
+          <data><![CDATA[{ "status": "PAID" }]]></data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=count">
+      <message type="plaintext">
+        <body>
+          <data>1</data>
+        </body>
+      </message>
+    </receive>
+
+    <!-- remove document -->
+    <send endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=remove">
+      <message>
+        <body>
+          <data><![CDATA[{ "orderId": "${orderId}" }]]></data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=citrus_camel_test&amp;collection=orders_xml&amp;operation=remove">
+      <message>
+        <headers>
+          <header name="CamelMongoDbRecordsAffected" value="1"/>
+        </headers>
+      </message>
+    </receive>
+
+    <echo message="Extracted MongoDB ObjectId: ${extractedId}"/>
+  </actions>
+</test>
