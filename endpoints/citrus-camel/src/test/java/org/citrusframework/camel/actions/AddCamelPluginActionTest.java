@@ -144,7 +144,11 @@ public class AddCamelPluginActionTest extends UnitTestSupport {
 
         List<TestActionBuilder<?>> finalActions = context.getFinalActions();
         Assertions.assertEquals(1, finalActions.size());
-        Assertions.assertEquals(DeleteCamelPluginAction.class, finalActions.get(0).build().getClass());
+        DeleteCamelPluginAction deletePluginAction = ((DeleteCamelPluginAction.Builder) finalActions.get(0))
+                .withReferenceResolver(context.getReferenceResolver())
+                .build();
+
+        Assertions.assertEquals(DeleteCamelPluginAction.class, deletePluginAction.getClass());
     }
 
     @Test

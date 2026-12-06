@@ -61,6 +61,9 @@ public class CamelCli {
     // Camel CLI exit code for "timeout" (integration did not stop in time)
     private static final int TIMEOUT_EXIT_CODE = 124;
 
+    // JBang builds the Camel CLI jar on first use, concurrent builds corrupt that jar
+    private static final Object VERSION_LOCK = new Object();
+
     private final ProcessLauncher app;
 
     private boolean dumpIntegrationOutput = CamelCliSettings.isDumpIntegrationOutput();
@@ -269,8 +272,20 @@ public class CamelCli {
      */
     public String version() {
         if (!StringUtils.hasText(version)) {
-            ProcessAndOutput p = app.run("--version");
-            version = p.getOutput();
+            synchronized (VERSION_LOCK) {
+                if (!StringUtils.hasText(version)) {
+                    ProcessAndOutput p = app.run("--version");
+                    String output = p.getOutput();
+                    int exitValue = p.getProcess().exitValue();
+                    if (exitValue != OK_EXIT_CODE) {
+                        // do not cache the error output as version, the next call may succeed
+                        logger.warn("Failed to get Camel CLI version - exit code {}:{}", exitValue, System.lineSeparator() + output);
+                        return output;
+                    }
+
+                    version = output;
+                }
+            }
         }
 
         return version;
