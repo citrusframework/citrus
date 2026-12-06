@@ -52,7 +52,6 @@ public class SendTest extends AbstractGroovyActionDslTest {
     private final DefaultMessageHeaderValidator headerValidator = new DefaultMessageHeaderValidator();
     private final DefaultTextEqualsMessageValidator validator = new DefaultTextEqualsMessageValidator().enableTrim().normalizeLineEndings();
 
-
     @Test
     public void shouldResolveVariableInBodyResourceFile() throws IOException {
         GroovyTestLoader testLoader = createTestLoader("classpath:org/citrusframework/groovy/dsl/send-resource-variable.citrus.test.groovy");
