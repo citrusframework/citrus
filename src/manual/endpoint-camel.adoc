@@ -3007,6 +3007,24 @@ CamelSyncEndpoint endpoint = CamelEndpoints.camel()
         .build();
 ----
 
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<citrus-camel:sync-endpoint id="ordersEndpoint"
+                            endpoint-uri="mongodb:ordersDb?database=test&amp;collection=orders&amp;operation=findOneByQuery"
+                            convert-structured-body-to-json="false"/>
+----
+
+.Spring / Citrus annotation
+[source,java,indent=0,role="secondary"]
+----
+@CitrusEndpoint
+@CamelSyncEndpointConfig(
+        endpointUri = "mongodb:ordersDb?database=test&collection=orders&operation=findOneByQuery",
+        convertStructuredBodyToJson = false)
+private CamelSyncEndpoint ordersEndpoint;
+----
+
 You can also disable structured JSON conversion globally using system properties or environment variables:
 
 .System properties

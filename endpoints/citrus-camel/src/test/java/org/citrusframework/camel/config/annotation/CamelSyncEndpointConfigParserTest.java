@@ -35,6 +35,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
@@ -51,7 +52,8 @@ public class CamelSyncEndpointConfigParserTest extends AbstractUnitTest {
     @CamelSyncEndpointConfig(endpointUri="direct:bar",
             timeout=10000L,
             messageConverter="messageConverter",
-            camelContext="camelContext")
+            camelContext="camelContext",
+            convertStructuredBodyToJson=false)
     private CamelSyncEndpoint camelSyncEndpoint2;
 
     @CitrusEndpoint
@@ -97,6 +99,7 @@ public class CamelSyncEndpointConfigParserTest extends AbstractUnitTest {
         assertEquals(5000L, camelSyncEndpoint1.getEndpointConfiguration().getTimeout());
         assertEquals(500L, camelSyncEndpoint1.getEndpointConfiguration().getPollingInterval());
         assertEquals(DefaultMessageCorrelator.class, camelSyncEndpoint1.getEndpointConfiguration().getCorrelator().getClass());
+        assertTrue(camelSyncEndpoint1.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 2nd message receiver
         assertNotNull(camelSyncEndpoint2.getEndpointConfiguration().getCamelContext());
@@ -106,6 +109,7 @@ public class CamelSyncEndpointConfigParserTest extends AbstractUnitTest {
         assertEquals(500L, camelSyncEndpoint2.getEndpointConfiguration().getPollingInterval());
         assertEquals(messageConverter, camelSyncEndpoint2.getEndpointConfiguration().getMessageConverter());
         assertEquals(DefaultMessageCorrelator.class, camelSyncEndpoint2.getEndpointConfiguration().getCorrelator().getClass());
+        assertFalse(camelSyncEndpoint2.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 3rd message receiver
         assertNotNull(camelSyncEndpoint3.getEndpointConfiguration().getCamelContext());

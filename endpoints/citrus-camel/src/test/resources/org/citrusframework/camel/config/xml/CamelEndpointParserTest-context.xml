@@ -13,6 +13,7 @@
   <citrus-camel:endpoint id="camelEndpoint2"
                          camel-context="specialCamelContext"
                          timeout="10000"
+                         convert-structured-body-to-json="false"
                          endpoint-uri="direct:news-feed2"/>
 
   <citrus-camel:endpoint id="camelEndpoint3"

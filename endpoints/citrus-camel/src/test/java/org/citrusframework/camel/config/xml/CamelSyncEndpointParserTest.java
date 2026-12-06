@@ -43,6 +43,7 @@ public class CamelSyncEndpointParserTest extends org.citrusframework.junit.jupit
         Assertions.assertEquals("direct:news-feed1", camelEndpoint.getEndpointConfiguration().getEndpointUri());
         Assertions.assertEquals(500L, camelEndpoint.getEndpointConfiguration().getPollingInterval());
         Assertions.assertEquals(5000L, camelEndpoint.getEndpointConfiguration().getTimeout());
+        Assertions.assertTrue(camelEndpoint.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 2nd message receiver
         camelEndpoint = endpoints.get("camelSyncEndpoint2");
@@ -51,6 +52,7 @@ public class CamelSyncEndpointParserTest extends org.citrusframework.junit.jupit
         Assertions.assertEquals("direct:news-feed2", camelEndpoint.getEndpointConfiguration().getEndpointUri());
         Assertions.assertEquals(500L, camelEndpoint.getEndpointConfiguration().getPollingInterval());
         Assertions.assertEquals(10000L, camelEndpoint.getEndpointConfiguration().getTimeout());
+        Assertions.assertFalse(camelEndpoint.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 3rd message receiver
         camelEndpoint = endpoints.get("camelSyncEndpoint3");

@@ -14,6 +14,7 @@
                          camel-context="specialCamelContext"
                          timeout="10000"
                          message-correlator="replyMessageCorrelator"
+                         convert-structured-body-to-json="false"
                          endpoint-uri="direct:news-feed2"/>
 
   <citrus-camel:sync-endpoint id="camelSyncEndpoint3"

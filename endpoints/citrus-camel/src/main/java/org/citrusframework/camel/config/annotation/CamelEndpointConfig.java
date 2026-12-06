@@ -50,6 +50,12 @@ public @interface CamelEndpointConfig {
     String messageConverter() default "";
 
     /**
+     * Convert structured inbound payloads (BSON documents, collections, and JSON-compatible maps) to JSON strings.
+     * @return
+     */
+    boolean convertStructuredBodyToJson() default true;
+
+    /**
      * Timeout.
      * @return
      */
