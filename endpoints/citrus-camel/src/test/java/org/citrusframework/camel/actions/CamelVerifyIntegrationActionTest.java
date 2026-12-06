@@ -31,7 +31,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,6 +48,17 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
     @BeforeEach
     public void setUp() {
         lenient().when(pao.getProcess()).thenReturn(process);
+    }
+
+    /**
+     * Stubs the "ps" command of the Camel CLI. The Json output is disabled when empty so the
+     * CLI falls back to the ascii table output. No real Camel CLI is started.
+     */
+    private static CamelCli camelCli(String jsonOutput, String tableOutput) {
+        CamelCli camelCli = mock(CamelCli.class, CALLS_REAL_METHODS);
+        lenient().doReturn(jsonOutput).when(camelCli).ps("--json");
+        lenient().doReturn(tableOutput).when(camelCli).ps();
+        return camelCli;
     }
 
     static Stream<String> commandOutputProvider() {
@@ -80,22 +93,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
 
         lenient().when(pao.getOutput()).thenReturn(output);
 
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    // Disable Json output on purpose
-                    return "";
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                // Mock the ps() output
-                return output;
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli("", output));
 
         context.setVariable("my-route:pid", 12345);
 
@@ -135,20 +133,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
 
         lenient().when(pao.getOutput()).thenReturn(output);
 
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return output;
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return "";
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli(output, ""));
 
         context.setVariable("my-route:pid", 12345);
 
@@ -165,20 +150,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
     @ParameterizedTest
     @MethodSource("commandOutputProvider")
     public void shouldVerifyExternallyStartedIntegrationFromAsciiTable(String output) {
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return "";
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return output;
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli("", output));
 
         CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
                 .integration("my-route")
@@ -193,20 +165,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
     @ParameterizedTest
     @MethodSource("commandJsonOutputProvider")
     public void shouldVerifyExternallyStartedIntegrationFromJson(String output) {
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return output;
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return "";
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli(output, ""));
 
         CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
                 .integration("my-route")
@@ -235,20 +194,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
     @ParameterizedTest
     @MethodSource("notFoundOutputProvider")
     public void shouldFailWhenExternalIntegrationNotFound(String output) {
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return "";
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return output;
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli("", output));
 
         CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
                 .integration("my-route")
@@ -272,20 +218,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
     @ParameterizedTest
     @MethodSource("wrongStatusOutputProvider")
     public void shouldTimeoutWhenExternalIntegrationInWrongStatus(String output) {
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return "";
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return output;
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli("", output));
 
         CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
                 .integration("my-route")
@@ -313,20 +246,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
     @ParameterizedTest
     @MethodSource("notFoundJsonOutputProvider")
     public void shouldFailWhenExternalIntegrationNotFoundJson(String output) {
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return output;
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return "";
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli(output, ""));
 
         CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
                 .integration("my-route")
@@ -349,20 +269,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
     @ParameterizedTest
     @MethodSource("wrongStatusJsonOutputProvider")
     public void shouldTimeoutWhenExternalIntegrationInWrongStatusJson(String output) {
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return output;
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return "";
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli(output, ""));
 
         CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
                 .integration("my-route")
@@ -400,22 +307,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
 
         lenient().when(pao.getOutput()).thenReturn(output);
 
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    // Disable Json output on purpose
-                    return "";
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                // Mock the ps() output
-                return output;
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli("", output));
 
         context.setVariable("my-route:pid", 12345);
 
@@ -453,20 +345,7 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
 
         lenient().when(pao.getOutput()).thenReturn(output);
 
-        context.getReferenceResolver().bind("camelCli", new CamelCli() {
-            @Override
-            public String ps(String... args) {
-                if (args.length == 1 && args[0].equals("--json")) {
-                    return output;
-                }
-                return super.ps(args);
-            }
-
-            @Override
-            public String ps() {
-                return "";
-            }
-        });
+        context.getReferenceResolver().bind("camelCli", camelCli(output, ""));
 
         context.setVariable("my-route:pid", 12345);
 

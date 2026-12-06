@@ -25,18 +25,24 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.citrusframework.camel.cli.CamelCli;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
+import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.Resources;
+import org.citrusframework.spi.SimpleReferenceResolver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import static org.springframework.test.util.ReflectionTestUtils.getField;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CamelRunIntegrationActionTest {
+
+    private final ReferenceResolver referenceResolver = referenceResolverWithMockedCli();
 
     private final List<Path> tempDirectories = new ArrayList<>();
 
@@ -66,7 +72,7 @@ public class CamelRunIntegrationActionTest {
     @Test
     @SuppressWarnings("unchecked")
     public void shouldLetInlineSystemPropertiesOverrideFile() {
-        CamelRunIntegrationAction action = new CamelRunIntegrationAction.Builder()
+        CamelRunIntegrationAction action = builder()
                 .integration("test", "from('timer:tick').log('hello')")
                 .withSystemProperties(Resources.create(
                         "classpath:org/citrusframework/camel/actions/system.properties"))
@@ -84,7 +90,7 @@ public class CamelRunIntegrationActionTest {
     @Test
     @SuppressWarnings("unchecked")
     public void shouldLetInlineSystemPropertiesOverrideFileRegardlessOfOrder() {
-        CamelRunIntegrationAction action = new CamelRunIntegrationAction.Builder()
+        CamelRunIntegrationAction action = builder()
                 .integration("test", "from('timer:tick').log('hello')")
                 .withSystemProperty("server.port", "9090")
                 .withSystemProperty("greeting", "Hello inline")
@@ -101,7 +107,7 @@ public class CamelRunIntegrationActionTest {
 
     @Test
     public void shouldAutoSetPropertiesByDefault() {
-        CamelRunIntegrationAction action = new CamelRunIntegrationAction.Builder()
+        CamelRunIntegrationAction action = builder()
                 .integration("test", "from('timer:tick').log('hello')")
                 .build();
 
@@ -110,7 +116,7 @@ public class CamelRunIntegrationActionTest {
 
     @Test
     public void shouldDisableAutoSetProperties() {
-        CamelRunIntegrationAction action = new CamelRunIntegrationAction.Builder()
+        CamelRunIntegrationAction action = builder()
                 .integration("test", "from('timer:tick').log('hello')")
                 .autoSetProperties(false)
                 .build();
@@ -176,7 +182,7 @@ public class CamelRunIntegrationActionTest {
 
     @Test
     public void shouldNotSkipPluginsByDefault() {
-        CamelRunIntegrationAction action = new CamelRunIntegrationAction.Builder()
+        CamelRunIntegrationAction action = builder()
                 .integration("test", "from('timer:tick').log('hello')")
                 .build();
 
@@ -185,7 +191,7 @@ public class CamelRunIntegrationActionTest {
 
     @Test
     public void shouldEnableSkipPlugins() {
-        CamelRunIntegrationAction action = new CamelRunIntegrationAction.Builder()
+        CamelRunIntegrationAction action = builder()
                 .integration("test", "from('timer:tick').log('hello')")
                 .skipPlugins(true)
                 .build();
@@ -195,7 +201,7 @@ public class CamelRunIntegrationActionTest {
 
     @Test
     public void shouldAutoSetComponentPropertiesFromInfraServiceVariables() throws IOException {
-        CamelRunIntegrationAction action = new CamelRunIntegrationAction.Builder()
+        CamelRunIntegrationAction action = builder()
                 .integration("test", "from(\"kafka:topic\").to(\"log:info\")")
                 .build();
 
@@ -206,5 +212,18 @@ public class CamelRunIntegrationActionTest {
         action.autoSetComponentProperties(context, systemProperties, createTempDirectory("citrus-camel-run"));
 
         assertEquals("localhost:9092", systemProperties.get("camel.component.kafka.brokers"));
+    }
+
+    private CamelRunIntegrationAction.Builder builder() {
+        return new CamelRunIntegrationAction.Builder().withReferenceResolver(referenceResolver);
+    }
+
+    /**
+     * The builder under test must not create a real Camel CLI, which would start JBang.
+     */
+    private static ReferenceResolver referenceResolverWithMockedCli() {
+        ReferenceResolver referenceResolver = new SimpleReferenceResolver();
+        referenceResolver.bind("camelCli", mock(CamelCli.class));
+        return referenceResolver;
     }
 }

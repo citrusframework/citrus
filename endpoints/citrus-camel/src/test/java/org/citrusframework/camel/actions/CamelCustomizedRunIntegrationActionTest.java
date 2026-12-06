@@ -18,18 +18,23 @@ package org.citrusframework.camel.actions;
 
 import java.util.Map;
 
+import org.citrusframework.camel.cli.CamelCli;
+import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.Resources;
+import org.citrusframework.spi.SimpleReferenceResolver;
 import org.junit.jupiter.api.Test;
 
 import static org.springframework.test.util.ReflectionTestUtils.getField;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 
 public class CamelCustomizedRunIntegrationActionTest {
+    private final ReferenceResolver referenceResolver = referenceResolverWithMockedCli();
 
     @Test
     @SuppressWarnings("unchecked")
     public void shouldLetInlineSystemPropertiesOverrideFile() {
-        CamelCustomizedRunIntegrationAction action = new CamelCustomizedRunIntegrationAction.Builder()
+        CamelCustomizedRunIntegrationAction action = builder()
                 .commands("run")
                 .addResource("/tmp/test-route.yaml")
                 .workDir("/tmp")
@@ -49,7 +54,7 @@ public class CamelCustomizedRunIntegrationActionTest {
     @Test
     @SuppressWarnings("unchecked")
     public void shouldLetInlineSystemPropertiesOverrideFileRegardlessOfOrder() {
-        CamelCustomizedRunIntegrationAction action = new CamelCustomizedRunIntegrationAction.Builder()
+        CamelCustomizedRunIntegrationAction action = builder()
                 .commands("run")
                 .addResource("/tmp/test-route.yaml")
                 .workDir("/tmp")
@@ -64,5 +69,18 @@ public class CamelCustomizedRunIntegrationActionTest {
         assertEquals("9090", props.get("server.port"));
         assertEquals("Hello inline", props.get("greeting"));
         assertEquals("localhost", props.get("server.host"));
+    }
+
+    private CamelCustomizedRunIntegrationAction.Builder builder() {
+        return new CamelCustomizedRunIntegrationAction.Builder().withReferenceResolver(referenceResolver);
+    }
+
+    /**
+     * The builder under test must not create a real Camel CLI, which would start JBang.
+     */
+    private static ReferenceResolver referenceResolverWithMockedCli() {
+        ReferenceResolver referenceResolver = new SimpleReferenceResolver();
+        referenceResolver.bind("camelCli", mock(CamelCli.class));
+        return referenceResolver;
     }
 }

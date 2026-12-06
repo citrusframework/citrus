@@ -17,6 +17,12 @@
 package org.citrusframework.camel.cli;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.ProcessAndOutput;
@@ -75,6 +81,48 @@ public class CamelCliTest {
         CitrusRuntimeException error = Assertions.assertThrows(CitrusRuntimeException.class,
                 () -> new CamelCli(launcher).send("my-route", "--foo"));
         Assertions.assertFalse(error instanceof CamelCliTransientException);
+    }
+
+    @Test
+    public void shouldNotCacheVersionWhenCamelCliFailsToStart() {
+        when(launcher.run("--version")).thenReturn(pao);
+        when(pao.getProcess()).thenReturn(process);
+        when(process.exitValue()).thenReturn(2, 0);
+        when(pao.getOutput()).thenReturn("[jbang] [ERROR] No console and no graphical interface, we can't ask for feedback!",
+                "camel version output");
+
+        CamelCli camelCli = new CamelCli(launcher);
+
+        Assertions.assertEquals("[jbang] [ERROR] No console and no graphical interface, we can't ask for feedback!",
+                camelCli.version());
+        Assertions.assertEquals("camel version output", camelCli.version());
+    }
+
+    @Test
+    public void shouldRunVersionCommandSeriallyAcrossInstances() throws Exception {
+        AtomicInteger running = new AtomicInteger();
+        AtomicInteger maxRunning = new AtomicInteger();
+        CountDownLatch bothStarted = new CountDownLatch(2);
+        when(launcher.run("--version")).thenAnswer(invocation -> {
+            maxRunning.accumulateAndGet(running.incrementAndGet(), Math::max);
+            bothStarted.countDown();
+            // gives a concurrent invocation the chance to overlap
+            bothStarted.await(700, TimeUnit.MILLISECONDS);
+            running.decrementAndGet();
+            return pao;
+        });
+        when(pao.getProcess()).thenReturn(process);
+        when(process.exitValue()).thenReturn(0);
+        when(pao.getOutput()).thenReturn("camel version output");
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<?> first = executor.submit(() -> new CamelCli(launcher).version());
+            Future<?> second = executor.submit(() -> new CamelCli(launcher).version());
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        }
+
+        Assertions.assertEquals(1, maxRunning.get());
     }
 
     @Test
