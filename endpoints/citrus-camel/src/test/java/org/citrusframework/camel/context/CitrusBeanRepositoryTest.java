@@ -97,4 +97,73 @@ class CitrusBeanRepositoryTest {
             assertTrue(camelContext.getRegistry().findByTypeWithName(StringBuilder.class).isEmpty());
         }
     }
+
+    @Test
+    void shouldBreakIndirectWrapperCycleUsingThreadLocalGuard() throws Exception {
+        try (CamelContext camelContext = new DefaultCamelContext()) {
+            SimpleReferenceResolver simpleResolver = new SimpleReferenceResolver();
+            Object ordersDb = new Object();
+            simpleResolver.bind("ordersDb", ordersDb);
+
+            CamelReferenceResolver camelResolver = new CamelReferenceResolver(camelContext)
+                    .withFallback(simpleResolver);
+
+            // Opaque ReferenceResolver wrapper that CitrusBeanRepository.unwrap() cannot strip
+            ReferenceResolver opaqueWrapper = new ReferenceResolver() {
+                @Override
+                public <T> T resolve(Class<T> type) {
+                    return camelResolver.resolve(type);
+                }
+
+                @Override
+                public <T> T resolve(String name, Class<T> type) {
+                    return camelResolver.resolve(name, type);
+                }
+
+                @Override
+                public Object resolve(String name) {
+                    return camelResolver.resolve(name);
+                }
+
+                @Override
+                public <T> java.util.Map<String, T> resolveAll(Class<T> requiredType) {
+                    return camelResolver.resolveAll(requiredType);
+                }
+
+                @Override
+                public boolean isResolvable(String name) {
+                    return camelResolver.isResolvable(name);
+                }
+
+                @Override
+                public boolean isResolvable(Class<?> type) {
+                    return camelResolver.isResolvable(type);
+                }
+
+                @Override
+                public boolean isResolvable(String name, Class<?> type) {
+                    return camelResolver.isResolvable(name, type);
+                }
+
+                @Override
+                public void bind(String name, Object value) {
+                    camelResolver.bind(name, value);
+                }
+
+                @Override
+                public void destroy() {
+                    camelResolver.destroy();
+                }
+            };
+
+            DefaultRegistry registry = (DefaultRegistry) camelContext.getRegistry();
+            registry.addBeanRepository(new CitrusBeanRepository(opaqueWrapper));
+
+            assertSame(ordersDb, camelContext.getRegistry().lookupByName("ordersDb"));
+            assertNull(camelContext.getRegistry().lookupByName("missingBean"));
+            assertNull(camelContext.getRegistry().lookupByNameAndType("missingBean", String.class));
+            assertTrue(camelContext.getRegistry().findByTypeWithName(StringBuilder.class).isEmpty());
+            assertTrue(camelContext.getRegistry().findByType(StringBuilder.class).isEmpty());
+        }
+    }
 }

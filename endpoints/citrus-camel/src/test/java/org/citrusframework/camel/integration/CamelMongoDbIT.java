@@ -737,6 +737,8 @@ class CamelMongoDbIT implements TestActionSupport {
             }
         });
 
+        runner.given(doFinally().actions(context -> delayedInsert.cancel(true)));
+
         runner.then(
                 repeatOnError()
                         .until("i = 15")
@@ -775,6 +777,25 @@ class CamelMongoDbIT implements TestActionSupport {
         runner.then(
                 camel.receive()
                         .endpoint(findOneEndpoint, true)
+                        .message()
+                        .header(CamelMessageHeaders.EXCHANGE_FAILED, true)
+                        .header(CamelMessageHeaders.EXCHANGE_EXCEPTION, "@notEmpty()@")
+        );
+
+        // Invalid CamelMongoDbOperation header -> EXCHANGE_FAILED=true
+        EndpointProducerBuilder invalidOpEndpoint = mongoEndpoint(collection, "count");
+
+        runner.when(
+                camel.send()
+                        .endpoint(invalidOpEndpoint, true)
+                        .message()
+                        .header(MongoDbConstants.OPERATION_HEADER, "nonExistentOperation")
+                        .body("{}")
+        );
+
+        runner.then(
+                camel.receive()
+                        .endpoint(invalidOpEndpoint, true)
                         .message()
                         .header(CamelMessageHeaders.EXCHANGE_FAILED, true)
                         .header(CamelMessageHeaders.EXCHANGE_EXCEPTION, "@notEmpty()@")

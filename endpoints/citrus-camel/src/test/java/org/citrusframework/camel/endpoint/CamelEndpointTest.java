@@ -27,8 +27,10 @@ import org.apache.camel.impl.engine.DefaultHeadersMapFactory;
 import org.apache.camel.support.DefaultExchange;
 import org.apache.camel.support.DefaultMessage;
 import org.apache.camel.support.SimpleUuidGenerator;
+import org.bson.Document;
 import org.citrusframework.camel.CamelSettings;
 import org.citrusframework.camel.message.CamelMessageHeaders;
+import org.citrusframework.camel.message.StructuredBodyJsonConverter;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
 import org.citrusframework.report.MessageListeners;
@@ -208,5 +210,19 @@ public class CamelEndpointTest extends org.citrusframework.junit.jupiter.Abstrac
                 endpointConfiguration.getCamelContext().close();
             }
         }
+    }
+
+    @Test
+    public void shouldConvertNonPublicForeignPackageBsonDocumentSubclass() {
+        Document customDoc = new Document("status", "OK") {
+            @Override
+            public String toJson() {
+                return super.toJson();
+            }
+        };
+
+        Object converted = StructuredBodyJsonConverter.convertIfStructured(customDoc);
+        Assertions.assertInstanceOf(String.class, converted);
+        Assertions.assertEquals(customDoc.toJson(), converted);
     }
 }

@@ -48,16 +48,17 @@ public final class StructuredBodyJsonConverter {
     private static final ClassValue<Optional<Method>> BSON_TO_JSON_METHOD = new ClassValue<>() {
         @Override
         protected Optional<Method> computeValue(Class<?> type) {
-            if (!isBsonDocumentClass(type)) {
+            Class<?> bsonClass = findBsonDocumentClass(type);
+            if (bsonClass == null) {
                 return Optional.empty();
             }
             try {
-                Method toJson = type.getMethod("toJson");
+                Method toJson = bsonClass.getMethod("toJson");
                 if (String.class.equals(toJson.getReturnType())) {
                     return Optional.of(toJson);
                 }
             } catch (NoSuchMethodException e) {
-                logger.debug("BSON type {} has no zero-arg toJson() method", type.getName(), e);
+                logger.debug("BSON type {} has no zero-arg toJson() method", bsonClass.getName(), e);
             }
             return Optional.empty();
         }
@@ -197,14 +198,14 @@ public final class StructuredBodyJsonConverter {
         return false;
     }
 
-    private static boolean isBsonDocumentClass(Class<?> type) {
+    private static Class<?> findBsonDocumentClass(Class<?> type) {
         for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             String name = current.getName();
             if (BSON_DOCUMENT_CLASS.equals(name) || BSON_RAW_DOCUMENT_CLASS.equals(name)) {
-                return true;
+                return current;
             }
         }
-        return false;
+        return null;
     }
 
     private static String invokeBsonToJson(Method toJson, Object target) {
