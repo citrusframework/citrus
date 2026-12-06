@@ -25,7 +25,9 @@ import org.citrusframework.camel.context.CamelReferenceResolver;
 import org.citrusframework.camel.context.CitrusBeanRepository;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
 import org.citrusframework.spi.SimpleReferenceResolver;
+import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -155,6 +157,25 @@ public class CamelUtilsTest extends UnitTestSupport {
             assertSame(client, created.getRegistry().lookupByName("ordersDb"));
         } finally {
             created.close();
+        }
+    }
+
+    @Test
+    void shouldExposeSpringBeansInAutoCreatedDefaultCamelContext() throws Exception {
+        Object springClient = new Object();
+        try (AnnotationConfigApplicationContext applicationContext = new AnnotationConfigApplicationContext()) {
+            applicationContext.registerBean("springOrdersDb", Object.class, () -> springClient);
+            applicationContext.refresh();
+
+            SpringBeanReferenceResolver resolver = new SpringBeanReferenceResolver(applicationContext);
+            CamelContext resolved = CamelUtils.resolveCamelContext(resolver, new CamelEndpointConfiguration());
+            try {
+                assertTrue(resolved.isStarted());
+                assertSame(springClient, resolved.getRegistry().lookupByName("springOrdersDb"));
+                assertSame(springClient, resolved.getRegistry().lookupByNameAndType("springOrdersDb", Object.class));
+            } finally {
+                resolved.close();
+            }
         }
     }
 }

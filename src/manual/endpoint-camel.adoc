@@ -3064,7 +3064,23 @@ Add `citrus-camel`, `citrus-validation-json`, `camel-mongodb`, and optionally `c
 
 === Binding the MongoClient
 
-Bind a `com.mongodb.client.MongoClient` instance into Citrus using `@BindToRegistry` (or programmatically via `camel.bind("ordersDb", mongoClient)`). Citrus automatically bridges its `ReferenceResolver` into Camel's `DefaultRegistry`, so Camel resolves `mongodb:ordersDb` without extra Spring XML wiring.
+Bind a `com.mongodb.client.MongoClient` instance into Citrus using `@BindToRegistry`, programmatically via `camel.bind("ordersDb", mongoClient)`, or as a Spring `@Bean` with `@CitrusSpringSupport`. Citrus automatically bridges its `ReferenceResolver` into Camel's `DefaultRegistry`, so Camel resolves `mongodb:ordersDb` in both standalone and Spring-managed tests:
+
+[source,java]
+----
+@CitrusSpringSupport
+@ContextConfiguration(classes = { CitrusSpringConfig.class, MongoDbSpringConfig.class })
+class MongoDbSpringIT implements TestActionSupport {
+
+    @Configuration
+    static class MongoDbSpringConfig {
+        @Bean
+        public MongoClient ordersDb() {
+            return MongoClients.create("mongodb://localhost:27017");
+        }
+    }
+}
+----
 
 === Insert, query, validate, and extract
 
