@@ -16,6 +16,8 @@
 
 package org.citrusframework.playwright.model;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -23,8 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -167,8 +167,25 @@ public class SecretPatternRedactor {
             return message;
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-        if (!List.of("http", "https", "ws", "wss").contains(scheme) || uri.getHost() == null) {
+        if (!List.of("http", "https", "ws", "wss").contains(scheme)) {
             return message;
+        }
+        String host = uri.getHost();
+        int port = uri.getPort();
+        if (host == null) {
+            // registry-based authority, for example a Docker service name with an underscore
+            String authority = uri.getRawAuthority();
+            if (authority == null) {
+                return message;
+            }
+            String registry = authority.substring(authority.lastIndexOf('@') + 1);
+            int colon = registry.startsWith("[") ? registry.indexOf(']', 1) + 1 : registry.lastIndexOf(':');
+            if (colon > 0 && colon < registry.length() - 1 && registry.substring(colon + 1).chars().allMatch(Character::isDigit)) {
+                host = registry.substring(0, colon);
+                port = Integer.parseInt(registry.substring(colon + 1));
+            } else {
+                host = registry;
+            }
         }
         boolean secretFree = uri.getUserInfo() == null
                 && (uri.getPath() == null || uri.getPath().isEmpty() || "/".equals(uri.getPath()))
@@ -177,15 +194,14 @@ public class SecretPatternRedactor {
         if (secretFree) {
             return message;
         }
-        String authority = Pattern.quote(uri.getHost()) + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+        String authority = host + (port < 0 ? "" : ":" + port);
         Pattern endpointUrl = Pattern.compile(
-                "(https?|wss?)://(?:[^\\s/@]*@)?" + authority + "(?![\\w.\\-:\\]])[^\\s]*",
+                "(https?|wss?)://(?:[^\\s/@]*@)?" + Pattern.quote(authority) + "(?![\\w.\\-:\\]])[^\\s]*",
                 Pattern.CASE_INSENSITIVE);
         Matcher matcher = endpointUrl.matcher(message);
         StringBuilder sanitized = new StringBuilder();
         while (matcher.find()) {
-            String replacement = matcher.group(1).toLowerCase(Locale.ROOT) + "://" + uri.getHost()
-                    + (uri.getPort() < 0 ? "" : ":" + uri.getPort()) + "/" + MASK;
+            String replacement = matcher.group(1).toLowerCase(Locale.ROOT) + "://" + authority + "/" + MASK;
             matcher.appendReplacement(sanitized, Matcher.quoteReplacement(replacement));
         }
         matcher.appendTail(sanitized);
