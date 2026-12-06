@@ -16,6 +16,7 @@
 
 package org.citrusframework.http.message;
 
+import org.springframework.core.ResolvableType;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpOutputMessage;
 import org.springframework.http.MediaType;
@@ -122,6 +123,8 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
             return ((StringHttpMessageConverter)delegate).read(String.class, inputMessage);
         } else if (delegate instanceof FormHttpMessageConverter) {
             return ((FormHttpMessageConverter)delegate).read(MultiValueMap.class, inputMessage);
+        } else if (delegate instanceof MultipartHttpMessageConverter multipartHttpMessageConverter) {
+            return multipartHttpMessageConverter.read(ResolvableType.forClass(MultiValueMap.class), inputMessage, null);
         } else {
             return delegate.read(null, inputMessage);
         }
