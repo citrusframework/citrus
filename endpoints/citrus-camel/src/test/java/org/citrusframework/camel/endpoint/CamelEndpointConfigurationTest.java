@@ -18,10 +18,12 @@ package org.citrusframework.camel.endpoint;
 
 import org.citrusframework.camel.CamelSettings;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Isolated("Mutates citrus.camel.convert.structured.body.to.json system property")
 class CamelEndpointConfigurationTest {
 
     @Test

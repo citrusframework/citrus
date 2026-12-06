@@ -3170,7 +3170,7 @@ actions:
               value: "@startsWith('ORD-')@"
       extract:
         body:
-          - expression: "$._id.$oid"
+          - path: "$._id.$oid"
             variable: extractedObjectId
 ----
 

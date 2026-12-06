@@ -17,6 +17,8 @@
 package org.citrusframework.camel.message;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -24,6 +26,8 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.camel.util.json.Jsoner;
 import org.slf4j.Logger;
@@ -100,10 +104,7 @@ public final class StructuredBodyJsonConverter {
             return true;
         }
         if (value instanceof Number number) {
-            if (number instanceof Double d && !Double.isFinite(d)) {
-                return false;
-            }
-            if (number instanceof Float f && !Float.isFinite(f)) {
+            if (!isJsonSafeNumber(number)) {
                 return false;
             }
             out.append(number);
@@ -173,6 +174,26 @@ public final class StructuredBodyJsonConverter {
             }
         }
 
+        return false;
+    }
+
+    private static boolean isJsonSafeNumber(Number number) {
+        if (number instanceof Integer
+                || number instanceof Long
+                || number instanceof Short
+                || number instanceof Byte
+                || number instanceof BigInteger
+                || number instanceof BigDecimal
+                || number instanceof AtomicInteger
+                || number instanceof AtomicLong) {
+            return true;
+        }
+        if (number instanceof Double d) {
+            return Double.isFinite(d);
+        }
+        if (number instanceof Float f) {
+            return Float.isFinite(f);
+        }
         return false;
     }
 

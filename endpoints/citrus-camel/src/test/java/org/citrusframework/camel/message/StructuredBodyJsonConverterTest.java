@@ -165,6 +165,25 @@ class StructuredBodyJsonConverterTest {
     }
 
     @Test
+    void shouldPreserveContainersWithNonJsonSafeNumberSubclasses() {
+        Map<String, Object> nanDecimal = Map.of("v", Decimal128.NaN);
+        Map<String, Object> infDecimal = Map.of("v", Decimal128.POSITIVE_INFINITY);
+        List<Object> negInfDecimal = List.of(Decimal128.NEGATIVE_INFINITY);
+        Map<String, Object> customNumber = Map.of("v", new Number() {
+            @Override public int intValue() { return 1; }
+            @Override public long longValue() { return 1L; }
+            @Override public float floatValue() { return 1f; }
+            @Override public double doubleValue() { return 1d; }
+            @Override public String toString() { return "1/2"; }
+        });
+
+        assertSame(nanDecimal, StructuredBodyJsonConverter.convertIfStructured(nanDecimal));
+        assertSame(infDecimal, StructuredBodyJsonConverter.convertIfStructured(infDecimal));
+        assertSame(negInfDecimal, StructuredBodyJsonConverter.convertIfStructured(negInfDecimal));
+        assertSame(customNumber, StructuredBodyJsonConverter.convertIfStructured(customNumber));
+    }
+
+    @Test
     void shouldPreserveSelfReferentialMapAndListWithoutStackOverflow() {
         Map<String, Object> cyclicMap = new HashMap<>();
         cyclicMap.put("self", cyclicMap);
