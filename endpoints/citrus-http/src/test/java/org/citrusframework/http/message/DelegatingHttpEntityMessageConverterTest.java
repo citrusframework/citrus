@@ -125,7 +125,12 @@ public class DelegatingHttpEntityMessageConverterTest {
                 Arguments.of(formData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertEquals("message=Hello+Citrus%21&user=Leonard", new String(outStream.toByteArray())), MediaType.APPLICATION_FORM_URLENCODED),
                 Arguments.of(pdfData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(pdfData, outStream.toByteArray()), MediaType.APPLICATION_PDF),
                 Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.APPLICATION_OCTET_STREAM),
-                Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.IMAGE_PNG)
+                Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.IMAGE_PNG),
+                Arguments.of(formData, (Consumer<ByteArrayOutputStream>) outStream -> {
+                    String body = new String(outStream.toByteArray());
+                    Assertions.assertTrue(body.contains("Content-Disposition: form-data; name=\"message\""));
+                    Assertions.assertTrue(body.contains("Hello Citrus!"));
+                }, MediaType.MULTIPART_FORM_DATA)
         );
     }
 }
