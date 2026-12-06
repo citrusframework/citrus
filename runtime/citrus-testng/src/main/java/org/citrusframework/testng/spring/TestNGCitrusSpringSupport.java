@@ -17,11 +17,9 @@
 package org.citrusframework.testng.spring;
 
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.citrusframework.*;
 import org.citrusframework.CitrusContext;
@@ -41,6 +39,7 @@ import org.citrusframework.message.Processors;
 import org.citrusframework.spring.CitrusSpringContext;
 import org.citrusframework.spring.CitrusSpringContextProvider;
 import org.citrusframework.testng.TestNGHelper;
+import org.citrusframework.testng.TestNGSuiteState;
 import org.citrusframework.util.ObjectHelper;
 import org.citrusframework.validation.DefaultValidations;
 import org.citrusframework.validation.Validations;
@@ -50,7 +49,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.testng.AbstractTestNGSpringContextTests;
 import org.testng.IHookCallBack;
 import org.testng.ITestResult;
-import org.testng.Reporter;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterSuite;
 import org.testng.annotations.BeforeClass;
@@ -119,7 +117,10 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
      */
     protected void run(ITestResult testResult, Method method, List<TestLoader> methodTestLoaders, int invocationCount) {
         if (citrus == null) {
-            citrus = Citrus.newInstance(new CitrusSpringContextProvider(applicationContext));
+            var suite = TestNGSuiteState.resolveSuite(testResult);
+            citrus = TestNGSuiteState.resolveCitrus(suite, applicationContext,
+                    () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
+            TestNGSuiteState.ensureBeforeSuite(suite, citrus);
             CitrusAnnotations.injectCitrusFramework(this, citrus);
         }
 
@@ -163,7 +164,10 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
         // as there can be plenty of tests running between @BeforeSuite and the execution of an actual subclass of
         // this support. The citrus instance may even have a mocked context.
         if (citrus == null) {
-            citrus = Citrus.newInstance(new CitrusSpringContextProvider(applicationContext));
+            var suite = TestNGSuiteState.resolveSuite(null);
+            citrus = TestNGSuiteState.resolveCitrus(suite, applicationContext,
+                    () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
+            TestNGSuiteState.ensureBeforeSuite(suite, citrus);
             CitrusAnnotations.injectCitrusFramework(this, citrus);
         }
 
@@ -200,14 +204,14 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
         }
         ObjectHelper.assertNotNull(applicationContext, "Missing proper application context in before suite initialization");
 
-        citrus = Citrus.newInstance(new CitrusSpringContextProvider(applicationContext));
+        var suite = TestNGSuiteState.resolveSuite(null);
+        citrus = TestNGSuiteState.resolveCitrus(suite, applicationContext,
+                () -> Citrus.newInstance(new CitrusSpringContextProvider(applicationContext)));
         CitrusAnnotations.injectCitrusFramework(this, citrus);
         beforeSuite(citrus.getCitrusContext());
-        citrus.beforeSuite(Reporter.getCurrentTestResult().getTestContext().getSuite().getName(),
-            Arrays.stream(Reporter.getCurrentTestResult().getTestContext().getAllTestMethods())
-                    .flatMap(method -> Arrays.stream(method.getGroups()))
-                    .collect(Collectors.toSet())
-                    .toArray(new String[]{}));
+        TestNGSuiteState.beforeSuite(suite, citrus,
+                TestNGSuiteState.resolveSuiteName(null),
+                TestNGSuiteState.resolveTestGroups(null));
     }
 
     /**
@@ -221,11 +225,9 @@ public class TestNGCitrusSpringSupport extends AbstractTestNGSpringContextTests
     public final void afterSuite() {
         if (citrus != null) {
             afterSuite(citrus.getCitrusContext());
-            citrus.afterSuite(Reporter.getCurrentTestResult().getTestContext().getSuite().getName(),
-                Arrays.stream(Reporter.getCurrentTestResult().getTestContext().getAllTestMethods())
-                        .flatMap(method -> Arrays.stream(method.getGroups()))
-                        .collect(Collectors.toSet())
-                        .toArray(new String[]{}));
+            TestNGSuiteState.afterSuite(TestNGSuiteState.resolveSuite(null), citrus,
+                    TestNGSuiteState.resolveSuiteName(null),
+                    TestNGSuiteState.resolveTestGroups(null));
         }
     }
 

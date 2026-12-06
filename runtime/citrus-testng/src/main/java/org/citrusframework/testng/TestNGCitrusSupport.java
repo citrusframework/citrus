@@ -17,10 +17,8 @@
 package org.citrusframework.testng;
 
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.citrusframework.Citrus;
 import org.citrusframework.CitrusContext;
@@ -53,7 +51,6 @@ import org.citrusframework.variable.VariableExtractors;
 import org.testng.IHookCallBack;
 import org.testng.IHookable;
 import org.testng.ITestResult;
-import org.testng.Reporter;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterSuite;
 import org.testng.annotations.BeforeClass;
@@ -117,7 +114,9 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
     protected void run(ITestResult testResult, Method method, List<TestLoader> methodTestLoaders, int invocationCount) {
         try {
             if (citrus == null) {
-                citrus = Citrus.newInstance();
+                var suite = TestNGSuiteState.resolveSuite(testResult);
+                citrus = TestNGSuiteState.resolveCitrus(suite, null, Citrus::newInstance);
+                TestNGSuiteState.ensureBeforeSuite(suite, citrus);
             }
 
             TestContext ctx = prepareTestContext(citrus.getCitrusContext().createTestContext());
@@ -153,7 +152,9 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
     @BeforeClass(alwaysRun = true)
     public final void before() {
         if (citrus == null) {
-            citrus = Citrus.newInstance();
+            var suite = TestNGSuiteState.resolveSuite(null);
+            citrus = TestNGSuiteState.resolveCitrus(suite, null, Citrus::newInstance);
+            TestNGSuiteState.ensureBeforeSuite(suite, citrus);
             CitrusAnnotations.injectCitrusFramework(this, citrus);
         }
 
@@ -183,14 +184,13 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
 
     @BeforeSuite(alwaysRun = true)
     public final void beforeSuite() {
-        citrus = Citrus.newInstance();
+        var suite = TestNGSuiteState.resolveSuite(null);
+        citrus = TestNGSuiteState.resolveCitrus(suite, null, Citrus::newInstance);
         CitrusAnnotations.injectCitrusFramework(this, citrus);
         beforeSuite(citrus.getCitrusContext());
-        citrus.beforeSuite(Reporter.getCurrentTestResult().getTestContext().getSuite().getName(),
-            Arrays.stream(Reporter.getCurrentTestResult().getTestContext().getAllTestMethods())
-                    .flatMap(method -> Arrays.stream(method.getGroups()))
-                    .collect(Collectors.toSet())
-                    .toArray(new String[]{}));
+        TestNGSuiteState.beforeSuite(suite, citrus,
+                TestNGSuiteState.resolveSuiteName(null),
+                TestNGSuiteState.resolveTestGroups(null));
     }
 
     /**
@@ -204,11 +204,9 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
     public final void afterSuite() {
         if (citrus != null) {
             afterSuite(citrus.getCitrusContext());
-            citrus.afterSuite(Reporter.getCurrentTestResult().getTestContext().getSuite().getName(),
-                Arrays.stream(Reporter.getCurrentTestResult().getTestContext().getAllTestMethods())
-                        .flatMap(method -> Arrays.stream(method.getGroups()))
-                        .collect(Collectors.toSet())
-                        .toArray(new String[]{}));
+            TestNGSuiteState.afterSuite(TestNGSuiteState.resolveSuite(null), citrus,
+                    TestNGSuiteState.resolveSuiteName(null),
+                    TestNGSuiteState.resolveTestGroups(null));
         }
     }
 
