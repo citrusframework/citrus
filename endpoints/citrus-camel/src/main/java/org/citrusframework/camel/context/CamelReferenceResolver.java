@@ -16,6 +16,7 @@
 
 package org.citrusframework.camel.context;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -95,7 +96,7 @@ public class CamelReferenceResolver implements ReferenceResolver {
 
     @Override
     public <T> Map<String, T> resolveAll(Class<T> requiredType) {
-        Map<String, T> resolved = new java.util.LinkedHashMap<>();
+        Map<String, T> resolved = new LinkedHashMap<>();
         if (camelContext != null && camelContext.getRegistry() != null) {
             Map<String, T> fromCamel = camelContext.getRegistry().findByTypeWithName(requiredType);
             if (fromCamel != null) {

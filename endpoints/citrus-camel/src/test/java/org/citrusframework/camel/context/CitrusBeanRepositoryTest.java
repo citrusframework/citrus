@@ -126,7 +126,7 @@ class CitrusBeanRepositoryTest {
                 }
 
                 @Override
-                public <T> java.util.Map<String, T> resolveAll(Class<T> requiredType) {
+                public <T> Map<String, T> resolveAll(Class<T> requiredType) {
                     return camelResolver.resolveAll(requiredType);
                 }
 

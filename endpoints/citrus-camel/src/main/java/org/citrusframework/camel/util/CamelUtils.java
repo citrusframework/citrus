@@ -55,19 +55,21 @@ public class CamelUtils {
      */
     public static JAXBContext getJaxbContext() throws JAXBException {
         if (context == null) {
-            synchronized(CamelUtils.class) {
-                context = JAXBContext.newInstance("org.apache.camel:" +
-                        "org.apache.camel.model:" +
-                        "org.apache.camel.model.config:" +
-                        "org.apache.camel.model.dataformat:" +
-                        "org.apache.camel.model.language:" +
-                        "org.apache.camel.model.loadbalancer:" +
-                        "org.apache.camel.model.rest:" +
-                        "org.apache.camel.model.transformer:" +
-                        "org.apache.camel.model.validator:" +
-                        "org.apache.camel.core.xml:" +
-                        "org.apache.camel.spring.xml:" +
-                        "org.apache.camel.model", ClassLoaderHelper.getClassLoader());
+            synchronized (CamelUtils.class) {
+                if (context == null) {
+                    context = JAXBContext.newInstance("org.apache.camel:" +
+                            "org.apache.camel.model:" +
+                            "org.apache.camel.model.config:" +
+                            "org.apache.camel.model.dataformat:" +
+                            "org.apache.camel.model.language:" +
+                            "org.apache.camel.model.loadbalancer:" +
+                            "org.apache.camel.model.rest:" +
+                            "org.apache.camel.model.transformer:" +
+                            "org.apache.camel.model.validator:" +
+                            "org.apache.camel.core.xml:" +
+                            "org.apache.camel.spring.xml:" +
+                            "org.apache.camel.model", ClassLoaderHelper.getClassLoader());
+                }
             }
         }
 
@@ -126,26 +128,23 @@ public class CamelUtils {
      */
     public static CamelContext resolveCamelContext(ReferenceResolver referenceResolver,
                                                    CamelEndpointConfiguration endpointConfiguration) {
-        CamelContext camelContext;
-        if (endpointConfiguration != null && endpointConfiguration.getCamelContext() != null) {
-            camelContext = endpointConfiguration.getCamelContext();
-        } else if (referenceResolver instanceof CamelReferenceResolver camelReferenceResolver &&
-                camelReferenceResolver.getCamelContext() != null) {
-            camelContext = camelReferenceResolver.getCamelContext();
-        } else if (referenceResolver != null && referenceResolver.resolveAll(CamelContext.class).size() == 1) {
-            camelContext = referenceResolver.resolve(CamelContext.class);
-        } else if (referenceResolver != null && referenceResolver.isResolvable(CamelSettings.getContextName(), CamelContext.class)) {
-            camelContext = referenceResolver.resolve(CamelSettings.getContextName(), CamelContext.class);
-        } else {
-            camelContext = new DefaultCamelContext();
-            attachCitrusBeanRepository(camelContext, referenceResolver);
-            try {
-                camelContext.start();
-            } catch (Exception e) {
-                throw new IllegalStateException("Failed to start Camel context '%s'".formatted(CamelSettings.getContextName()), e);
-            }
-            if (referenceResolver != null) {
-                referenceResolver.bind(CamelSettings.getContextName(), camelContext);
+        CamelContext camelContext = findExistingCamelContext(referenceResolver, endpointConfiguration);
+        if (camelContext == null) {
+            Object lock = referenceResolver != null ? referenceResolver : CamelUtils.class;
+            synchronized (lock) {
+                camelContext = findExistingCamelContext(referenceResolver, endpointConfiguration);
+                if (camelContext == null) {
+                    camelContext = new DefaultCamelContext();
+                    attachCitrusBeanRepository(camelContext, referenceResolver);
+                    try {
+                        camelContext.start();
+                    } catch (Exception e) {
+                        throw new IllegalStateException("Failed to start Camel context '%s'".formatted(CamelSettings.getContextName()), e);
+                    }
+                    if (referenceResolver != null) {
+                        referenceResolver.bind(CamelSettings.getContextName(), camelContext);
+                    }
+                }
             }
         }
 
@@ -153,9 +152,28 @@ public class CamelUtils {
         return camelContext;
     }
 
+    private static CamelContext findExistingCamelContext(ReferenceResolver referenceResolver,
+                                                         CamelEndpointConfiguration endpointConfiguration) {
+        if (endpointConfiguration != null && endpointConfiguration.getCamelContext() != null) {
+            return endpointConfiguration.getCamelContext();
+        }
+        if (referenceResolver instanceof CamelReferenceResolver camelReferenceResolver &&
+                camelReferenceResolver.getCamelContext() != null) {
+            return camelReferenceResolver.getCamelContext();
+        }
+        if (referenceResolver != null && referenceResolver.resolveAll(CamelContext.class).size() == 1) {
+            return referenceResolver.resolve(CamelContext.class);
+        }
+        if (referenceResolver != null && referenceResolver.isResolvable(CamelSettings.getContextName(), CamelContext.class)) {
+            return referenceResolver.resolve(CamelSettings.getContextName(), CamelContext.class);
+        }
+        return null;
+    }
+
     /**
      * Attaches a {@link CitrusBeanRepository} to a {@link DefaultRegistry}-backed {@link CamelContext}
-     * if one is not already registered for the unwrapped {@link ReferenceResolver}.
+     * if one is not already registered, or updates the existing {@link CitrusBeanRepository} to point
+     * to the unwrapped {@link ReferenceResolver}.
      */
     public static void attachCitrusBeanRepository(CamelContext camelContext, ReferenceResolver referenceResolver) {
         if (camelContext == null || referenceResolver == null) {
@@ -168,12 +186,17 @@ public class CamelUtils {
         if (camelContext.getRegistry() instanceof DefaultRegistry defaultRegistry) {
             synchronized (defaultRegistry) {
                 List<BeanRepository> repositories = defaultRegistry.getRepositories();
-                boolean alreadyAttached = repositories != null && repositories.stream()
-                        .anyMatch(repo -> repo instanceof CitrusBeanRepository citrusRepo
-                                && citrusRepo.getReferenceResolver() == targetResolver);
-                if (!alreadyAttached) {
-                    defaultRegistry.addBeanRepository(new CitrusBeanRepository(targetResolver));
+                if (repositories != null) {
+                    for (BeanRepository repo : repositories) {
+                        if (repo instanceof CitrusBeanRepository citrusRepo) {
+                            if (citrusRepo.getReferenceResolver() != targetResolver) {
+                                citrusRepo.setReferenceResolver(targetResolver);
+                            }
+                            return;
+                        }
+                    }
                 }
+                defaultRegistry.addBeanRepository(new CitrusBeanRepository(targetResolver));
             }
         }
     }

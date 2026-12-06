@@ -18,7 +18,9 @@ package org.citrusframework.camel.integration;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 import com.mongodb.client.MongoClient;
@@ -74,7 +76,7 @@ class CamelMongoDbIT {
     @BindToRegistry
     private final MongoClient ordersDb = MongoDbTestSupport.getMongoClient();
 
-    private final java.util.Set<String> cleanedCollections = new java.util.HashSet<>();
+    private final Set<String> cleanedCollections = ConcurrentHashMap.newKeySet();
 
     private EndpointProducerBuilder mongoEndpoint(String collection, String operation) {
         if (cleanedCollections.add(collection)) {

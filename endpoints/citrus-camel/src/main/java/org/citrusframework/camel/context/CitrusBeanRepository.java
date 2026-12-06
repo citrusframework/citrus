@@ -31,7 +31,7 @@ import org.citrusframework.spi.ReferenceResolver;
  */
 public class CitrusBeanRepository implements BeanRepository {
 
-    private final ReferenceResolver referenceResolver;
+    private volatile ReferenceResolver referenceResolver;
     private final ThreadLocal<Boolean> lookupInProgress = new ThreadLocal<>();
 
     public CitrusBeanRepository(ReferenceResolver referenceResolver) {
@@ -50,15 +50,20 @@ public class CitrusBeanRepository implements BeanRepository {
         return referenceResolver;
     }
 
+    public void setReferenceResolver(ReferenceResolver referenceResolver) {
+        this.referenceResolver = unwrap(referenceResolver);
+    }
+
     @Override
     public Object lookupByName(String name) {
-        if (referenceResolver == null || name == null || Boolean.TRUE.equals(lookupInProgress.get())) {
+        ReferenceResolver resolver = this.referenceResolver;
+        if (resolver == null || name == null || Boolean.TRUE.equals(lookupInProgress.get())) {
             return null;
         }
         lookupInProgress.set(Boolean.TRUE);
         try {
-            if (referenceResolver.isResolvable(name)) {
-                return referenceResolver.resolve(name);
+            if (resolver.isResolvable(name)) {
+                return resolver.resolve(name);
             }
             return null;
         } catch (RuntimeException e) {
@@ -70,13 +75,14 @@ public class CitrusBeanRepository implements BeanRepository {
 
     @Override
     public <T> T lookupByNameAndType(String name, Class<T> type) {
-        if (referenceResolver == null || name == null || type == null || Boolean.TRUE.equals(lookupInProgress.get())) {
+        ReferenceResolver resolver = this.referenceResolver;
+        if (resolver == null || name == null || type == null || Boolean.TRUE.equals(lookupInProgress.get())) {
             return null;
         }
         lookupInProgress.set(Boolean.TRUE);
         try {
-            if (referenceResolver.isResolvable(name, type)) {
-                return referenceResolver.resolve(name, type);
+            if (resolver.isResolvable(name, type)) {
+                return resolver.resolve(name, type);
             }
             return null;
         } catch (RuntimeException e) {
@@ -88,12 +94,13 @@ public class CitrusBeanRepository implements BeanRepository {
 
     @Override
     public <T> Map<String, T> findByTypeWithName(Class<T> type) {
-        if (referenceResolver == null || type == null || Boolean.TRUE.equals(lookupInProgress.get())) {
+        ReferenceResolver resolver = this.referenceResolver;
+        if (resolver == null || type == null || Boolean.TRUE.equals(lookupInProgress.get())) {
             return Collections.emptyMap();
         }
         lookupInProgress.set(Boolean.TRUE);
         try {
-            Map<String, T> resolved = referenceResolver.resolveAll(type);
+            Map<String, T> resolved = resolver.resolveAll(type);
             return resolved != null ? resolved : Collections.emptyMap();
         } catch (RuntimeException e) {
             return Collections.emptyMap();

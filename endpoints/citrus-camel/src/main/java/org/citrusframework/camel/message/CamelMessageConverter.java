@@ -16,11 +16,15 @@
 
 package org.citrusframework.camel.message;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import org.apache.camel.CamelException;
 import org.apache.camel.CamelExchangeException;
@@ -28,12 +32,14 @@ import org.apache.camel.Exchange;
 import org.apache.camel.ExchangePattern;
 import org.apache.camel.support.DefaultExchange;
 import org.citrusframework.camel.CamelSettings;
+import org.citrusframework.camel.context.CamelReferenceResolver;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageConverter;
 import org.citrusframework.message.MessageHeaderUtils;
+import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.Resource;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.citrusframework.util.StringUtils;
@@ -215,19 +221,32 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
         return new MappingNode(Tag.MAP, tuples, FlowStyle.BLOCK);
     }
 
+    private static final ClassValue<Optional<Field>> FALLBACK_RESOLVER_FIELD = new ClassValue<>() {
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            try {
+                Field field = type.getDeclaredField("fallback");
+                field.setAccessible(true);
+                return Optional.of(field);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return Optional.empty();
+            }
+        }
+    };
+
     private Collection<StructuredBodyJsonSerializer> resolveJsonSerializers(TestContext context) {
         if (context == null || context.getReferenceResolver() == null) {
             return Collections.emptyList();
         }
-        Map<Object, StructuredBodyJsonSerializer> collected = new java.util.IdentityHashMap<>();
+        Map<Object, StructuredBodyJsonSerializer> collected = new IdentityHashMap<>();
         collectSerializersFromResolver(context.getReferenceResolver(), collected,
-                Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+                Collections.newSetFromMap(new IdentityHashMap<>()));
         return collected.isEmpty() ? Collections.emptyList() : new ArrayList<>(collected.values());
     }
 
-    private void collectSerializersFromResolver(org.citrusframework.spi.ReferenceResolver resolver,
+    private void collectSerializersFromResolver(ReferenceResolver resolver,
                                                 Map<Object, StructuredBodyJsonSerializer> collected,
-                                                java.util.Set<org.citrusframework.spi.ReferenceResolver> visited) {
+                                                Set<ReferenceResolver> visited) {
         if (resolver == null || !visited.add(resolver)) {
             return;
         }
@@ -245,18 +264,19 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
             // continue inspecting fallback resolvers
         }
 
-        if (resolver instanceof org.citrusframework.camel.context.CamelReferenceResolver camelResolver) {
+        if (resolver instanceof CamelReferenceResolver camelResolver) {
             collectSerializersFromResolver(camelResolver.getFallback(), collected, visited);
         } else {
-            try {
-                java.lang.reflect.Field fallbackField = resolver.getClass().getDeclaredField("fallback");
-                fallbackField.setAccessible(true);
-                Object fallback = fallbackField.get(resolver);
-                if (fallback instanceof org.citrusframework.spi.ReferenceResolver fallbackResolver) {
-                    collectSerializersFromResolver(fallbackResolver, collected, visited);
+            Optional<Field> fallbackField = FALLBACK_RESOLVER_FIELD.get(resolver.getClass());
+            if (fallbackField.isPresent()) {
+                try {
+                    Object fallback = fallbackField.get().get(resolver);
+                    if (fallback instanceof ReferenceResolver fallbackResolver) {
+                        collectSerializersFromResolver(fallbackResolver, collected, visited);
+                    }
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // unable to access fallback field
                 }
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
-                // resolver has no fallback field
             }
         }
     }

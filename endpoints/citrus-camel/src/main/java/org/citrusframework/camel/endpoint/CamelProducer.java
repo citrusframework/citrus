@@ -38,7 +38,7 @@ public class CamelProducer implements Producer {
     private final CamelEndpointConfiguration endpointConfiguration;
 
     /** Cached producer template - only created once for this producer */
-    private ProducerTemplate producerTemplate;
+    private volatile ProducerTemplate producerTemplate;
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelProducer.class);
@@ -86,17 +86,24 @@ public class CamelProducer implements Producer {
      * @return
      */
     protected ProducerTemplate getProducerTemplate(TestContext context) {
-        if (producerTemplate == null) {
-            if (endpointConfiguration.getCamelContext() == null && context.getReferenceResolver() != null) {
-                endpointConfiguration.setCamelContext(
-                        CamelUtils.resolveCamelContext(context.getReferenceResolver(), endpointConfiguration));
-            }
-            if (endpointConfiguration.getCamelContext() != null) {
-                producerTemplate = endpointConfiguration.getCamelContext().createProducerTemplate();
+        ProducerTemplate template = producerTemplate;
+        if (template == null) {
+            synchronized (this) {
+                template = producerTemplate;
+                if (template == null) {
+                    if (endpointConfiguration.getCamelContext() == null && context.getReferenceResolver() != null) {
+                        endpointConfiguration.setCamelContext(
+                                CamelUtils.resolveCamelContext(context.getReferenceResolver(), endpointConfiguration));
+                    }
+                    if (endpointConfiguration.getCamelContext() != null) {
+                        template = endpointConfiguration.getCamelContext().createProducerTemplate();
+                        producerTemplate = template;
+                    }
+                }
             }
         }
 
-        return producerTemplate;
+        return template;
     }
 
     @Override

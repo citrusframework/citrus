@@ -38,7 +38,7 @@ public class CamelConsumer implements Consumer {
     private final String name;
 
     /** Cached consumer template - only created once for this consumer */
-    private ConsumerTemplate consumerTemplate;
+    private volatile ConsumerTemplate consumerTemplate;
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelConsumer.class);
@@ -99,17 +99,24 @@ public class CamelConsumer implements Consumer {
      * @return
      */
     protected ConsumerTemplate getConsumerTemplate(TestContext context) {
-        if (consumerTemplate == null) {
-            if (endpointConfiguration.getCamelContext() == null && context.getReferenceResolver() != null) {
-                endpointConfiguration.setCamelContext(
-                        CamelUtils.resolveCamelContext(context.getReferenceResolver(), endpointConfiguration));
-            }
-            if (endpointConfiguration.getCamelContext() != null) {
-                consumerTemplate = endpointConfiguration.getCamelContext().createConsumerTemplate();
+        ConsumerTemplate template = consumerTemplate;
+        if (template == null) {
+            synchronized (this) {
+                template = consumerTemplate;
+                if (template == null) {
+                    if (endpointConfiguration.getCamelContext() == null && context.getReferenceResolver() != null) {
+                        endpointConfiguration.setCamelContext(
+                                CamelUtils.resolveCamelContext(context.getReferenceResolver(), endpointConfiguration));
+                    }
+                    if (endpointConfiguration.getCamelContext() != null) {
+                        template = endpointConfiguration.getCamelContext().createConsumerTemplate();
+                        consumerTemplate = template;
+                    }
+                }
             }
         }
 
-        return consumerTemplate;
+        return template;
     }
 
     @Override
