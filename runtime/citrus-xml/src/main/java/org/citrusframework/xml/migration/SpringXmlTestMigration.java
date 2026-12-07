@@ -38,6 +38,8 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -190,9 +192,10 @@ public class SpringXmlTestMigration {
             // secure processing denies access to external stylesheets, so imports get resolved from the classpath
             transformerFactory.setURIResolver((href, base) -> {
                 try {
-                    URL url = new URL(base == null || base.isEmpty() ? stylesheetUrl : new URL(base), href);
+                    String baseLocation = base == null || base.isEmpty() ? stylesheetUrl.toString() : base;
+                    URL url = resolveStylesheet(baseLocation, href);
                     return new StreamSource(url.openStream(), url.toString());
-                } catch (IOException e) {
+                } catch (IOException | IllegalArgumentException e) {
                     throw new CitrusRuntimeException("Failed to load imported Spring XML test migration stylesheet: " + href, e);
                 }
             });
@@ -200,6 +203,25 @@ public class SpringXmlTestMigration {
         } catch (IOException | TransformerConfigurationException e) {
             throw new CitrusRuntimeException("Failed to load Spring XML test migration stylesheet: " + stylesheet, e);
         }
+    }
+
+    /**
+     * Resolves a stylesheet reference against the given base location.
+     * The reference is resolved with plain string arithmetic because the base location of a classpath resource
+     * may be an opaque {@code jar:} URI that {@link java.net.URI#resolve(String)} cannot resolve.
+     * @param baseLocation the location of the stylesheet that declares the reference.
+     * @param href the referenced stylesheet.
+     * @return the resolved stylesheet location.
+     */
+    private static URL resolveStylesheet(String baseLocation, String href) throws MalformedURLException {
+        URI reference = URI.create(href);
+        if (reference.isAbsolute()) {
+            return reference.toURL();
+        }
+
+        int separator = baseLocation.lastIndexOf('/');
+        String resolved = separator < 0 ? href : baseLocation.substring(0, separator + 1) + href;
+        return URI.create(resolved).toURL();
     }
 
     /**
