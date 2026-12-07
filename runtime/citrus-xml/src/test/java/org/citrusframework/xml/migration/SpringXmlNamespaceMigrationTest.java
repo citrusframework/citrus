@@ -17,12 +17,15 @@
 package org.citrusframework.xml.migration;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
+import java.nio.file.Files;
 
+import java.nio.file.Path;
+import java.util.List;
 import org.assertj.core.api.Assertions;
 import org.citrusframework.exceptions.CitrusRuntimeException;
-import org.citrusframework.util.FileUtils;
 import org.citrusframework.spi.Resources;
+import org.citrusframework.util.FileUtils;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -117,6 +120,25 @@ public class SpringXmlNamespaceMigrationTest {
         Assertions.assertThatThrownBy(() -> SpringXmlTestMigration.cliMode(new String[]{"a", "b", "partial"}))
                 .isInstanceOf(CitrusRuntimeException.class)
                 .hasMessage("Unknown migration mode 'partial' (expected 'full' or 'namespace')");
+    }
+
+    @Test
+    void shouldMigrateDirectoryWithOneFilePerSource(@TempDir Path tempDir) throws Exception {
+        Path sourceDirectory = Path.of(getClass().getResource("/org/citrusframework/xml/migration/spring-namespace/nested").toURI());
+
+        SpringXmlTestMigration.MigrationResult result = migration.migrate(sourceDirectory, tempDir.resolve("target"), SpringXmlTestMigration.Mode.NAMESPACE);
+
+        Assertions.assertThat(result.skipped()).containsExactly(sourceDirectory.resolve("MigratedIT.xml"));
+        Assertions.assertThat(result.failed()).isEmpty();
+        Assertions.assertThat(result.migrated()).extracting(SpringXmlTestMigration.MigratedFile::target)
+                .containsExactly(tempDir.resolve("target/TemplatesOnlyIT.xml"));
+        Assertions.assertThat(Files.readString(tempDir.resolve("target/TemplatesOnlyIT.xml")))
+                .contains("<spring:beans")
+                .contains("<template")
+                .contains("name=\"sayHello\"")
+                .contains("<echo>")
+                .contains("<message>Hello</message>")
+                .doesNotContain("http://www.citrusframework.org/schema/testcase");
     }
 
     private static String fixture(String name) throws Exception {
