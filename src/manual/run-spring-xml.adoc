@@ -500,6 +500,7 @@ Add the `citrus-spring-xml` module to load the migrated tests with the Spring te
 
 The namespace migration changes the test case element and its namespace.
 The following listing shows the Spring bean XML test from above after the namespace migration.
+The migration adds the `xmlns:xsi` declaration and the `xsi:schemaLocation` attribute when the source defines neither of them.
 
 .Spring bean XML test after the namespace migration
 [source,xml]
@@ -507,13 +508,14 @@ The following listing shows the Spring bean XML test from above after the namesp
 <spring:beans xmlns="http://citrusframework.org/schema/xml/testcase"
               xmlns:spring="http://www.springframework.org/schema/beans"
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
-                                  http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
-  <test name="HelloIT" author="Christoph" status="FINAL">
+              xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <test author="Christoph" name="HelloIT" status="FINAL">
     <actions>
       <send endpoint="helloEndpoint">
         <message>
-          <headers/>
+          <headers>
+            <header name="operation" value="sayHello"/>
+          </headers>
           <body>
             <data>Hello Citrus!</data>
           </body>
@@ -531,6 +533,10 @@ The mode `Mode.FULL` is the default and describes the complete migration to the 
 The migration copies elements that have no counterpart in the XML test language as they are and marks them with a `MIGRATION WARNING` comment.
 This applies to any test actions from other Spring bean XML namespaces that have no XML test language counterpart.
 The tool prints all warnings, so you know which parts of the test need manual migration.
+
+NOTE: The XSLT processor of the JDK selects the templates of other Citrus namespaces only for some input layouts.
+In the other layouts, module actions such as `http:send-request` inside a test or a lifecycle hook stay in their deprecated namespace and get a `MIGRATION WARNING` comment.
+Migrate these elements by hand when you see such a warning.
 
 TIP: You can also run the migration programmatically.
 The class `SpringXmlTestMigration` provides methods to migrate a directory (`migrate(source, targetDirectory)`), a single test source (`migrateTest(springXml)`) or a template (`migrateTemplate(springXml, templateName)`).

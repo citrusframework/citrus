@@ -120,7 +120,12 @@
 
   <xsl:template match="*" mode="spring">
     <xsl:choose>
-      <xsl:when test="namespace-uri() = $citrusNs">
+      <!-- test actions of the modules (http, jms, ...) are converted by the imported templates as well,
+           the Spring bean XML configuration namespace (citrus) stays untouched -->
+      <xsl:when test="namespace-uri() = $citrusNs
+                    or (starts-with(namespace-uri(), 'http://citrusframework.org/schema/')
+                        and namespace-uri() != 'http://citrusframework.org/schema/config'
+                        and namespace-uri() != 'http://citrusframework.org/schema/xml/testcase')">
         <xsl:choose>
           <xsl:when test="self::citrus:testcase or self::citrus:template">
             <xsl:apply-templates select="." mode="root"/>
