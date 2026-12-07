@@ -578,6 +578,9 @@ public class SpringXmlTestMigration {
                 }
             }
             useTestPrefix(document, root, testPrefix);
+            if (declarations.get("") != null && !declarations.get("").isEmpty()) {
+                restoreDefaultNamespace(document, root, declarations);
+            }
         }
 
         // the stylesheet does not copy the schema location of the root, so take it from the source
@@ -643,6 +646,23 @@ public class SpringXmlTestMigration {
         for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (child instanceof Element childElement) {
                 useTestPrefix(document, childElement, testPrefix);
+            }
+        }
+    }
+
+    /**
+     * The XSLT processor generates prefixes for elements without prefix when the default namespace of the source
+     * root is not the test case namespace. Restores the unprefixed names of elements in the default namespace.
+     */
+    private static void restoreDefaultNamespace(Document document, Element element, Map<String, String> declarations) {
+        String defaultNamespace = declarations.get("");
+        String prefix = element.getPrefix();
+        if (prefix != null && !declarations.containsKey(prefix) && defaultNamespace.equals(element.getNamespaceURI())) {
+            document.renameNode(element, defaultNamespace, element.getLocalName());
+        }
+        for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element childElement) {
+                restoreDefaultNamespace(document, childElement, declarations);
             }
         }
     }

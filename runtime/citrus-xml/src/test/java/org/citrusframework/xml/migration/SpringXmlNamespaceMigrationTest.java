@@ -149,6 +149,54 @@ public class SpringXmlNamespaceMigrationTest {
                 .doesNotContain("http://citrusframework.org/schema/testcase ");
     }
 
+    @Test
+    void shouldKeepElementsOfTheDefaultSpringNamespaceUnprefixed() throws Exception {
+        Assertions.assertThat(migration.migrateTest(fixture("NamespaceDefaultSpringIT.xml"), SpringXmlTestMigration.Mode.NAMESPACE))
+                .contains("<beans xmlns=\"http://www.springframework.org/schema/beans\"")
+                .contains("<bean class=\"java.lang.String\" id=\"helloBean\">")
+                .contains("<constructor-arg value=\"Hello\"/>")
+                .contains("<ct:test name=\"NamespaceDefaultSpringIT\">")
+                .doesNotContain("xmlns:ns");
+    }
+
+    @Test
+    void shouldNotCopyModuleActionsInLifecycleHooksSilently() throws Exception {
+        String migrated = migration.migrateTest(fixture("NamespaceModuleActionsIT.xml"), SpringXmlTestMigration.Mode.NAMESPACE);
+
+        Assertions.assertThat(migrated).contains("<citrus:before-test id=\"beforeTest\">");
+        // The JDK XSLT processor selects the imported module templates only for some input layouts.
+        // A module action must be converted or carry a warning. It is never copied without either.
+        if (migrated.contains("<http:")) {
+            Assertions.assertThat(migrated).contains("MIGRATION WARNING");
+            String[] sections = migrated.split("<http:");
+            int depth = 0;
+            for (int i = 1; i < sections.length; i++) {
+                String before = sections[i - 1];
+                depth -= countOccurrences(before, "</http:");
+                if (depth == 0) {
+                    Assertions.assertThat(before.trim())
+                            .as("warning comment before module element")
+                            .endsWith("-->");
+                }
+                depth++;
+            }
+        } else {
+            Assertions.assertThat(migrated)
+                    .contains("<http client=\"httpClient\">")
+                    .contains("<send-request>")
+                    .contains("<POST>")
+                    .doesNotContain("MIGRATION WARNING");
+        }
+    }
+
+    private static int countOccurrences(String text, String part) {
+        int count = 0;
+        for (int index = text.indexOf(part); index >= 0; index = text.indexOf(part, index + part.length())) {
+            count++;
+        }
+        return count;
+    }
+
     private static String fixture(String name) throws Exception {
         return FileUtils.readToString(Resources.create(SOURCE_PATH + name), StandardCharsets.UTF_8);
     }
