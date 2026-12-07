@@ -217,10 +217,35 @@ public class SpringXmlTestMigration {
 
     /**
      * Main CLI method.
-     * @param args the source file or directory and the target directory.
+     * @param args the source file or directory, the target directory and optionally the migration mode ({@code full} or {@code namespace}).
      */
+
+    /**
+     * Parses the command line arguments of the {@link #main(String[])} method.
+     * @param args the command line arguments.
+     * @return the requested migration mode or {@code null} when the argument count does not match the usage.
+     */
+    public static Mode cliMode(String[] args) {
+        if (args.length == 2) {
+            return Mode.FULL;
+        }
+
+        if (args.length == 3) {
+            return Mode.from(args[2]);
+        }
+
+        return null;
+    }
+
     public static void main(String[] args) {
-        if (args.length != 2) {
+        Mode mode = null;
+        try {
+            mode = cliMode(args);
+        } catch (CitrusRuntimeException e) {
+            System.err.println(e.getMessage());
+        }
+
+        if (mode == null) {
             System.err.println("Usage: SpringXmlTestMigration <source> <target-directory> [full|namespace]");
             System.err.println("  <source>            Spring bean XML test file or directory to scan recursively for Spring bean XML tests");
             System.err.println("  <target-directory>  directory to write the migrated tests to");
