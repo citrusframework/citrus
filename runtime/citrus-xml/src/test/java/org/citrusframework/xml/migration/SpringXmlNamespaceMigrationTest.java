@@ -108,6 +108,17 @@ public class SpringXmlNamespaceMigrationTest {
                 .hasMessage("Unknown migration mode 'partial' (expected 'full' or 'namespace')");
     }
 
+    @Test
+    void shouldRejectMissingOrUnknownCliArguments() {
+        Assertions.assertThat(SpringXmlTestMigration.cliMode(new String[0])).isNull();
+        Assertions.assertThat(SpringXmlTestMigration.cliMode(new String[]{"a", "b"})).isEqualTo(SpringXmlTestMigration.Mode.FULL);
+        Assertions.assertThat(SpringXmlTestMigration.cliMode(new String[]{"a", "b", "namespace"})).isEqualTo(SpringXmlTestMigration.Mode.NAMESPACE);
+
+        Assertions.assertThatThrownBy(() -> SpringXmlTestMigration.cliMode(new String[]{"a", "b", "partial"}))
+                .isInstanceOf(CitrusRuntimeException.class)
+                .hasMessage("Unknown migration mode 'partial' (expected 'full' or 'namespace')");
+    }
+
     private static String fixture(String name) throws Exception {
         return FileUtils.readToString(Resources.create(SOURCE_PATH + name), StandardCharsets.UTF_8);
     }
