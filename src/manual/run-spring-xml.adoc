@@ -463,6 +463,71 @@ Please make these templates available to the `apply-template` action, for instan
 To keep using Spring bean XML, place the migrated `<test>` and any named `<template>` definitions under `<spring:beans>` using the testcase namespace shown above.
 Keep the Spring endpoint configuration and wire template references and lifecycle hooks as needed.
 
+[[run-spring-xml-namespace-migration]]
+==== Keep the Spring bean XML
+
+The migration described above converts the whole test to the XML test language.
+If you want to keep the Spring bean XML with its endpoint configuration and lifecycle hooks, migrate only the test case namespace.
+Pass the mode `namespace` as third argument to the migration tool.
+
+.Run the namespace migration with the Maven exec plugin
+[source,shell]
+----
+mvn exec:java -Dexec.mainClass=org.citrusframework.xml.migration.SpringXmlTestMigration \\
+    -Dexec.classpathScope=test \\
+    -Dexec.args="src/test/resources target/migrated-tests namespace"
+----
+
+The migration tool keeps the Spring bean XML as it is.
+It moves only the test case and template elements to the namespace of the XML test language and converts their actions.
+The lifecycle hooks (e.g. `before-test`) and the Spring endpoint definitions stay unchanged.
+Actions in lifecycle hooks that use the test case namespace are converted too.
+Templates stay in the same file as the test case, so `apply-template` keeps working without a `file` attribute.
+Spring bean XML files that already use the namespace of the XML test language are skipped.
+
+Add the `citrus-spring-xml` module to load the migrated tests with the Spring test loader (`@CitrusTestSource(type = TestLoader.SPRING)`).
+
+.Maven dependency
+[source,xml]
+----
+<dependency>
+  <groupId>org.citrusframework</groupId>
+  <artifactId>citrus-spring-xml</artifactId>
+  <version>${citrus.version}</version>
+  <scope>test</scope>
+</dependency>
+----
+
+The namespace migration changes the test case element and its namespace.
+The following listing shows the Spring bean XML test from above after the namespace migration.
+
+.Spring bean XML test after the namespace migration
+[source,xml]
+----
+<spring:beans xmlns="http://citrusframework.org/schema/xml/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <test name="HelloIT" author="Christoph" status="FINAL">
+    <actions>
+      <send endpoint="helloEndpoint">
+        <message>
+          <headers/>
+          <body>
+            <data>Hello Citrus!</data>
+          </body>
+        </message>
+      </send>
+      <sleep seconds="1"/>
+    </actions>
+  </test>
+</spring:beans>
+----
+
+TIP: The programmatic migration accepts the mode as well: `migrate(source, targetDirectory, Mode.NAMESPACE)` and `migrateTest(springXml, Mode.NAMESPACE)`.
+The mode `Mode.FULL` is the default and describes the complete migration to the XML test language.
+
 The migration copies elements that have no counterpart in the XML test language as they are and marks them with a `MIGRATION WARNING` comment.
 This applies to any test actions from other Spring bean XML namespaces that have no XML test language counterpart.
 The tool prints all warnings, so you know which parts of the test need manual migration.

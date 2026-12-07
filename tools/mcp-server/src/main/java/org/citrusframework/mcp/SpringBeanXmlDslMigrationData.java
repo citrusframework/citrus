@@ -39,6 +39,21 @@ public class SpringBeanXmlDslMigrationData {
     private static List<MigrationStep> createJavaSteps() {
         return List.of(
                 new MigrationStep(
+                        "Namespace migration (keep Spring bean XML)",
+                        "As an alternative to the full migration, run the migration tool with the mode 'namespace' " +
+                                "(mvn exec:java ... -Dexec.args=\"src/test/resources target/migrated-tests namespace\"). " +
+                                "This mode keeps the Spring bean XML root element, the endpoint configuration and the lifecycle hooks, " +
+                                "and only moves the test case and template elements to the namespace of the XML test language " +
+                                "(http://citrusframework.org/schema/xml/testcase). Templates stay in the same file. " +
+                                "Keep @CitrusTestSource(type = TestLoader.SPRING) and add the citrus-spring-xml dependency " +
+                                "that reads the migrated test cases.",
+                        "xmlns=\"http://www.citrusframework.org/schema/testcase\" ... <testcase name=\"HelloIT\">",
+                        "xmlns=\"http://citrusframework.org/schema/xml/testcase\" ... <test name=\"HelloIT\">",
+                        "This is a partial migration: the tests still need Spring. Use the full migration and the steps below " +
+                                "when you want to remove Spring.",
+                        false
+                ),
+                new MigrationStep(
                         "Change test loader type",
                         "Change @CitrusTestSource(type = TestLoader.SPRING) to @CitrusTestSource(type = TestLoader.XML) " +
                                 "on each test method that loads a migrated XML test file.",
@@ -90,6 +105,12 @@ public class SpringBeanXmlDslMigrationData {
                         "citrus-xml",
                         "test",
                         "Required for TestLoader.XML. Add alongside citrus-spring."
+                ),
+                new DependencyInfo(
+                        "org.citrusframework",
+                        "citrus-spring-xml",
+                        "test",
+                        "Required for tests migrated with the namespace mode that keep the Spring bean XML root element."
                 ),
                 new DependencyInfo(
                         "org.citrusframework",
