@@ -74,6 +74,24 @@ public class ReceiveTest extends AbstractGroovyActionDslTest {
     final MessageValidator<?> defaultMessageValidator = Mockito.mock(MessageValidator.class);
 
     @Test
+    public void shouldResolveVariableInBodyResourceFile() throws IOException {
+        GroovyTestLoader testLoader = createTestLoader("classpath:org/citrusframework/groovy/dsl/receive-resource-variable.citrus.test.groovy");
+
+        MessageQueue helloQueue = new DefaultMessageQueue("helloQueue");
+        context.getMessageValidatorRegistry().addMessageValidator("textEqualsMessageValidator", new DefaultTextEqualsMessageValidator().enableTrim().normalizeLineEndings());
+        context.getReferenceResolver().bind("helloEndpoint", direct().asynchronous().queue(helloQueue).build());
+
+        String expected = FileUtils.readToString(FileUtils.getFileResource("classpath:org/citrusframework/groovy/test-request-payload.xml"));
+        helloQueue.send(new DefaultMessage(expected));
+
+        testLoader.load();
+
+        ReceiveMessageAction action = (ReceiveMessageAction) testLoader.getTestCase().getTestAction(0);
+        DefaultMessageBuilder messageBuilder = (DefaultMessageBuilder) action.getMessageBuilder();
+        Assertions.assertEquals(expected, messageBuilder.buildMessagePayload(context, action.getMessageType()));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     public void shouldLoadReceive() throws IOException {
         GroovyTestLoader testLoader = createTestLoader("classpath:org/citrusframework/groovy/dsl/receive.citrus.test.groovy");
