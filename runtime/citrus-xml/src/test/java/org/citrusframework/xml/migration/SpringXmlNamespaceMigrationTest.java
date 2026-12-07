@@ -141,6 +141,14 @@ public class SpringXmlNamespaceMigrationTest {
                 .doesNotContain("http://www.citrusframework.org/schema/testcase");
     }
 
+    @Test
+    void shouldKeepSchemaLocationsOfOtherNamespaces() throws Exception {
+        Assertions.assertThat(migration.migrateTest(fixture("NamespaceIT.xml"), SpringXmlTestMigration.Mode.NAMESPACE))
+                .contains("http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd")
+                .contains("http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd")
+                .doesNotContain("http://citrusframework.org/schema/testcase ");
+    }
+
     private static String fixture(String name) throws Exception {
         return FileUtils.readToString(Resources.create(SOURCE_PATH + name), StandardCharsets.UTF_8);
     }
