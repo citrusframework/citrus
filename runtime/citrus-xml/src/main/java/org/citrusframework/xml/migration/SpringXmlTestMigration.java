@@ -255,7 +255,7 @@ public class SpringXmlTestMigration {
             return;
         }
 
-        MigrationResult result = new SpringXmlTestMigration().migrate(Path.of(args[0]), Path.of(args[1]));
+        MigrationResult result = new SpringXmlTestMigration().migrate(Path.of(args[0]), Path.of(args[1]), mode);
 
         for (MigratedFile migrated : result.migrated()) {
             System.out.printf("Migrated %s -> %s%n", migrated.source(), migrated.target());
@@ -283,6 +283,21 @@ public class SpringXmlTestMigration {
      * @return the migration result.
      */
     public MigrationResult migrate(Path source, Path targetDirectory) {
+        return migrate(source, targetDirectory, Mode.FULL);
+    }
+
+    /**
+     * Migrates the given Spring bean XML test file or all Spring bean XML tests in the given directory and its subdirectories
+     * using the given migration mode. The migrated tests are written to the target directory keeping the relative directory
+     * structure of the source directory. XML files that are not Spring bean XML tests or templates (e.g. Spring bean
+     * configuration files) are skipped.
+     * @param source Spring bean XML test file or directory.
+     * @param targetDirectory directory to write the migrated tests to.
+     * @param mode the migration mode.
+     * @return the migration result.
+     */
+    public MigrationResult migrate(Path source, Path targetDirectory, Mode mode) {
+        Objects.requireNonNull(mode, "Missing migration mode");
         if (!Files.exists(source)) {
             throw new CitrusRuntimeException("Spring XML test source does not exist: " + source);
         }
@@ -323,7 +338,7 @@ public class SpringXmlTestMigration {
                     continue;
                 }
 
-                migrated.addAll(migrate(document, sourceFile, targetFileDirectory));
+                migrated.addAll(migrate(document, sourceFile, targetFileDirectory, mode));
             } catch (IOException | CitrusRuntimeException e) {
                 failed.add(new FailedFile(sourceFile, e.getMessage()));
             }
@@ -375,9 +390,18 @@ public class SpringXmlTestMigration {
         return warnings;
     }
 
-    private List<MigratedFile> migrate(Document document, Path sourceFile, Path targetDirectory) throws IOException {
+    private List<MigratedFile> migrate(Document document, Path sourceFile, Path targetDirectory, Mode mode) throws IOException {
         String fileName = sourceFile.getFileName().toString();
         String baseName = fileName.substring(0, fileName.length() - XML_FILE_EXTENSION.length());
+
+        // the namespace migration keeps the Spring bean XML envelope, so templates stay in the file of their test case
+        if (mode == Mode.NAMESPACE) {
+            String migratedXml = transform(document, null, mode);
+            Path targetFile = targetDirectory.resolve(fileName);
+            Files.createDirectories(targetDirectory);
+            Files.writeString(targetFile, migratedXml, StandardCharsets.UTF_8);
+            return List.of(new MigratedFile(sourceFile, targetFile, getWarnings(migratedXml)));
+        }
 
         // migrate the test and all templates before writing any file, so a failure does not leave a partial migration
         Map<Path, String> migrated = new LinkedHashMap<>();
