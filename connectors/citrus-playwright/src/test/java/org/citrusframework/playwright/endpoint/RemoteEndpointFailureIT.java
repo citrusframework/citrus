@@ -25,7 +25,7 @@ import org.citrusframework.playwright.endpoint.builder.PlaywrightEndpoints;
 import org.citrusframework.playwright.support.FixtureServer;
 import org.junit.jupiter.api.Test;
 
-class RemoteEndpointFailureTest {
+class RemoteEndpointFailureIT {
 
     @Test
     void shouldMaskCdpEndpointWhenConnectionIsRefused() throws Exception {
