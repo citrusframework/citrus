@@ -70,7 +70,6 @@ A missing value would silently start a local browser instead, so fail fast when 
 [source,java,indent=0,role="primary"]
 ----
 @BindToRegistry
-
 public PlaywrightBrowser remoteBrowser() {
     String cdpEndpoint = System.getenv("TEST_CDP_ENDPOINT");
     if (cdpEndpoint == null || cdpEndpoint.isBlank()) {
@@ -88,7 +87,6 @@ public PlaywrightBrowser remoteBrowser() {
 [source,java,indent=0,role="secondary"]
 ----
 @Bean
-
 public PlaywrightBrowser remoteBrowser() {
     String cdpEndpoint = System.getenv("TEST_CDP_ENDPOINT");
     if (cdpEndpoint == null || cdpEndpoint.isBlank()) {
