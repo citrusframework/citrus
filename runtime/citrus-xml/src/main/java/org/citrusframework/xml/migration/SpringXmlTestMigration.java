@@ -38,10 +38,13 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -71,19 +74,57 @@ import org.xml.sax.helpers.DefaultHandler;
  * Templates that are defined in the Spring bean XML test source are migrated to separate template files
  * named after the source file and the template name (e.g. {@code MyTestIT-myTemplate.xml}).
  * <p>
+ * The migration runs in one of two modes (see {@link Mode}): the full migration (default) produces plain XML tests,
+ * the namespace migration only moves the test case and template elements to the namespace of the plain XML DSL and
+ * keeps the Spring bean XML envelope (e.g. beans and endpoints) as is.
+ * <p>
  * Elements without a counterpart in the plain XML DSL are copied as is and marked with a migration warning comment so users are able to
  * migrate these elements manually.
  * <p>
  * The class provides a main method so the migration is able to run from the command line:
  * <pre>
- * java org.citrusframework.xml.migration.SpringXmlTestMigration &lt;source&gt; &lt;target-directory&gt;
+ * java org.citrusframework.xml.migration.SpringXmlTestMigration &lt;source&gt; &lt;target-directory&gt; [full|namespace]
  * </pre>
  * The source is either a single Spring bean XML test file or a directory that gets scanned recursively for Spring bean XML tests.
+ * The optional third argument selects the migration mode (defaults to full).
  */
 public class SpringXmlTestMigration {
 
-    /** XSLT stylesheet performing the migration */
+    /**
+     * Migration modes.
+     * <ul>
+     *     <li>{@link #FULL}: migrates the test case to the plain XML test DSL.</li>
+     *     <li>{@link #NAMESPACE}: migrates only the test case and template elements to the namespace of the plain XML DSL
+     *     and keeps the Spring bean XML.</li>
+     * </ul>
+     */
+    public enum Mode {
+        FULL, NAMESPACE;
+
+        /**
+         * Returns the mode with the given name (case insensitive).
+         * @param value the name of the mode.
+         * @return the mode.
+         */
+        public static Mode from(String value) {
+            for (Mode mode : values()) {
+                if (mode.name().equalsIgnoreCase(value)) {
+                    return mode;
+                }
+            }
+
+            throw new CitrusRuntimeException("Unknown migration mode '%s' (expected 'full' or 'namespace')".formatted(value));
+        }
+    }
+
+    /** XSLT stylesheet performing the full migration */
     private static final String STYLESHEET = "org/citrusframework/xml/migration/spring-xml-test-migration.xsl";
+
+    /** XSLT stylesheet performing the namespace migration */
+    private static final String NAMESPACE_STYLESHEET = "org/citrusframework/xml/migration/spring-xml-namespace-migration.xsl";
+
+    /** Prefix of the test case namespace added to the Spring bean XML root when the source does not declare it */
+    private static final String TEST_NAMESPACE_PREFIX = "citrus-test";
 
     /** Stylesheet parameter selecting a template in the Spring bean XML source */
     private static final String TEMPLATE_PARAM = "template";
@@ -101,6 +142,11 @@ public class SpringXmlTestMigration {
     private static final String SPRING_BEANS_NS = "http://www.springframework.org/schema/beans";
     private static final String SPRING_TEST_NS = "http://www.citrusframework.org/schema/testcase";
 
+    private static final String XML_TESTCASE_NS = "http://citrusframework.org/schema/xml/testcase";
+    private static final String XML_TESTCASE_SCHEMA = XML_TESTCASE_NS + "/citrus-testcase.xsd";
+    private static final String XSI_NS = "http://www.w3.org/2001/XMLSchema-instance";
+    private static final String SCHEMA_LOCATION = "schemaLocation";
+
     private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
     private static final String XML_FILE_EXTENSION = ".xml";
 
@@ -110,27 +156,49 @@ public class SpringXmlTestMigration {
     /** Text with these characters is written as CDATA section for better readability */
     private static final Pattern MARKUP_CHARACTERS = Pattern.compile("[<>&]");
 
-    private final Templates stylesheet;
+    private final Map<Mode, Templates> stylesheets;
 
-    /** Elements that the stylesheet writes as CDATA sections in expanded name notation, e.g. {namespace}local-name */
-    private final Set<String> cdataSectionElements;
+    /** Elements that the stylesheet of a mode writes as CDATA sections in expanded name notation, e.g. {namespace}local-name */
+    private final Map<Mode, Set<String>> cdataSectionElements;
 
     public SpringXmlTestMigration() {
-        try (InputStream xsl = SpringXmlTestMigration.class.getClassLoader().getResourceAsStream(STYLESHEET)) {
-            if (xsl == null) {
-                throw new CitrusRuntimeException("Unable to find Spring XML test migration stylesheet: " + STYLESHEET);
-            }
+        stylesheets = new EnumMap<>(Mode.class);
+        cdataSectionElements = new EnumMap<>(Mode.class);
+        for (Mode mode : Mode.values()) {
+            String stylesheet = mode == Mode.NAMESPACE ? NAMESPACE_STYLESHEET : STYLESHEET;
+            stylesheets.put(mode, loadStylesheet(stylesheet));
+            cdataSectionElements.put(mode, Stream.of(stylesheets.get(mode).getOutputProperties()
+                            .getProperty(OutputKeys.CDATA_SECTION_ELEMENTS, "").trim().split("\\s+"))
+                    .filter(name -> !name.isEmpty())
+                    .map(SpringXmlTestMigration::toExpandedName)
+                    .collect(Collectors.toSet()));
+        }
+    }
 
+    private static Templates loadStylesheet(String stylesheet) {
+        ClassLoader classLoader = SpringXmlTestMigration.class.getClassLoader();
+        URL stylesheetUrl = classLoader.getResource(stylesheet);
+        if (stylesheetUrl == null) {
+            throw new CitrusRuntimeException("Unable to find Spring XML test migration stylesheet: " + stylesheet);
+        }
+
+        try (InputStream xsl = stylesheetUrl.openStream()) {
             // use the JDK built-in XSLT processor so the migration output does not depend on other processors on the classpath
             TransformerFactory transformerFactory = TransformerFactory.newDefaultInstance();
             transformerFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            stylesheet = transformerFactory.newTemplates(new StreamSource(xsl));
-            cdataSectionElements = Stream.of(stylesheet.getOutputProperties()
-                            .getProperty(OutputKeys.CDATA_SECTION_ELEMENTS, "").trim().split("\\s+"))
-                    .map(SpringXmlTestMigration::toExpandedName)
-                    .collect(Collectors.toSet());
+
+            // secure processing denies access to external stylesheets, so imports get resolved from the classpath
+            transformerFactory.setURIResolver((href, base) -> {
+                try {
+                    URL url = new URL(base == null || base.isEmpty() ? stylesheetUrl : new URL(base), href);
+                    return new StreamSource(url.openStream(), url.toString());
+                } catch (IOException e) {
+                    throw new CitrusRuntimeException("Failed to load imported Spring XML test migration stylesheet: " + href, e);
+                }
+            });
+            return transformerFactory.newTemplates(new StreamSource(xsl, stylesheetUrl.toString()));
         } catch (IOException | TransformerConfigurationException e) {
-            throw new CitrusRuntimeException("Failed to load Spring XML test migration stylesheet", e);
+            throw new CitrusRuntimeException("Failed to load Spring XML test migration stylesheet: " + stylesheet, e);
         }
     }
 
@@ -153,9 +221,11 @@ public class SpringXmlTestMigration {
      */
     public static void main(String[] args) {
         if (args.length != 2) {
-            System.err.println("Usage: SpringXmlTestMigration <source> <target-directory>");
+            System.err.println("Usage: SpringXmlTestMigration <source> <target-directory> [full|namespace]");
             System.err.println("  <source>            Spring bean XML test file or directory to scan recursively for Spring bean XML tests");
-            System.err.println("  <target-directory>  directory to write the migrated plain XML tests to");
+            System.err.println("  <target-directory>  directory to write the migrated tests to");
+            System.err.println("  <mode>              full (default): migrate to the plain XML test DSL,");
+            System.err.println("                      namespace: keep the Spring bean XML and move test cases to the namespace of the plain XML test DSL");
             System.exit(1);
             return;
         }
@@ -243,7 +313,17 @@ public class SpringXmlTestMigration {
      * @return the plain XML test.
      */
     public String migrateTest(String springXmlTest) {
-        return transform(parse(new InputSource(new StringReader(springXmlTest))), null);
+        return migrateTest(springXmlTest, Mode.FULL);
+    }
+
+    /**
+     * Migrates the test case in the given Spring bean XML test source using the given migration mode.
+     * @param springXmlTest the Spring bean XML test source.
+     * @param mode the migration mode.
+     * @return the migrated XML test source.
+     */
+    public String migrateTest(String springXmlTest, Mode mode) {
+        return transform(parse(new InputSource(new StringReader(springXmlTest))), null, Objects.requireNonNull(mode, "Missing migration mode"));
     }
 
     /**
@@ -253,7 +333,7 @@ public class SpringXmlTestMigration {
      * @return the plain XML template.
      */
     public String migrateTemplate(String springXml, String templateName) {
-        return transform(parse(new InputSource(new StringReader(springXml))), Objects.requireNonNull(templateName, "Missing template name"));
+        return transform(parse(new InputSource(new StringReader(springXml))), Objects.requireNonNull(templateName, "Missing template name"), Mode.FULL);
     }
 
     /**
@@ -277,14 +357,14 @@ public class SpringXmlTestMigration {
         // migrate the test and all templates before writing any file, so a failure does not leave a partial migration
         Map<Path, String> migrated = new LinkedHashMap<>();
         if (document.getElementsByTagNameNS(SPRING_TEST_NS, "testcase").getLength() > 0) {
-            migrated.put(targetDirectory.resolve(fileName), transform(document, null));
+            migrated.put(targetDirectory.resolve(fileName), transform(document, null, Mode.FULL));
         }
 
         NodeList templates = document.getElementsByTagNameNS(SPRING_TEST_NS, "template");
         for (int i = 0; i < templates.getLength(); i++) {
             String templateName = ((Element) templates.item(i)).getAttribute("name");
             String templateFileName = baseName + "-" + INVALID_FILE_NAME_CHARS.matcher(templateName).replaceAll("_") + XML_FILE_EXTENSION;
-            migrated.put(targetDirectory.resolve(templateFileName), transform(document, templateName));
+            migrated.put(targetDirectory.resolve(templateFileName), transform(document, templateName, Mode.FULL));
         }
 
         List<MigratedFile> migratedFiles = new ArrayList<>();
@@ -297,10 +377,14 @@ public class SpringXmlTestMigration {
         return migratedFiles;
     }
 
-    private String transform(Document document, String templateName) {
+    private String transform(Document document, String templateName, Mode mode) {
         if (templateName == null) {
             int testCases = document.getElementsByTagNameNS(SPRING_TEST_NS, "testcase").getLength();
-            if (testCases != 1) {
+            if (mode == Mode.NAMESPACE) {
+                if (testCases == 0 && document.getElementsByTagNameNS(SPRING_TEST_NS, "template").getLength() == 0) {
+                    throw new CitrusRuntimeException("Spring XML test source must define a test case or a template");
+                }
+            } else if (testCases != 1) {
                 throw new CitrusRuntimeException("Spring XML test source must define exactly one test case, but found %d".formatted(testCases));
             }
         } else {
@@ -313,7 +397,7 @@ public class SpringXmlTestMigration {
         }
 
         try {
-            Transformer transformer = stylesheet.newTransformer();
+            Transformer transformer = stylesheets.get(mode).newTransformer();
             transformer.setErrorListener(new MigrationErrorListener());
             transformer.setParameter(NAMESPACE_FIXUP_PARAM, NAMESPACE_FIXUP_NS);
             if (templateName != null) {
@@ -322,7 +406,7 @@ public class SpringXmlTestMigration {
 
             DOMResult result = new DOMResult();
             transformer.transform(new DOMSource(document), result);
-            return serialize((Document) result.getNode());
+            return serialize((Document) result.getNode(), mode, document.getDocumentElement());
         } catch (TransformerException e) {
             throw new CitrusRuntimeException("Failed to migrate Spring XML test: " + e.getMessage(), e);
         }
@@ -333,9 +417,12 @@ public class SpringXmlTestMigration {
      * the text of the stylesheet's CDATA section elements is converted to CDATA sections before serialization
      * when the text contains markup characters.
      */
-    private String serialize(Document migrated) throws TransformerException {
+    private String serialize(Document migrated, Mode mode, Element sourceRoot) throws TransformerException {
         Element root = migrated.getDocumentElement();
-        postProcess(migrated, root);
+        if (mode == Mode.NAMESPACE) {
+            migrateRootNamespace(migrated, root, sourceRoot);
+        }
+        postProcess(migrated, root, mode);
 
         StringBuilder xml = new StringBuilder(XML_DECLARATION).append(System.lineSeparator());
         for (Node node = migrated.getFirstChild(); node != root; node = node.getNextSibling()) {
@@ -359,7 +446,7 @@ public class SpringXmlTestMigration {
      * Fixes the names of unprefixed payload elements with the namespace from the marker attribute,
      * removes the marker attributes and creates the CDATA sections.
      */
-    private void postProcess(Document document, Element element) {
+    private void postProcess(Document document, Element element, Mode mode) {
         Element processed = element;
 
         Attr fixup = element.getAttributeNodeNS(NAMESPACE_FIXUP_NS, NAMESPACE_FIXUP_ATTRIBUTE);
@@ -383,7 +470,7 @@ public class SpringXmlTestMigration {
             }
         }
 
-        if (cdataSectionElements.contains("{%s}%s".formatted(processed.getNamespaceURI(), processed.getLocalName()))
+        if (cdataSectionElements.get(mode).contains("{%s}%s".formatted(processed.getNamespaceURI(), processed.getLocalName()))
                 && processed.getChildNodes().getLength() == 1 && processed.getFirstChild() instanceof Text text
                 && MARKUP_CHARACTERS.matcher(text.getData()).find()) {
             processed.replaceChild(document.createCDATASection(text.getData()), text);
@@ -391,7 +478,121 @@ public class SpringXmlTestMigration {
 
         for (Node child = processed.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (child instanceof Element childElement) {
-                postProcess(document, childElement);
+                postProcess(document, childElement, mode);
+            }
+        }
+    }
+
+    /**
+     * Moves the namespace declarations of the Spring bean XML root to the test case namespace of the plain XML DSL:
+     * the declarations of the source root are written again in source order, declarations of the legacy test case namespace
+     * keep their prefix and get the new namespace URI, a missing declaration is added with the prefix
+     * {@value #TEST_NAMESPACE_PREFIX}. The schema location of the legacy test case namespace gets replaced.
+     * Test case elements that the stylesheet created without a prefix get the prefix of the declaration
+     * when the test case namespace is not the default namespace of the root.
+     * <p>
+     * The XSLT processor records namespace declarations as attributes on each element it creates, so the result gets
+     * declarations that are redundant to the root declarations removed again. Declarations inside payloads are kept.
+     */
+    private static void migrateRootNamespace(Document document, Element root, Element sourceRoot) {
+        Map<String, String> declarations = new LinkedHashMap<>();
+        NamedNodeMap sourceAttributes = sourceRoot.getAttributes();
+        for (int i = 0; i < sourceAttributes.getLength(); i++) {
+            Attr attribute = (Attr) sourceAttributes.item(i);
+            if (isNamespaceDeclaration(attribute)) {
+                String prefix = XMLConstants.XMLNS_ATTRIBUTE.equals(attribute.getName()) ? "" : attribute.getName().substring(XMLConstants.XMLNS_ATTRIBUTE.length() + 1);
+                String namespace = SPRING_TEST_NS.equals(attribute.getValue()) ? XML_TESTCASE_NS : attribute.getValue();
+                declarations.put(prefix, namespace);
+            }
+        }
+
+        if (!declarations.containsValue(XML_TESTCASE_NS)) {
+            declarations.put(TEST_NAMESPACE_PREFIX, XML_TESTCASE_NS);
+        }
+
+        boolean defaultNamespace = XML_TESTCASE_NS.equals(declarations.get(""));
+        removeRedundantDeclarations(document, root, declarations, true);
+        // the XSLT processor generates a prefix for an unprefixed root element, restore the original name
+        if (sourceRoot.getPrefix() == null) {
+            document.renameNode(root, root.getNamespaceURI(), root.getLocalName());
+        }
+        for (Map.Entry<String, String> declaration : declarations.entrySet()) {
+            root.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, XMLConstants.XMLNS_ATTRIBUTE + (declaration.getKey().isEmpty() ? "" : ":" + declaration.getKey()), declaration.getValue());
+        }
+
+        String testPrefix = null;
+        if (!defaultNamespace) {
+            for (Map.Entry<String, String> declaration : declarations.entrySet()) {
+                if (XML_TESTCASE_NS.equals(declaration.getValue())) {
+                    testPrefix = declaration.getKey();
+                    break;
+                }
+            }
+            useTestPrefix(document, root, testPrefix);
+        }
+
+        List<String> entries = new ArrayList<>(Arrays.asList(root.getAttributeNS(XSI_NS, SCHEMA_LOCATION).trim().split("\\s+")));
+        entries.removeIf(String::isEmpty);
+        boolean replaced = false;
+        for (int i = 0; i + 1 < entries.size(); i += 2) {
+            if (SPRING_TEST_NS.equals(entries.get(i))) {
+                entries.set(i, XML_TESTCASE_NS);
+                entries.set(i + 1, XML_TESTCASE_SCHEMA);
+                replaced = true;
+            }
+        }
+        if (!replaced) {
+            entries.add(XML_TESTCASE_NS);
+            entries.add(XML_TESTCASE_SCHEMA);
+        }
+
+        String xsiPrefix = "xsi";
+        for (Map.Entry<String, String> declaration : declarations.entrySet()) {
+            if (XSI_NS.equals(declaration.getValue()) && !declaration.getKey().isEmpty()) {
+                xsiPrefix = declaration.getKey();
+                break;
+            }
+        }
+        if (!declarations.containsValue(XSI_NS)) {
+            root.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, XMLConstants.XMLNS_ATTRIBUTE + ":xsi", XSI_NS);
+        }
+        root.setAttributeNS(XSI_NS, xsiPrefix + ":" + SCHEMA_LOCATION, String.join(" ", entries));
+    }
+
+    private static boolean isNamespaceDeclaration(Attr attribute) {
+        return XMLConstants.XMLNS_ATTRIBUTE.equals(attribute.getName()) || attribute.getName().startsWith(XMLConstants.XMLNS_ATTRIBUTE + ":");
+    }
+
+    private static void removeRedundantDeclarations(Document document, Element element, Map<String, String> declarations, boolean root) {
+        NamedNodeMap attributes = element.getAttributes();
+        for (int i = attributes.getLength() - 1; i >= 0; i--) {
+            Attr attribute = (Attr) attributes.item(i);
+            if (!isNamespaceDeclaration(attribute)) {
+                continue;
+            }
+
+            String prefix = XMLConstants.XMLNS_ATTRIBUTE.equals(attribute.getName()) ? "" : attribute.getName().substring(XMLConstants.XMLNS_ATTRIBUTE.length() + 1);
+            if (root || SPRING_TEST_NS.equals(attribute.getValue()) || declarations.containsValue(attribute.getValue())
+                    || declarations.containsKey(prefix)) {
+                element.removeAttributeNode(attribute);
+            }
+        }
+
+        for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element childElement) {
+                removeRedundantDeclarations(document, childElement, declarations, false);
+            }
+        }
+    }
+
+    private static void useTestPrefix(Document document, Element element, String testPrefix) {
+        if (XML_TESTCASE_NS.equals(element.getNamespaceURI()) && element.getPrefix() == null) {
+            document.renameNode(element, XML_TESTCASE_NS, testPrefix + ":" + element.getLocalName());
+        }
+
+        for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element childElement) {
+                useTestPrefix(document, childElement, testPrefix);
             }
         }
     }
