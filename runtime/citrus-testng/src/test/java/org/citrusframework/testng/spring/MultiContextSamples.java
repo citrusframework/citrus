@@ -40,10 +40,12 @@ import org.springframework.test.context.ContextConfiguration;
 import org.testng.annotations.Test;
 
 import static org.citrusframework.actions.EchoAction.Builder.echo;
+import static org.citrusframework.actions.FailAction.Builder.fail;
 
 public final class MultiContextSamples {
 
     static final List<List<String>> REPORTED_SUMMARIES = new CopyOnWriteArrayList<>();
+    static final List<String> REPORTED_RESULTS = new CopyOnWriteArrayList<>();
     static final List<String> BEFORE_SUITE_EVENTS = new CopyOnWriteArrayList<>();
     static final List<String> AFTER_SUITE_EVENTS = new CopyOnWriteArrayList<>();
     static final AtomicInteger REPORT_CALLS = new AtomicInteger();
@@ -55,6 +57,7 @@ public final class MultiContextSamples {
 
     static void reset() {
         REPORTED_SUMMARIES.clear();
+        REPORTED_RESULTS.clear();
         BEFORE_SUITE_EVENTS.clear();
         AFTER_SUITE_EVENTS.clear();
         REPORT_CALLS.set(0);
@@ -69,6 +72,8 @@ public final class MultiContextSamples {
                     .map(TestResult::getTestName)
                     .collect(Collectors.toCollection(ArrayList::new));
             REPORTED_SUMMARIES.add(names);
+            testResults.asList().forEach(result -> REPORTED_RESULTS.add(
+                    result.getTestName() + "|" + (result.isSuccess() ? "SUCCESS" : result.isFailed() ? "FAILURE" : "SKIP")));
         };
     }
 
@@ -135,6 +140,16 @@ public final class MultiContextSamples {
         @CitrusTest
         public void secondTest() {
             run(echo("second"));
+        }
+    }
+
+    @ContextConfiguration(classes = {CitrusSpringConfig.class, ConfigB.class})
+    public static class FailingSpringSample extends TestNGCitrusSpringSupport {
+        @Test
+        @CitrusTest
+        public void failingTest() {
+            run(echo("before failure"));
+            run(fail("intentional failure from secondary context"));
         }
     }
 

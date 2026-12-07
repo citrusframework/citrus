@@ -109,6 +109,15 @@ public final class TestNGSuiteState {
      * <p>Concurrent calls for distinct scope keys execute {@code supplier} in parallel without
      * blocking each other; concurrent calls for the same scope key serialize so {@code supplier}
      * executes once.
+     *
+     * <p>When {@code scopeKey} is {@code null} the deduplication key is the created instance's
+     * {@link org.citrusframework.CitrusContext} identity, so {@code supplier} must run before any
+     * existing entry can be checked. If an entry with the same context already exists, the newly
+     * created {@link Citrus} wrapper is discarded in favour of the existing one. This is safe
+     * because instances deduplicated this way share the very same {@code CitrusContext} object
+     * (that is how the key matched) — all mutable state lives in the context, not in the wrapper.
+     * The Spring path always passes a non-null scope key (the {@code ApplicationContext}), so it
+     * checks for an existing instance before invoking {@code supplier} at all.
      */
     public static Citrus resolveCitrus(ISuite suite, Object scopeKey, Supplier<Citrus> supplier) {
         if (suite == null) {
@@ -117,6 +126,9 @@ public final class TestNGSuiteState {
 
         SuiteEntry entry = getOrCreate(suite);
         if (scopeKey == null) {
+            // Check-first is impossible here: the deduplication key is the created instance's
+            // CitrusContext identity. Discarding the wrapper below is safe when a duplicate is
+            // found, because both wrappers share that same CitrusContext instance.
             Citrus created = supplier.get();
             synchronized (entry) {
                 Citrus existing = entry.scopedInstances.putIfAbsent(created.getCitrusContext(), created);
@@ -300,6 +312,10 @@ public final class TestNGSuiteState {
     }
 
     private static void finishSecondary(Citrus secondary, Citrus primary, String suiteName, String[] groups) {
+        // Intentionally diverges from Citrus.afterSuite(): onFinishSuccess() is omitted here because
+        // results are merged into the primary context below and primary.afterSuite() generates the
+        // single aggregated report. Calling onFinishSuccess() on the secondary would emit a duplicate
+        // partial summary containing only this context's results.
         secondary.getCitrusContext().getTestSuiteListeners().onFinish();
         for (AfterSuite sequenceAfterSuite : secondary.getCitrusContext().getAfterSuite()) {
             try {

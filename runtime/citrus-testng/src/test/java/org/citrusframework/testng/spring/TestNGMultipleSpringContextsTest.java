@@ -31,12 +31,14 @@ import org.testng.xml.XmlTest;
 
 import static org.citrusframework.testng.spring.MultiContextSamples.AFTER_SUITE_EVENTS;
 import static org.citrusframework.testng.spring.MultiContextSamples.BEFORE_SUITE_EVENTS;
+import static org.citrusframework.testng.spring.MultiContextSamples.FailingSpringSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.FirstSpringSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.FourthSpringSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.ParallelMethodsPlainSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.ParallelMethodsSpringSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.PlainSupportSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.REPORTED_SUMMARIES;
+import static org.citrusframework.testng.spring.MultiContextSamples.REPORTED_RESULTS;
 import static org.citrusframework.testng.spring.MultiContextSamples.REPORT_CALLS;
 import static org.citrusframework.testng.spring.MultiContextSamples.SecondSpringSample;
 import static org.citrusframework.testng.spring.MultiContextSamples.ThirdSpringSample;
@@ -68,6 +70,28 @@ public class TestNGMultipleSpringContextsTest {
         Assert.assertEquals(Set.copyOf(BEFORE_SUITE_EVENTS), Set.of("configA", "configB"));
         Assert.assertEquals(AFTER_SUITE_EVENTS.size(), 2, "AfterSuite should run once per Spring context");
         Assert.assertEquals(Set.copyOf(AFTER_SUITE_EVENTS), Set.of("configA", "configB"));
+    }
+
+    @Test
+    public void shouldAggregatePassedAndFailedResultsAcrossDistinctSpringContexts() {
+        TestListenerAdapter adapter = runSuite(FirstSpringSample.class, FailingSpringSample.class);
+
+        Assert.assertEquals(adapter.getPassedTests().size(), 1, "Expected first test to pass");
+        Assert.assertEquals(adapter.getFailedTests().size(), 1, "Expected second test to fail");
+
+        Assert.assertEquals(REPORT_CALLS.get(), 1, "Expected exactly one summary report for the suite");
+        Assert.assertEquals(REPORTED_SUMMARIES.size(), 1);
+        Assert.assertEquals(
+                Set.copyOf(REPORTED_SUMMARIES.get(0)),
+                Set.of("FirstSpringSample.firstTest", "FailingSpringSample.failingTest"),
+                "Summary report should contain the passed result from the primary context and the failed result from the secondary context"
+        );
+        Assert.assertEquals(REPORTED_SUMMARIES.get(0).size(), 2);
+        Assert.assertEquals(
+                Set.copyOf(REPORTED_RESULTS),
+                Set.of("FirstSpringSample.firstTest|SUCCESS", "FailingSpringSample.failingTest|FAILURE"),
+                "Summary report should preserve pass/fail outcomes across contexts"
+        );
     }
 
     @Test
