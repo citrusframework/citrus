@@ -1,0 +1,57 @@
+<!--
+  ~ Copyright the original author or authors.
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+       xmlns:spring="http://www.springframework.org/schema/beans"
+       xmlns:citrus="http://citrusframework.org/schema/config"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                           http://citrusframework.org/schema/testcase http://citrusframework.org/schema/testcase/citrus-testcase.xsd">
+
+  <spring:bean id="helloBean" class="java.lang.String">
+    <spring:constructor-arg value="Hello"/>
+    <spring:constructor-arg value="Citrus"/>
+  </spring:bean>
+
+  <citrus:direct-endpoint id="helloEndpoint" queue="helloQueue"/>
+  <citrus:direct-endpoint id="helloQueue" queue="helloQueue"/>
+
+  <citrus:before-test id="beforeTest">
+    <citrus:actions>
+      <sleep time="1"/>
+      <echo>
+        <message>Before</message>
+      </echo>
+    </citrus:actions>
+  </citrus:before-test>
+
+  <template name="greet" global-context="true">
+    <echo>
+      <message>Hello</message>
+    </echo>
+  </template>
+
+  <testcase name="NamespaceIT">
+    <meta-info>
+      <author>Christoph</author>
+      <status>FINAL</status>
+    </meta-info>
+    <actions>
+      <sleep time="1"/>
+      <call-template name="greet"/>
+    </actions>
+  </testcase>
+
+</spring:beans>
