@@ -580,7 +580,8 @@ public class SpringXmlTestMigration {
             useTestPrefix(document, root, testPrefix);
         }
 
-        List<String> entries = new ArrayList<>(Arrays.asList(root.getAttributeNS(XSI_NS, SCHEMA_LOCATION).trim().split("\\s+")));
+        // the stylesheet does not copy the schema location of the root, so take it from the source
+        List<String> entries = new ArrayList<>(Arrays.asList(sourceRoot.getAttributeNS(XSI_NS, SCHEMA_LOCATION).trim().split("\\s+")));
         entries.removeIf(String::isEmpty);
         boolean replaced = false;
         for (int i = 0; i + 1 < entries.size(); i += 2) {

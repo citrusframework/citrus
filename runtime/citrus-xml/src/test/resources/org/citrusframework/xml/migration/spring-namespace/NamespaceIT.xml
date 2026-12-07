@@ -15,10 +15,10 @@
   -->
 <spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
        xmlns:spring="http://www.springframework.org/schema/beans"
-       xmlns:citrus="http://citrusframework.org/schema/config"
+       xmlns:citrus="http://www.citrusframework.org/schema/config"
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
-                           http://citrusframework.org/schema/testcase http://citrusframework.org/schema/testcase/citrus-testcase.xsd">
+                           http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd">
 
   <spring:bean id="helloBean" class="java.lang.String">
     <spring:constructor-arg value="Hello"/>
