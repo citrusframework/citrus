@@ -114,7 +114,7 @@ public class CamelReferenceResolver implements ReferenceResolver {
                     fromFallback.forEach(resolved::putIfAbsent);
                 }
             } catch (RuntimeException e) {
-                logger.debug("Fallback reference resolver failed to resolve beans of type '{}'", requiredType.getName(), e);
+                logger.warn("Fallback reference resolver failed to resolve beans of type '{}'", requiredType.getName(), e);
             }
         }
         return resolved;

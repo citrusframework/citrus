@@ -250,7 +250,7 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
                 }
             }
         } catch (RuntimeException e) {
-            logger.debug("Failed to resolve StructuredBodyJsonSerializer beans from reference resolver", e);
+            logger.warn("Failed to resolve StructuredBodyJsonSerializer beans from reference resolver", e);
         }
 
         if (resolver instanceof CamelReferenceResolver camelResolver) {
