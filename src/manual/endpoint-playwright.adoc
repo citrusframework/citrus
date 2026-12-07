@@ -112,13 +112,15 @@ The endpoint owns only its own context and page:
 Settings differ between local and remote connections:
 
 * Ignored for remote connections: `headless`, `channel`, `slowMo`, `downloadsPath` and `launchOptions`, because no browser is launched.
-* Still applied: `baseUrl`, `httpCredentials`, `contextOptions`, `defaultTimeout`, `defaultNavigationTimeout`, `tracingEnabled` and `startPageUrl`.
+* Still applied: `connectOptions(...)`, `connectOverCdpOptions(...)`, `baseUrl`, `httpCredentials`, `contextOptions`, `defaultTimeout`, `defaultNavigationTimeout`, `tracingEnabled` and `startPageUrl`.
 
 Remote connections are configured on the Java endpoint builder, on the `PlaywrightBrowserConfiguration` setters, or as parameters of a `playwright:` endpoint URI.
 The `@PlaywrightBrowserConfig` annotation, the `playwright().start()` action and the YAML and XML DSL start a local browser only.
 
 When the connection fails, `start()` raises a `CitrusRuntimeException` whose message keeps the scheme, host and port of the endpoint but masks user info, path, query and fragment, for example `http://browser.example.test:9222/****`.
 Pass the secret parts again with `secretPatterns(...)` to scrub them from the rest of the message.
+An endpoint that consists of a scheme, host and port only, such as `http://localhost:9222`, holds no secret and is not masked.
+Other URLs with the same host and port stay readable then, for example the DevTools WebSocket address that Playwright prints for a local Chromium.
 
 [[playwright-annotation]]
 == Browser annotation config
