@@ -425,12 +425,11 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
     }
 
     @Test
-    public void shouldMergeSerializersFromSpringBeanReferenceResolverAndBindToRegistryFallback() {
+    public void shouldMergeSerializersFromCamelReferenceResolverAndFallback() {
         record DriverRow(String id) {}
 
-        StaticApplicationContext appContext =
-                new StaticApplicationContext();
-        StructuredBodyJsonSerializer springSerializer = new StructuredBodyJsonSerializer() {
+        DefaultCamelContext customCamelContext = new DefaultCamelContext();
+        StructuredBodyJsonSerializer camelRegistrySerializer = new StructuredBodyJsonSerializer() {
             @Override
             public boolean supports(Object value) {
                 return value instanceof DriverRow;
@@ -438,7 +437,7 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
 
             @Override
             public String toJson(Object value) {
-                return "{\"source\":\"spring\",\"id\":\"" + ((DriverRow) value).id() + "\"}";
+                return "{\"source\":\"camel\",\"id\":\"" + ((DriverRow) value).id() + "\"}";
             }
 
             @Override
@@ -446,11 +445,11 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
                 return 10;
             }
         };
-        appContext.getBeanFactory().registerSingleton("springSerializer", springSerializer);
-        appContext.refresh();
+        customCamelContext.getRegistry().bind("camelSerializer", camelRegistrySerializer);
 
-        SpringBeanReferenceResolver springResolver =
-                new SpringBeanReferenceResolver(appContext);
+        StaticApplicationContext appContext = new StaticApplicationContext();
+        appContext.refresh();
+        SpringBeanReferenceResolver springFallback = new SpringBeanReferenceResolver(appContext);
         StructuredBodyJsonSerializer boundOverride = new StructuredBodyJsonSerializer() {
             @Override
             public boolean supports(Object value) {
@@ -467,11 +466,11 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
                 return -10;
             }
         };
-        springResolver.bind("boundOverride", boundOverride);
+        springFallback.bind("boundOverride", boundOverride);
 
         CamelReferenceResolver camelResolver =
-                new CamelReferenceResolver(new DefaultCamelContext())
-                        .withFallback(springResolver);
+                new CamelReferenceResolver(customCamelContext)
+                        .withFallback(springFallback);
         context.setReferenceResolver(camelResolver);
 
         DefaultExchange exchange = new DefaultExchange(camelContext);

@@ -20,13 +20,17 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.camel.CamelContext;
 import org.apache.camel.NoSuchBeanException;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.SimpleReferenceResolver;
-import org.apache.camel.CamelContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class CamelReferenceResolver implements ReferenceResolver {
+
+    private static final Logger logger = LoggerFactory.getLogger(CamelReferenceResolver.class);
 
     private CamelContext camelContext;
 
@@ -109,8 +113,8 @@ public class CamelReferenceResolver implements ReferenceResolver {
                 if (fromFallback != null) {
                     fromFallback.forEach(resolved::putIfAbsent);
                 }
-            } catch (RuntimeException ignored) {
-                // ignore fallback errors
+            } catch (RuntimeException e) {
+                logger.debug("Fallback reference resolver failed to resolve beans of type '{}'", requiredType.getName(), e);
             }
         }
         return resolved;

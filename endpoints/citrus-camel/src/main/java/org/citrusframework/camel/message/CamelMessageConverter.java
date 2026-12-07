@@ -16,14 +16,12 @@
 
 package org.citrusframework.camel.message;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import org.apache.camel.CamelException;
@@ -43,6 +41,8 @@ import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.Resource;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.citrusframework.util.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.snakeyaml.engine.v2.common.FlowStyle;
 import org.snakeyaml.engine.v2.common.ScalarStyle;
 import org.snakeyaml.engine.v2.nodes.MappingNode;
@@ -57,6 +57,8 @@ import org.snakeyaml.engine.v2.nodes.Tag;
  * @since 1.4.1
  */
 public class CamelMessageConverter implements MessageConverter<Exchange, Exchange, CamelEndpointConfiguration> {
+
+    private static final Logger logger = LoggerFactory.getLogger(CamelMessageConverter.class);
 
     @Override
     public Exchange convertOutbound(Message message, CamelEndpointConfiguration endpointConfiguration, TestContext context) {
@@ -221,19 +223,6 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
         return new MappingNode(Tag.MAP, tuples, FlowStyle.BLOCK);
     }
 
-    private static final ClassValue<Optional<Field>> FALLBACK_RESOLVER_FIELD = new ClassValue<>() {
-        @Override
-        protected Optional<Field> computeValue(Class<?> type) {
-            try {
-                Field field = type.getDeclaredField("fallback");
-                field.setAccessible(true);
-                return Optional.of(field);
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                return Optional.empty();
-            }
-        }
-    };
-
     private Collection<StructuredBodyJsonSerializer> resolveJsonSerializers(TestContext context) {
         if (context == null || context.getReferenceResolver() == null) {
             return Collections.emptyList();
@@ -260,24 +249,12 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
                     }
                 }
             }
-        } catch (RuntimeException ignored) {
-            // continue inspecting fallback resolvers
+        } catch (RuntimeException e) {
+            logger.debug("Failed to resolve StructuredBodyJsonSerializer beans from reference resolver", e);
         }
 
         if (resolver instanceof CamelReferenceResolver camelResolver) {
             collectSerializersFromResolver(camelResolver.getFallback(), collected, visited);
-        } else {
-            Optional<Field> fallbackField = FALLBACK_RESOLVER_FIELD.get(resolver.getClass());
-            if (fallbackField.isPresent()) {
-                try {
-                    Object fallback = fallbackField.get().get(resolver);
-                    if (fallback instanceof ReferenceResolver fallbackResolver) {
-                        collectSerializersFromResolver(fallbackResolver, collected, visited);
-                    }
-                } catch (ReflectiveOperationException | RuntimeException ignored) {
-                    // unable to access fallback field
-                }
-            }
         }
     }
 }

@@ -46,6 +46,8 @@ public class CamelUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(CamelUtils.class);
 
+    private static final Object CAMEL_CONTEXT_LOCK = new Object();
+
     private static volatile JAXBContext context;
 
     /**
@@ -130,8 +132,7 @@ public class CamelUtils {
                                                    CamelEndpointConfiguration endpointConfiguration) {
         CamelContext camelContext = findExistingCamelContext(referenceResolver, endpointConfiguration);
         if (camelContext == null) {
-            Object lock = referenceResolver != null ? referenceResolver : CamelUtils.class;
-            synchronized (lock) {
+            synchronized (CAMEL_CONTEXT_LOCK) {
                 camelContext = findExistingCamelContext(referenceResolver, endpointConfiguration);
                 if (camelContext == null) {
                     camelContext = new DefaultCamelContext();
