@@ -155,6 +155,31 @@ class SecretPatternRedactorTest {
     }
 
     @Test
+    void shouldKeepTrailingPunctuationReadable() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+
+        String sanitized = redactor.sanitizeEndpoint(
+                "failed at http://127.0.0.1:9333/v1/SECRET-TOKEN, status 403", "http://127.0.0.1:9333/v1/SECRET-TOKEN");
+
+        assertEquals("failed at http://127.0.0.1:9333/" + SecretPatternRedactor.MASK + ", status 403", sanitized);
+    }
+
+    @Test
+    void shouldMatchDefaultPortFormsOfTheSameEndpoint() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        String mask = SecretPatternRedactor.MASK;
+
+        assertEquals("at http://127.0.0.1/" + mask,
+                redactor.sanitizeEndpoint("at http://127.0.0.1:80/v1/SECRET-TOKEN", "http://127.0.0.1/v1/SECRET-TOKEN"));
+        assertEquals("at https://browser.example.test/" + mask,
+                redactor.sanitizeEndpoint("at https://browser.example.test:443/x", "https://user:pass@browser.example.test"));
+        assertEquals("at https://browser.example.test/" + mask,
+                redactor.sanitizeEndpoint("at https://browser.example.test/x", "https://browser.example.test:443/x"));
+        assertEquals("at http://127.0.0.1/y",
+                redactor.sanitizeEndpoint("at http://127.0.0.1/y", "http://127.0.0.1:9333/v1/SECRET-TOKEN"));
+    }
+
+    @Test
     void shouldLeaveSecretFreeAndUnparseableEndpointsAlone() {
         SecretPatternRedactor redactor = new SecretPatternRedactor();
 

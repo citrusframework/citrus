@@ -16,6 +16,8 @@
 
 package org.citrusframework.playwright.endpoint;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -83,6 +85,7 @@ class PlaywrightBrowserLifecycleTest {
         assertTrue(exception.getMessage().contains("http://127.0.0.1:9333/"));
         assertFalse(exception.getMessage().contains("SECRET-TOKEN"));
         assertNull(exception.getCause());
+        assertArrayEquals(browser.connectFailure.getStackTrace(), exception.getStackTrace());
         assertEquals(1, browser.cdpConnects.get());
         assertEquals(1, browser.playwrightClosed.get());
     }
@@ -311,6 +314,29 @@ class PlaywrightBrowserLifecycleTest {
     }
 
     @Test
+    void shouldUseOwnContextAndPageOnRemoteConnection() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.getEndpointConfiguration().setConnectOverCdpEndpoint("http://127.0.0.1:9333");
+
+        browser.start();
+
+        assertEquals(1, browser.cdpConnects.get());
+        assertEquals(0, browser.launches.get());
+        assertEquals(1, browser.contextsCreated.get());
+        assertEquals(1, browser.pagesCreated.get());
+        assertNotNull(browser.getCurrentContext());
+        assertNotNull(browser.getCurrentPage());
+
+        browser.stop();
+
+        // the remote browser is disconnected, not terminated: Citrus closes only what it created
+        assertEquals(1, browser.contextsClosed.get());
+        assertEquals(1, browser.browserClosed.get());
+        assertEquals(1, browser.playwrightClosed.get());
+        assertFalse(browser.isStarted());
+    }
+
+    @Test
     void shouldRejectConflictingRemoteConnectionModes() {
         ConnectionModeBrowser browser = new ConnectionModeBrowser();
         browser.getEndpointConfiguration().setConnectWsEndpoint("ws://localhost:3000/playwright");
@@ -530,6 +556,9 @@ class PlaywrightBrowserLifecycleTest {
         final AtomicInteger connects = new AtomicInteger();
         final AtomicInteger cdpConnects = new AtomicInteger();
         final AtomicInteger launches = new AtomicInteger();
+        final AtomicInteger contextsCreated = new AtomicInteger();
+        final AtomicInteger contextsClosed = new AtomicInteger();
+        final AtomicInteger pagesCreated = new AtomicInteger();
         String connectionMode;
         String connectionEndpoint;
         RuntimeException connectFailure;
@@ -578,11 +607,18 @@ class PlaywrightBrowserLifecycleTest {
 
         @Override
         protected BrowserContext createBrowserContext(Browser browser, PlaywrightBrowserConfiguration config) {
-            return proxy(BrowserContext.class, (method, args) -> null);
+            contextsCreated.incrementAndGet();
+            return proxy(BrowserContext.class, (method, args) -> {
+                if ("close".equals(method)) {
+                    contextsClosed.incrementAndGet();
+                }
+                return null;
+            });
         }
 
         @Override
         protected Page createPage(BrowserContext context) {
+            pagesCreated.incrementAndGet();
             return proxy(Page.class, (method, args) -> {
                 if ("isClosed".equals(method)) {
                     return false;

@@ -195,7 +195,12 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
                 sanitized = redactor.sanitizeEndpoint(sanitized, endpoint);
             }
         }
-        return sanitized.equals(message) ? failure : new CitrusRuntimeException(sanitized);
+        if (sanitized.equals(message)) {
+            return failure;
+        }
+        CitrusRuntimeException masked = new CitrusRuntimeException(sanitized);
+        masked.setStackTrace(failure.getStackTrace());
+        return masked;
     }
 
     /**

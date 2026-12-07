@@ -194,9 +194,14 @@ public class SecretPatternRedactor {
         if (secretFree) {
             return message;
         }
-        String authority = host + (port < 0 ? "" : ":" + port);
+        // the default port of the scheme may be written in the endpoint or in the message only
+        boolean secure = "https".equals(scheme) || "wss".equals(scheme);
+        int defaultPort = secure ? 443 : 80;
+        String portPattern = port < 0 || port == defaultPort ? "(?::" + defaultPort + ")?" : ":" + port;
+        String authority = host + (portPattern.startsWith("(?:") ? "" : portPattern);
         Pattern endpointUrl = Pattern.compile(
-                "(https?|wss?)://(?:[^\\s/@]*@)?" + Pattern.quote(authority) + "(?![\\w.\\-:\\]])[^\\s]*",
+                "(https?|wss?)://((?:[^\\s/@]*@)?" + Pattern.quote(host) + portPattern + ")"
+                        + "(?![\\w.\\-:\\]])[^\\s.,;)\\]}\"']*",
                 Pattern.CASE_INSENSITIVE);
         Matcher matcher = endpointUrl.matcher(message);
         StringBuilder sanitized = new StringBuilder();
