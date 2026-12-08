@@ -230,7 +230,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "namespace": {
           "type": "string",
@@ -291,7 +291,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "timeout": {
           "type": "integer",
@@ -376,7 +376,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "offsetReset": {
           "type": "string",
@@ -506,7 +506,7 @@
         "mbeans": {
           "type": "string",
           "title": "Mbeans",
-          "description": "Sets the Mbean definitions as bean references"
+          "description": "Sets the Mbean definitions as bean references."
         },
         "messageConverter": {
           "type": "string",
@@ -516,7 +516,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "notificationFilter": {
           "type": "string",
@@ -624,7 +624,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -723,7 +723,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -777,7 +777,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -844,9 +844,7 @@
           "description": "Protobuf descriptor sources (.proto, descriptor set or generated class name).",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Descriptors",
-            "description": "Protobuf descriptor sources (.proto, descriptor set or generated class name)."
+            "type": "string"
           }
         },
         "endpointAdapter": {
@@ -863,7 +861,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "omitDefaultValues": {
           "type": "boolean",
@@ -890,9 +888,7 @@
           "description": "Additional import paths for .proto descriptor sources.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "ProtoPaths",
-            "description": "Additional import paths for .proto descriptor sources."
+            "type": "string"
           }
         },
         "responseTimeout": {
@@ -905,9 +901,7 @@
           "description": "Full service names served by the simulator. Defaults to all services in the descriptors.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Services",
-            "description": "Full service names served by the simulator. Defaults to all services in the descriptors."
+            "type": "string"
           }
         },
         "timeout": {
@@ -998,7 +992,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "offsetReset": {
           "type": "string",
@@ -1085,7 +1079,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "notificationFilter": {
           "type": "string",
@@ -1166,7 +1160,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -1231,7 +1225,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "namespace": {
           "type": "string",
@@ -1315,7 +1309,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -1373,8 +1367,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "BinaryMediaTypes",
-            "description": "Sets the list of binary media types.",
             "$comment": "group:advanced"
           }
         },
@@ -1451,8 +1443,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Interceptors",
-            "description": "Sets the list of client interceptor bean references.",
             "$comment": "group:intercept"
           }
         },
@@ -1465,7 +1455,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -1493,7 +1483,7 @@
             "QUERY"
           ],
           "title": "RequestMethod",
-          "description": "The default request method to use"
+          "description": "The default request method to use."
         },
         "requestUrl": {
           "type": "string",
@@ -1515,7 +1505,7 @@
         "timeout": {
           "type": "integer",
           "title": "Timeout",
-          "description": "The Http request timeout while waiting for a response",
+          "description": "The Http request timeout while waiting for a response.",
           "default": 5000
         }
       },
@@ -1567,7 +1557,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -1651,7 +1641,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -1667,7 +1657,7 @@
         "timeout": {
           "type": "integer",
           "title": "Timeout",
-          "description": "The Http request timeout while waiting for a response",
+          "description": "The Http request timeout while waiting for a response.",
           "default": 5000
         }
       },
@@ -1718,7 +1708,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "timeout": {
           "type": "integer",
@@ -1761,8 +1751,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "BinaryMediaTypes",
-            "description": "Sets the list of binary media types.",
             "$comment": "group:advanced"
           }
         },
@@ -1839,8 +1827,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Interceptors",
-            "description": "Sets the list of client interceptor bean references.",
             "$comment": "group:intercept"
           }
         },
@@ -1853,7 +1839,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "path": {
           "type": "string",
@@ -1886,7 +1872,7 @@
             "QUERY"
           ],
           "title": "RequestMethod",
-          "description": "The default request method to use"
+          "description": "The default request method to use."
         },
         "requestUrl": {
           "type": "string",
@@ -1904,9 +1890,7 @@
           "description": "The SDL schema resources used to validate GraphQL documents.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Schema",
-            "description": "The SDL schema resources used to validate GraphQL documents."
+            "type": "string"
           }
         },
         "securedConnection": {
@@ -1924,7 +1908,7 @@
         "timeout": {
           "type": "integer",
           "title": "Timeout",
-          "description": "The Http request timeout while waiting for a response",
+          "description": "The Http request timeout while waiting for a response.",
           "default": 5000
         }
       },
@@ -1961,8 +1945,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Connectors",
-            "description": "Sets a list of connectors for this server.",
             "$comment": "group:servlet"
           }
         },
@@ -2015,8 +1997,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Interceptors",
-            "description": "Sets the list of endpoint interceptor bean references.",
             "$comment": "group:intercept"
           }
         },
@@ -2041,7 +2021,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "port": {
           "type": "integer",
@@ -2156,7 +2136,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -2240,7 +2220,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -2328,7 +2308,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         }
       },
       "additionalProperties": false
@@ -2349,7 +2329,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         }
       },
       "additionalProperties": false
@@ -2441,7 +2421,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -2524,7 +2504,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -2571,7 +2551,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -2646,7 +2626,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -2710,7 +2690,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "timeout": {
           "type": "integer",
@@ -2764,7 +2744,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -2894,7 +2874,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -2968,7 +2948,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -3062,7 +3042,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -3128,7 +3108,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "timeout": {
           "type": "integer",
@@ -3159,7 +3139,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "queue": {
           "type": "string",
@@ -3205,8 +3185,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "BinaryMediaTypes",
-            "description": "List of supported media types on this server.",
             "$comment": "group:advanced"
           }
         },
@@ -3223,8 +3201,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Connectors",
-            "description": "Sets a list of connectors for this server.",
             "$comment": "group:servlet"
           }
         },
@@ -3373,8 +3349,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Interceptors",
-            "description": "Sets the list of handler interceptor bean references.",
             "$comment": "group:intercept"
           }
         },
@@ -3387,7 +3361,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "path": {
           "type": "string",
@@ -3429,9 +3403,7 @@
           "description": "The SDL schema resources used to validate incoming GraphQL documents.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Schema",
-            "description": "The SDL schema resources used to validate incoming GraphQL documents."
+            "type": "string"
           }
         },
         "securePort": {
@@ -3520,9 +3492,7 @@
           "description": "Protobuf descriptor sources (.proto, descriptor set or generated class name).",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Descriptors",
-            "description": "Protobuf descriptor sources (.proto, descriptor set or generated class name)."
+            "type": "string"
           }
         },
         "maxBufferedMessages": {
@@ -3533,7 +3503,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "omitDefaultValues": {
           "type": "boolean",
@@ -3545,9 +3515,7 @@
           "description": "Additional import paths for .proto descriptor sources.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "ProtoPaths",
-            "description": "Additional import paths for .proto descriptor sources."
+            "type": "string"
           }
         },
         "target": {
@@ -3611,7 +3579,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -3675,8 +3643,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Interceptors",
-            "description": "Sets client interceptors.",
             "$comment": "group:intercept"
           }
         },
@@ -3707,7 +3673,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pollingInterval": {
           "type": "integer",
@@ -3803,7 +3769,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pubSubDomain": {
           "type": "boolean",
@@ -3875,7 +3841,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -3959,9 +3925,7 @@
           "description": "Additional browser command-line arguments.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Arguments",
-            "description": "Additional browser command-line arguments."
+            "type": "string"
           }
         },
         "eventListeners": {
@@ -3971,8 +3935,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "EventListeners",
-            "description": "Sets the list of event listeners.",
             "$comment": "group:advanced"
           }
         },
@@ -3990,7 +3952,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "pageLoadTimeout": {
           "type": "integer",
@@ -4080,8 +4042,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "BinaryMediaTypes",
-            "description": "List of supported media types on this server.",
             "$comment": "group:advanced"
           }
         },
@@ -4098,8 +4058,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Connectors",
-            "description": "Sets a list of connectors for this server.",
             "$comment": "group:servlet"
           }
         },
@@ -4248,8 +4206,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Interceptors",
-            "description": "Sets the list of handler interceptor bean references.",
             "$comment": "group:intercept"
           }
         },
@@ -4262,7 +4218,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "port": {
           "type": "integer",
@@ -4385,8 +4341,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "BinaryMediaTypes",
-            "description": "List of supported media types on this server.",
             "$comment": "group:advanced"
           }
         },
@@ -4403,8 +4357,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Connectors",
-            "description": "Sets a list of connectors for this server.",
             "$comment": "group:servlet"
           }
         },
@@ -4553,8 +4505,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "Interceptors",
-            "description": "Sets the list of handler interceptor bean references.",
             "$comment": "group:intercept"
           }
         },
@@ -4567,7 +4517,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "port": {
           "type": "integer",
@@ -4651,9 +4601,7 @@
           "description": "Sets the list of web sockets for this server.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "WebSockets",
-            "description": "Sets the list of web sockets for this server."
+            "type": "string"
           }
         }
       },
@@ -4714,8 +4662,6 @@
           "type": "array",
           "items": {
             "type": "string",
-            "title": "KnownUsers",
-            "description": "Sets a list of known users that will be accepted when establishing a connection.",
             "$comment": "group:security"
           }
         },
@@ -4739,7 +4685,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "port": {
           "type": "integer",
@@ -4805,7 +4751,7 @@
         "hostKeyPath": {
           "type": "string",
           "title": "HostKeyPath",
-          "description": "Sets the host key path"
+          "description": "Sets the host key path."
         },
         "marshaller": {
           "type": "string",
@@ -4820,7 +4766,7 @@
         "name": {
           "type": "string",
           "title": "Name",
-          "description": "The name of the endpoint"
+          "description": "The name of the endpoint."
         },
         "password": {
           "type": "string",
@@ -4851,7 +4797,7 @@
         "userHomePath": {
           "type": "string",
           "title": "UserHomePath",
-          "description": "Sets the user home path"
+          "description": "Sets the user home path."
         }
       },
       "additionalProperties": false

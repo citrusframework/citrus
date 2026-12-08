@@ -51,10 +51,13 @@ import org.citrusframework.yaml.container.Sequential;
 import org.citrusframework.yaml.container.Timer;
 import org.citrusframework.yaml.container.WaitFor;
 
+import org.citrusframework.api.yaml.SchemaType;
+
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.CONTAINER;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION_GROUP;
 
+@SchemaType(description = "Available test actions for the Citrus YAML DSL.")
 public class TestActions {
 
     @SchemaProperty(kind = ACTION, description = "Generic test action.")

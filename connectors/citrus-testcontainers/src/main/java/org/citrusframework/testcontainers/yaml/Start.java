@@ -890,6 +890,7 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         }
     }
 
+    @SchemaType(description = "Testcontainers wait strategy configuration.")
     public static class WaitFor {
 
         private String logMessage;
@@ -970,6 +971,7 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         }
     }
 
+    @SchemaType(description = "HTTP-based wait strategy for Testcontainers.")
     public static class HttpWait {
 
         private String path = "/";
@@ -1075,6 +1077,7 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         }
     }
 
+    @SchemaType(description = "Container volume mount specification.")
     public static class VolumeMount {
 
         protected String file;
@@ -1099,6 +1102,7 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
         }
     }
 
+    @SchemaType(name = "EnvironmentVariable", description = "Container environment variable with name and value.")
     public static class Variable {
 
         protected String name;
@@ -1124,6 +1128,7 @@ public class Start extends AbstractTestcontainersAction.Builder<StartTestcontain
 
     }
 
+    @SchemaType(name = "ContainerLabel", description = "Container label with name and value.")
     public static class Label {
 
         protected String name;

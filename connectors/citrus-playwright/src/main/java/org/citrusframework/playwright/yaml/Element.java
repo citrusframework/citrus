@@ -17,6 +17,7 @@
 package org.citrusframework.playwright.yaml;
 
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.playwright.model.LocatorSpec;
 
 /**
@@ -25,6 +26,7 @@ import org.citrusframework.playwright.model.LocatorSpec;
  * The {@code within} scope accepts a single nesting level because {@link ElementLocator} is
  * intentionally non-recursive. Use the XML DSL or Java API for deeper nesting.
  */
+@SchemaType(name = "PlaywrightElement", description = "Playwright element locator specification.")
 public class Element extends ElementLocator {
 
     private ElementLocator within;

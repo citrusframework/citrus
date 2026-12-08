@@ -21,7 +21,9 @@ import org.citrusframework.selenium.actions.AbstractSeleniumAction;
 import org.citrusframework.selenium.actions.SwitchWindowAction;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 
+@SchemaType(description = "Selenium switch window action.")
 public class SwitchWindow extends AbstractSeleniumAction.Builder<SwitchWindowAction, SwitchWindow> {
 
     private final SwitchWindowAction.Builder delegate = new SwitchWindowAction.Builder();

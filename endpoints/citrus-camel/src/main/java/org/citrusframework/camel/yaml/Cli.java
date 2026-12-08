@@ -46,6 +46,7 @@ import org.citrusframework.api.yaml.SchemaType;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION_GROUP;
 
+@SchemaType(name = "CamelCli", description = "Camel CLI command definitions.")
 public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Builder<?, ?>> {
 
     private static final String CAMEL_CLI_GROUP = "camel:cli";

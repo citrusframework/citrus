@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -45,6 +46,7 @@ import com.github.victools.jsonschema.generator.SchemaKeyword;
 import com.github.victools.jsonschema.generator.TypeContext;
 import com.github.victools.jsonschema.generator.TypeScope;
 import com.github.victools.jsonschema.generator.impl.module.InlineSchemaModule;
+import com.github.victools.jsonschema.generator.impl.DefinitionKey;
 import com.github.victools.jsonschema.generator.naming.CleanSchemaDefinitionNamingStrategy;
 import com.github.victools.jsonschema.generator.naming.DefaultSchemaDefinitionNamingStrategy;
 import org.citrusframework.TestActionBuilder;
@@ -78,12 +80,52 @@ public class CitrusModule implements Module {
         applyToConfigPart(schemaGeneratorConfigBuilder.forMethods());
     }
 
+    private final Map<String, List<Class<?>>> definitionTypes = new java.util.LinkedHashMap<>();
+
+    Map<String, List<Class<?>>> getDefinitionTypes() {
+        return definitionTypes;
+    }
+
     private void applyToConfigPart(SchemaGeneratorGeneralConfigPart configPart) {
         configPart
                 .withAdditionalPropertiesResolver(this::resolveAdditionalProperties)
                 .withTypeAttributeOverride(this::resolveTypeAttribute)
-                .withDefinitionNamingStrategy(new CleanSchemaDefinitionNamingStrategy(new DefaultSchemaDefinitionNamingStrategy(), it -> it))
+                .withDefinitionNamingStrategy(new CleanSchemaDefinitionNamingStrategy(
+                        new DefaultSchemaDefinitionNamingStrategy() {
+                            @Override
+                            public String getDefinitionNameForKey(DefinitionKey key, SchemaGenerationContext context) {
+                                Class<?> type = key.getType().getErasedType();
+                                SchemaType schemaType = type.getAnnotation(SchemaType.class);
+                                String name;
+                                if (schemaType != null && !schemaType.name().isEmpty()) {
+                                    name = schemaType.name();
+                                } else {
+                                    name = super.getDefinitionNameForKey(key, context);
+                                }
+                                definitionTypes.computeIfAbsent(name, k -> new ArrayList<>()).add(type);
+                                return name;
+                            }
+                        }, it -> it))
                 .withCustomDefinitionProvider(this::resolveCustomDefinition);
+    }
+
+    private static final Map<String, String> EXTERNAL_TYPE_DESCRIPTIONS = Map.of(
+            "org.springframework.http.HttpStatus", "HTTP response status code.",
+            "org.springframework.web.bind.annotation.RequestMethod", "HTTP request method."
+    );
+
+    static String resolveTypeDescription(Class<?> type) {
+        SchemaType schemaType = type.getAnnotation(SchemaType.class);
+        if (schemaType != null && !schemaType.description().isEmpty()) {
+            return ensureTrailingPeriod(schemaType.description());
+        }
+
+        String externalDescription = EXTERNAL_TYPE_DESCRIPTIONS.get(type.getName());
+        if (externalDescription != null) {
+            return externalDescription;
+        }
+
+        return null;
     }
 
     private void resolveTypeAttribute(ObjectNode schemaNode, TypeScope scope, SchemaGenerationContext schemaGenerationContext) {
@@ -205,7 +247,15 @@ public class CitrusModule implements Module {
         return this.getSchemaPropertyAnnotation(member)
                 .map(SchemaProperty::description)
                 .filter(description -> !description.isEmpty())
+                .map(CitrusModule::ensureTrailingPeriod)
                 .orElse(null);
+    }
+
+    static String ensureTrailingPeriod(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        return text.endsWith(".") ? text : text + ".";
     }
 
     private String resolveFormat(MemberScope<?, ?> member){

@@ -17,7 +17,9 @@
 package org.citrusframework.groovy.yaml;
 
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 
+@SchemaType(name = "GroovyScript", description = "Groovy script execution configuration.")
 public class Script {
 
     protected String file;

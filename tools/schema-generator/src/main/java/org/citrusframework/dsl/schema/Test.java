@@ -20,6 +20,7 @@ import java.util.List;
 
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.yaml.YamlTestCase;
 
 public class Test {
@@ -80,9 +81,11 @@ public class Test {
     public void setTestSuite(TestSuite testSuite) {
     }
 
+    @SchemaType(description = "Endpoint definition for use in test actions.")
     public static class Endpoint extends YamlTestCase.Endpoint implements Endpoints {
     }
 
+    @SchemaType(name = "TestVariable", description = "Test variable definition with name, value and optional script.")
     public static class Variable extends YamlTestCase.Variable {
     }
 

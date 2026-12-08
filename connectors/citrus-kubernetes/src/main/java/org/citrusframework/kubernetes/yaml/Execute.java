@@ -22,6 +22,7 @@ import java.util.List;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActor;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.kubernetes.actions.KubernetesExecuteAction;
 import org.citrusframework.kubernetes.message.KubernetesMessageHeaders;
@@ -435,6 +436,7 @@ public class Execute implements TestActionBuilder<KubernetesExecuteAction>, Refe
         }
     }
 
+    @SchemaType(name = "KubernetesLabel", description = "Kubernetes label selector with name and value.")
     public static class Label {
 
         protected String name;
@@ -460,6 +462,7 @@ public class Execute implements TestActionBuilder<KubernetesExecuteAction>, Refe
 
     }
 
+    @SchemaType(description = "Kubernetes label exclusion filter with name and optional value.")
     public static class WithoutLabel {
 
         protected String name;
@@ -485,6 +488,7 @@ public class Execute implements TestActionBuilder<KubernetesExecuteAction>, Refe
 
     }
 
+    @SchemaType(name = "KubernetesValidation", description = "Kubernetes resource validation with path and expected value.")
     public static class Validation {
 
         protected String path;

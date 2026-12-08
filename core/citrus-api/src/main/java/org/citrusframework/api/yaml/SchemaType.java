@@ -29,6 +29,12 @@ import java.lang.annotation.Target;
 public @interface SchemaType {
 
     /**
+     * Custom definition name for the generated JSON schema. When set, overrides the default
+     * class-name-based definition key (e.g. disambiguates collisions like Expression-1/Expression-2).
+     */
+    String name() default "";
+
+    /**
      * Citrus module information.
      */
     String module() default "";

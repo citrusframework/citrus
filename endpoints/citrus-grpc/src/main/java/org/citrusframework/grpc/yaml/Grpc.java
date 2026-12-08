@@ -25,6 +25,7 @@ import org.citrusframework.TestActionBuilder;
 import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.grpc.actions.GrpcActionBuilder;
 import org.citrusframework.grpc.actions.GrpcClientActionBuilder;
@@ -526,6 +527,7 @@ public class Grpc implements TestActionBuilder<TestAction>, ReferenceResolverAwa
         }
     }
 
+    @SchemaType(name = "GrpcMetadata", description = "gRPC metadata key-value pair.")
     public static class Metadata {
         private String name;
         private String value;
@@ -541,6 +543,7 @@ public class Grpc implements TestActionBuilder<TestAction>, ReferenceResolverAwa
         }
     }
 
+    @SchemaType(name = "GrpcStatus", description = "gRPC response status.")
     public static class Status {
         private String status;
 

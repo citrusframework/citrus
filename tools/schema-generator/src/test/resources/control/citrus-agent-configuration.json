@@ -10,11 +10,11 @@
     "defaultProperties": {
       "type": "object",
       "title": "DefaultProperties",
-      "description": "Sets default properties",
+      "description": "Sets default properties.",
       "additionalProperties": {
         "type": "string",
         "title": "DefaultProperties",
-        "description": "Sets default properties"
+        "description": "Sets default properties."
       }
     },
     "dependencies": {
@@ -22,15 +22,13 @@
       "description": "Set of additional Maven dependencies that should be loaded with the agent.",
       "type": "array",
       "items": {
-        "type": "string",
-        "title": "Dependencies",
-        "description": "Set of additional Maven dependencies that should be loaded with the agent."
+        "type": "string"
       }
     },
     "engine": {
       "type": "string",
       "title": "Engine",
-      "description": "The test engine to use when running tests",
+      "description": "The test engine to use when running tests.",
       "default": "junit-jupiter"
     },
     "includes": {
@@ -38,9 +36,7 @@
       "description": "Test name patterns that specify which tests to include in the test run. Used when scanning packages for tests.",
       "type": "array",
       "items": {
-        "type": "string",
-        "title": "Includes",
-        "description": "Test name patterns that specify which tests to include in the test run. Used when scanning packages for tests."
+        "type": "string"
       }
     },
     "inspectCode": {
@@ -53,9 +49,7 @@
       "description": "Set of additional Citrus modules that should be loaded with the agent.",
       "type": "array",
       "items": {
-        "type": "string",
-        "title": "Modules",
-        "description": "Set of additional Citrus modules that should be loaded with the agent."
+        "type": "string"
       }
     },
     "offline": {
@@ -69,9 +63,7 @@
       "description": "List of package names to search for tests. All tests found in these packages are executed.",
       "type": "array",
       "items": {
-        "type": "string",
-        "title": "Packages",
-        "description": "List of package names to search for tests. All tests found in these packages are executed."
+        "type": "string"
       }
     },
     "port": {
@@ -103,7 +95,7 @@
     },
     "testSources": {
       "title": "TestSources",
-      "description": "List of test sources to run. A test source represents a source code file in one of the supported languages (.java, .xml, .groovy, .yaml, .feature)",
+      "description": "List of test sources to run. A test source represents a source code file in one of the supported languages (.java, .xml, .groovy, .yaml, .feature).",
       "type": "array",
       "items": {
         "type": "object",
@@ -124,9 +116,7 @@
             "description": "The test source type."
           }
         },
-        "additionalProperties": false,
-        "title": "TestSources",
-        "description": "List of test sources to run. A test source represents a source code file in one of the supported languages (.java, .xml, .groovy, .yaml, .feature)"
+        "additionalProperties": false
       }
     },
     "timeToLive": {

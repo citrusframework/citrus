@@ -164,6 +164,8 @@ public class CitrusSchemaGenerator {
         SchemaGenerator generator = new SchemaGenerator(config, typeContext);
         JsonNode jsonSchema = generator.generateSchema(type);
         useStrictTestActions(jsonSchema);
+        addDefinitionDescriptions(jsonSchema, module);
+        stripRedundantArrayItemMetadata(jsonSchema);
         return jsonSchema;
     }
 
@@ -218,6 +220,62 @@ public class CitrusSchemaGenerator {
             objectNode.properties().forEach(entry -> collectGenericTestActionReferences(entry.getValue(), found));
         } else if (node.isArray()) {
             node.forEach(item -> collectGenericTestActionReferences(item, found));
+        }
+    }
+
+    private static final String TITLE = "title";
+    private static final String DESCRIPTION = "description";
+
+    /**
+     * Adds descriptions from {@code @SchemaType} annotations to definition entries. This runs as
+     * a post-processing step so it only affects definitions (not inlined catalog schemas), avoiding
+     * unwanted allOf wrappers that a type-level description resolver would create.
+     */
+    private static void addDefinitionDescriptions(JsonNode jsonSchema, CitrusModule module) {
+        if (!(jsonSchema.path(DEFINITIONS) instanceof ObjectNode definitions)) {
+            return;
+        }
+
+        for (var entry : module.getDefinitionTypes().entrySet()) {
+            String defName = entry.getKey();
+            JsonNode defNode = definitions.get(defName);
+            if (defNode instanceof ObjectNode defObj && !defObj.has(DESCRIPTION)) {
+                for (Class<?> type : entry.getValue()) {
+                    String desc = CitrusModule.resolveTypeDescription(type);
+                    if (desc != null) {
+                        defObj.put(DESCRIPTION, desc);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Array items inherit their parent's title and description from the schema generator. When
+     * the items metadata is identical to the parent array it adds noise without information —
+     * strip it so the schema stays clean.
+     */
+    private static void stripRedundantArrayItemMetadata(JsonNode node) {
+        if (node instanceof ObjectNode objectNode) {
+            if ("array".equals(objectNode.path(TYPE).asString("")) && objectNode.has(ITEMS)) {
+                JsonNode items = objectNode.get(ITEMS);
+                if (items instanceof ObjectNode itemsNode) {
+                    stripIfRedundant(objectNode, itemsNode, TITLE);
+                    stripIfRedundant(objectNode, itemsNode, DESCRIPTION);
+                }
+            }
+            objectNode.properties().forEach(entry -> stripRedundantArrayItemMetadata(entry.getValue()));
+        } else if (node.isArray()) {
+            node.forEach(CitrusSchemaGenerator::stripRedundantArrayItemMetadata);
+        }
+    }
+
+    private static void stripIfRedundant(ObjectNode parent, ObjectNode items, String key) {
+        String parentValue = parent.path(key).asString("");
+        String itemsValue = items.path(key).asString("");
+        if (!parentValue.isEmpty() && parentValue.equals(itemsValue)) {
+            items.remove(key);
         }
     }
 

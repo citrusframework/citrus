@@ -30,7 +30,7 @@ import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.yaml.TestActions;
 
-@SchemaType(oneOf = { "message", "http", "file", "action" })
+@SchemaType(oneOf = { "message", "http", "file", "action" }, description = "Wait condition that pauses test execution until a condition is met.")
 public class WaitFor implements TestActionBuilder<Wait>, ReferenceResolverAware {
 
     private final Wait.Builder<Condition> builder = new Wait.Builder<>();

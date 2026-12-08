@@ -24,6 +24,7 @@ import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.api.graphql.GraphQlError;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.endpoint.resolver.EndpointUriResolver;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.graphql.actions.GraphQlActionBuilder;
@@ -308,6 +309,7 @@ public class GraphQl implements TestActionBuilder<TestAction>, ReferenceResolver
         this.referenceResolver = referenceResolver;
     }
 
+    @SchemaType(name = "GraphQlVariable", description = "GraphQL query variable with name and value.")
     public static class Variable {
         protected String name;
         protected String value;
@@ -344,6 +346,7 @@ public class GraphQl implements TestActionBuilder<TestAction>, ReferenceResolver
         }
     }
 
+    @SchemaType(name = "GraphQlError", description = "GraphQL error specification.")
     public static class Error {
         protected String message;
         protected String path;

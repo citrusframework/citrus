@@ -16,10 +16,13 @@
 
 package org.citrusframework.api.openapi;
 
+import org.citrusframework.api.yaml.SchemaType;
+
 /**
  * Enum representing different types of autofill behavior for OpenAPI parameters/body.
  * This enum defines how missing or required parameters/body should be autofilled.
  */
+@SchemaType(description = "Autofill strategy for OpenAPI parameters and body content.")
 public enum AutoFillType {
     /**
      * No autofill will be performed for any parameters/body.
