@@ -26,6 +26,7 @@ import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.yaml.actions.script.ScriptDefinitionType;
 
+@SchemaType(description = "Message specification with headers, body, and processing rules.")
 public class Message {
     protected Boolean headerIgnoreCase;
     protected List<Header> headers;
@@ -145,7 +146,7 @@ public class Message {
         this.type = value;
     }
 
-    @SchemaType(oneOf = { "value", "resource", "data" } )
+    @SchemaType(name = "MessageHeader", description = "Message header specification.", oneOf = { "value", "resource", "data" } )
     public static class Header {
         protected String data;
         protected Resource resource;
@@ -223,7 +224,7 @@ public class Message {
         }
     }
 
-    @SchemaType(oneOf = { "data", "resource", "script" } )
+    @SchemaType(name = "MessageBody", description = "Message body content specification.", oneOf = { "data", "resource", "script" } )
     public static class Body {
         protected ScriptDefinitionType script;
         protected Body.Resource resource;
@@ -290,6 +291,7 @@ public class Message {
         }
     }
 
+    @SchemaType(name = "PathValueExpression", description = "Expression with a path and an expected result value.")
     public static class Expression {
         protected String path;
         protected String value;
@@ -313,6 +315,7 @@ public class Message {
         }
     }
 
+    @SchemaType(name = "MessageProcessor", description = "Message processor configuration for JSON and XPath processing.")
     public static class Processor {
         protected Gzip gzip;
         protected Binary binary;
@@ -462,6 +465,7 @@ public class Message {
             }
         }
 
+        @SchemaType(name = "PathExpression", description = "Expression with a path to evaluate.")
         public static class Expression {
             protected String path;
             protected String value;
@@ -567,6 +571,7 @@ public class Message {
         }
     }
 
+    @SchemaType(name = "MessageExtract", description = "Message extract definitions for headers and body content.")
     public static class Extract {
         protected List<Header> header;
         protected List<Expression> body;

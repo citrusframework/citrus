@@ -21,10 +21,12 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlType;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 
 /**
  * Http cookie model used in YAML/XML DSLs. Converts to {@link jakarta.servlet.http.Cookie}.
  */
+@SchemaType(description = "HTTP cookie specification.")
 @XmlAccessorType(XmlAccessType.FIELD)
 @XmlType(name = "")
 public class Cookie {

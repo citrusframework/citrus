@@ -964,6 +964,7 @@ public class Soap implements TestActionBuilder<TestAction>, ReferenceResolverAwa
             this.attachments = attachments;
         }
 
+        @SchemaType(description = "SOAP message attachment.")
         public static class Attachment {
             private String contentId;
             private String contentType;
@@ -1018,6 +1019,7 @@ public class Soap implements TestActionBuilder<TestAction>, ReferenceResolverAwa
         }
     }
 
+    @SchemaType(description = "SOAP request message specification.")
     public static class SoapRequest extends SoapMessage {
         protected String path;
         protected String contentType;
@@ -1082,6 +1084,7 @@ public class Soap implements TestActionBuilder<TestAction>, ReferenceResolverAwa
         }
     }
 
+    @SchemaType(description = "SOAP response message specification.")
     public static class SoapResponse extends SoapMessage {
         protected String status;
         protected String reasonPhrase;
@@ -1173,6 +1176,7 @@ public class Soap implements TestActionBuilder<TestAction>, ReferenceResolverAwa
         }
     }
 
+    @SchemaType(description = "SOAP fault detail content specification.")
     public static class SoapFaultDetail {
         protected String content;
         protected String resource;

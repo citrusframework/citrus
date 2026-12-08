@@ -20,6 +20,7 @@ import java.util.function.BiConsumer;
 
 import org.citrusframework.api.actions.selenium.SeleniumElementActionBuilderBase;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 
 public interface ElementAware {
 
@@ -66,6 +67,7 @@ public interface ElementAware {
         }
     }
 
+    @SchemaType(name = "SeleniumElement", description = "Selenium element locator specification.")
     class Element {
         private String id;
         private String name;
@@ -78,7 +80,7 @@ public interface ElementAware {
         private String xpath;
         private String cssSelector;
 
-        @SchemaProperty
+        @SchemaProperty(description = "HTML element ID selector.")
         public void setId(String id) {
             this.id = id;
         }
@@ -87,7 +89,7 @@ public interface ElementAware {
             return id;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "HTML element name attribute selector.")
         public void setName(String name) {
             this.name = name;
         }
@@ -100,7 +102,7 @@ public interface ElementAware {
             return tagName;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "HTML tag name selector.")
         public void setTagName(String tagName) {
             this.tagName = tagName;
         }
@@ -109,12 +111,12 @@ public interface ElementAware {
             return className;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "HTML class name selector.")
         public void setClassName(String className) {
             this.className = className;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "Link text selector.")
         public void setLinkText(String linkText) {
             this.linkText = linkText;
         }
@@ -123,7 +125,7 @@ public interface ElementAware {
             return linkText;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "Partial link text selector.")
         public void setPartialLinkText(String partialLinkText) {
             this.partialLinkText = partialLinkText;
         }
@@ -132,7 +134,7 @@ public interface ElementAware {
             return partialLinkText;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "XPath selector for the target element.")
         public void setXpath(String xpath) {
             this.xpath = xpath;
         }
@@ -141,7 +143,7 @@ public interface ElementAware {
             return xpath;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "CSS selector for the target element.")
         public void setCssSelector(String cssSelector) {
             this.cssSelector = cssSelector;
         }
@@ -150,7 +152,7 @@ public interface ElementAware {
             return cssSelector;
         }
 
-        @SchemaProperty
+        @SchemaProperty(description = "Custom element property locator with name/value pair.")
         public void setProperty(Property property) {
             this.property = property;
         }

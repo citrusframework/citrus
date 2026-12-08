@@ -18,6 +18,8 @@ package org.citrusframework;
 
 import java.util.Date;
 
+import org.citrusframework.api.yaml.SchemaType;
+
 /**
  * Test case meta information.
  *
@@ -30,6 +32,7 @@ public class TestCaseMetaInfo {
     private Date creationDate;
 
     /** Status of testcase */
+    @SchemaType(name = "TestStatus", description = "Test case lifecycle status.")
     public enum Status {DRAFT, READY_FOR_REVIEW, FINAL, DISABLED}
 
     private Status status = Status.DRAFT;

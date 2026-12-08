@@ -16,11 +16,13 @@
 
 package org.citrusframework.playwright.yaml;
 
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.playwright.actions.InputAction;
 
 /**
  * Fills a locator in the current page.
  */
+@SchemaType(description = "Playwright fill action for input elements.")
 public class Fill extends InputActionSupport<Fill> {
 
     public Fill() {

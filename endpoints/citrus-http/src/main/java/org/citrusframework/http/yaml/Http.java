@@ -913,6 +913,7 @@ public class Http implements TestActionBuilder<TestAction>, ReferenceResolverAwa
         }
     }
 
+    @SchemaType(description = "HTTP response message specification.")
     public static class HttpResponse extends Message {
         protected String status = "200";
         protected String reasonPhrase;
@@ -969,6 +970,7 @@ public class Http implements TestActionBuilder<TestAction>, ReferenceResolverAwa
             }
     }
 
+    @SchemaType(description = "HTTP request message specification.")
     public static class HttpRequest extends Message {
         protected String path;
         protected String contentType;

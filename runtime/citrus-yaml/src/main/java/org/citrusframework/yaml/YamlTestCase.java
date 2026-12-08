@@ -30,6 +30,7 @@ import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.bean.BeanDefinition;
 import org.citrusframework.api.common.Named;
 import org.citrusframework.endpoint.EndpointBuilder;
@@ -276,6 +277,7 @@ public class YamlTestCase {
         }
     }
 
+    @SchemaType(description = "Test configuration holding bean definitions.")
     public static class Configuration {
 
         protected List<Bean> beans;

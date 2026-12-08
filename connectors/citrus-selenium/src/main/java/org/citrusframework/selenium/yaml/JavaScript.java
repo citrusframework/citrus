@@ -40,7 +40,7 @@ public class JavaScript extends AbstractSeleniumAction.Builder<JavaScriptAction,
      * Add script argument.
      */
     @SchemaProperty(description = "Single argument passed to the JavaScript code.")
-    public void setArgument(Object arg) {
+    public void setArgument(String arg) {
         this.delegate.argument(arg);
     }
 
@@ -48,7 +48,7 @@ public class JavaScript extends AbstractSeleniumAction.Builder<JavaScriptAction,
      * Add script arguments.
      */
     @SchemaProperty(description = "Arguments passed to the JavaScript code.")
-    public void setArguments(List<Object> args) {
+    public void setArguments(List<String> args) {
         this.delegate.arguments(args);
     }
 

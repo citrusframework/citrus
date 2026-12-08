@@ -16,9 +16,7 @@
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Values",
-            "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values."
+            "type": "string"
           }
         }
       },
@@ -226,9 +224,7 @@
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Values",
-            "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values."
+            "type": "string"
           }
         }
       },
@@ -597,9 +593,7 @@
           "description": "The list of values to evaluate.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Values",
-            "description": "The list of values to evaluate."
+            "type": "string"
           }
         }
       },
@@ -716,9 +710,7 @@
               "operation",
               "path"
             ],
-            "additionalProperties": false,
-            "title": "Operations",
-            "description": "List of JSON Patch operations (add, remove, replace, move, copy) applied to the source JSON."
+            "additionalProperties": false
           }
         },
         "source": {
@@ -954,9 +946,7 @@
           "description": "The list of values to evaluate.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Values",
-            "description": "The list of values to evaluate."
+            "type": "string"
           }
         }
       },
@@ -1226,9 +1216,7 @@
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Values",
-            "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values."
+            "type": "string"
           }
         }
       },
@@ -1285,9 +1273,7 @@
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
           "type": "array",
           "items": {
-            "type": "string",
-            "title": "Values",
-            "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values."
+            "type": "string"
           }
         }
       },

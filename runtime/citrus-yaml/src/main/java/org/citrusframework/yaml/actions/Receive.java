@@ -39,6 +39,7 @@ import org.citrusframework.validation.context.script.DefaultScriptValidationCont
 import org.citrusframework.validation.context.script.ScriptValidationContextBuilder;
 import org.citrusframework.validation.context.xml.XmlMessageValidationContext;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.yaml.actions.script.ScriptDefinitionType;
 
 public class Receive implements TestActionBuilder<ReceiveMessageAction>, ReferenceResolverAware {
@@ -460,6 +461,7 @@ public class Receive implements TestActionBuilder<ReceiveMessageAction>, Referen
         this.referenceResolver = referenceResolver;
     }
 
+    @SchemaType(description = "Message selector for filtering received messages.")
     public static class Selector {
         protected List<Element> element;
         protected String value;
@@ -545,6 +547,7 @@ public class Receive implements TestActionBuilder<ReceiveMessageAction>, Referen
         }
     }
 
+    @SchemaType(name = "ReceiveValidation", description = "Validation rules for received messages.")
     public static class Validate {
         protected ScriptDefinitionType script;
         protected List<Xpath> xpath;
