@@ -28,6 +28,7 @@ import org.citrusframework.validation.AbstractMessageValidator;
 import org.citrusframework.validation.context.DefaultMessageValidationContext;
 import org.citrusframework.validation.context.MessageValidationContext;
 import org.citrusframework.validation.context.ValidationContext;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.validation.json.schema.JsonSchemaValidation;
 
 import static org.citrusframework.message.MessageType.JSON;
@@ -44,8 +45,9 @@ import static org.citrusframework.validation.json.JsonElementValidatorItem.parse
  * Validator offers two different modes to operate. By default, strict mode is set and the validator will also check the exact amount of
  * control object fields to match. No additional fields in received JSON data structure will be accepted. In soft mode validator
  * allows additional fields in received JSON data structure so the control JSON object can be a partial subset.
- *
  */
+@SchemaType(name = "json", module = "citrus-validation-json",
+        description = "Validates JSON message payloads by comparing expected and received JSON structures.")
 public class JsonTextMessageValidator extends AbstractMessageValidator<MessageValidationContext> {
 
     private boolean strict = JsonSettings.isStrict();

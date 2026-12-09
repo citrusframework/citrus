@@ -41,6 +41,8 @@ import org.citrusframework.validation.matcher.ValidationMatcher;
 import org.citrusframework.validation.matcher.ValidationMatcherUtils;
 import org.citrusframework.base.validation.matcher.core.IsNumberValidationMatcher;
 
+import org.citrusframework.api.yaml.SchemaType;
+
 import static java.lang.Boolean.parseBoolean;
 import static java.lang.Integer.parseInt;
 import static org.citrusframework.util.StringUtils.normalizeWhitespace;
@@ -48,6 +50,8 @@ import static org.citrusframework.util.StringUtils.normalizeWhitespace;
 /**
  * Plain text validator using simple String comparison.
  */
+@SchemaType(name = "plaintext", module = "citrus-validation-text",
+        description = "Validates plain text message payloads using string comparison.")
 public class PlainTextMessageValidator extends DefaultMessageValidator {
 
     public static final String AUTO_CONVERSION_PROPERTY = "citrus.plaintext.validation.content.auto.conversion";

@@ -124,6 +124,9 @@ public class CitrusSchemaGenerator {
             String validationMatcherCatalog = JsonSupport.json().writeValueAsString(catalog.getValidationMatcherCatalog());
             writeFile(versionWorkingDir, "citrus-catalog-aggregate-validation-matcher.json", validationMatcherCatalog);
 
+            String validatorCatalog = JsonSupport.json().writeValueAsString(catalog.getValidatorCatalog());
+            writeFile(versionWorkingDir, "citrus-catalog-aggregate-validators.json", validatorCatalog);
+
             String infraServiceCatalog = JsonSupport.json().writeValueAsString(catalog.getInfraServiceCatalog());
             writeFile(versionWorkingDir, "citrus-catalog-aggregate-infra-services.json", infraServiceCatalog);
         } catch (IOException e) {

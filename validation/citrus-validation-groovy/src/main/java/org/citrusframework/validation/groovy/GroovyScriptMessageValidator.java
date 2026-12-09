@@ -39,6 +39,7 @@ import org.citrusframework.validation.context.script.ScriptValidationContext;
 import org.citrusframework.validation.script.GroovyScriptExecutor;
 import org.citrusframework.validation.script.TemplateBasedScriptBuilder;
 import org.codehaus.groovy.control.CompilationFailedException;
+import org.citrusframework.api.yaml.SchemaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,6 +51,8 @@ import org.slf4j.LoggerFactory;
  * to validate and 'context' the current {@link TestContext}.
  *
  */
+@SchemaType(name = "groovy-text", module = "citrus-validation-groovy",
+        description = "Validates message payloads using custom Groovy validation scripts.")
 public class GroovyScriptMessageValidator extends AbstractMessageValidator<ScriptValidationContext> {
 
     /** Logger */

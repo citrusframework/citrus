@@ -19,6 +19,7 @@ package org.citrusframework.validation.groovy;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.spi.Resources;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.util.MessageUtils;
 
 /**
@@ -27,6 +28,8 @@ import org.citrusframework.util.MessageUtils;
  * to deal with XPath for instance.
  *
  */
+@SchemaType(name = "groovy-xml", module = "citrus-validation-groovy",
+        description = "Validates XML message payloads using Groovy closures with XML slurper support.")
 public class GroovyXmlMessageValidator extends GroovyScriptMessageValidator {
 
     /**

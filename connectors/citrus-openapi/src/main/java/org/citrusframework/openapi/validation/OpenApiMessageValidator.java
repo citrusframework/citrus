@@ -22,8 +22,12 @@ import org.citrusframework.openapi.OpenApiRepository;
 import org.citrusframework.openapi.validation.schema.OpenApiSchemaValidation;
 import org.citrusframework.validation.AbstractMessageValidator;
 
+import org.citrusframework.api.yaml.SchemaType;
+
 import static org.citrusframework.openapi.OpenApiMessageHeaders.OAS_UNIQUE_OPERATION_ID;
 
+@SchemaType(name = "openApi", module = "citrus-openapi",
+        description = "Validates messages against OpenAPI specification schemas.")
 public class OpenApiMessageValidator extends
     AbstractMessageValidator<OpenApiMessageValidationContext>  {
 

@@ -35,7 +35,6 @@ import org.slf4j.LoggerFactory;
  * Message validator interface. Message validation need specific information like
  * control messages or validation scripts. These validation specific information is
  * stored in a validation context, which is passed to the validation method.
- *
  */
 public interface MessageValidator<T extends ValidationContext> {
 
