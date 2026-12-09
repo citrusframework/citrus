@@ -60,6 +60,13 @@
       "defaultValue": true
     },
     {
+      "name": "citrus.camel.convert.structured.body.to.json",
+      "type": "java.lang.Boolean",
+      "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
+      "sourceType": "org.citrusframework.camel.CamelSettings",
+      "defaultValue": true
+    },
+    {
       "name": "citrus.camel.infra.auto.remove.services",
       "type": "java.lang.Boolean",
       "description": "When set to true test will automatically stop and remove Camel infra services.",
