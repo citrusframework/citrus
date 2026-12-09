@@ -33,6 +33,12 @@
       "version" : "@version@",
       "file" : "citrus-catalog-aggregate-validation-matcher.json"
     },
+    "validators" : {
+      "name" : "validators",
+      "description" : "Aggregated Citrus catalog for message validators",
+      "version" : "@version@",
+      "file" : "citrus-catalog-aggregate-validators.json"
+    },
     "infraServices" : {
       "name" : "infraServices",
       "description" : "Aggregated Citrus catalog for infra services",

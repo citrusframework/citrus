@@ -26,6 +26,7 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageType;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.validation.context.ValidationContext;
 
 /**
@@ -33,6 +34,8 @@ import org.citrusframework.validation.context.ValidationContext;
  * message payload is also base64 encoded String, so we can compare the text data with normal plain text validation.
  *
  */
+@SchemaType(name = "gzip_base64", module = "citrus-validation-text",
+        description = "Validates gzip-compressed binary message payloads by decompressing and converting to Base64 for comparison.")
 public class GzipBinaryBase64MessageValidator extends BinaryBase64MessageValidator {
 
     @Override

@@ -36,6 +36,7 @@ import org.citrusframework.validation.context.ValidationStatus;
 import org.citrusframework.api.xml.namespace.NamespaceContextBuilder;
 import org.citrusframework.xml.xpath.XPathExpressionResult;
 import org.citrusframework.xml.xpath.XPathUtils;
+import org.citrusframework.api.yaml.SchemaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -45,6 +46,8 @@ import org.w3c.dom.Node;
  * Message validator evaluates set of XPath expressions on message payload and checks that values are as expected.
  * @since 2.3
  */
+@SchemaType(name = "xpath", module = "citrus-validation-xml",
+        description = "Validates message payloads by evaluating XPath expressions against expected values.")
 public class XpathMessageValidator extends AbstractMessageValidator<XpathMessageValidationContext> {
 
     /** Logger */

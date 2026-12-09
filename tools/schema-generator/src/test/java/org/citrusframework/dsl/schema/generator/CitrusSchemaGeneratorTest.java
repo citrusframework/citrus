@@ -180,6 +180,16 @@ public class CitrusSchemaGeneratorTest {
     }
 
     @Test
+    public void verifyAggregateValidatorsJson() throws IOException {
+        verifyGeneratedFile("citrus-catalog-aggregate-validators.json");
+    }
+
+    @Test
+    public void verifyValidatorDescriptions() throws IOException {
+        verifyCatalogDescriptions("citrus-catalog-aggregate-validators.json");
+    }
+
+    @Test
     public void verifyAggregateValidationMatcherJson() throws IOException {
         verifyGeneratedFile("citrus-catalog-aggregate-validation-matcher.json");
     }

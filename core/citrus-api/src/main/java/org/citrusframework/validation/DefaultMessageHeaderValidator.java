@@ -32,6 +32,7 @@ import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageHeaderUtils;
 import org.citrusframework.message.MessageHeaders;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.validation.context.HeaderValidationContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +42,8 @@ import org.slf4j.LoggerFactory;
  * specific logic for message payload validation. This validator is based on a control message.
  *
  */
+@SchemaType(name = "header", module = "citrus-api",
+        description = "Validates message headers by comparing expected and received header entries.")
 public class DefaultMessageHeaderValidator extends AbstractMessageValidator<HeaderValidationContext> {
 
     /**

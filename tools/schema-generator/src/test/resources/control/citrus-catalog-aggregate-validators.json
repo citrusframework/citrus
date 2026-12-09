@@ -1,0 +1,146 @@
+{
+  "header": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "header",
+    "module": "citrus-api",
+    "title": "MessageHeaderValidator",
+    "description": "Validates message headers by comparing expected and received header entries."
+  },
+  "binary_base64": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "binary_base64",
+    "module": "citrus-validation-text",
+    "title": "BinaryBase64MessageValidator",
+    "description": "Validates binary message payloads by converting to Base64 encoded text for comparison."
+  },
+  "groovy-text": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "groovy-text",
+    "module": "citrus-validation-groovy",
+    "title": "GroovyTextMessageValidator",
+    "description": "Validates message payloads using custom Groovy validation scripts."
+  },
+  "plaintext": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "plaintext",
+    "module": "citrus-validation-text",
+    "title": "PlaintextMessageValidator",
+    "description": "Validates plain text message payloads using string comparison."
+  },
+  "openApi": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "openApi",
+    "module": "citrus-openapi",
+    "title": "OpenApiMessageValidator",
+    "description": "Validates messages against OpenAPI specification schemas."
+  },
+  "groovy-json": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "groovy-json",
+    "module": "citrus-validation-groovy",
+    "title": "GroovyJsonMessageValidator",
+    "description": "Validates JSON message payloads using Groovy closures with JSON slurper support."
+  },
+  "json": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "json",
+    "module": "citrus-validation-json",
+    "title": "JsonMessageValidator",
+    "description": "Validates JSON message payloads by comparing expected and received JSON structures."
+  },
+  "gzip_base64": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "gzip_base64",
+    "module": "citrus-validation-text",
+    "title": "GzipBinaryBase64MessageValidator",
+    "description": "Validates gzip-compressed binary message payloads by decompressing and converting to Base64 for comparison."
+  },
+  "xpath": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "xpath",
+    "module": "citrus-validation-xml",
+    "title": "XpathMessageValidator",
+    "description": "Validates message payloads by evaluating XPath expressions against expected values."
+  },
+  "graphql": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "graphql",
+    "module": "citrus-graphql",
+    "title": "GraphQlMessageValidator",
+    "description": "Validates GraphQL response messages including data and error entries."
+  },
+  "binary": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "binary",
+    "module": "citrus-validation-binary",
+    "title": "BinaryMessageValidator",
+    "description": "Validates binary message payloads by comparing stream data byte-by-byte."
+  },
+  "xhtml": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "xhtml",
+    "module": "citrus-validation-xml",
+    "title": "XhtmlMessageValidator",
+    "description": "Validates XHTML message payloads by auto-converting HTML to well-formed XHTML before DOM comparison."
+  },
+  "json-path": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "json-path",
+    "module": "citrus-validation-json",
+    "title": "JsonPathMessageValidator",
+    "description": "Validates message payloads by evaluating JSONPath expressions against expected values."
+  },
+  "xml": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "xml",
+    "module": "citrus-validation-xml",
+    "title": "XmlMessageValidator",
+    "description": "Validates XML message payloads by comparing DOM tree structures."
+  },
+  "xhtml-xpath": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "xhtml-xpath",
+    "module": "citrus-validation-xml",
+    "title": "XhtmlXpathMessageValidator",
+    "description": "Validates XHTML message payloads by evaluating XPath expressions after auto-converting HTML to XHTML."
+  },
+  "yaml": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "yaml",
+    "module": "citrus-validation-yaml",
+    "title": "YamlMessageValidator",
+    "description": "Validates YAML message payloads by comparing expected and received YAML structures."
+  },
+  "groovy-xml": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "groovy-xml",
+    "module": "citrus-validation-groovy",
+    "title": "GroovyXmlMessageValidator",
+    "description": "Validates XML message payloads using Groovy closures with XML slurper support."
+  },
+  "grpcStatus": {
+    "kind": "messageValidator",
+    "version": "${citrus.version}",
+    "name": "grpcStatus",
+    "module": "citrus-grpc",
+    "title": "GrpcStatusMessageValidator",
+    "description": "Validates the gRPC status code and description of received responses."
+  }
+}

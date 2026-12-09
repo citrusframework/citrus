@@ -35,6 +35,7 @@ import org.citrusframework.dsl.schema.generator.CitrusSchemaGenerator;
 import org.citrusframework.endpoint.EndpointBuilder;
 import org.citrusframework.base.functions.DefaultFunctionLibrary;
 import org.citrusframework.functions.Function;
+import org.citrusframework.validation.MessageValidator;
 import org.citrusframework.functions.ParameterizedFunction;
 import org.citrusframework.util.StringUtils;
 import org.citrusframework.base.validation.matcher.DefaultValidationMatcherLibrary;
@@ -236,6 +237,35 @@ public class Catalog {
                             StringUtils.convertFirstCharToUpperCase(matcher.getKey()),
                             description,
                             jsonSchema));
+        }
+
+        return catalog;
+    }
+
+    public Map<String, CatalogEntry> getValidatorCatalog() {
+        Map<String, CatalogEntry> catalog = new LinkedHashMap<>();
+
+        Map<String, MessageValidator<?>> validators = MessageValidator.lookup();
+        for (Map.Entry<String, MessageValidator<?>> validator : validators.entrySet()) {
+            SchemaType schemaType = validator.getValue().getClass().getAnnotation(SchemaType.class);
+            String name = Optional.ofNullable(schemaType).map(SchemaType::name).filter(n -> !n.isBlank()).orElse(validator.getKey());
+            String module = Optional.ofNullable(schemaType).map(SchemaType::module).filter(moduleName -> !moduleName.isBlank()).orElse("citrus-base");
+            String description = Optional.ofNullable(schemaType).map(SchemaType::description).filter(text -> !text.isBlank()).orElse(null);
+
+            String title = validator.getKey();
+            if (title.startsWith("default")) {
+                title = title.substring("default".length());
+            }
+
+            catalog.put(name,
+                    new CatalogEntry(SchemaProperty.Kind.VALIDATOR.getCatalogKind(),
+                            CitrusVersion.version(),
+                            name,
+                            null,
+                            module,
+                            title,
+                            description,
+                            null));
         }
 
         return catalog;

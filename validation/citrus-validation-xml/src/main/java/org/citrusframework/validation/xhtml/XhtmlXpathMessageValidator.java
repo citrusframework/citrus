@@ -24,11 +24,14 @@ import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.util.MessageUtils;
 import org.citrusframework.validation.context.xml.XpathMessageValidationContext;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.validation.xml.XpathMessageValidator;
 
 /**
  * @since 2.6
  */
+@SchemaType(name = "xhtml-xpath", module = "citrus-validation-xml",
+        description = "Validates XHTML message payloads by evaluating XPath expressions after auto-converting HTML to XHTML.")
 public class XhtmlXpathMessageValidator extends XpathMessageValidator implements InitializingPhase {
 
     /** Message converter for XHTML content */

@@ -37,6 +37,7 @@ import org.citrusframework.validation.ValidationUtils;
 import org.citrusframework.validation.json.JsonElementValidator;
 import org.citrusframework.validation.json.JsonElementValidatorItem;
 import org.citrusframework.validation.matcher.ValidationMatcherUtils;
+import org.citrusframework.api.yaml.SchemaType;
 import org.springframework.graphql.ResponseError;
 
 /**
@@ -44,6 +45,8 @@ import org.springframework.graphql.ResponseError;
  * {@link GraphQlMessageValidationContext}. Selected only for messages that carry the
  * {@link GraphQlMessageHeaders#KIND} header, so other messages keep their usual validators.
  */
+@SchemaType(name = "graphql", module = "citrus-graphql",
+        description = "Validates GraphQL response messages including data and error entries.")
 public class GraphQlMessageValidator extends AbstractMessageValidator<GraphQlMessageValidationContext> {
 
     @Override
