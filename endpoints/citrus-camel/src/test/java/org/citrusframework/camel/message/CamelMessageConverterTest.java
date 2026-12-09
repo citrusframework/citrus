@@ -18,7 +18,15 @@ package org.citrusframework.camel.message;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.camel.CamelException;
 import org.apache.camel.CamelExchangeException;
@@ -27,11 +35,20 @@ import org.apache.camel.ExchangePattern;
 import org.apache.camel.ExtendedCamelContext;
 import org.apache.camel.impl.engine.AbstractCamelContext;
 import org.apache.camel.impl.engine.DefaultHeadersMapFactory;
+import org.apache.camel.impl.DefaultCamelContext;
 import org.apache.camel.support.DefaultExchange;
+import org.citrusframework.camel.context.CamelReferenceResolver;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
+import org.citrusframework.spring.context.SpringBeanReferenceResolver;
+import org.springframework.context.support.StaticApplicationContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
+import org.citrusframework.validation.json.JsonPathMessageValidator;
+import org.citrusframework.validation.json.JsonTextMessageValidator;
+import org.citrusframework.message.MessagePrinterLayout;
+import org.citrusframework.message.MessageType;
+import org.bson.Document;
 import org.citrusframework.util.StringUtils;
 import org.mockito.Mockito;
 import org.junit.jupiter.api.Assertions;
@@ -353,5 +370,259 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
         Assertions.assertEquals(CitrusRuntimeException.class.getName(), result.getHeader(CamelMessageHeaders.EXCHANGE_EXCEPTION));
         Assertions.assertEquals("Something went wrong", result.getHeader(CamelMessageHeaders.EXCHANGE_EXCEPTION_MESSAGE));
         Assertions.assertEquals("sayHello", result.getHeader("operation"));
+    }
+
+    @Test
+    public void shouldKeepRawStructuredPayloadAndExposeJsonOnStringAccess() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        Document doc = new Document("orderId", "ORD-42").append("status", "NEW");
+        exchange.getIn().setBody(doc);
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertSame(doc, result.getPayload());
+        Assertions.assertEquals(doc.toJson(), result.getPayload(String.class));
+        Assertions.assertEquals(doc.toJson(), result.getPayload(String.class));
+    }
+
+    @Test
+    public void shouldConvertStructuredPayloadToJsonOnlyOnce() {
+        AtomicInteger conversions = new AtomicInteger();
+        StructuredBodyJsonSerializer countingSerializer = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof Document;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                conversions.incrementAndGet();
+                return ((Document) value).toJson();
+            }
+
+            @Override
+            public int order() {
+                return -100;
+            }
+        };
+        context.getReferenceResolver().bind("countingSerializer", countingSerializer);
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-42"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals("{\"orderId\": \"ORD-42\"}", result.getPayload(String.class));
+        Assertions.assertEquals("{\"orderId\": \"ORD-42\"}", result.getPayload(String.class));
+        Assertions.assertEquals(1, conversions.get());
+    }
+
+    @Test
+    public void shouldInvalidateCachedJsonWhenPayloadIsReplaced() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-1"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals("{\"orderId\": \"ORD-1\"}", result.getPayload(String.class));
+
+        result.setPayload(new Document("orderId", "ORD-2"));
+
+        Assertions.assertEquals("{\"orderId\": \"ORD-2\"}", result.getPayload(String.class));
+    }
+
+    @Test
+    public void shouldSerializePayloadReplacementWithOngoingJsonConversion() throws Exception {
+        CountDownLatch conversionStarted = new CountDownLatch(1);
+        CountDownLatch releaseConversion = new CountDownLatch(1);
+        context.getReferenceResolver().bind("blockingSerializer", new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof Document;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                conversionStarted.countDown();
+                try {
+                    releaseConversion.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return ((Document) value).toJson();
+            }
+
+            @Override
+            public int order() {
+                return -100;
+            }
+        });
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-1"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> firstConversion = executor.submit(() -> result.getPayload(String.class));
+            Assertions.assertTrue(conversionStarted.await(5, TimeUnit.SECONDS));
+
+            Future<Message> replacement = executor.submit(() ->
+                    result.setPayload(new Document("orderId", "ORD-2")));
+            Assertions.assertThrows(TimeoutException.class, () -> replacement.get(250, TimeUnit.MILLISECONDS));
+
+            releaseConversion.countDown();
+            Assertions.assertEquals("{\"orderId\": \"ORD-1\"}", firstConversion.get(5, TimeUnit.SECONDS));
+            replacement.get(5, TimeUnit.SECONDS);
+
+            Assertions.assertEquals("{\"orderId\": \"ORD-2\"}", result.getPayload(String.class));
+        } finally {
+            releaseConversion.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    public void shouldPrintStructuredMessageAsJson() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-42"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        String printed = result.print(MessagePrinterLayout.BODY);
+        Assertions.assertTrue(printed.contains("\"orderId\": \"ORD-42\""), printed);
+        Assertions.assertFalse(printed.contains("Document{{"), printed);
+    }
+
+    @Test
+    public void shouldSupportJsonValidationOnLazyStructuredMessage() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-42"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals(MessageType.JSON.name(), result.getType());
+        Assertions.assertTrue(new JsonTextMessageValidator().supportsMessageType(MessageType.JSON.name(), result));
+        Assertions.assertTrue(new JsonPathMessageValidator().supportsMessageType(MessageType.JSON.name(), result));
+    }
+
+    @Test
+    public void shouldSkipLazyJsonConversionWhenDisabledOnConfiguration() {
+        endpointConfiguration.setConvertStructuredBodyToJson(false);
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        Document doc = new Document("orderId", "ORD-42").append("status", "NEW");
+        exchange.getIn().setBody(doc);
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertSame(doc, result.getPayload());
+        Assertions.assertNotEquals(doc.toJson(), result.getPayload(String.class));
+        Assertions.assertEquals(doc.toString(), result.getPayload(String.class));
+    }
+
+    @Test
+    public void shouldFallbackToCamelSettingsWhenEndpointConfigurationIsNull() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        Document doc = new Document("orderId", "ORD-99");
+        exchange.getIn().setBody(doc);
+
+        Message result = messageConverter.convertInbound(exchange, null, context);
+
+        Assertions.assertSame(doc, result.getPayload());
+        Assertions.assertEquals(doc.toJson(), result.getPayload(String.class));
+    }
+
+    @Test
+    public void shouldUseStructuredBodyJsonSerializerFromReferenceResolver() {
+        record DriverRow(String id) {}
+
+        StructuredBodyJsonSerializer rowSerializer = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof DriverRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "{\"id\":\"" + ((DriverRow) value).id() + "\"}";
+            }
+        };
+        context.getReferenceResolver().bind("driverRowSerializer", rowSerializer);
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(List.of(new DriverRow("A1"), new DriverRow("A2")));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals(2, ((List<?>) result.getPayload()).size());
+        Assertions.assertEquals("[{\"id\":\"A1\"},{\"id\":\"A2\"}]", result.getPayload(String.class));
+    }
+
+    @Test
+    public void shouldMergeSerializersFromCamelReferenceResolverAndFallback() {
+        record DriverRow(String id) {}
+
+        DefaultCamelContext customCamelContext = new DefaultCamelContext();
+        StructuredBodyJsonSerializer camelRegistrySerializer = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof DriverRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "{\"source\":\"camel\",\"id\":\"" + ((DriverRow) value).id() + "\"}";
+            }
+
+            @Override
+            public int order() {
+                return 10;
+            }
+        };
+        customCamelContext.getRegistry().bind("camelSerializer", camelRegistrySerializer);
+
+        StaticApplicationContext appContext = new StaticApplicationContext();
+        appContext.refresh();
+        SpringBeanReferenceResolver springFallback = new SpringBeanReferenceResolver(appContext);
+        StructuredBodyJsonSerializer boundOverride = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof DriverRow;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                return "{\"source\":\"bound\",\"id\":\"" + ((DriverRow) value).id() + "\"}";
+            }
+
+            @Override
+            public int order() {
+                return -10;
+            }
+        };
+        springFallback.bind("boundOverride", boundOverride);
+
+        CamelReferenceResolver camelResolver =
+                new CamelReferenceResolver(customCamelContext)
+                        .withFallback(springFallback);
+        context.setReferenceResolver(camelResolver);
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new DriverRow("R-9"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals("{\"source\":\"bound\",\"id\":\"R-9\"}", result.getPayload(String.class));
     }
 }

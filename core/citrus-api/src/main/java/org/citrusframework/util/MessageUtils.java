@@ -16,9 +16,12 @@
 
 package org.citrusframework.util;
 
+import java.io.InputStream;
+import java.io.Reader;
 import java.util.Optional;
 
 import org.citrusframework.message.Message;
+import org.citrusframework.message.StructuredPayloadMessage;
 
 public class MessageUtils {
 
@@ -51,7 +54,8 @@ public class MessageUtils {
      * @return true if payload is Json, false otherwise.
      */
     public static boolean hasJsonPayload(Message message) {
-        if (!(message.getPayload() instanceof String)) {
+        Object messagePayload = message.getPayload();
+        if (!(messagePayload instanceof String) && !hasStructuredTextPayload(message, messagePayload)) {
             return false;
         }
 
@@ -59,6 +63,22 @@ public class MessageUtils {
                 .map(String::trim)
                 .map(payload->IsJsonPredicate.getInstance().test(payload))
                 .orElse(true);
+    }
+
+    /**
+     * Checks if given message is a {@link StructuredPayloadMessage} with a non-binary payload, so that the payload
+     * is exposed as dedicated text when it is requested as String. Binary payloads never provide a text
+     * representation.
+     * @param message to check.
+     * @param payload the payload of the message.
+     * @return true if the message provides dedicated text for its payload, false otherwise.
+     */
+    private static boolean hasStructuredTextPayload(Message message, Object payload) {
+        return message instanceof StructuredPayloadMessage
+                && payload != null
+                && !(payload instanceof byte[])
+                && !(payload instanceof InputStream)
+                && !(payload instanceof Reader);
     }
 
     /**

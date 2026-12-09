@@ -16,11 +16,9 @@
 
 package org.citrusframework.camel.endpoint;
 
-import org.apache.camel.CamelContext;
 import org.apache.camel.ConsumerTemplate;
 import org.apache.camel.Exchange;
-import org.apache.camel.impl.DefaultCamelContext;
-import org.citrusframework.camel.CamelSettings;
+import org.citrusframework.camel.util.CamelUtils;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.MessageTimeoutException;
@@ -40,7 +38,7 @@ public class CamelConsumer implements Consumer {
     private final String name;
 
     /** Cached consumer template - only created once for this consumer */
-    private ConsumerTemplate consumerTemplate;
+    private volatile ConsumerTemplate consumerTemplate;
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelConsumer.class);
@@ -101,23 +99,24 @@ public class CamelConsumer implements Consumer {
      * @return
      */
     protected ConsumerTemplate getConsumerTemplate(TestContext context) {
-        if (consumerTemplate == null) {
-            if (endpointConfiguration.getCamelContext() != null) {
-                consumerTemplate = endpointConfiguration.getCamelContext().createConsumerTemplate();
-            } else {
-                if (context.getReferenceResolver().resolveAll(CamelContext.class).size() == 1) {
-                    endpointConfiguration.setCamelContext(context.getReferenceResolver().resolve(CamelContext.class));
-                } else if (context.getReferenceResolver().isResolvable(CamelSettings.getContextName())) {
-                    endpointConfiguration.setCamelContext(context.getReferenceResolver().resolve(CamelSettings.getContextName(), CamelContext.class));
-                } else {
-                    endpointConfiguration.setCamelContext(new DefaultCamelContext());
+        ConsumerTemplate template = consumerTemplate;
+        if (template == null) {
+            synchronized (this) {
+                template = consumerTemplate;
+                if (template == null) {
+                    if (endpointConfiguration.getCamelContext() == null && context.getReferenceResolver() != null) {
+                        endpointConfiguration.setCamelContext(
+                                CamelUtils.resolveCamelContext(context.getReferenceResolver(), endpointConfiguration));
+                    }
+                    if (endpointConfiguration.getCamelContext() != null) {
+                        template = endpointConfiguration.getCamelContext().createConsumerTemplate();
+                        consumerTemplate = template;
+                    }
                 }
-
-                consumerTemplate = endpointConfiguration.getCamelContext().createConsumerTemplate();
             }
         }
 
-        return consumerTemplate;
+        return template;
     }
 
     @Override

@@ -230,6 +230,21 @@ public class CamelEndpointComponentTest {
     }
 
     @Test
+    public void shouldResolveConvertStructuredBodyToJsonFromDynamicUri() {
+        CamelEndpointComponent component = new CamelEndpointComponent();
+
+        reset(referenceResolver);
+        when(referenceResolver.resolveAll(CamelContext.class)).thenReturn(Collections.singletonMap("myCamelContext", camelContext));
+        when(referenceResolver.resolve(CamelContext.class)).thenReturn(camelContext);
+
+        Endpoint endpoint = component.createEndpoint("camel:sync:direct:test?convertStructuredBodyToJson=false", context);
+
+        Assertions.assertInstanceOf(CamelSyncEndpoint.class, endpoint);
+        Assertions.assertFalse(((CamelSyncEndpoint) endpoint).getEndpointConfiguration().isConvertStructuredBodyToJson());
+        Assertions.assertEquals("direct:test", ((CamelSyncEndpoint) endpoint).getEndpointConfiguration().getEndpointUri());
+    }
+
+    @Test
     public void testLookupByQualifier() {
         Assertions.assertTrue(EndpointComponent.lookup("camel").isPresent());
     }

@@ -40,12 +40,14 @@ public class CamelEndpointParserTest extends org.citrusframework.junit.jupiter.A
         Assertions.assertEquals(camelEndpoint.getEndpointConfiguration().getCamelContext(), beanDefinitionContext.getBean(CamelSettings.getContextName()));
         Assertions.assertEquals("direct:news-feed1", camelEndpoint.getEndpointConfiguration().getEndpointUri());
         Assertions.assertEquals(5000L, camelEndpoint.getEndpointConfiguration().getTimeout());
+        Assertions.assertTrue(camelEndpoint.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 2nd message receiver
         camelEndpoint = endpoints.get("camelEndpoint2");
         Assertions.assertEquals(beanDefinitionContext.getBean("specialCamelContext"), camelEndpoint.getEndpointConfiguration().getCamelContext());
         Assertions.assertEquals("direct:news-feed2", camelEndpoint.getEndpointConfiguration().getEndpointUri());
         Assertions.assertEquals(10000L, camelEndpoint.getEndpointConfiguration().getTimeout());
+        Assertions.assertFalse(camelEndpoint.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 3rd message receiver
         camelEndpoint = endpoints.get("camelEndpoint3");

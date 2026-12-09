@@ -16,6 +16,7 @@
 
 package org.citrusframework.camel.endpoint;
 
+import org.apache.camel.CamelContext;
 import org.apache.camel.CamelExchangeException;
 import org.apache.camel.ConsumerTemplate;
 import org.apache.camel.Exchange;
@@ -26,10 +27,14 @@ import org.apache.camel.impl.engine.DefaultHeadersMapFactory;
 import org.apache.camel.support.DefaultExchange;
 import org.apache.camel.support.DefaultMessage;
 import org.apache.camel.support.SimpleUuidGenerator;
+import org.bson.Document;
+import org.citrusframework.camel.CamelSettings;
 import org.citrusframework.camel.message.CamelMessageHeaders;
+import org.citrusframework.camel.message.StructuredBodyJsonConverter;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
 import org.citrusframework.report.MessageListeners;
+import org.citrusframework.spi.SimpleReferenceResolver;
 import org.mockito.Mockito;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -180,5 +185,69 @@ public class CamelEndpointTest extends org.citrusframework.junit.jupiter.Abstrac
         camelEndpoint.initialize(context);
 
         Assertions.assertEquals("direct:myRoute", camelEndpoint.getEndpointConfiguration().getEndpointUri());
+    }
+
+    @Test
+    public void shouldResolveAndStartCamelContextViaCamelUtilsInCamelProducer() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        context.setReferenceResolver(resolver);
+
+        CamelEndpointConfiguration endpointConfiguration = new CamelEndpointConfiguration();
+        endpointConfiguration.setEndpointUri("direct:producer-auto");
+
+        CamelEndpoint camelEndpoint = new CamelEndpoint(endpointConfiguration);
+        CamelProducer producer = (CamelProducer) camelEndpoint.createProducer();
+
+        ProducerTemplate template = producer.getProducerTemplate(context);
+        try {
+            Assertions.assertNotNull(template);
+            Assertions.assertNotNull(endpointConfiguration.getCamelContext());
+            Assertions.assertTrue(endpointConfiguration.getCamelContext().isStarted());
+            Assertions.assertSame(endpointConfiguration.getCamelContext(),
+                    resolver.resolve(CamelSettings.getContextName(), CamelContext.class));
+        } finally {
+            if (endpointConfiguration.getCamelContext() != null) {
+                endpointConfiguration.getCamelContext().close();
+            }
+        }
+    }
+
+    @Test
+    public void shouldResolveAndStartCamelContextViaCamelUtilsInCamelConsumer() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        context.setReferenceResolver(resolver);
+
+        CamelEndpointConfiguration endpointConfiguration = new CamelEndpointConfiguration();
+        endpointConfiguration.setEndpointUri("direct:consumer-auto");
+
+        CamelEndpoint camelEndpoint = new CamelEndpoint(endpointConfiguration);
+        CamelConsumer consumer = (CamelConsumer) camelEndpoint.createConsumer();
+
+        ConsumerTemplate template = consumer.getConsumerTemplate(context);
+        try {
+            Assertions.assertNotNull(template);
+            Assertions.assertNotNull(endpointConfiguration.getCamelContext());
+            Assertions.assertTrue(endpointConfiguration.getCamelContext().isStarted());
+            Assertions.assertSame(endpointConfiguration.getCamelContext(),
+                    resolver.resolve(CamelSettings.getContextName(), CamelContext.class));
+        } finally {
+            if (endpointConfiguration.getCamelContext() != null) {
+                endpointConfiguration.getCamelContext().close();
+            }
+        }
+    }
+
+    @Test
+    public void shouldConvertNonPublicForeignPackageBsonDocumentSubclass() {
+        Document customDoc = new Document("status", "OK") {
+            @Override
+            public String toJson() {
+                return super.toJson();
+            }
+        };
+
+        Object converted = StructuredBodyJsonConverter.convertIfStructured(customDoc);
+        Assertions.assertInstanceOf(String.class, converted);
+        Assertions.assertEquals(customDoc.toJson(), converted);
     }
 }

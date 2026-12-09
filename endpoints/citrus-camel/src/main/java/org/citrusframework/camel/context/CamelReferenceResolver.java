@@ -16,16 +16,21 @@
 
 package org.citrusframework.camel.context;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.camel.CamelContext;
 import org.apache.camel.NoSuchBeanException;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.SimpleReferenceResolver;
-import org.apache.camel.CamelContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class CamelReferenceResolver implements ReferenceResolver {
+
+    private static final Logger logger = LoggerFactory.getLogger(CamelReferenceResolver.class);
 
     private CamelContext camelContext;
 
@@ -95,7 +100,24 @@ public class CamelReferenceResolver implements ReferenceResolver {
 
     @Override
     public <T> Map<String, T> resolveAll(Class<T> requiredType) {
-        return camelContext.getRegistry().findByTypeWithName(requiredType);
+        Map<String, T> resolved = new LinkedHashMap<>();
+        if (camelContext != null && camelContext.getRegistry() != null) {
+            Map<String, T> fromCamel = camelContext.getRegistry().findByTypeWithName(requiredType);
+            if (fromCamel != null) {
+                resolved.putAll(fromCamel);
+            }
+        }
+        if (fallback != null) {
+            try {
+                Map<String, T> fromFallback = fallback.resolveAll(requiredType);
+                if (fromFallback != null) {
+                    fromFallback.forEach(resolved::putIfAbsent);
+                }
+            } catch (RuntimeException e) {
+                logger.warn("Fallback reference resolver failed to resolve beans of type '{}'", requiredType.getName(), e);
+            }
+        }
+        return resolved;
     }
 
     @Override

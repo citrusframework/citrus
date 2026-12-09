@@ -37,6 +37,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
@@ -53,7 +54,8 @@ public class CamelEndpointConfigParserTest extends AbstractUnitTest {
     @CamelEndpointConfig(endpointUri="direct:bar",
             timeout=10000L,
             messageConverter="messageConverter",
-            camelContext="camelContext")
+            camelContext="camelContext",
+            convertStructuredBodyToJson=false)
     private CamelEndpoint camelEndpoint2;
 
     @CitrusEndpoint
@@ -93,6 +95,7 @@ public class CamelEndpointConfigParserTest extends AbstractUnitTest {
         assertEquals(CamelMessageConverter.class, camelEndpoint1.getEndpointConfiguration().getMessageConverter().getClass());
         assertEquals("direct:foo", camelEndpoint1.getEndpointConfiguration().getEndpointUri());
         assertEquals(5000L, camelEndpoint1.getEndpointConfiguration().getTimeout());
+        assertTrue(camelEndpoint1.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 2nd message receiver
         assertNotNull(camelEndpoint2.getEndpointConfiguration().getCamelContext());
@@ -100,6 +103,7 @@ public class CamelEndpointConfigParserTest extends AbstractUnitTest {
         assertEquals("direct:bar", camelEndpoint2.getEndpointConfiguration().getEndpointUri());
         assertEquals(messageConverter, camelEndpoint2.getEndpointConfiguration().getMessageConverter());
         assertEquals(10000L, camelEndpoint2.getEndpointConfiguration().getTimeout());
+        assertFalse(camelEndpoint2.getEndpointConfiguration().isConvertStructuredBodyToJson());
 
         // 3rd message receiver
         assertNotNull(camelEndpoint3.getActor());

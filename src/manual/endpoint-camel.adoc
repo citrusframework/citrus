@@ -2955,3 +2955,391 @@ public class CamelDataFormatIT extends TestNGCitrusSpringSupport {
 
 The example above uses the `base64` data format provided in Camel to marshal/unmarshal the message content to/from a base64 encoded String.
 Camel provides support for many data formats as you can see in the link:https://camel.apache.org/components/latest/dataformats/index.html[documentation on data formats].
+
+[[camel-structured-json-conversion]]
+== Structured payload JSON conversion
+
+Many Apache Camel components return structured Java objects instead of raw JSON strings on inbound exchanges — for example `camel-mongodb` returns `org.bson.Document` or `List<Document>`, and `camel-sql` returns `List<Map<String, Object>>`.
+
+By default, `CamelMessageConverter` keeps the original payload object and exposes it as a JSON string when the payload is read as `String` (lazy conversion using a dependency-free, generic converter). The JSON text is built on first access and cached per message. Standard Citrus JSON body validation, JsonPath assertions, JsonPath variable extraction, and message printing read the message as JSON text, so they work out of the box in Java, YAML, and XML tests without extra message processors. Validation callbacks that call `message.getPayload()` still receive the original Java object:
+
+* Registered `StructuredBodyJsonSerializer` SPI implementations are consulted first (both at top level and recursively inside collections, maps, and arrays).
+* Any object exposing a public zero-argument `String toJson()` method returning a JSON object or array (for example MongoDB `org.bson.Document` / `BsonDocument` or Camel `JsonObject`) is serialized via `toJson()`.
+* Standard JDK structured containers (`Collection`, `Map<String, ?>`, and non-byte arrays) with JSON-compatible values (primitives, finite numbers, `CharSequence`, `Enum`, `UUID`, `Date`, `java.time` ISO-8601 temporals, nested containers, `toJson()` objects, or SPI-supported types) are serialized to JSON arrays and objects.
+* Strings, primitives, numbers (`Long` counts), binary payloads (`byte[]`, `InputStream`, `Reader`), unsupported driver result objects (`UpdateResult`, `DeleteResult`, `BulkWriteResult`), cyclic containers, and containers with non-JSON values are left untouched as raw Java objects.
+
+=== Custom structured payload serializers (SPI)
+
+To serialize custom or driver-specific payload types that do not expose `toJson()` (for example Cassandra `Row` or DynamoDB `AttributeValue`), implement `org.citrusframework.camel.message.StructuredBodyJsonSerializer`:
+
+[source,java,indent=0]
+----
+public class CustomRowJsonSerializer implements StructuredBodyJsonSerializer {
+
+    @Override
+    public boolean supports(Object value) {
+        return value instanceof MyDriverRow;
+    }
+
+    @Override
+    public String toJson(Object value) {
+        MyDriverRow row = (MyDriverRow) value;
+        return "{\"id\":\"" + row.getId() + "\"}";
+    }
+}
+----
+
+Serializers are discovered automatically in priority order (lowest `order()` first) from:
+
+* Citrus `ReferenceResolver` beans (e.g. `@BindToRegistry` in JUnit 5 tests or a Spring `@Bean`) — consulted first so per-test overrides take precedence.
+* Citrus resource path SPI files under `META-INF/citrus/camel/json/serializer/<name>` (`type=...`).
+* Standard Java `ServiceLoader` files under `META-INF/services/org.citrusframework.camel.message.StructuredBodyJsonSerializer`.
+
+=== Disabling structured JSON conversion
+
+If a test needs the default `String` conversion of the raw Java object payload, or should not build the JSON text at all, you can disable conversion per endpoint or globally. The message is then a plain `DefaultMessage`.
+
+.Dynamic URI parameter
+[source,java,indent=0,role="primary"]
+----
+String uri = mongodb("ordersDb")
+        .database("test")
+        .collection("orders")
+        .operation("findOneByQuery")
+        .getRawUri() + "&convertStructuredBodyToJson=false";
+
+runner.when(
+    camel().send()
+        .endpoint(uri, true)
+        .message()
+        .body("{ \"orderId\": \"${orderId}\" }")
+);
+
+runner.then(
+    camel().receive()
+        .endpoint(uri, true)
+        .validate((message, context) -> {
+            assertInstanceOf(org.bson.Document.class, message.getPayload());
+        })
+);
+----
+
+.Java endpoint builder
+[source,java,indent=0,role="secondary"]
+----
+CamelSyncEndpoint endpoint = CamelEndpoints.camel()
+        .synchronous()
+        .endpointUri("mongodb:ordersDb?database=test&collection=orders&operation=findOneByQuery")
+        .convertStructuredBodyToJson(false)
+        .build();
+----
+
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<citrus-camel:sync-endpoint id="ordersEndpoint"
+                            endpoint-uri="mongodb:ordersDb?database=test&amp;collection=orders&amp;operation=findOneByQuery"
+                            convert-structured-body-to-json="false"/>
+----
+
+.Spring / Citrus annotation
+[source,java,indent=0,role="secondary"]
+----
+@CitrusEndpoint
+@CamelSyncEndpointConfig(
+        endpointUri = "mongodb:ordersDb?database=test&collection=orders&operation=findOneByQuery",
+        convertStructuredBodyToJson = false)
+private CamelSyncEndpoint ordersEndpoint;
+----
+
+You can also disable structured JSON conversion globally using system properties or environment variables:
+
+.System properties
+|===
+|System property |Description
+
+| citrus.camel.convert.structured.body.to.json
+| When set to `true`, `CamelMessageConverter` exposes structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) as JSON strings when the payload is read as String. The original payload object is kept otherwise. (default=`"true"`)
+|===
+
+.Environment variables
+|===
+|Environment variable |Description
+
+| CITRUS_CAMEL_CONVERT_STRUCTURED_BODY_TO_JSON
+| When set to `true`, `CamelMessageConverter` exposes structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) as JSON strings when the payload is read as String. The original payload object is kept otherwise. (default=`"true"`)
+|===
+
+[[camel-mongodb-testing]]
+== Testing MongoDB with Camel
+
+With `citrus-camel` and Apache Camel's `camel-mongodb` component you can test MongoDB collections directly using standard Citrus JSON validation, JsonPath assertions, variable extraction, and polling containers.
+
+=== Dependencies
+
+Add `citrus-camel`, `citrus-validation-json`, `camel-mongodb`, and optionally `camel-endpointdsl` (for type-safe Java endpoint builders) to your project:
+
+[source,xml]
+----
+<dependency>
+  <groupId>org.citrusframework</groupId>
+  <artifactId>citrus-camel</artifactId>
+  <version>${citrus.version}</version>
+  <scope>test</scope>
+</dependency>
+<dependency>
+  <groupId>org.citrusframework</groupId>
+  <artifactId>citrus-validation-json</artifactId>
+  <version>${citrus.version}</version>
+  <scope>test</scope>
+</dependency>
+<dependency>
+  <groupId>org.apache.camel</groupId>
+  <artifactId>camel-mongodb</artifactId>
+  <version>${camel.version}</version>
+  <scope>test</scope>
+</dependency>
+<dependency>
+  <groupId>org.apache.camel</groupId>
+  <artifactId>camel-endpointdsl</artifactId>
+  <version>${camel.version}</version>
+  <scope>test</scope>
+</dependency>
+----
+
+=== Binding the MongoClient
+
+Bind a `com.mongodb.client.MongoClient` instance into Citrus using `@BindToRegistry`, programmatically via `camel().bind("ordersDb", mongoClient)`, or as a Spring `@Bean` with `@CitrusSpringSupport`. Citrus automatically bridges its `ReferenceResolver` into Camel's `DefaultRegistry`, so Camel resolves `mongodb:ordersDb` in both standalone and Spring-managed tests:
+
+[source,java]
+----
+@CitrusSpringSupport
+@ContextConfiguration(classes = { CitrusSpringConfig.class, MongoDbSpringConfig.class })
+class MongoDbSpringIT implements TestActionSupport {
+
+    @Configuration
+    static class MongoDbSpringConfig {
+        @Bean
+        public MongoClient ordersDb() {
+            return MongoClients.create("mongodb://localhost:27017");
+        }
+    }
+}
+----
+
+=== Insert, query, validate, and extract
+
+Use `CamelSupport.camel()` with Camel's `StaticEndpointBuilders.mongodb(...)` and synchronous (`inOut = true`) send/receive actions in Java, or `camel:sync:mongodb:...` URIs in YAML and XML:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+import static org.apache.camel.builder.endpoint.StaticEndpointBuilders.mongodb;
+import static org.citrusframework.camel.dsl.CamelSupport.camel;
+import static org.citrusframework.dsl.MessageSupport.MessageBodySupport.fromBody;
+import static org.citrusframework.json.dsl.JsonPathSupport.jsonPath;
+
+@CitrusSupport
+class MongoDbIT {
+
+    @BindToRegistry
+    private final MongoClient ordersDb = MongoClients.create("mongodb://localhost:27017");
+
+    @Test
+    @CitrusTest
+    void shouldInsertAndQueryOrder(@CitrusResource TestCaseRunner runner) {
+        runner.variable("orderId", "ORD-1001");
+
+        var insertEndpoint = mongodb("ordersDb")
+                .database("test")
+                .collection("orders")
+                .operation("insert");
+
+        var findOneEndpoint = mongodb("ordersDb")
+                .database("test")
+                .collection("orders")
+                .operation("findOneByQuery");
+
+        runner.when(
+            camel().send()
+                .endpoint(insertEndpoint, true)
+                .message()
+                .body("{ \"orderId\": \"${orderId}\", \"status\": \"NEW\", \"total\": 42.5 }")
+        );
+
+        runner.then(
+            camel().receive()
+                .endpoint(insertEndpoint, true)
+                .validate(jsonPath()
+                        .expression("$.orderId", "${orderId}")
+                        .expression("$._id.$oid", "@notEmpty()@"))
+        );
+
+        runner.when(
+            camel().send()
+                .endpoint(findOneEndpoint, true)
+                .message()
+                .body("{ \"orderId\": \"${orderId}\" }")
+        );
+
+        runner.then(
+            camel().receive()
+                .endpoint(findOneEndpoint, true)
+                .message()
+                .body("{ \"_id\": \"@ignore@\", \"orderId\": \"${orderId}\", \"status\": \"NEW\", \"total\": 42.5 }")
+                .validate(jsonPath()
+                        .expression("$.orderId", "@startsWith('ORD-')@"))
+                .extract(fromBody()
+                        .expression("$._id.$oid", "extractedObjectId")
+                        .expression("$.status", "extractedStatus"))
+        );
+    }
+}
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: MongoDbYamlIT
+variables:
+  - name: orderId
+    value: "ORD-1001"
+actions:
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=test&collection=orders&operation=insert"
+      message:
+        body:
+          data: '{ "orderId": "${orderId}", "status": "NEW" }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=test&collection=orders&operation=insert"
+      validate:
+        - jsonPath:
+            - expression: "$.orderId"
+              value: "${orderId}"
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=test&collection=orders&operation=findOneByQuery"
+      message:
+        body:
+          data: '{ "orderId": "${orderId}" }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=test&collection=orders&operation=findOneByQuery"
+      message:
+        body:
+          data: '{ "_id": "@ignore@", "orderId": "${orderId}", "status": "NEW" }'
+      validate:
+        - jsonPath:
+            - expression: "$.orderId"
+              value: "@startsWith('ORD-')@"
+      extract:
+        body:
+          - path: "$._id.$oid"
+            variable: extractedObjectId
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="MongoDbXmlIT" xmlns="http://citrusframework.org/schema/xml/testcase">
+  <variables>
+    <variable name="orderId" value="ORD-1001"/>
+  </variables>
+  <actions>
+    <send endpoint="camel:sync:mongodb:ordersDb?database=test&amp;collection=orders&amp;operation=insert">
+      <message>
+        <body>
+          <data>{ "orderId": "${orderId}", "status": "NEW" }</data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=test&amp;collection=orders&amp;operation=insert">
+      <validate>
+        <json-path expression="$.orderId" value="${orderId}"/>
+      </validate>
+    </receive>
+    <send endpoint="camel:sync:mongodb:ordersDb?database=test&amp;collection=orders&amp;operation=findOneByQuery">
+      <message>
+        <body>
+          <data>{ "orderId": "${orderId}" }</data>
+        </body>
+      </message>
+    </send>
+    <receive endpoint="camel:sync:mongodb:ordersDb?database=test&amp;collection=orders&amp;operation=findOneByQuery">
+      <message>
+        <body>
+          <data>{ "_id": "@ignore@", "orderId": "${orderId}", "status": "NEW" }</data>
+        </body>
+      </message>
+      <validate>
+        <json-path expression="$.orderId" value="@startsWith('ORD-')@"/>
+      </validate>
+      <extract>
+        <body path="$._id.$oid" variable="extractedObjectId"/>
+      </extract>
+    </receive>
+  </actions>
+</test>
+----
+
+=== Common MongoDB operations and headers
+
+All `camel-mongodb` operations work through the same pattern using Camel MongoDB headers (`org.apache.camel.component.mongodb.MongoDbConstants`):
+
+|===
+|Operation |Headers / Body |Response Payload
+
+| `insert` (single / batch)
+| JSON object body (single) or JSON array / `List<Document>` (batch)
+| JSON object / JSON array (`CamelMongoOid` header set)
+
+| `findOneByQuery`, `findById`
+| Filter JSON body (or `_id` value for `findById`)
+| JSON object (or empty/null if not found)
+
+| `findAll`
+| Optional `CamelMongoDbCriteria`, `CamelMongoDbSortBy`, `CamelMongoDbLimit`, `CamelMongoDbNumToSkip`, `CamelMongoDbFieldsProjection`
+| JSON array (`CamelMongoDbResultPageSize` header set)
+
+| `findDistinct`
+| `CamelMongoDbDistinctQueryField` header, optional filter body
+| JSON array of distinct values
+
+| `count`
+| Optional filter JSON body
+| `Long` count
+
+| `save`
+| Document JSON body (inserts or replaces by `_id`)
+| Driver result (`CamelMongoOid` header set)
+
+| `update`
+| `CamelMongoDbCriteria` header + update JSON body (`$set`), optional `CamelMongoDbMultiUpdate`, `CamelMongoDbUpsert`
+| `UpdateResult` (`CamelMongoDbRecordsAffected`, `CamelMongoDbRecordsMatched` headers)
+
+| `remove`
+| Filter JSON body
+| `DeleteResult` (`CamelMongoDbRecordsAffected` header)
+
+| `findOneAndUpdate`, `findOneAndReplace`, `findOneAndDelete`
+| `CamelMongoDbCriteria` header + update/replacement body (`CamelMongoDbReturnDocumentType` for before/after)
+| Matched JSON object
+
+| `bulkWrite`
+| `List<WriteModel<Document>>` body, optional `CamelMongoDbBulkOrdered`
+| `BulkWriteResult`
+
+| `aggregate`
+| Trimmed JSON array pipeline string (`[{"$match": ...}, {"$group": ...}]`)
+| JSON array of aggregated documents
+
+| `getDbStats`, `getColStats`, `command`
+| Empty body (or command JSON such as `{"ping": 1}`)
+| JSON object
+|===
+
+TIP: When using Java text blocks for `aggregate` pipelines, call `.trim()` on the string so it starts with `[` and ends with `]` without a trailing newline, as required by `camel-mongodb`'s array converter.
+
+=== Polling and error handling
+
+* **Eventual consistency:** Wrap synchronous `findOneByQuery` / `findAll` actions in Citrus's `repeatOnError().until("i = 10").autoSleep(Duration.ofMillis(200))` container to poll until asynchronous writers persist the expected document.
+* **Errors on synchronous endpoints (`camel:sync:`):** Camel returns failed exchanges as a Citrus message with header `citrus_camel_exchange_failed=true` and `citrus_camel_exchange_exception` set to the exception class name.
+* **Errors on asynchronous endpoints (`camel:`):** `inOnly` sends throw `CitrusRuntimeException`, which can be verified with Citrus's `assertException()` container.

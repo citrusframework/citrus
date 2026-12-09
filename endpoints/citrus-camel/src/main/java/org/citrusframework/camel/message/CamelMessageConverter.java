@@ -17,8 +17,12 @@
 package org.citrusframework.camel.message;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.camel.CamelException;
 import org.apache.camel.CamelExchangeException;
@@ -26,15 +30,19 @@ import org.apache.camel.Exchange;
 import org.apache.camel.ExchangePattern;
 import org.apache.camel.support.DefaultExchange;
 import org.citrusframework.camel.CamelSettings;
+import org.citrusframework.camel.context.CamelReferenceResolver;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageConverter;
 import org.citrusframework.message.MessageHeaderUtils;
+import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.Resource;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.citrusframework.util.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.snakeyaml.engine.v2.common.FlowStyle;
 import org.snakeyaml.engine.v2.common.ScalarStyle;
 import org.snakeyaml.engine.v2.nodes.MappingNode;
@@ -49,6 +57,8 @@ import org.snakeyaml.engine.v2.nodes.Tag;
  * @since 1.4.1
  */
 public class CamelMessageConverter implements MessageConverter<Exchange, Exchange, CamelEndpointConfiguration> {
+
+    private static final Logger logger = LoggerFactory.getLogger(CamelMessageConverter.class);
 
     @Override
     public Exchange convertOutbound(Message message, CamelEndpointConfiguration endpointConfiguration, TestContext context) {
@@ -149,8 +159,20 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
             return null;
         }
 
-        Message message = new DefaultMessage(exchange.getMessage().getBody(), exchange.getMessage().getHeaders())
-                .setHeader(CamelMessageHeaders.EXCHANGE_ID, exchange.getExchangeId())
+        Object payload = exchange.getMessage().getBody();
+        boolean convertStructured = endpointConfiguration != null
+                ? endpointConfiguration.isConvertStructuredBodyToJson()
+                : CamelSettings.isConvertStructuredBodyToJson();
+
+        Message message;
+        if (convertStructured) {
+            message = new CamelStructuredMessage(payload, exchange.getMessage().getHeaders(),
+                    resolveJsonSerializers(context));
+        } else {
+            message = new DefaultMessage(payload, exchange.getMessage().getHeaders());
+        }
+
+        message.setHeader(CamelMessageHeaders.EXCHANGE_ID, exchange.getExchangeId())
                 .setHeader(CamelMessageHeaders.MESSAGE_ID, exchange.getMessage().getMessageId())
                 .setHeader(CamelMessageHeaders.ROUTE_ID, exchange.getFromRouteId())
                 .setHeader(CamelMessageHeaders.EXCHANGE_PATTERN, exchange.getPattern().name())
@@ -203,5 +225,40 @@ public class CamelMessageConverter implements MessageConverter<Exchange, Exchang
         // Return a new MappingNode holding the list of tuples
         // Tag.MAP indicates it's a map, and FlowStyle.BLOCK outputs it nicely formatted on separate lines
         return new MappingNode(Tag.MAP, tuples, FlowStyle.BLOCK);
+    }
+
+    private Collection<StructuredBodyJsonSerializer> resolveJsonSerializers(TestContext context) {
+        if (context == null || context.getReferenceResolver() == null) {
+            return Collections.emptyList();
+        }
+        Map<Object, StructuredBodyJsonSerializer> collected = new IdentityHashMap<>();
+        collectSerializersFromResolver(context.getReferenceResolver(), collected,
+                Collections.newSetFromMap(new IdentityHashMap<>()));
+        return collected.isEmpty() ? Collections.emptyList() : new ArrayList<>(collected.values());
+    }
+
+    private void collectSerializersFromResolver(ReferenceResolver resolver,
+                                                Map<Object, StructuredBodyJsonSerializer> collected,
+                                                Set<ReferenceResolver> visited) {
+        if (resolver == null || !visited.add(resolver)) {
+            return;
+        }
+        try {
+            Map<String, StructuredBodyJsonSerializer> serializers =
+                    resolver.resolveAll(StructuredBodyJsonSerializer.class);
+            if (serializers != null) {
+                for (StructuredBodyJsonSerializer serializer : serializers.values()) {
+                    if (serializer != null) {
+                        collected.putIfAbsent(serializer, serializer);
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            logger.warn("Failed to resolve StructuredBodyJsonSerializer beans from reference resolver", e);
+        }
+
+        if (resolver instanceof CamelReferenceResolver camelResolver) {
+            collectSerializersFromResolver(camelResolver.getFallback(), collected, visited);
+        }
     }
 }

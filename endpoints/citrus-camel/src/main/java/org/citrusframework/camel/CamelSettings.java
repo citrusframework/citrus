@@ -58,6 +58,11 @@ public final class CamelSettings {
     private static final String FILTER_INTERNAL_HEADERS_ENV = CAMEL_ENV_PREFIX + "FILTER_INTERNAL_HEADERS";
     private static final String FILTER_INTERNAL_HEADERS_DEFAULT = "true";
 
+    @CitrusConfigProperty(description = "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.", type = "java.lang.Boolean", defaultValue = "true")
+    private static final String CONVERT_STRUCTURED_BODY_TO_JSON_PROPERTY = CAMEL_PROPERTY_PREFIX + "convert.structured.body.to.json";
+    private static final String CONVERT_STRUCTURED_BODY_TO_JSON_ENV = CAMEL_ENV_PREFIX + "CONVERT_STRUCTURED_BODY_TO_JSON";
+    private static final String CONVERT_STRUCTURED_BODY_TO_JSON_DEFAULT = "true";
+
     private CamelSettings() {
         // prevent instantiation of utility class
     }
@@ -109,5 +114,15 @@ public final class CamelSettings {
     public static boolean isFilterInternalMessageHeaders() {
         return Boolean.parseBoolean(System.getProperty(FILTER_INTERNAL_HEADERS_PROPERTY,
                 System.getenv(FILTER_INTERNAL_HEADERS_ENV) != null ? System.getenv(FILTER_INTERNAL_HEADERS_ENV) : FILTER_INTERNAL_HEADERS_DEFAULT));
+    }
+
+    /**
+     * When enabled the Camel message converter exposes structured inbound payloads (collections,
+     * maps, arrays, objects exposing {@code toJson()}, and custom {@code StructuredBodyJsonSerializer} types)
+     * as JSON strings when the payload is read as String. The original payload object is kept otherwise.
+     */
+    public static boolean isConvertStructuredBodyToJson() {
+        return Boolean.parseBoolean(System.getProperty(CONVERT_STRUCTURED_BODY_TO_JSON_PROPERTY,
+                System.getenv(CONVERT_STRUCTURED_BODY_TO_JSON_ENV) != null ? System.getenv(CONVERT_STRUCTURED_BODY_TO_JSON_ENV) : CONVERT_STRUCTURED_BODY_TO_JSON_DEFAULT));
     }
 }

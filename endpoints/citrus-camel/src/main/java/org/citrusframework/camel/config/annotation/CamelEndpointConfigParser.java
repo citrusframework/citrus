@@ -47,6 +47,8 @@ public class CamelEndpointConfigParser implements AnnotationConfigParser<CamelEn
             builder.messageConverter(referenceResolver.resolve(annotation.messageConverter(), CamelMessageConverter.class));
         }
 
+        builder.convertStructuredBodyToJson(annotation.convertStructuredBodyToJson());
+
         builder.timeout(annotation.timeout());
 
         if (StringUtils.hasText(annotation.actor())) {

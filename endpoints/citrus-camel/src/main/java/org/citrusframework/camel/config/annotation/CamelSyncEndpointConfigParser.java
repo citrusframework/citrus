@@ -48,6 +48,8 @@ public class CamelSyncEndpointConfigParser implements AnnotationConfigParser<Cam
             builder.messageConverter(referenceResolver.resolve(annotation.messageConverter(), CamelMessageConverter.class));
         }
 
+        builder.convertStructuredBodyToJson(annotation.convertStructuredBodyToJson());
+
         builder.timeout(annotation.timeout());
 
         if (StringUtils.hasText(annotation.actor())) {

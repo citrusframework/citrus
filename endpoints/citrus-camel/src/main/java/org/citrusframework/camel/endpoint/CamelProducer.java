@@ -16,11 +16,8 @@
 
 package org.citrusframework.camel.endpoint;
 
-import org.apache.camel.CamelContext;
 import org.apache.camel.Exchange;
 import org.apache.camel.ProducerTemplate;
-import org.apache.camel.impl.DefaultCamelContext;
-import org.citrusframework.camel.CamelSettings;
 import org.citrusframework.camel.util.CamelUtils;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -41,7 +38,7 @@ public class CamelProducer implements Producer {
     private final CamelEndpointConfiguration endpointConfiguration;
 
     /** Cached producer template - only created once for this producer */
-    private ProducerTemplate producerTemplate;
+    private volatile ProducerTemplate producerTemplate;
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelProducer.class);
@@ -89,23 +86,24 @@ public class CamelProducer implements Producer {
      * @return
      */
     protected ProducerTemplate getProducerTemplate(TestContext context) {
-        if (producerTemplate == null) {
-            if (endpointConfiguration.getCamelContext() != null) {
-                producerTemplate = endpointConfiguration.getCamelContext().createProducerTemplate();
-            } else if (context.getReferenceResolver() != null) {
-                if (context.getReferenceResolver().resolveAll(CamelContext.class).size() == 1) {
-                    endpointConfiguration.setCamelContext(context.getReferenceResolver().resolve(CamelContext.class));
-                } else if (context.getReferenceResolver().isResolvable(CamelSettings.getContextName())) {
-                    endpointConfiguration.setCamelContext(context.getReferenceResolver().resolve(CamelSettings.getContextName(), CamelContext.class));
-                } else {
-                    endpointConfiguration.setCamelContext(new DefaultCamelContext());
+        ProducerTemplate template = producerTemplate;
+        if (template == null) {
+            synchronized (this) {
+                template = producerTemplate;
+                if (template == null) {
+                    if (endpointConfiguration.getCamelContext() == null && context.getReferenceResolver() != null) {
+                        endpointConfiguration.setCamelContext(
+                                CamelUtils.resolveCamelContext(context.getReferenceResolver(), endpointConfiguration));
+                    }
+                    if (endpointConfiguration.getCamelContext() != null) {
+                        template = endpointConfiguration.getCamelContext().createProducerTemplate();
+                        producerTemplate = template;
+                    }
                 }
-
-                producerTemplate = endpointConfiguration.getCamelContext().createProducerTemplate();
             }
         }
 
-        return producerTemplate;
+        return template;
     }
 
     @Override

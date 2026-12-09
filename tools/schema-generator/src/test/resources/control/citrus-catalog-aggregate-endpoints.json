@@ -2504,6 +2504,12 @@
           "title": "CamelContext",
           "description": "The Camel context to use."
         },
+        "convertStructuredBodyToJson": {
+          "type": "boolean",
+          "title": "ConvertStructuredBodyToJson",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
+          "$comment": "group:advanced"
+        },
         "correlator": {
           "type": "string",
           "title": "Correlator",
@@ -2695,6 +2701,12 @@
           "type": "string",
           "title": "CamelContext",
           "description": "The Camel context to use."
+        },
+        "convertStructuredBodyToJson": {
+          "type": "boolean",
+          "title": "ConvertStructuredBodyToJson",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
+          "$comment": "group:advanced"
         },
         "endpointUri": {
           "type": "string",
@@ -3113,6 +3125,12 @@
           "type": "string",
           "title": "CamelContext",
           "description": "The Camel context to use."
+        },
+        "convertStructuredBodyToJson": {
+          "type": "boolean",
+          "title": "ConvertStructuredBodyToJson",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
+          "$comment": "group:advanced"
         },
         "endpointUri": {
           "type": "string",
@@ -3590,6 +3608,12 @@
           "type": "string",
           "title": "CamelContext",
           "description": "The Camel context to use."
+        },
+        "convertStructuredBodyToJson": {
+          "type": "boolean",
+          "title": "ConvertStructuredBodyToJson",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
+          "$comment": "group:advanced"
         },
         "correlator": {
           "type": "string",

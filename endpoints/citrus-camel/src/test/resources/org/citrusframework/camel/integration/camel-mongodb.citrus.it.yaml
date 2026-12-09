@@ -1,0 +1,154 @@
+name: CamelMongoDbYamlIT
+variables:
+  - name: orderId
+    value: "ORD-YAML-1001"
+  - name: secondOrderId
+    value: "ORD-YAML-1002"
+actions:
+  # Clean collection for idempotent reruns
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=remove"
+      message:
+        body:
+          data: "{}"
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=remove"
+
+  # Insert two documents
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=insert"
+      message:
+        body:
+          data: '{ "orderId": "${orderId}", "status": "NEW", "region": "EU", "amount": 100 }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=insert"
+      message:
+        type: "json"
+      validate:
+        - jsonPath:
+            - expression: "$.orderId"
+              value: "${orderId}"
+            - expression: "$._id.$oid"
+              value: "@notEmpty()@"
+
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=insert"
+      message:
+        body:
+          data: '{ "orderId": "${secondOrderId}", "status": "NEW", "region": "EU", "amount": 50 }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=insert"
+
+  # findOneByQuery with JSON body validation, JsonPath matchers, and variable extraction
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=findOneByQuery"
+      message:
+        body:
+          data: '{ "orderId": "${orderId}" }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=findOneByQuery"
+      message:
+        type: "json"
+        body:
+          data: '{ "_id": "@ignore@", "orderId": "${orderId}", "status": "NEW", "region": "EU", "amount": 100 }'
+      validate:
+        - jsonPath:
+            - expression: "$.orderId"
+              value: "@startsWith('ORD-YAML-')@"
+            - expression: "$.status"
+              value: "NEW"
+            - expression: "$._id.$oid"
+              value: "@notEmpty()@"
+      extract:
+        body:
+          - path: "$._id.$oid"
+            variable: extractedId
+
+  # findAll with criteria and limit headers
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=findAll"
+      message:
+        headers:
+          - name: CamelMongoDbCriteria
+            value: '{ "region": "EU" }'
+          - name: CamelMongoDbLimit
+            value: "1"
+            type: integer
+        body:
+          data: ""
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=findAll"
+      message:
+        type: "json"
+      validate:
+        - jsonPath:
+            - expression: "$.length()"
+              value: 1
+            - expression: "$[0].region"
+              value: "EU"
+
+  # aggregate pipeline
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=aggregate"
+      message:
+        body:
+          data: '[{ "$group": { "_id": "$region", "total": { "$sum": "$amount" }, "count": { "$sum": 1 } } }]'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=aggregate"
+      message:
+        type: "json"
+      validate:
+        - jsonPath:
+            - expression: "$.length()"
+              value: 1
+            - expression: "$[0]._id"
+              value: "EU"
+            - expression: "$[0].total"
+              value: 150
+            - expression: "$[0].count"
+              value: 2
+
+  # update document
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=update"
+      message:
+        headers:
+          - name: CamelMongoDbCriteria
+            value: '{ "orderId": "${orderId}" }'
+        body:
+          data: '{ "$set": { "status": "PAID" } }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=update"
+      message:
+        headers:
+          - name: CamelMongoDbRecordsAffected
+            value: "1"
+
+  # count remaining documents
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=count"
+      message:
+        body:
+          data: '{ "status": "PAID" }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=count"
+      message:
+        type: "plaintext"
+        body:
+          data: "1"
+
+  # remove updated document and verify extractedId is populated
+  - send:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=remove"
+      message:
+        body:
+          data: '{ "orderId": "${orderId}" }'
+  - receive:
+      endpoint: "camel:sync:mongodb:ordersDb?database=citrus_camel_test&collection=orders_yaml&operation=remove"
+      message:
+        headers:
+          - name: CamelMongoDbRecordsAffected
+            value: "1"
+
+  - echo:
+      message: "Extracted MongoDB ObjectId: ${extractedId}"
