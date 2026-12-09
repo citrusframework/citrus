@@ -27,10 +27,10 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Predicate;
 
@@ -46,7 +46,8 @@ public class CitrusWebSocketHandler extends AbstractWebSocketHandler {
     /** Inbound messages get added by the web socket container threads and polled by message consumers */
     private final Queue<WebSocketMessage<?>> inboundMessages = new ConcurrentLinkedQueue<>();
 
-    private final Map<String, WebSocketSession> sessions = new HashMap<>();
+    /** Sessions get added and removed by the web socket container threads and iterated by message consumers */
+    private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
