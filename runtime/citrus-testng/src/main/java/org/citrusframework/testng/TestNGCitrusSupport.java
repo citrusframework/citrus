@@ -17,10 +17,8 @@
 package org.citrusframework.testng;
 
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.citrusframework.Citrus;
 import org.citrusframework.CitrusContext;
@@ -53,7 +51,6 @@ import org.citrusframework.variable.VariableExtractors;
 import org.testng.IHookCallBack;
 import org.testng.IHookable;
 import org.testng.ITestResult;
-import org.testng.Reporter;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterSuite;
 import org.testng.annotations.BeforeClass;
@@ -70,10 +67,12 @@ import org.testng.annotations.Listeners;
 public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
 
     /** Citrus instance */
-    protected Citrus citrus;
+    protected volatile Citrus citrus;
+
+    private final Object citrusLock = new Object();
 
     /** Test builder delegate */
-    private TestCaseRunner delegate;
+    private final ThreadLocal<TestCaseRunner> delegate = new ThreadLocal<>();
 
     @Override
     public void run(final IHookCallBack callBack, ITestResult testResult) {
@@ -116,19 +115,17 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
      */
     protected void run(ITestResult testResult, Method method, List<TestLoader> methodTestLoaders, int invocationCount) {
         try {
-            if (citrus == null) {
-                citrus = Citrus.newInstance();
-            }
+            Citrus currentCitrus = getOrInitializeCitrus(testResult, false);
 
-            TestContext ctx = prepareTestContext(citrus.getCitrusContext().createTestContext());
+            TestContext ctx = prepareTestContext(currentCitrus.getCitrusContext().createTestContext());
 
             TestCaseRunner runner = TestNGHelper.createTestCaseRunner(this, method, ctx);
             runner.groups(testResult.getMethod().getGroups());
             testResult.setAttribute(TestNGHelper.BUILDER_ATTRIBUTE, runner);
 
-            delegate = runner;
+            delegate.set(runner);
 
-            CitrusAnnotations.injectAll(this, citrus, ctx);
+            CitrusAnnotations.injectAll(this, currentCitrus, ctx);
 
             TestLoader testLoader;
             if (method.getAnnotation(CitrusTestSource.class) != null && !methodTestLoaders.isEmpty()) {
@@ -137,7 +134,7 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
                 testLoader = createTestLoader();
             }
 
-            CitrusAnnotations.injectAll(testLoader, citrus, ctx);
+            CitrusAnnotations.injectAll(testLoader, currentCitrus, ctx);
             CitrusAnnotations.injectTestRunner(testLoader, runner);
             testLoader.configureTestCase(t -> {
                 if (t instanceof TestGroupAware) {
@@ -147,17 +144,35 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
             TestNGHelper.invokeTestMethod(this, testResult, method, testLoader, ctx);
         } finally {
             testResult.removeAttribute(TestNGHelper.BUILDER_ATTRIBUTE);
+            delegate.remove();
+        }
+    }
+
+    private Citrus getOrInitializeCitrus(ITestResult testResult, boolean injectFramework) {
+        Citrus current = citrus;
+        if (current != null) {
+            return current;
+        }
+
+        synchronized (citrusLock) {
+            if (citrus == null) {
+                var suite = TestNGSuiteState.resolveSuite(testResult);
+                Citrus resolved = TestNGSuiteState.resolveCitrus(suite, null, Citrus::newInstance);
+                TestNGSuiteState.ensureBeforeSuite(suite, resolved);
+                if (injectFramework) {
+                    CitrusAnnotations.injectCitrusFramework(this, resolved);
+                }
+                citrus = resolved;
+            }
+            return citrus;
         }
     }
 
     @BeforeClass(alwaysRun = true)
     public final void before() {
-        if (citrus == null) {
-            citrus = Citrus.newInstance();
-            CitrusAnnotations.injectCitrusFramework(this, citrus);
-        }
+        Citrus currentCitrus = getOrInitializeCitrus(null, true);
 
-        before(citrus.getCitrusContext());
+        before(currentCitrus.getCitrusContext());
     }
 
     /**
@@ -169,8 +184,9 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
 
     @AfterClass(alwaysRun = true)
     public final void after() {
-        if (citrus != null) {
-            after(citrus.getCitrusContext());
+        Citrus currentCitrus = citrus;
+        if (currentCitrus != null) {
+            after(currentCitrus.getCitrusContext());
         }
     }
 
@@ -183,14 +199,14 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
 
     @BeforeSuite(alwaysRun = true)
     public final void beforeSuite() {
-        citrus = Citrus.newInstance();
-        CitrusAnnotations.injectCitrusFramework(this, citrus);
-        beforeSuite(citrus.getCitrusContext());
-        citrus.beforeSuite(Reporter.getCurrentTestResult().getTestContext().getSuite().getName(),
-            Arrays.stream(Reporter.getCurrentTestResult().getTestContext().getAllTestMethods())
-                    .flatMap(method -> Arrays.stream(method.getGroups()))
-                    .collect(Collectors.toSet())
-                    .toArray(new String[]{}));
+        var suite = TestNGSuiteState.resolveSuite(null);
+        Citrus resolved = TestNGSuiteState.resolveCitrus(suite, null, Citrus::newInstance);
+        CitrusAnnotations.injectCitrusFramework(this, resolved);
+        citrus = resolved;
+        beforeSuite(resolved.getCitrusContext());
+        TestNGSuiteState.beforeSuite(suite, resolved,
+                TestNGSuiteState.resolveSuiteName(null),
+                TestNGSuiteState.resolveTestGroups(null));
     }
 
     /**
@@ -202,13 +218,12 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
 
     @AfterSuite(alwaysRun = true)
     public final void afterSuite() {
-        if (citrus != null) {
-            afterSuite(citrus.getCitrusContext());
-            citrus.afterSuite(Reporter.getCurrentTestResult().getTestContext().getSuite().getName(),
-                Arrays.stream(Reporter.getCurrentTestResult().getTestContext().getAllTestMethods())
-                        .flatMap(method -> Arrays.stream(method.getGroups()))
-                        .collect(Collectors.toSet())
-                        .toArray(new String[]{}));
+        Citrus currentCitrus = citrus;
+        if (currentCitrus != null) {
+            afterSuite(currentCitrus.getCitrusContext());
+            TestNGSuiteState.afterSuite(TestNGSuiteState.resolveSuite(null), currentCitrus,
+                    TestNGSuiteState.resolveSuiteName(null),
+                    TestNGSuiteState.resolveTestGroups(null));
         }
     }
 
@@ -289,35 +304,35 @@ public class TestNGCitrusSupport implements IHookable, GherkinTestActionRunner {
 
     @Override
     public <T extends TestAction> TestActionRunner run(TestActionBuilder<T> builder) {
-        return delegate.run(builder);
+        return delegate.get().run(builder);
     }
 
     @Override
     public <T extends TestAction> TestActionBuilder<T> applyBehavior(TestBehavior behavior) {
-        return delegate.applyBehavior(behavior);
+        return delegate.get().applyBehavior(behavior);
     }
 
     public <T> T variable(String name, T value) {
-        return delegate.variable(name, value);
+        return delegate.get().variable(name, value);
     }
 
     public void name(String name) {
-        delegate.name(name);
+        delegate.get().name(name);
     }
 
     public void description(String description) {
-        delegate.description(description);
+        delegate.get().description(description);
     }
 
     public void author(String author) {
-        delegate.author(author);
+        delegate.get().author(author);
     }
 
     public void status(TestCaseMetaInfo.Status status) {
-        delegate.status(status);
+        delegate.get().status(status);
     }
 
     public void creationDate(Date date) {
-        delegate.creationDate(date);
+        delegate.get().creationDate(date);
     }
 }
