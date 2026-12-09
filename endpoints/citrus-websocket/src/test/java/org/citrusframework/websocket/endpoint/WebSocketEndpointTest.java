@@ -18,15 +18,19 @@ package org.citrusframework.websocket.endpoint;
 
 import org.citrusframework.exceptions.ActionTimeoutException;
 import org.citrusframework.message.DefaultMessage;
+import org.citrusframework.context.TestContext;
 import org.citrusframework.message.Message;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.messaging.SelectiveConsumer;
 import org.citrusframework.websocket.handler.CitrusWebSocketHandler;
 import org.citrusframework.websocket.message.WebSocketMessage;
+import org.citrusframework.websocket.message.WebSocketMessageConverter;
 import org.citrusframework.websocket.server.WebSocketServerEndpointConfiguration;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.web.socket.*;
 
 import static org.mockito.Mockito.*;
@@ -219,6 +223,58 @@ public class WebSocketEndpointTest extends AbstractUnitTest {
 
         WebSocketMessage receivedMessage = (WebSocketMessage) consumer.receive(context, 1000L);
         Assertions.assertEquals(broadcast, receivedMessage.getPayload());
+    }
+
+    @Test
+    public void testWebSocketEndpointMessageSelectorConvertsEachMessageOnce() throws Exception {
+        WebSocketServerEndpointConfiguration endpointConfiguration = new WebSocketServerEndpointConfiguration();
+        WebSocketEndpoint webSocketEndpoint = new WebSocketEndpoint(endpointConfiguration);
+
+        AtomicInteger conversions = new AtomicInteger();
+        endpointConfiguration.setMessageConverter(new WebSocketMessageConverter() {
+            @Override
+            public Message convertInbound(org.springframework.web.socket.WebSocketMessage externalMessage,
+                                          WebSocketEndpointConfiguration config, TestContext context) {
+                conversions.incrementAndGet();
+                return super.convertInbound(externalMessage, config, context);
+            }
+        });
+        endpointConfiguration.setPollingInterval(50L);
+
+        CitrusWebSocketHandler handler = new CitrusWebSocketHandler();
+        endpointConfiguration.setHandler(handler);
+        endpointConfiguration.setEndpointUri("/test");
+
+        final String broadcast = "{ \"type\": \"broadcast\", \"text\": \"Hello everyone!\" }";
+        final String response = "{ \"type\": \"response\", \"text\": \"Hello Citrus!\" }";
+
+        reset(session);
+        when(session.getId()).thenReturn("test-socket-1");
+        handler.afterConnectionEstablished(session);
+
+        handler.handleMessage(session, new TextMessage(broadcast));
+        handler.handleMessage(session, new TextMessage(response));
+
+        SelectiveConsumer consumer = webSocketEndpoint.createConsumer();
+
+        WebSocketMessage receivedMessage = (WebSocketMessage) consumer.receive("jsonPath:$.type = 'response'", context, 1000L);
+        Assertions.assertEquals(response, receivedMessage.getPayload());
+        // each cached message is converted once - the matching message is not converted again after the poll
+        Assertions.assertEquals(2, conversions.get());
+
+        // repeated polling for a non-matching selector must not re-convert the cached broadcast
+        try {
+            consumer.receive("jsonPath:$.type = 'unknown'", context, 300L);
+            Assertions.fail("Missing timeout exception on web socket endpoint");
+        } catch (ActionTimeoutException e) {
+            Assertions.assertTrue(e.getMessage().contains("/test(jsonPath:$.type = 'unknown')"));
+        }
+        Assertions.assertEquals(2, conversions.get());
+
+        // the broadcast is still cached and its converted form is reused on a later receive
+        receivedMessage = (WebSocketMessage) consumer.receive("payload = '@contains(broadcast)@'", context, 1000L);
+        Assertions.assertEquals(broadcast, receivedMessage.getPayload());
+        Assertions.assertEquals(2, conversions.get());
     }
 
     @Test
