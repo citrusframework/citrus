@@ -23,6 +23,7 @@ import java.util.Map;
 
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
+import org.citrusframework.message.StructuredPayloadMessage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -39,10 +40,9 @@ class MessageUtilsTest {
     }
 
     @Test
-    void shouldNotDetectJsonOnObjectPayloadWithDefaultStringConversion() {
-        Message message = new DefaultMessage(Map.of("id", 1));
-
-        Assertions.assertFalse(MessageUtils.hasJsonPayload(message));
+    void shouldNotDetectJsonOnObjectPayloadWithoutStructuredPayloadMarker() {
+        Assertions.assertFalse(MessageUtils.hasJsonPayload(new DefaultMessage(Map.of("id", 1))));
+        Assertions.assertFalse(MessageUtils.hasJsonPayload(new TextMessage(Map.of("id", 1), "{\"id\": 1}")));
         Assertions.assertFalse(MessageUtils.hasJsonPayload(new DefaultMessage(new byte[] {1, 2})));
         Assertions.assertFalse(MessageUtils.hasJsonPayload(new DefaultMessage(
                 new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8)))));
@@ -50,9 +50,9 @@ class MessageUtilsTest {
     }
 
     @Test
-    void shouldDetectJsonOnObjectPayloadWithDedicatedTextRepresentation() {
-        Message message = new LazyTextMessage(Map.of("id", 1), "{\"id\": 1}");
-        Message xmlMessage = new LazyTextMessage(Map.of("id", 1), "<id>1</id>");
+    void shouldDetectJsonOnStructuredPayloadMessage() {
+        Message message = new StructuredPayloadTestMessage(Map.of("id", 1), "{\"id\": 1}");
+        Message xmlMessage = new StructuredPayloadTestMessage(Map.of("id", 1), "<id>1</id>");
 
         Assertions.assertTrue(MessageUtils.hasJsonPayload(message));
         Assertions.assertEquals("JSON", message.getType());
@@ -60,18 +60,18 @@ class MessageUtilsTest {
     }
 
     @Test
-    void shouldNotDetectJsonOnBinaryPayloadEvenWithDedicatedTextRepresentation() {
+    void shouldNotDetectJsonOnBinaryStructuredPayloadMessage() {
         InputStream stream = new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8));
-        Message message = new LazyTextMessage(stream, "{}");
+        Message message = new StructuredPayloadTestMessage(stream, "{}");
 
         Assertions.assertFalse(MessageUtils.hasJsonPayload(message));
     }
 
-    private static final class LazyTextMessage extends DefaultMessage {
+    private static class TextMessage extends DefaultMessage {
 
         private final String text;
 
-        LazyTextMessage(Object payload, String text) {
+        TextMessage(Object payload, String text) {
             super(payload);
             this.text = text;
         }
@@ -83,6 +83,13 @@ class MessageUtilsTest {
             }
 
             return super.getPayload(type);
+        }
+    }
+
+    private static final class StructuredPayloadTestMessage extends TextMessage implements StructuredPayloadMessage {
+
+        StructuredPayloadTestMessage(Object payload, String text) {
+            super(payload, text);
         }
     }
 }

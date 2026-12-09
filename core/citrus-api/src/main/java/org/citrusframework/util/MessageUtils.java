@@ -21,6 +21,7 @@ import java.io.Reader;
 import java.util.Optional;
 
 import org.citrusframework.message.Message;
+import org.citrusframework.message.StructuredPayloadMessage;
 
 public class MessageUtils {
 
@@ -53,7 +54,8 @@ public class MessageUtils {
      * @return true if payload is Json, false otherwise.
      */
     public static boolean hasJsonPayload(Message message) {
-        if (!(message.getPayload() instanceof String) && !hasDedicatedTextPayload(message)) {
+        Object messagePayload = message.getPayload();
+        if (!(messagePayload instanceof String) && !hasStructuredTextPayload(message, messagePayload)) {
             return false;
         }
 
@@ -64,20 +66,19 @@ public class MessageUtils {
     }
 
     /**
-     * Checks if the non-String payload of the message provides a dedicated text representation that differs from
-     * its default String conversion (e.g. a structured payload object that renders itself as Json text).
-     * Binary payloads never provide a text representation.
+     * Checks if given message is a {@link StructuredPayloadMessage} with a non-binary payload, so that the payload
+     * is exposed as dedicated text when it is requested as String. Binary payloads never provide a text
+     * representation.
      * @param message to check.
-     * @return true if the payload provides a dedicated text representation, false otherwise.
+     * @param payload the payload of the message.
+     * @return true if the message provides dedicated text for its payload, false otherwise.
      */
-    private static boolean hasDedicatedTextPayload(Message message) {
-        Object payload = message.getPayload();
-        if (payload == null || payload instanceof byte[] || payload instanceof InputStream || payload instanceof Reader) {
-            return false;
-        }
-
-        String text = message.getPayload(String.class);
-        return text != null && !text.equals(payload.toString());
+    private static boolean hasStructuredTextPayload(Message message, Object payload) {
+        return message instanceof StructuredPayloadMessage
+                && payload != null
+                && !(payload instanceof byte[])
+                && !(payload instanceof InputStream)
+                && !(payload instanceof Reader);
     }
 
     /**

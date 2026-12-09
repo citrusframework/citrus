@@ -21,19 +21,21 @@ import java.util.Collection;
 import java.util.Map;
 
 import org.citrusframework.message.DefaultMessage;
+import org.citrusframework.message.StructuredPayloadMessage;
 
 /**
  * Inbound Camel message that keeps the original structured payload object (e.g. {@code org.bson.Document},
  * {@code List}, {@code Map}) and converts it to JSON only when the payload is requested as a {@link String}.
  * This lets validation callbacks work with the raw Java object while JSON and JsonPath validation,
- * JsonPath variable extraction and message printing read the same message as JSON text.
+ * JsonPath variable extraction and message printing read the same message as JSON text. The message is a
+ * {@link StructuredPayloadMessage}, so message type detection inspects that JSON text.
  * <p>
  * The JSON text is computed on first access and cached. It is recomputed after {@link #setPayload(Object)}.
  * Payloads that have no JSON representation keep their default {@code String} conversion.
  *
  * @since 5.3.0
  */
-public class CamelStructuredMessage extends DefaultMessage {
+public class CamelStructuredMessage extends DefaultMessage implements StructuredPayloadMessage {
 
     private final Collection<StructuredBodyJsonSerializer> serializers;
 
