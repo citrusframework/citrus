@@ -17,52 +17,25 @@
 package org.citrusframework.junit.spring;
 
 import org.citrusframework.Citrus;
-import org.citrusframework.spring.CitrusSpringContextProvider;
 import org.citrusframework.junit.TestSuiteState;
-import org.springframework.context.ApplicationContext;
+import org.citrusframework.spring.CitrusSpringContextProvider;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.support.AbstractTestExecutionListener;
 
 /**
- * Test execution listener that will load a test suite instance from the application context and execute
- * tasks before and after the test run. The tasks after are executed as ShutdownHook thread that is added
- * to the JVM runtime.
+ * Spring test execution listener responsible for initializing Citrus suite lifecycle hooks for every
+ * distinct Spring {@link org.springframework.context.ApplicationContext} participating in a JUnit 4 run.
  *
+ * @since 2.2
  */
 public class TestSuiteExecutionListener extends AbstractTestExecutionListener {
 
-    /** Test suite name */
     private static final String SUITE_NAME = "citrus-junit4-suite";
 
     @Override
     public void prepareTestInstance(TestContext testContext) {
-        if (TestSuiteState.shouldExecuteBeforeSuite()) {
-            ApplicationContext ctx = testContext.getApplicationContext();
-
-            Citrus citrus = Citrus.newInstance(new CitrusSpringContextProvider(ctx));
-            citrus.beforeSuite(SUITE_NAME);
-
-            Runtime.getRuntime().addShutdownHook(new Thread(new AfterSuiteShutdownHook(citrus)));
-        }
+        Citrus citrus = TestSuiteState.resolveCitrus(testContext.getApplicationContext(),
+                () -> Citrus.newInstance(new CitrusSpringContextProvider(testContext.getApplicationContext())));
+        TestSuiteState.beforeSuite(citrus, SUITE_NAME);
     }
-
-    /**
-     * Shutdown hook runnable gets executed during JVM shutdown.
-     * This is our only chance to provide after suite logic when using JUnit. After
-     * all tests are executed this after suite logic get executed before processing ends.
-     *
-     * @param citrus Citrus instance
-     */
-        private record AfterSuiteShutdownHook(Citrus citrus) implements Runnable {
-        /**
-         * Default constructor using citrus instance.
-         */
-        private AfterSuiteShutdownHook {
-        }
-
-            @Override
-            public void run() {
-                citrus.afterSuite(SUITE_NAME);
-            }
-        }
 }
