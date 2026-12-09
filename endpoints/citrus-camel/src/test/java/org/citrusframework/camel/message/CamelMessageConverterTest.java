@@ -20,6 +20,12 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.camel.CamelException;
@@ -40,6 +46,7 @@ import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.validation.json.JsonPathMessageValidator;
 import org.citrusframework.validation.json.JsonTextMessageValidator;
+import org.citrusframework.message.MessagePrinterLayout;
 import org.citrusframework.message.MessageType;
 import org.bson.Document;
 import org.citrusframework.util.StringUtils;
@@ -425,6 +432,72 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
         result.setPayload(new Document("orderId", "ORD-2"));
 
         Assertions.assertEquals("{\"orderId\": \"ORD-2\"}", result.getPayload(String.class));
+    }
+
+    @Test
+    public void shouldSerializePayloadReplacementWithOngoingJsonConversion() throws Exception {
+        CountDownLatch conversionStarted = new CountDownLatch(1);
+        CountDownLatch releaseConversion = new CountDownLatch(1);
+        context.getReferenceResolver().bind("blockingSerializer", new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof Document;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                conversionStarted.countDown();
+                try {
+                    releaseConversion.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return ((Document) value).toJson();
+            }
+
+            @Override
+            public int order() {
+                return -100;
+            }
+        });
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-1"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> firstConversion = executor.submit(() -> result.getPayload(String.class));
+            Assertions.assertTrue(conversionStarted.await(5, TimeUnit.SECONDS));
+
+            Future<Message> replacement = executor.submit(() ->
+                    result.setPayload(new Document("orderId", "ORD-2")));
+            Assertions.assertThrows(TimeoutException.class, () -> replacement.get(250, TimeUnit.MILLISECONDS));
+
+            releaseConversion.countDown();
+            Assertions.assertEquals("{\"orderId\": \"ORD-1\"}", firstConversion.get(5, TimeUnit.SECONDS));
+            replacement.get(5, TimeUnit.SECONDS);
+
+            Assertions.assertEquals("{\"orderId\": \"ORD-2\"}", result.getPayload(String.class));
+        } finally {
+            releaseConversion.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    public void shouldPrintStructuredMessageAsJson() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-42"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        String printed = result.print(MessagePrinterLayout.BODY);
+        Assertions.assertTrue(printed.contains("\"orderId\": \"ORD-42\""), printed);
+        Assertions.assertFalse(printed.contains("Document{{"), printed);
     }
 
     @Test

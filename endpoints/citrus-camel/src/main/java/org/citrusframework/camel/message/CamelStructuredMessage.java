@@ -62,10 +62,12 @@ public class CamelStructuredMessage extends DefaultMessage implements Structured
 
     @Override
     public CamelStructuredMessage setPayload(Object payload) {
-        jsonResolved = false;
-        json = null;
-        super.setPayload(payload);
-        return this;
+        synchronized (this) {
+            jsonResolved = false;
+            json = null;
+            super.setPayload(payload);
+            return this;
+        }
     }
 
     private String resolveJson() {
