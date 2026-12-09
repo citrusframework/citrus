@@ -51,7 +51,7 @@ public class SpringBeanXmlDslMigrationData {
                         "xmlns=\"http://citrusframework.org/schema/xml/testcase\" ... <test name=\"HelloIT\">",
                         "This is a partial migration: the tests still need Spring. Use the full migration and the steps below " +
                                 "when you want to remove Spring.",
-                        false
+                        true
                 ),
                 new MigrationStep(
                         "Change test loader type",

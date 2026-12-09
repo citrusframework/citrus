@@ -31,22 +31,23 @@ import javax.xml.transform.dom.DOMResult;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -194,7 +195,9 @@ public class SpringXmlTestMigration {
                 try {
                     String baseLocation = base == null || base.isEmpty() ? stylesheetUrl.toString() : base;
                     URL url = resolveStylesheet(baseLocation, href);
-                    return new StreamSource(url.openStream(), url.toString());
+                    try (InputStream imported = url.openStream()) {
+                        return new StreamSource(new ByteArrayInputStream(imported.readAllBytes()), url.toString());
+                    }
                 } catch (IOException | IllegalArgumentException e) {
                     throw new CitrusRuntimeException("Failed to load imported Spring XML test migration stylesheet: " + href, e);
                 }
