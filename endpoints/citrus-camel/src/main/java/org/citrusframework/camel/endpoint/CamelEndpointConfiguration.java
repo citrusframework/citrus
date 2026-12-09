@@ -38,7 +38,7 @@ public class CamelEndpointConfiguration extends AbstractEndpointConfiguration {
     /** Camel endpoint as destination */
     private Endpoint endpoint;
 
-    /** Whether to convert structured inbound payloads to JSON strings */
+    /** Whether structured inbound payloads are exposed as JSON strings when read as String */
     private boolean convertStructuredBodyToJson = CamelSettings.isConvertStructuredBodyToJson();
 
     /**
@@ -106,14 +106,16 @@ public class CamelEndpointConfiguration extends AbstractEndpointConfiguration {
     }
 
     /**
-     * Gets whether structured inbound payloads are converted to JSON strings.
+     * Gets whether structured inbound payloads are exposed as JSON strings when read as String.
+     * The original payload object is kept otherwise.
      */
     public boolean isConvertStructuredBodyToJson() {
         return convertStructuredBodyToJson;
     }
 
     /**
-     * Sets whether structured inbound payloads are converted to JSON strings.
+     * Sets whether structured inbound payloads are exposed as JSON strings when read as String.
+     * The original payload object is kept otherwise.
      */
     public void setConvertStructuredBodyToJson(boolean convertStructuredBodyToJson) {
         this.convertStructuredBodyToJson = convertStructuredBodyToJson;

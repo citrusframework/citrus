@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.camel.CamelException;
 import org.apache.camel.CamelExchangeException;
@@ -37,6 +38,9 @@ import org.springframework.context.support.StaticApplicationContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
+import org.citrusframework.validation.json.JsonPathMessageValidator;
+import org.citrusframework.validation.json.JsonTextMessageValidator;
+import org.citrusframework.message.MessageType;
 import org.bson.Document;
 import org.citrusframework.util.StringUtils;
 import org.mockito.Mockito;
@@ -362,7 +366,7 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
     }
 
     @Test
-    public void shouldConvertInboundDocumentToJsonByDefault() {
+    public void shouldKeepRawStructuredPayloadAndExposeJsonOnStringAccess() {
         DefaultExchange exchange = new DefaultExchange(camelContext);
         exchange.setExchangeId(UUID.randomUUID().toString());
         Document doc = new Document("orderId", "ORD-42").append("status", "NEW");
@@ -370,11 +374,74 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
 
         Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
 
-        Assertions.assertEquals(doc.toJson(), result.getPayload());
+        Assertions.assertSame(doc, result.getPayload());
+        Assertions.assertEquals(doc.toJson(), result.getPayload(String.class));
+        Assertions.assertEquals(doc.toJson(), result.getPayload(String.class));
     }
 
     @Test
-    public void shouldSkipInboundJsonConversionWhenDisabledOnConfiguration() {
+    public void shouldConvertStructuredPayloadToJsonOnlyOnce() {
+        AtomicInteger conversions = new AtomicInteger();
+        StructuredBodyJsonSerializer countingSerializer = new StructuredBodyJsonSerializer() {
+            @Override
+            public boolean supports(Object value) {
+                return value instanceof Document;
+            }
+
+            @Override
+            public String toJson(Object value) {
+                conversions.incrementAndGet();
+                return ((Document) value).toJson();
+            }
+
+            @Override
+            public int order() {
+                return -100;
+            }
+        };
+        context.getReferenceResolver().bind("countingSerializer", countingSerializer);
+
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-42"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals("{\"orderId\": \"ORD-42\"}", result.getPayload(String.class));
+        Assertions.assertEquals("{\"orderId\": \"ORD-42\"}", result.getPayload(String.class));
+        Assertions.assertEquals(1, conversions.get());
+    }
+
+    @Test
+    public void shouldInvalidateCachedJsonWhenPayloadIsReplaced() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-1"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals("{\"orderId\": \"ORD-1\"}", result.getPayload(String.class));
+
+        result.setPayload(new Document("orderId", "ORD-2"));
+
+        Assertions.assertEquals("{\"orderId\": \"ORD-2\"}", result.getPayload(String.class));
+    }
+
+    @Test
+    public void shouldSupportJsonValidationOnLazyStructuredMessage() {
+        DefaultExchange exchange = new DefaultExchange(camelContext);
+        exchange.setExchangeId(UUID.randomUUID().toString());
+        exchange.getIn().setBody(new Document("orderId", "ORD-42"));
+
+        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+        Assertions.assertEquals(MessageType.JSON.name(), result.getType());
+        Assertions.assertTrue(new JsonTextMessageValidator().supportsMessageType(MessageType.JSON.name(), result));
+        Assertions.assertTrue(new JsonPathMessageValidator().supportsMessageType(MessageType.JSON.name(), result));
+    }
+
+    @Test
+    public void shouldSkipLazyJsonConversionWhenDisabledOnConfiguration() {
         endpointConfiguration.setConvertStructuredBodyToJson(false);
         DefaultExchange exchange = new DefaultExchange(camelContext);
         exchange.setExchangeId(UUID.randomUUID().toString());
@@ -384,6 +451,8 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
         Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
 
         Assertions.assertSame(doc, result.getPayload());
+        Assertions.assertNotEquals(doc.toJson(), result.getPayload(String.class));
+        Assertions.assertEquals(doc.toString(), result.getPayload(String.class));
     }
 
     @Test
@@ -395,7 +464,8 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
 
         Message result = messageConverter.convertInbound(exchange, null, context);
 
-        Assertions.assertEquals(doc.toJson(), result.getPayload());
+        Assertions.assertSame(doc, result.getPayload());
+        Assertions.assertEquals(doc.toJson(), result.getPayload(String.class));
     }
 
     @Test
@@ -421,7 +491,8 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
 
         Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
 
-        Assertions.assertEquals("[{\"id\":\"A1\"},{\"id\":\"A2\"}]", result.getPayload());
+        Assertions.assertEquals(2, ((List<?>) result.getPayload()).size());
+        Assertions.assertEquals("[{\"id\":\"A1\"},{\"id\":\"A2\"}]", result.getPayload(String.class));
     }
 
     @Test
@@ -479,6 +550,6 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
 
         Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
 
-        Assertions.assertEquals("{\"source\":\"bound\",\"id\":\"R-9\"}", result.getPayload());
+        Assertions.assertEquals("{\"source\":\"bound\",\"id\":\"R-9\"}", result.getPayload(String.class));
     }
 }

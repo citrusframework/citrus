@@ -16,6 +16,8 @@
 
 package org.citrusframework.util;
 
+import java.io.InputStream;
+import java.io.Reader;
 import java.util.Optional;
 
 import org.citrusframework.message.Message;
@@ -51,7 +53,7 @@ public class MessageUtils {
      * @return true if payload is Json, false otherwise.
      */
     public static boolean hasJsonPayload(Message message) {
-        if (!(message.getPayload() instanceof String)) {
+        if (!(message.getPayload() instanceof String) && !hasDedicatedTextPayload(message)) {
             return false;
         }
 
@@ -59,6 +61,23 @@ public class MessageUtils {
                 .map(String::trim)
                 .map(payload->IsJsonPredicate.getInstance().test(payload))
                 .orElse(true);
+    }
+
+    /**
+     * Checks if the non-String payload of the message provides a dedicated text representation that differs from
+     * its default String conversion (e.g. a structured payload object that renders itself as Json text).
+     * Binary payloads never provide a text representation.
+     * @param message to check.
+     * @return true if the payload provides a dedicated text representation, false otherwise.
+     */
+    private static boolean hasDedicatedTextPayload(Message message) {
+        Object payload = message.getPayload();
+        if (payload == null || payload instanceof byte[] || payload instanceof InputStream || payload instanceof Reader) {
+            return false;
+        }
+
+        String text = message.getPayload(String.class);
+        return text != null && !text.equals(payload.toString());
     }
 
     /**

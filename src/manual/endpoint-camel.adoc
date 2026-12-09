@@ -2961,7 +2961,7 @@ Camel provides support for many data formats as you can see in the link:https://
 
 Many Apache Camel components return structured Java objects instead of raw JSON strings on inbound exchanges — for example `camel-mongodb` returns `org.bson.Document` or `List<Document>`, and `camel-sql` returns `List<Map<String, Object>>`.
 
-By default, `CamelMessageConverter` automatically converts structured inbound payloads to JSON strings using a dependency-free, generic converter so standard Citrus JSON body validation, JsonPath assertions, and JsonPath variable extraction work out of the box in Java, YAML, and XML tests without extra message processors:
+By default, `CamelMessageConverter` keeps the original payload object and exposes it as a JSON string when the payload is read as `String` (lazy conversion using a dependency-free, generic converter). The JSON text is built on first access and cached per message. Standard Citrus JSON body validation, JsonPath assertions, JsonPath variable extraction, and message printing read the message as JSON text, so they work out of the box in Java, YAML, and XML tests without extra message processors. Validation callbacks that call `message.getPayload()` still receive the original Java object:
 
 * Registered `StructuredBodyJsonSerializer` SPI implementations are consulted first (both at top level and recursively inside collections, maps, and arrays).
 * Any object exposing a public zero-argument `String toJson()` method returning a JSON object or array (for example MongoDB `org.bson.Document` / `BsonDocument` or Camel `JsonObject`) is serialized via `toJson()`.
@@ -2997,7 +2997,7 @@ Serializers are discovered automatically in priority order (lowest `order()` fir
 
 === Disabling structured JSON conversion
 
-If a test needs the raw Java object payload (for example, to inspect a driver object in a custom validation callback), you can disable conversion per endpoint or globally.
+If a test needs the default `String` conversion of the raw Java object payload, or should not build the JSON text at all, you can disable conversion per endpoint or globally. The message is then a plain `DefaultMessage`.
 
 .Dynamic URI parameter
 [source,java,indent=0,role="primary"]
@@ -3059,7 +3059,7 @@ You can also disable structured JSON conversion globally using system properties
 |System property |Description
 
 | citrus.camel.convert.structured.body.to.json
-| When set to `true`, `CamelMessageConverter` converts structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) to JSON strings. (default=`"true"`)
+| When set to `true`, `CamelMessageConverter` exposes structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) as JSON strings when the payload is read as String. The original payload object is kept otherwise. (default=`"true"`)
 |===
 
 .Environment variables
@@ -3067,7 +3067,7 @@ You can also disable structured JSON conversion globally using system properties
 |Environment variable |Description
 
 | CITRUS_CAMEL_CONVERT_STRUCTURED_BODY_TO_JSON
-| When set to `true`, `CamelMessageConverter` converts structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) to JSON strings. (default=`"true"`)
+| When set to `true`, `CamelMessageConverter` exposes structured inbound payloads (collections, maps, arrays, objects exposing `toJson()`, and custom `StructuredBodyJsonSerializer` types) as JSON strings when the payload is read as String. The original payload object is kept otherwise. (default=`"true"`)
 |===
 
 [[camel-mongodb-testing]]

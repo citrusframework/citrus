@@ -2507,7 +2507,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
           "$comment": "group:advanced"
         },
         "correlator": {
@@ -2705,7 +2705,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
           "$comment": "group:advanced"
         },
         "endpointUri": {
@@ -3129,7 +3129,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
           "$comment": "group:advanced"
         },
         "endpointUri": {
@@ -3612,7 +3612,7 @@
         "convertStructuredBodyToJson": {
           "type": "boolean",
           "title": "ConvertStructuredBodyToJson",
-          "description": "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.",
+          "description": "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.",
           "$comment": "group:advanced"
         },
         "correlator": {

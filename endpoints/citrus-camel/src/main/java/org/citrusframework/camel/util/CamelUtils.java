@@ -48,6 +48,8 @@ public class CamelUtils {
 
     private static final Object CAMEL_CONTEXT_LOCK = new Object();
 
+    private static final Object REGISTRY_LOCK = new Object();
+
     private static volatile JAXBContext context;
 
     /**
@@ -145,6 +147,9 @@ public class CamelUtils {
                     if (referenceResolver != null) {
                         referenceResolver.bind(CamelSettings.getContextName(), camelContext);
                     }
+
+                    // Bean repository was attached before the context was started
+                    return camelContext;
                 }
             }
         }
@@ -185,7 +190,7 @@ public class CamelUtils {
             return;
         }
         if (camelContext.getRegistry() instanceof DefaultRegistry defaultRegistry) {
-            synchronized (defaultRegistry) {
+            synchronized (REGISTRY_LOCK) {
                 List<BeanRepository> repositories = defaultRegistry.getRepositories();
                 if (repositories != null) {
                     for (BeanRepository repo : repositories) {

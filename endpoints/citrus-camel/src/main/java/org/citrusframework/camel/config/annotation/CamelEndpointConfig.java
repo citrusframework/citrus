@@ -50,7 +50,8 @@ public @interface CamelEndpointConfig {
     String messageConverter() default "";
 
     /**
-     * Convert structured inbound payloads (collections, maps, arrays, objects exposing {@code toJson()}, and custom serializers) to JSON strings.
+     * Expose structured inbound payloads (collections, maps, arrays, objects exposing {@code toJson()}, and custom serializers)
+     * as JSON strings when the payload is read as String. The original payload object is kept otherwise.
      * @return
      */
     boolean convertStructuredBodyToJson() default true;

@@ -851,6 +851,46 @@ class CamelMongoDbIT {
 
     @Test
     @CitrusTest
+    void shouldExposeRawDocumentAndJsonOnSameMessage(@CitrusResource TestCaseRunner runner) {
+        String collection = "orders_lazy_json";
+        EndpointProducerBuilder insertEndpoint = mongoEndpoint(collection, "insert");
+        EndpointProducerBuilder findOneEndpoint = mongoEndpoint(collection, "findOneByQuery");
+
+        runner.when(
+                camel().send()
+                        .endpoint(insertEndpoint, true)
+                        .message()
+                        .body("{ \"orderId\": \"LAZY-1\", \"status\": \"NEW\" }")
+        );
+
+        runner.then(
+                camel().receive()
+                        .endpoint(insertEndpoint, true)
+                        .message()
+        );
+
+        runner.when(
+                camel().send()
+                        .endpoint(findOneEndpoint, true)
+                        .message()
+                        .body("{ \"orderId\": \"LAZY-1\" }")
+        );
+
+        runner.then(
+                camel().receive()
+                        .endpoint(findOneEndpoint, true)
+                        .message()
+                        .body("{ \"orderId\": \"LAZY-1\", \"status\": \"NEW\" }")
+                        .validate((message, context) -> {
+                            Document doc = assertInstanceOf(Document.class, message.getPayload());
+                            assertEquals("LAZY-1", doc.getString("orderId"));
+                            assertEquals(doc.toJson(), message.getPayload(String.class));
+                        })
+        );
+    }
+
+    @Test
+    @CitrusTest
     void shouldPreserveRawDocumentWhenConvertStructuredBodyToJsonIsDisabled(@CitrusResource TestCaseRunner runner) {
         String collection = "orders_raw_opt_out";
         EndpointProducerBuilder insertEndpoint = mongoEndpoint(collection, "insert");

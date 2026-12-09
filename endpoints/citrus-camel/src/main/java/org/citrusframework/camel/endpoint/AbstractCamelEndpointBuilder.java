@@ -114,14 +114,15 @@ public abstract class AbstractCamelEndpointBuilder<T extends CamelEndpoint, B ex
     }
 
     /**
-     * Sets whether structured inbound payloads are converted to JSON strings.
+     * Sets whether structured inbound payloads are exposed as JSON strings when read as String.
+     * The original payload object is kept otherwise.
      */
     public B convertStructuredBodyToJson(boolean convertStructuredBodyToJson) {
         getEndpoint().getEndpointConfiguration().setConvertStructuredBodyToJson(convertStructuredBodyToJson);
         return (B) this;
     }
 
-    @SchemaProperty(advanced = true, description = "When enabled converts structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) to JSON strings.")
+    @SchemaProperty(advanced = true, description = "When enabled structured inbound payloads (collections, maps, arrays, objects exposing toJson(), and custom StructuredBodyJsonSerializer types) are exposed as JSON strings when the payload is read as String; the original payload object is kept otherwise.")
     @XmlAttribute(name = "convert-structured-body-to-json")
     public void setConvertStructuredBodyToJson(boolean convertStructuredBodyToJson) {
         convertStructuredBodyToJson(convertStructuredBodyToJson);
