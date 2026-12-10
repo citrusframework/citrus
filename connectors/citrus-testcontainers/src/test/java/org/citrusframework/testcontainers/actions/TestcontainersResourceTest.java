@@ -129,6 +129,21 @@ class TestcontainersResourceTest {
     }
 
     @Test
+    void missingContainerIdReturnsNullInsteadOfThrowing() {
+        assertThat(new TestcontainersResource("missing", null).getId()).isNull();
+    }
+
+    @Test
+    void nullNameFallsBackToStableContainerName() {
+        ContainerState container = mock(ContainerState.class);
+        when(container.getContainerId()).thenReturn(null, "abc");
+        TestcontainersResource resource = new TestcontainersResource(null, container);
+
+        assertThat(resource.getName()).isEqualTo("container");
+        assertThat(resource.getName()).isEqualTo("abc");
+    }
+
+    @Test
     void failingReadsReportUnknown() {
         ContainerState container = mock(ContainerState.class);
         when(container.isRunning()).thenThrow(new IllegalStateException("not available"));
