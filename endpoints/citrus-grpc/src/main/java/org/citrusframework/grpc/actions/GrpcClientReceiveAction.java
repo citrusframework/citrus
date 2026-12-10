@@ -38,7 +38,20 @@ public class GrpcClientReceiveAction extends ReceiveMessageAction {
 
     @Override
     protected void validateMessage(Message message, TestContext context) {
+        rememberReceivedMessage(message);
         GrpcMessage grpcMessage = message instanceof GrpcMessage ? (GrpcMessage) message : new GrpcMessage(message);
+        try {
+            validateKind(grpcMessage);
+        } catch (RuntimeException | Error e) {
+            recordFailedValidator(getClass());
+            throw e;
+        }
+
+        validateGrpcStatus(message, context);
+        super.validateMessage(message, context);
+    }
+
+    private void validateKind(GrpcMessage grpcMessage) {
         String actualKind = grpcMessage.getKind();
         String method = grpcMessage.getMethod();
 
@@ -66,8 +79,6 @@ public class GrpcClientReceiveAction extends ReceiveMessageAction {
                     "gRPC stream '%s' has unread messages - receive them with streamMessage() first", method));
         }
 
-        validateGrpcStatus(message, context);
-        super.validateMessage(message, context);
     }
 
     /**
@@ -89,6 +100,6 @@ public class GrpcClientReceiveAction extends ReceiveMessageAction {
             return;
         }
 
-        new GrpcStatusValidator().validateMessage(message, null, context, getValidationContexts());
+        validateWith(new GrpcStatusValidator(), message, null, context, getValidationContexts());
     }
 }

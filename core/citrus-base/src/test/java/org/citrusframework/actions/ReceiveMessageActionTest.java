@@ -1395,6 +1395,50 @@ public class ReceiveMessageActionTest extends UnitTestSupport {
     }
 
     @Test
+    public void shouldExposeFailedValidatorThatThrowsAssertionError() {
+        DefaultMessageBuilder controlMessageBuilder = new DefaultMessageBuilder();
+        controlMessageBuilder.setPayloadBuilder(new DefaultPayloadBuilder("expected"));
+
+        reset(endpoint, consumer, endpointConfiguration);
+        when(endpoint.createConsumer()).thenReturn(consumer);
+        when(endpoint.getEndpointConfiguration()).thenReturn(endpointConfiguration);
+        when(endpointConfiguration.getTimeout()).thenReturn(5000L);
+        when(consumer.receive(any(TestContext.class), anyLong())).thenReturn(new DefaultMessage("actual"));
+        when(endpoint.getActor()).thenReturn(null);
+
+        ReceiveMessageAction receiveAction = new ReceiveMessageAction.Builder()
+                .endpoint(endpoint)
+                .message(controlMessageBuilder)
+                .validator(new AssertionFailingMessageValidator())
+                .build();
+
+        assertThrows(AssertionError.class, () -> receiveAction.execute(context));
+
+        assertThat(receiveAction.getFailedValidator()).contains(AssertionFailingMessageValidator.class.getName());
+    }
+
+    @Test
+    public void shouldKeepTimeoutFailureWhenControlMessageCreationThrowsError() {
+        reset(endpoint, consumer, endpointConfiguration);
+        when(endpoint.createConsumer()).thenReturn(consumer);
+        when(endpoint.getEndpointConfiguration()).thenReturn(endpointConfiguration);
+        when(endpointConfiguration.getTimeout()).thenReturn(5000L);
+        when(consumer.receive(any(TestContext.class), anyLong())).thenReturn(null);
+        when(endpoint.getActor()).thenReturn(null);
+
+        ReceiveMessageAction receiveAction = new ReceiveMessageAction.Builder()
+                .endpoint(endpoint)
+                .message((messageContext, messageType) -> {
+                    throw new AssertionError("control message failure");
+                })
+                .build();
+
+        CitrusRuntimeException failure = assertThrows(CitrusRuntimeException.class, () -> receiveAction.execute(context));
+
+        assertThat(failure).hasMessage("Failed to receive message - message is not available");
+    }
+
+    @Test
     public void shouldNotReportMessagesOfPreviousExecutionAfterTimeout() {
         DefaultMessageBuilder controlMessageBuilder = new DefaultMessageBuilder();
         controlMessageBuilder.setPayloadBuilder(new DefaultPayloadBuilder("<TestRequest><Message>Hello World!</Message></TestRequest>"));
@@ -1425,6 +1469,20 @@ public class ReceiveMessageActionTest extends UnitTestSupport {
         assertThat(receiveAction.getControlMessage()).isPresent();
         assertThat(receiveAction.getControlMessage().orElseThrow().getPayload(String.class))
                 .isEqualTo("<TestRequest><Message>Hello World!</Message></TestRequest>");
+    }
+
+    private static class AssertionFailingMessageValidator implements MessageValidator<ValidationContext> {
+
+        @Override
+        public void validateMessage(Message receivedMessage, Message controlMessage, TestContext context,
+                List<ValidationContext> validationContexts) {
+            throw new AssertionError("Values not equal");
+        }
+
+        @Override
+        public boolean supportsMessageType(String messageType, Message message) {
+            return true;
+        }
     }
 
     private static class RuntimeFailingMessageValidator implements MessageValidator<ValidationContext> {
