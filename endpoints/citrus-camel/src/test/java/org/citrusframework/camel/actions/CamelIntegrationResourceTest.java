@@ -77,6 +77,32 @@ class CamelIntegrationResourceTest {
     }
 
     @Test
+    void stoppedIntegrationWithSigtermExitCodeReportsStoppedByTest() throws Exception {
+        CamelIntegrationResource resource = new CamelIntegrationResource("stopped", exitedProcess("exit 143"));
+
+        resource.markStoppedByTest();
+
+        assertThat(resource.getStatus()).isEqualTo("stopped by the test");
+    }
+
+    @Test
+    void readsStatusAgainAfterProcessExit() throws Exception {
+        ProcessAndOutput process = runningProcess("sleep 30");
+        CamelIntegrationResource resource = new CamelIntegrationResource("running", process);
+        assertThat(resource.getStatus()).isEqualTo("running");
+
+        process.getProcess().destroyForcibly();
+        process.getProcess().waitFor();
+
+        assertThat(resource.getStatus()).startsWith("exited with code ");
+    }
+
+    @Test
+    void missingProcessOutputReturnsEmptyInsteadOfThrowing() {
+        assertThat(new CamelIntegrationResource("missing", null).getOutput()).isEmpty();
+    }
+
+    @Test
     void runningIntegrationReportsRunning() throws Exception {
         CamelIntegrationResource resource = new CamelIntegrationResource("running", runningProcess("sleep 30"));
 

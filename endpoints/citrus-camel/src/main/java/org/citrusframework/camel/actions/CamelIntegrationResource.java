@@ -109,7 +109,7 @@ public class CamelIntegrationResource implements TestResource {
 
     @Override
     public String getOutput() {
-        return read(process::getOutput, "");
+        return read(() -> process.getOutput(), "");
     }
 
     /**
