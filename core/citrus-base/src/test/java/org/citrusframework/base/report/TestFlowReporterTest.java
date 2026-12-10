@@ -16,6 +16,7 @@
 
 package org.citrusframework.base.report;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -2174,6 +2175,30 @@ public class TestFlowReporterTest {
         reporter.onTestFailure(test, result.getCause());
 
         assertThat(reporter.getJsonReport()).contains("\"error\": \"boom\"");
+    }
+
+    @Test
+    public void shouldReadInputStreamValidationPayloadOnlyOnce() {
+        Message received = new DefaultMessage(new ByteArrayInputStream("actual".getBytes()));
+        ReceiveMessageAction receive = Mockito.mock(ReceiveMessageAction.class);
+        when(receive.getName()).thenReturn("receive");
+        when(receive.getMessage()).thenReturn(Optional.of(received));
+        when(receive.getControlMessage()).thenReturn(Optional.of(new DefaultMessage("expected")));
+        when(receive.getReceivedMessage()).thenReturn(Optional.of(received));
+        when(receive.getFailedValidator()).thenReturn(Optional.of("validator"));
+        TestResult result = TestResult.failed("MyTest", "MyTest", "boom");
+        when(test.getName()).thenReturn("MyTest");
+        when(test.getTestResult()).thenReturn(result);
+        when(test.getActionIndex(receive)).thenReturn(0);
+
+        TestFlowReporter reporter = new TestFlowReporter();
+        reporter.onTestStart(test);
+        reporter.onTestActionFailed(test, receive, new CitrusRuntimeException("boom"));
+        reporter.onTestFailure(test, result.getCause());
+
+        assertThat(reporter.getJsonReport())
+                .contains("\"actual\": \"actual\"")
+                .contains("\"payload\": \"YWN0dWFs\"");
     }
 
     @Test

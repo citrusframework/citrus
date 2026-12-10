@@ -83,6 +83,8 @@ class TestFlowReporterExecutionTest {
         assertThat(fixture.entry().getIntegrations())
                 .extracting(result -> result.getResource().getName())
                 .containsExactly("receive-resource-1", "receive-resource-2");
+        assertThat(fixture.entry().getResult().isSuccess()).isTrue();
+        assertThat(fixture.entry().getResult().getFailedActionName()).isNull();
     }
 
     @Test
