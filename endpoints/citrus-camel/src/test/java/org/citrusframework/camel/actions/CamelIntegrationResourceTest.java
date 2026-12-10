@@ -93,12 +93,14 @@ class CamelIntegrationResourceTest {
     }
 
     @Test
-    void outputTailReturnsOnlyTheRequestedNumberOfLines() throws Exception {
+    void outputTailReturnsTheRequestedLinesSeparatedByLineBreaks() throws Exception {
         CamelIntegrationResource resource = new CamelIntegrationResource("chatty",
                 exitedProcess("for i in 1 2 3 4 5; do echo line$i; done; exit 0"));
 
-        assertThat(resource.getOutputTail(2)).isEqualTo("line4 | line5");
-        assertThat(resource.getOutputTail(20)).isEqualTo("line1 | line2 | line3 | line4 | line5");
+        assertThat(resource.getOutputTail(2)).isEqualTo("line4\nline5");
+        assertThat(resource.getOutputTail(2).lines()).containsExactly("line4", "line5");
+        assertThat(resource.getOutputTail(2).lines().count()).isLessThanOrEqualTo(2);
+        assertThat(resource.getOutputTail(20)).isEqualTo("line1\nline2\nline3\nline4\nline5");
     }
 
     @Test

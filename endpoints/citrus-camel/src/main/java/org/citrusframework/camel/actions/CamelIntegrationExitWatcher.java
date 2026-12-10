@@ -16,9 +16,12 @@
 
 package org.citrusframework.camel.actions;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -121,7 +124,10 @@ public class CamelIntegrationExitWatcher {
                 return lastCausedBy;
             }
 
-            return tail(pao.getOutput(), TAIL_LINES);
+            return tail(pao.getOutput(), TAIL_LINES).stream()
+                    .map(String::trim)
+                    .filter(line -> !line.isBlank())
+                    .collect(Collectors.joining(" | "));
         } catch (Exception e) {
             logger.debug("Failed to extract error detail from integration output", e);
             return "";
@@ -155,28 +161,24 @@ public class CamelIntegrationExitWatcher {
     }
 
     /**
-     * Reduces the given output to its last lines, skipping blank lines.
+     * Reduces the given output to its last lines. The lines are returned as they are, so every caller
+     * decides how to format them.
      * @param output the output to reduce
-     * @param lines the number of lines to keep
+     * @param lines the maximum number of lines to keep
      * @return the last lines of the output, never {@code null}
      */
-    static String tail(String output, int lines) {
+    static List<String> tail(String output, int lines) {
         if (output == null || output.isBlank()) {
-            return "";
+            return List.of();
         }
 
         String[] allLines = output.split("\\R");
         int tailStart = Math.max(0, allLines.length - Math.max(lines, 0));
 
-        StringBuilder tail = new StringBuilder();
+        List<String> tail = new ArrayList<>();
         for (int i = tailStart; i < allLines.length; i++) {
-            if (!allLines[i].isBlank()) {
-                if (!tail.isEmpty()) {
-                    tail.append(" | ");
-                }
-                tail.append(allLines[i].trim());
-            }
+            tail.add(allLines[i]);
         }
-        return tail.toString();
+        return tail;
     }
 }
