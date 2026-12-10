@@ -79,8 +79,8 @@ public class ComposeUpAction extends AbstractTestcontainersAction implements Tes
 
         Map<String, ContainerState> discoveredServices = discoverServiceContainers();
         if (!discoveredServices.isEmpty()) {
-            discoveredServices.forEach((serviceName, serviceContainer) ->
-                    resources.add(new TestcontainersResource(serviceName, serviceContainer)));
+            discoveredServices.forEach((instanceName, serviceContainer) ->
+                    resources.add(new TestcontainersResource(instanceName.replaceFirst("[-_]\\d+$", ""), serviceContainer)));
         } else {
             for (String serviceName : exposedServices.keySet()) {
                 container.getContainerByServiceName(serviceName)
@@ -133,7 +133,7 @@ public class ComposeUpAction extends AbstractTestcontainersAction implements Tes
             if (services instanceof Map<?, ?> serviceMap) {
                 serviceMap.forEach((instanceName, serviceContainer) -> {
                     if (instanceName instanceof String name && serviceContainer instanceof ContainerState state) {
-                        discovered.put(name.replaceFirst("[-_]\\d+$", ""), state);
+                        discovered.put(name, state);
                     }
                 });
             }
