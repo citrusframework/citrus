@@ -139,6 +139,7 @@ public class ComposeUpAction extends AbstractTestcontainersAction implements Tes
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             logger.debug("Unable to discover all compose services; using exposed services only", e);
+            return Map.of();
         }
         return discovered;
     }
