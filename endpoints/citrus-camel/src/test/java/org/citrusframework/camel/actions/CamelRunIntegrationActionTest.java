@@ -24,10 +24,14 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
+import org.citrusframework.TestResource;
 import org.citrusframework.camel.cli.CamelCli;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
+import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.jbang.ProcessAndOutput;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.spi.SimpleReferenceResolver;
@@ -36,18 +40,49 @@ import org.junit.jupiter.api.Test;
 
 import static org.springframework.test.util.ReflectionTestUtils.getField;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CamelRunIntegrationActionTest {
 
+    /**
+     * The Camel unit tests run with concurrent test classes. Holding the lock that serialises
+     * {@link CamelCli#version()} keeps a real Camel CLI start of another test class out of the way
+     * while this test inspects the state of a started integration process.
+     */
+    private static final Object CAMEL_CLI_VERSION_LOCK = getField(CamelCli.class, "VERSION_LOCK");
+
+    private final CamelCli camelCli = mock(CamelCli.class);
+
     private final ReferenceResolver referenceResolver = referenceResolverWithMockedCli();
 
     private final List<Path> tempDirectories = new ArrayList<>();
 
+    private final List<Process> processes = new ArrayList<>();
+
     @AfterEach
     public void cleanup() throws IOException {
+        for (Process process : processes) {
+            process.destroy();
+            try {
+                if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                    process.destroyForcibly();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        processes.clear();
+
         for (Path tempDirectory : tempDirectories) {
             if (Files.exists(tempDirectory)) {
                 try (var paths = Files.walk(tempDirectory)) {
@@ -67,6 +102,55 @@ public class CamelRunIntegrationActionTest {
         Path tempDirectory = Files.createTempDirectory(prefix);
         tempDirectories.add(tempDirectory);
         return tempDirectory;
+    }
+
+    @Test
+    public void shouldExposeStartedIntegrationAsResource() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+        whenCamelCliRuns(pao);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("started", "from('timer:tick').log('hello')")
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+
+            List<TestResource> resources = action.getTestResources();
+            assertEquals(1, resources.size());
+            assertEquals("started", resources.get(0).getName());
+            assertEquals("running", resources.get(0).getStatus());
+            assertEquals(TestResource.Kind.INTEGRATION, resources.get(0).getKind());
+            assertNotNull(context.getVariable("started" + CamelIntegrationResource.CONTEXT_VARIABLE_SUFFIX,
+                    CamelIntegrationResource.class));
+        }
+    }
+
+    @Test
+    public void shouldExposeIntegrationThatExitsAtOnce() throws Exception {
+        ProcessAndOutput pao = exitedProcess("echo 'Caused by: java.lang.IllegalArgumentException: Unknown component: bogus'; exit 1");
+        whenCamelCliRuns(pao);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("broken", "from('timer:tick').log('hello')")
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            assertThrows(CitrusRuntimeException.class, () -> action.execute(context));
+
+            List<TestResource> resources = action.getTestResources();
+            assertEquals(1, resources.size());
+            assertEquals("broken", resources.get(0).getName());
+            assertEquals("exited with code 1", resources.get(0).getStatus());
+            assertEquals("java.lang.IllegalArgumentException: Unknown component: bogus", resources.get(0).getError());
+            assertNull(context.getVariables().get("broken" + CamelIntegrationResource.CONTEXT_VARIABLE_SUFFIX));
+        }
     }
 
     @Test
@@ -214,6 +298,26 @@ public class CamelRunIntegrationActionTest {
         assertEquals("localhost:9092", systemProperties.get("camel.component.kafka.brokers"));
     }
 
+    private void whenCamelCliRuns(ProcessAndOutput pao) {
+        when(camelCli.run(anyString(), anyString(), anyList(), anyBoolean(), any(String[].class))).thenReturn(pao);
+    }
+
+    private ProcessAndOutput exitedProcess(String script) throws Exception {
+        ProcessAndOutput pao = new ProcessAndOutput(startProcess(script));
+        pao.waitFor();
+        return pao;
+    }
+
+    private ProcessAndOutput runningProcess(String script) throws Exception {
+        return new ProcessAndOutput(startProcess(script));
+    }
+
+    private Process startProcess(String script) throws Exception {
+        Process process = new ProcessBuilder("sh", "-c", script).start();
+        processes.add(process);
+        return process;
+    }
+
     private CamelRunIntegrationAction.Builder builder() {
         return new CamelRunIntegrationAction.Builder().withReferenceResolver(referenceResolver);
     }
@@ -221,9 +325,9 @@ public class CamelRunIntegrationActionTest {
     /**
      * The builder under test must not create a real Camel CLI, which would start JBang.
      */
-    private static ReferenceResolver referenceResolverWithMockedCli() {
+    private ReferenceResolver referenceResolverWithMockedCli() {
         ReferenceResolver referenceResolver = new SimpleReferenceResolver();
-        referenceResolver.bind("camelCli", mock(CamelCli.class));
+        referenceResolver.bind("camelCli", camelCli);
         return referenceResolver;
     }
 }

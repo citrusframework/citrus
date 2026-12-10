@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+import org.citrusframework.TestResource;
+import org.citrusframework.TestResourceAware;
 import org.citrusframework.api.actions.camel.CamelIntegrationRunActionBuilder;
 import org.citrusframework.camel.actions.infra.CamelComponentPropertyResolver;
 import org.citrusframework.camel.cli.CamelCliSettings;
@@ -45,7 +47,7 @@ import static org.citrusframework.camel.dsl.CamelSupport.camel;
 /**
  * Runs given Camel integration with Camel CLI tooling.
  */
-public class CamelRunIntegrationAction extends AbstractCamelCliAction {
+public class CamelRunIntegrationAction extends AbstractCamelCliAction implements TestResourceAware {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelRunIntegrationAction.class);
@@ -80,6 +82,9 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction {
     private final boolean dumpIntegrationOutput;
     private final boolean autoSetProperties;
     private final boolean skipPlugins;
+
+    /** Resource of the Camel integration started by this action, exposed to the test report */
+    private CamelIntegrationResource resource;
 
     /**
      * Default constructor.
@@ -146,12 +151,15 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction {
             ProcessAndOutput pao = camelCli().run(name, integrationToRun.getFileName().toString(), resourceFiles, skipPlugins,
                     context.resolveDynamicValuesInList(args).toArray(String[]::new));
 
+            resource = new CamelIntegrationResource(name, pao);
+
             verifyProcessIsAlive(pao, name);
 
             Long pid = pao.getProcessId();
 
             context.setVariable("%s:%s".formatted(name, CamelRunTestVariables.PID.suffix()), pid);
             context.setVariable("%s:%s:%d".formatted(name, CamelRunTestVariables.PROCESS.suffix(), pid), pao);
+            context.setVariable(name + CamelIntegrationResource.CONTEXT_VARIABLE_SUFFIX, resource);
 
             logger.info("Started Camel integration '%s' (%s)".formatted(name, pid));
 
@@ -242,6 +250,11 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction {
 
             throw new CitrusRuntimeException(String.format("Failed to start Camel integration - exit code %s", pao.getProcess().exitValue()));
         }
+    }
+
+    @Override
+    public List<TestResource> getTestResources() {
+        return resource == null ? List.of() : List.of(resource);
     }
 
     public String getIntegrationName() {

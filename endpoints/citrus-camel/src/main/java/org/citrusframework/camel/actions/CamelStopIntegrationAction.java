@@ -17,6 +17,7 @@
 package org.citrusframework.camel.actions;
 
 import java.util.List;
+import java.util.Map.Entry;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -54,6 +55,8 @@ public class CamelStopIntegrationAction extends AbstractCamelCliAction {
     @Override
     public void doExecute(TestContext context) {
         String name = context.replaceDynamicContentInString(integrationName);
+
+        markStoppedByTest(context, name);
 
         if (context.getVariables().containsKey(CamelIntegrationExitWatcher.CONTEXT_VARIABLE)) {
             CamelIntegrationExitWatcher watcher = context.getVariable(
@@ -104,6 +107,23 @@ public class CamelStopIntegrationAction extends AbstractCamelCliAction {
             }
 
             logger.info("Stopped Camel integration '%s' (%s)".formatted(name, pid));
+        }
+    }
+
+    /**
+     * Marks the resources of the stopped Camel integrations as stopped by the test, so the report does
+     * not show an intentionally stopped integration as crashed. The resources are marked before the
+     * integration is stopped, so they are marked even when stopping fails.
+     * @param context the current test context
+     * @param name the name of the integration to stop or {@code *} for all integrations
+     */
+    private static void markStoppedByTest(TestContext context, String name) {
+        for (Entry<String, Object> variable : context.getVariables().entrySet()) {
+            if (variable.getKey().endsWith(CamelIntegrationResource.CONTEXT_VARIABLE_SUFFIX)
+                    && variable.getValue() instanceof CamelIntegrationResource resource
+                    && ("*".equals(name) || name.equals(resource.getName()))) {
+                resource.markStoppedByTest();
+            }
         }
     }
 
