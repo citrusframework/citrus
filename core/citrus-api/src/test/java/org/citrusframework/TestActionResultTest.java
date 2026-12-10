@@ -419,6 +419,32 @@ public class TestActionResultTest {
     }
 
     @Test
+    public void toJsonEscapesNewLinesOfValidationFields() {
+        TestActionResult result = new TestActionResult("receive", "when.1.receive");
+        result.setExpected("{\n  \"a\": 1\n}");
+        result.setActual("{\n  \"a\": 2\n}");
+        result.setValidator("org.citrusframework.validation.json.JsonMessageValidator");
+
+        assertThat(result.toJson())
+                .contains("\"expected\": \"{\\n  \\\"a\\\": 1\\n}\"")
+                .contains("\"actual\": \"{\\n  \\\"a\\\": 2\\n}\"")
+                .contains("\"validator\": \"org.citrusframework.validation.json.JsonMessageValidator\"");
+    }
+
+    @Test
+    public void toYamlIndentsContinuationLinesOfValidationFields() {
+        TestActionResult result = new TestActionResult("receive", "when.1.receive");
+        result.setExpected("{\n  \"a\": 1\n}");
+        result.setActual("{\n  \"a\": 2\n}");
+        result.setValidator("org.citrusframework.validation.json.JsonMessageValidator");
+
+        assertThat(result.toYaml())
+                .contains("expected: |\n  {\n    \"a\": 1\n  }\n")
+                .contains("actual: |\n  {\n    \"a\": 2\n  }\n")
+                .contains("validator: |\n  org.citrusframework.validation.json.JsonMessageValidator\n");
+    }
+
+    @Test
     public void toYamlWithoutValidationFields() {
         assertThat(new TestActionResult("echo", "given.1.echo").toYaml())
                 .doesNotContain("expected").doesNotContain("actual").doesNotContain("validator");

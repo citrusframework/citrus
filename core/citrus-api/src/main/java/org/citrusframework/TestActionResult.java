@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.report.ReportText;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.message.Message;
 import org.citrusframework.util.yaml.YamlStringBuilder;
@@ -155,15 +156,15 @@ public class TestActionResult {
         }
 
         if (nonNull(expected)) {
-            builder.withPropertyEscaped("expected", expected);
+            builder.withProperty("expected", ReportText.escapeJson(expected));
         }
 
         if (nonNull(actual)) {
-            builder.withPropertyEscaped("actual", actual);
+            builder.withProperty("actual", ReportText.escapeJson(actual));
         }
 
         if (nonNull(validator)) {
-            builder.withPropertyEscaped("validator", validator);
+            builder.withProperty("validator", ReportText.escapeJson(validator));
         }
 
         return builder.closeObject().toString();
@@ -211,15 +212,15 @@ public class TestActionResult {
         }
 
         if (nonNull(expected)) {
-            builder.withPropertyBlockStyle("expected", expected);
+            builder.withPropertyBlockStyle("expected", ReportText.yamlBlock(expected));
         }
 
         if (nonNull(actual)) {
-            builder.withPropertyBlockStyle("actual", actual);
+            builder.withPropertyBlockStyle("actual", ReportText.yamlBlock(actual));
         }
 
         if (nonNull(validator)) {
-            builder.withPropertyBlockStyle("validator", validator);
+            builder.withPropertyBlockStyle("validator", ReportText.yamlBlock(validator));
         }
 
         return builder.toString();
