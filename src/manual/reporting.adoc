@@ -310,3 +310,113 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 With history preservation enabled, each report generation writes its flow report files with a timestamp suffix
 (for example `MyTest-flow-1729266600.json`) directly into the report directory, so reports of previous test runs are preserved.
 Set `citrus.test.flow.report.history` to `false` to write report files without the timestamp suffix like before.
+
+[[test-flow-report-format]]
+=== Test flow report format
+
+The reporter writes one flow report file per test into the report directory (`target/citrus-reports` by default):
+`<test>-flow.json` and, when the YAML output format is enabled, `<test>-flow.yaml`. With history preservation enabled it
+writes an additional copy of each file with a timestamp suffix.
+
+When a test fails, the console prints one line per enabled output format that names the report file:
+
+[source,text]
+----
+Flow report: /path/to/target/citrus-reports/MyTest-flow.json
+----
+
+The same line is attached to the failure that reaches JUnit or TestNG as a suppressed exception, so the path also appears
+in the stack trace of the failed test. When both output formats are enabled, the suppressed exception names the JSON report.
+
+The report holds one entry per test with the following properties.
+
+* `name` - the name of the test.
+* `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action that failed.
+* `integrations` and `containers` - the integrations and the containers that the test started. Each section is present only when the test started at least one of them.
+* `beforeTest`, `actions`, `finally` and `afterTest` - the executed test actions. The `beforeTest`, `finally` and `afterTest` sections are present only when they hold actions.
+
+[source,json]
+----
+{
+  "name": "flowReportAcceptanceTest",
+  "result": {
+    "name": "flowReportAcceptanceTest",
+    "className": "org.citrusframework.base.DefaultTestCase",
+    "result": "SUCCESS",
+    "duration": 8
+  },
+  "integrations": [
+    {
+      "name": "bogus-integration",
+      "id": "32885",
+      "status": "exited with code 1",
+      "error": "Unknown component: bogus",
+      "outputTail": "Caused by: Unknown component: bogus",
+      "outputFile": "target/citrus-reports/flowReportAcceptanceTest-integration-bogus-integration.log",
+      "path": "actions.0.StartProcessAction"
+    }
+  ],
+  "actions": [
+    {
+      "name": "StartProcessAction",
+      "path": "actions.0.StartProcessAction"
+    }
+  ]
+}
+----
+
+The example shows the `outputFile` path relative to the project directory; a real report holds the absolute path.
+
+An action in `actions` adds three optional properties when a `receive` action fails its validation:
+
+* `expected` - the payload of the control message.
+* `actual` - the payload of the received message.
+* `validator` - the class name of the validator that failed.
+
+A `receive` action that times out reports `expected` only.
+
+Each entry in `integrations` and `containers` describes one resource that a test action started.
+
+.Resource entry properties
+|===
+|Property |Description
+
+| name
+| Name of the integration or the container.
+
+| id
+| Process id of the integration, or container id of the container.
+
+| status
+| State of the resource when the report is written.
+
+| error
+| Text after `Caused by:` of the last such line in the output. Present only when the output has such a line.
+
+| outputTail
+| The last 20 lines of the output.
+
+| outputFile
+| Absolute path of the file that holds the full output. Present only when the output is not empty.
+
+| path
+| Path of the test action that started the resource.
+|===
+
+A property without a value is left out. The `status` is one of the following values.
+
+* `running` - the resource is still running.
+* `exited with code N` - the resource ended with the exit code `N`.
+* `stopped by the test` - a stop action or the automatic clean-up stopped the resource.
+* `stopped` - the container is no longer running and reports no exit code.
+* `unknown` - the state of the resource could not be read.
+
+The full output of a resource is written to `<test>-integration-<name>.log` and `<test>-container-<name>.log` in the report
+directory. Every character of the resource name that is not a letter, a digit, `.`, `_` or `-` is replaced by `_`.
+
+The `integrations` section is filled by the Camel actions `camel().jbang().run(...)` and `camel().jbang().custom(...)`.
+The Kubernetes run action adds no entry. The `containers` section is filled by `testcontainers().start(...)`, by its typed
+variants such as `testcontainers().kafka().start()` and `testcontainers().postgreSQL().start()`, and by
+`testcontainers().compose().up(...)`. The output of a container is captured before the container is stopped.
+
+The YAML report mirrors the JSON report and uses the same properties.
