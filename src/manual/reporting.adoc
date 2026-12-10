@@ -318,6 +318,11 @@ The reporter writes one flow report file per test into the report directory (`ta
 `<test>-flow.json` and, when the YAML output format is enabled, `<test>-flow.yaml`. With history preservation enabled it
 writes an additional copy of each file with a timestamp suffix.
 
+For test names, characters outside letters, digits, `.`, `_` and `-` become `_`. If this changes the raw name, the
+filename also gets a deterministic suffix formed from the first 16 hexadecimal digits of its SHA-256 digest. Thus
+`a/b` and `a:b` cannot overwrite each other's reports or resource output files. The console and suppressed report
+locations use exactly the same sanitized name as the written file.
+
 When a test fails, the console prints one line per enabled output format that names the report file:
 
 [source,text]
@@ -331,7 +336,7 @@ in the stack trace of the failed test. When both output formats are enabled, the
 The report holds one entry per test with the following properties.
 
 * `name` - the name of the test.
-* `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action that failed.
+* `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action on the actual failure path. A nested failure absorbed by a container that ultimately succeeds is not selected.
 * `integrations` and `containers` - the integrations and the containers that the test started. Each section is present only when the test started at least one of them.
 * `beforeTest`, `actions`, `finally` and `afterTest` - the executed test actions. `actions` is always present, including when it is empty. The `beforeTest`, `finally` and `afterTest` sections are present only when they hold actions.
 
@@ -421,5 +426,8 @@ actions `camel().jbang().run(...)` and `camel().jbang().custom(...)` for integra
 its typed variants, and `testcontainers().compose().up(...)` for containers. The Kubernetes run action adds no entry.
 Container output is captured before explicit and automatic stop or compose-down actions. Blank output produces an empty
 `outputTail` and no `outputFile`.
+Compose discovery includes non-exposed services when the Testcontainers internal service map is accessible. If the
+runtime forbids that reflective access, discovery falls back without failing compose up/down to services configured
+with exposed ports.
 
 The YAML report mirrors the JSON report and uses the same properties.

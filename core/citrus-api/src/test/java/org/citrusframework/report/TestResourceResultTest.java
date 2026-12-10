@@ -147,17 +147,25 @@ public class TestResourceResultTest {
 
     @Test
     public void writesPropertiesInStableOrder() {
-        TestResourceResult result = new TestResourceResult("kafka", "4242", "running",
-                "boom", "/tmp/kafka.log", "given.1.start");
+        TestResource resource = mock(TestResource.class);
+        when(resource.getName()).thenReturn("kafka");
+        when(resource.getId()).thenReturn("4242");
+        when(resource.getStatus()).thenReturn("running");
+        when(resource.getError()).thenReturn("boom");
+        when(resource.getOutputTail(20)).thenReturn("last line");
+        TestResourceResult result = new TestResourceResult(resource, "given.1.start");
+        result.setOutputFile("/tmp/kafka.log");
 
         assertThat(result.toJson()).isEqualTo("{ \"name\": \"kafka\", \"id\": \"4242\", " +
-                "\"status\": \"running\", \"error\": \"boom\", " +
+                "\"status\": \"running\", \"error\": \"boom\", \"outputTail\": \"last line\", " +
                 "\"outputFile\": \"/tmp/kafka.log\", \"path\": \"given.1.start\" }");
         assertThat(result.toYaml()).isEqualTo("name: \"kafka\"\n" +
                 "id: \"4242\"\n" +
                 "status: \"running\"\n" +
                 "error: |\n" +
                 "  boom\n" +
+                "outputTail: |\n" +
+                "  last line\n" +
                 "outputFile: \"/tmp/kafka.log\"\n" +
                 "path: \"given.1.start\"\n");
     }
