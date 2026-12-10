@@ -330,7 +330,7 @@ public final class TestResult {
             builder.withProperty("failureType", failureType);
         }
 
-        if (failedActionName != null) {
+        if (failedActionName != null && failedActionPath != null) {
             builder.withProperty("failedAction")
                     .withObject()
                         .withProperty("name", failedActionName)
@@ -375,7 +375,7 @@ public final class TestResult {
             builder.withProperty("failureType", failureType);
         }
 
-        if (failedActionName != null) {
+        if (failedActionName != null && failedActionPath != null) {
             builder.withObject("failedAction")
                     .withProperty("name", failedActionName)
                     .withProperty("path", failedActionPath)

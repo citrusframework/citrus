@@ -127,23 +127,19 @@ public class TestResourceResult {
 
     private static void addJsonProperty(JsonNodeStringBuilder builder, String name, String value) {
         if (nonNull(value)) {
-            builder.withProperty(name, ReportText.escapeJson(value));
+            builder.withPropertyEscaped(name, value);
         }
     }
 
     private static void addYamlProperty(YamlNodeStringBuilder builder, String name, String value) {
         if (nonNull(value)) {
-            if (value.contains("\n") || value.contains("\"")) {
-                builder.withPropertyBlockStyle(name, ReportText.yamlBlock(value));
-            } else {
-                builder.withProperty(name, value);
-            }
+            builder.withProperty(name, value);
         }
     }
 
     private static void addYamlBlockProperty(YamlNodeStringBuilder builder, String name, String value) {
         if (nonNull(value)) {
-            builder.withPropertyBlockStyle(name, ReportText.yamlBlock(value));
+            builder.withPropertyBlockStyle(name, value);
         }
     }
 }

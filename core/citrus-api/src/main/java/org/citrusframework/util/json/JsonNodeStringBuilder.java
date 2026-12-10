@@ -16,6 +16,8 @@
 
 package org.citrusframework.util.json;
 
+import org.citrusframework.report.ReportText;
+
 import java.util.List;
 import java.util.Map;
 
@@ -31,7 +33,7 @@ public interface JsonNodeStringBuilder {
     JsonNodeStringBuilder withProperty(String name, String value);
 
     default JsonNodeStringBuilder withPropertyEscaped(String name, String value) {
-        return withProperty(name, value.replace("\"", "\\\""));
+        return withProperty(name, ReportText.escapeJson(value));
     }
 
     JsonNodeStringBuilder withProperty(String name, long value);

@@ -1,9 +1,11 @@
 package org.citrusframework;
 
 import java.time.Duration;
+import java.util.Map;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.citrusframework.TestResult.RESULT.FAILURE;
@@ -85,6 +87,29 @@ public class TestResultTest {
 
         assertThat(result.toJson()).contains("\"failedAction\": { \"name\": \"run\", \"path\": \"when.1.run\" }");
         assertThat(result.toYaml()).contains("failedAction:\n  name: \"run\"\n  path: \"when.1.run\"\n");
+    }
+
+    @Test
+    public void failedActionIsOmittedWhenNameOrPathIsMissing() {
+        assertThat(TestResult.failed("broken", "BrokenTest", "boom").withFailedAction(null, "when.1.run").toJson())
+                .doesNotContain("failedAction");
+        assertThat(TestResult.failed("broken", "BrokenTest", "boom").withFailedAction("run", null).toYaml())
+                .doesNotContain("failedAction");
+    }
+
+    @Test
+    public void multilineFailureFieldsCanBeParsed() {
+        TestResult result = TestResult.failed("broken", "BrokenTest",
+                new CitrusRuntimeException("first\r\nsecond\rthird\nfourth"));
+
+        Map<String, Object> json = new Yaml().load(result.toJson());
+        Map<String, Object> yaml = new Yaml().load(result.toYaml());
+
+        String error = "first\r\nsecond\rthird\nfourth";
+        assertThat(json.get("errorMessage")).isEqualTo(error);
+        assertThat((String) json.get("cause")).endsWith(error);
+        assertThat(yaml.get("errorMessage")).isEqualTo("first\nsecond\nthird\nfourth\n");
+        assertThat((String) yaml.get("cause")).endsWith("first\nsecond\nthird\nfourth\n");
     }
 
     @Test
