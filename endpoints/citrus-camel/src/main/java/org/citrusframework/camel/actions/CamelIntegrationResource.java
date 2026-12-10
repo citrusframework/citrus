@@ -104,7 +104,7 @@ public class CamelIntegrationResource implements TestResource {
 
     @Override
     public String getOutputTail(int lines) {
-        return read(() -> CamelIntegrationExitWatcher.tail(process.getOutput(), lines), "");
+        return read(() -> String.join("\n", CamelIntegrationExitWatcher.tail(process.getOutput(), lines)), "");
     }
 
     @Override
