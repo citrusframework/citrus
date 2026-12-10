@@ -71,7 +71,7 @@ import org.mockito.quality.Strictness;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-@Isolated("Sets the JVM-wide report directory and flow report history system properties")
+@Isolated("Sets the JVM-wide report directory and flow report history system properties and captures the shared TestFlowReporter logger")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class TestFlowReporterTest {
@@ -2062,9 +2062,23 @@ public class TestFlowReporterTest {
             reporter.onTestFailure(test, new CitrusRuntimeException("boom"));
         });
 
-        List<String> reportLines = flowReportLines(messages);
+        List<String> reportLines = flowReportLines(messages, "MyTest-flow.json");
         assertThat(reportLines).hasSize(1);
         assertThat(reportLines.get(0)).endsWith("MyTest-flow.json");
+    }
+
+    @Test
+    public void shouldNotFailOnTestFailureWhenReportLocationCannotBeComputed() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        TestResult result = TestResult.failed("Broken\0Name", "BrokenTest", new CitrusRuntimeException("boom"));
+
+        when(test.getName()).thenReturn("Broken\0Name");
+        when(test.getTestResult()).thenReturn(result);
+
+        Assertions.assertDoesNotThrow(() -> {
+            reporter.onTestStart(test);
+            reporter.onTestFailure(test, new CitrusRuntimeException("boom"));
+        });
     }
 
     @Test
@@ -2095,7 +2109,7 @@ public class TestFlowReporterTest {
             });
 
             // one line when the test fails and one line when the reports are written, none for the successful test
-            assertThat(flowReportLines(messages))
+            assertThat(flowReportLines(messages, "MyTest-flow.json"))
                     .hasSize(2)
                     .allSatisfy(line -> assertThat(line).endsWith("MyTest-flow.json"));
             assertThat(messages).noneMatch(message -> message.contains("OtherTest-flow"));
@@ -2123,9 +2137,13 @@ public class TestFlowReporterTest {
         }
     }
 
-    private static List<String> flowReportLines(List<String> messages) {
+    /**
+     * The lines that name the given report file, so a line of another test cannot change the result.
+     */
+    private static List<String> flowReportLines(List<String> messages, String reportFileName) {
         return messages.stream()
                 .filter(message -> message.startsWith(TestFlowReportLocation.MESSAGE_PREFIX))
+                .filter(message -> message.endsWith(reportFileName))
                 .toList();
     }
 

@@ -380,6 +380,32 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
     }
 
     @Test
+    public void shouldNotMaskTestFailureWhenFlowReportLocationCannotBeComputed() {
+        fixture.setName("Broken\0Name");
+        CitrusRuntimeException cause = new CitrusRuntimeException("boom");
+        TestAction failingAction = mock();
+        doThrow(cause).when(failingAction).execute(context);
+        fixture.addTestAction(failingAction);
+
+        TestListener testListenerMock = mock();
+        context.getTestListeners().addTestListener(testListenerMock);
+        context.setAfterTest(List.of(mock(AfterTest.class)));
+
+        TestCaseFailedException thrown = assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        assertThat(thrown.getCause()).isSameAs(cause);
+
+        // an invalid report location must not replace the failure and must not stop the clean up
+        fixture.finish(context);
+
+        assertThat(fixture.getTestResult().getCause()).isSameAs(cause);
+        assertThat(cause.getSuppressed()).isEmpty();
+        verify(testListenerMock).onTestFailure(fixture, cause);
+        verify(testListenerMock).onAfterTestStart(fixture);
+        verify(testListenerMock).onAfterTestEnd(fixture);
+        verify(testListenerMock).onTestEnd(fixture);
+    }
+
+    @Test
     public void shouldNotAttachFlowReportLocationTwice() {
         fixture.setName("FailedTwiceTest");
         CitrusRuntimeException cause = new CitrusRuntimeException("boom");
