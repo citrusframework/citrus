@@ -52,8 +52,19 @@ public final class LogColors {
     }
 
     private static boolean detectTerminalColor() {
-        String term = System.getenv("TERM");
-        return !"dumb".equals(term) || System.console() != null;
+        return detectTerminalColor(System.getenv("TERM"), System.console() != null, System.getenv("NO_COLOR"));
+    }
+
+    static boolean detectTerminalColor(String term, boolean consolePresent, String noColor) {
+        if (noColor != null && !noColor.isEmpty()) {
+            return false;
+        }
+
+        if (consolePresent) {
+            return true;
+        }
+
+        return term != null && !"dumb".equals(term);
     }
 
     public static String colorize(String text, String ansiCode) {
