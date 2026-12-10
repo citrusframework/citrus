@@ -25,8 +25,8 @@ import java.util.Map;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -38,8 +38,7 @@ public class TestActionResultTest {
     public void toJsonMinimalResult() {
         var fixture = new TestActionResult("echo", "actions.0.echo");
 
-        Assertions.assertEquals("{ \"name\": \"echo\", \"path\": \"actions.0.echo\" }",
-                fixture.toJson());
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"echo\", \"path\": \"actions.0.echo\" }");
     }
 
     @Test
@@ -47,8 +46,7 @@ public class TestActionResultTest {
         var fixture = new TestActionResult("send", "actions.1.send");
         fixture.setError("Connection refused");
 
-        Assertions.assertEquals("{ \"name\": \"send\", \"path\": \"actions.1.send\", \"error\": \"Connection refused\" }",
-                fixture.toJson());
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"send\", \"path\": \"actions.1.send\", \"error\": \"Connection refused\" }");
     }
 
     @Test
@@ -56,8 +54,7 @@ public class TestActionResultTest {
         var fixture = new TestActionResult("send", "actions.0.send");
         fixture.setError("Expected \"hello\" but was \"world\"");
 
-        Assertions.assertEquals("{ \"name\": \"send\", \"path\": \"actions.0.send\", \"error\": \"Expected \\\"hello\\\" but was \\\"world\\\"\" }",
-                fixture.toJson());
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"send\", \"path\": \"actions.0.send\", \"error\": \"Expected \\\"hello\\\" but was \\\"world\\\"\" }");
     }
 
     @Test
@@ -75,13 +72,12 @@ public class TestActionResultTest {
         String headerDataBase64 = Base64.getEncoder().encodeToString("<SOAP-ENV:Header/>".getBytes());
         String payloadBase64 = Base64.getEncoder().encodeToString("Hello".getBytes(StandardCharsets.UTF_8));
 
-        Assertions.assertEquals("{ \"name\": \"send\", \"path\": \"actions.1.send\", " +
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"send\", \"path\": \"actions.1.send\", " +
                 "\"message\": { " +
                 "\"headers\": [ { \"name\": \"Content-Type\", \"value\": \"application/json\" } ], " +
                 "\"headerData\": [ \"%s\" ], ".formatted(headerDataBase64) +
                 "\"payload\": \"%s\"".formatted(payloadBase64) +
-                " } }",
-                fixture.toJson());
+                " } }");
     }
 
     @Test
@@ -94,9 +90,8 @@ public class TestActionResultTest {
         var fixture = new TestActionResult("receive", "actions.2.receive");
         fixture.setMessage(message);
 
-        Assertions.assertEquals("{ \"name\": \"receive\", \"path\": \"actions.2.receive\", " +
-                "\"message\": { \"headers\": [  ], \"headerData\": [], \"payload\": \"\" } }",
-                fixture.toJson());
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"receive\", \"path\": \"actions.2.receive\", " +
+                "\"message\": { \"headers\": [  ], \"headerData\": [], \"payload\": \"\" } }");
     }
 
     @Test
@@ -113,13 +108,12 @@ public class TestActionResultTest {
 
         String headerDataBase64 = Base64.getEncoder().encodeToString("<Header/>".getBytes());
 
-        Assertions.assertEquals("{ \"name\": \"send\", \"path\": \"actions.0.send\", " +
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"send\", \"path\": \"actions.0.send\", " +
                 "\"message\": { " +
                 "\"headers\": [ { \"name\": \"operation\", \"value\": \"greet\" } ], " +
                 "\"headerData\": [ \"%s\" ], ".formatted(headerDataBase64) +
                 "\"payload\": \"\"" +
-                " } }",
-                fixture.toJson());
+                " } }");
     }
 
     @Test
@@ -128,12 +122,11 @@ public class TestActionResultTest {
         fixture.addAction(new TestActionResult("echo", "actions.0.sequence.actions.0.echo"));
         fixture.addAction(new TestActionResult("send", "actions.0.sequence.actions.1.send"));
 
-        Assertions.assertEquals("{ \"name\": \"sequence\", \"path\": \"actions.0.sequence\", " +
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"sequence\", \"path\": \"actions.0.sequence\", " +
                 "\"actions\": [ " +
                 "{ \"name\": \"echo\", \"path\": \"actions.0.sequence.actions.0.echo\" }," +
                 "{ \"name\": \"send\", \"path\": \"actions.0.sequence.actions.1.send\" }" +
-                " ] }",
-                fixture.toJson());
+                " ] }");
     }
 
     @Test
@@ -142,12 +135,11 @@ public class TestActionResultTest {
         fixture.addIteration(new TestActionResult("0", "actions.0.iterate"));
         fixture.addIteration(new TestActionResult("1", "actions.0.iterate"));
 
-        Assertions.assertEquals("{ \"name\": \"iterate\", \"path\": \"actions.0.iterate\", " +
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"iterate\", \"path\": \"actions.0.iterate\", " +
                 "\"iterations\": [ " +
                 "{ \"name\": \"0\", \"path\": \"actions.0.iterate\" }," +
                 "{ \"name\": \"1\", \"path\": \"actions.0.iterate\" }" +
-                " ] }",
-                fixture.toJson());
+                " ] }");
     }
 
     @Test
@@ -169,13 +161,13 @@ public class TestActionResultTest {
 
         String payloadBase64 = Base64.getEncoder().encodeToString("payload".getBytes(StandardCharsets.UTF_8));
 
-        Assertions.assertTrue(json.contains("\"name\": \"sequence\""));
-        Assertions.assertTrue(json.contains("\"path\": \"actions.0.sequence\""));
-        Assertions.assertTrue(json.contains("\"error\": \"validation failed\""));
-        Assertions.assertTrue(json.contains("\"message\": {"));
-        Assertions.assertTrue(json.contains("\"payload\": \"%s\"".formatted(payloadBase64)));
-        Assertions.assertTrue(json.contains("\"actions\": ["));
-        Assertions.assertTrue(json.contains("\"iterations\": ["));
+        assertThat(json).contains("\"name\": \"sequence\"");
+        assertThat(json).contains("\"path\": \"actions.0.sequence\"");
+        assertThat(json).contains("\"error\": \"validation failed\"");
+        assertThat(json).contains("\"message\": {");
+        assertThat(json).contains("\"payload\": \"%s\"".formatted(payloadBase64));
+        assertThat(json).contains("\"actions\": [");
+        assertThat(json).contains("\"iterations\": [");
     }
 
     @Test
@@ -193,8 +185,8 @@ public class TestActionResultTest {
 
         String json = fixture.toJson();
 
-        Assertions.assertTrue(json.contains("{ \"name\": \"key1\", \"value\": \"value1\" }"));
-        Assertions.assertTrue(json.contains("{ \"name\": \"key2\", \"value\": \"value2\" }"));
+        assertThat(json).contains("{ \"name\": \"key1\", \"value\": \"value1\" }");
+        assertThat(json).contains("{ \"name\": \"key2\", \"value\": \"value2\" }");
     }
 
     @Test
@@ -214,16 +206,15 @@ public class TestActionResultTest {
         String json = fixture.toJson();
         String payloadBase64 = Base64.getEncoder().encodeToString("{foo=[bar]}".getBytes(StandardCharsets.UTF_8));
 
-        Assertions.assertTrue(json.contains("\"payload\": \"%s\"".formatted(payloadBase64)));
+        assertThat(json).contains("\"payload\": \"%s\"".formatted(payloadBase64));
     }
 
     @Test
     public void toYamlMinimalResult() {
         var fixture = new TestActionResult("echo", "actions.0.echo");
 
-        Assertions.assertEquals("name: \"echo\"\n" +
-                "path: \"actions.0.echo\"\n",
-                fixture.toYaml());
+        assertThat(fixture.toYaml()).isEqualTo("name: \"echo\"\n" +
+                "path: \"actions.0.echo\"\n");
     }
 
     @Test
@@ -231,11 +222,10 @@ public class TestActionResultTest {
         var fixture = new TestActionResult("send", "actions.1.send");
         fixture.setError("Connection refused");
 
-        Assertions.assertEquals("name: \"send\"\n" +
+        assertThat(fixture.toYaml()).isEqualTo("name: \"send\"\n" +
                 "path: \"actions.1.send\"\n" +
                 "error: |\n" +
-                "  Connection refused\n",
-                fixture.toYaml());
+                "  Connection refused\n");
     }
 
     @Test
@@ -254,15 +244,15 @@ public class TestActionResultTest {
 
         String yaml = fixture.toYaml();
 
-        Assertions.assertTrue(yaml.contains("name: \"send\""));
-        Assertions.assertTrue(yaml.contains("path: \"actions.1.send\""));
-        Assertions.assertTrue(yaml.contains("message:\n"));
-        Assertions.assertTrue(yaml.contains("headers:\n"));
-        Assertions.assertTrue(yaml.contains("- name: \"Content-Type\""));
-        Assertions.assertTrue(yaml.contains("value: \"application/json\""));
-        Assertions.assertTrue(yaml.contains("headerData: [ '%s' ]".formatted(headerDataBase64)));
-        Assertions.assertTrue(yaml.contains("payload: |\n"));
-        Assertions.assertTrue(yaml.contains("Hello"));
+        assertThat(yaml).contains("name: \"send\"");
+        assertThat(yaml).contains("path: \"actions.1.send\"");
+        assertThat(yaml).contains("message:\n");
+        assertThat(yaml).contains("headers:\n");
+        assertThat(yaml).contains("- name: \"Content-Type\"");
+        assertThat(yaml).contains("value: \"application/json\"");
+        assertThat(yaml).contains("headerData: [ '%s' ]".formatted(headerDataBase64));
+        assertThat(yaml).contains("payload: |\n");
+        assertThat(yaml).contains("Hello");
     }
 
     @Test
@@ -277,10 +267,10 @@ public class TestActionResultTest {
 
         String yaml = fixture.toYaml();
 
-        Assertions.assertTrue(yaml.contains("name: \"receive\""));
-        Assertions.assertTrue(yaml.contains("message:\n"));
-        Assertions.assertTrue(yaml.contains("headerData: []"));
-        Assertions.assertTrue(yaml.contains("payload: |\n"));
+        assertThat(yaml).contains("name: \"receive\"");
+        assertThat(yaml).contains("message:\n");
+        assertThat(yaml).contains("headerData: []");
+        assertThat(yaml).contains("payload: |\n");
     }
 
     @Test
@@ -299,10 +289,10 @@ public class TestActionResultTest {
 
         String yaml = fixture.toYaml();
 
-        Assertions.assertTrue(yaml.contains("- name: \"operation\""));
-        Assertions.assertTrue(yaml.contains("value: \"greet\""));
-        Assertions.assertTrue(yaml.contains("headerData: [ '%s' ]".formatted(headerDataBase64)));
-        Assertions.assertTrue(yaml.contains("payload: |\n"));
+        assertThat(yaml).contains("- name: \"operation\"");
+        assertThat(yaml).contains("value: \"greet\"");
+        assertThat(yaml).contains("headerData: [ '%s' ]".formatted(headerDataBase64));
+        assertThat(yaml).contains("payload: |\n");
     }
 
     @Test
@@ -313,12 +303,12 @@ public class TestActionResultTest {
 
         String yaml = fixture.toYaml();
 
-        Assertions.assertTrue(yaml.contains("name: \"sequence\""));
-        Assertions.assertTrue(yaml.contains("actions:\n"));
-        Assertions.assertTrue(yaml.contains("name: \"echo\""));
-        Assertions.assertTrue(yaml.contains("path: \"actions.0.sequence.actions.0.echo\""));
-        Assertions.assertTrue(yaml.contains("name: \"send\""));
-        Assertions.assertTrue(yaml.contains("path: \"actions.0.sequence.actions.1.send\""));
+        assertThat(yaml).contains("name: \"sequence\"");
+        assertThat(yaml).contains("actions:\n");
+        assertThat(yaml).contains("name: \"echo\"");
+        assertThat(yaml).contains("path: \"actions.0.sequence.actions.0.echo\"");
+        assertThat(yaml).contains("name: \"send\"");
+        assertThat(yaml).contains("path: \"actions.0.sequence.actions.1.send\"");
     }
 
     @Test
@@ -329,11 +319,11 @@ public class TestActionResultTest {
 
         String yaml = fixture.toYaml();
 
-        Assertions.assertTrue(yaml.contains("name: \"iterate\""));
-        Assertions.assertTrue(yaml.contains("iterations:\n"));
-        Assertions.assertTrue(yaml.contains("name: \"0\""));
-        Assertions.assertTrue(yaml.contains("name: \"1\""));
-        Assertions.assertTrue(yaml.contains("path: \"actions.0.iterate\""));
+        assertThat(yaml).contains("name: \"iterate\"");
+        assertThat(yaml).contains("iterations:\n");
+        assertThat(yaml).contains("name: \"0\"");
+        assertThat(yaml).contains("name: \"1\"");
+        assertThat(yaml).contains("path: \"actions.0.iterate\"");
     }
 
     @Test
@@ -351,10 +341,10 @@ public class TestActionResultTest {
 
         String yaml = fixture.toYaml();
 
-        Assertions.assertTrue(yaml.contains("- name: \"key1\""));
-        Assertions.assertTrue(yaml.contains("value: \"value1\""));
-        Assertions.assertTrue(yaml.contains("- name: \"key2\""));
-        Assertions.assertTrue(yaml.contains("value: \"value2\""));
+        assertThat(yaml).contains("- name: \"key1\"");
+        assertThat(yaml).contains("value: \"value1\"");
+        assertThat(yaml).contains("- name: \"key2\"");
+        assertThat(yaml).contains("value: \"value2\"");
     }
 
     @Test
@@ -374,14 +364,14 @@ public class TestActionResultTest {
 
         String yaml = fixture.toYaml();
 
-        Assertions.assertTrue(yaml.contains("name: \"sequence\""));
-        Assertions.assertTrue(yaml.contains("path: \"actions.0.sequence\""));
-        Assertions.assertTrue(yaml.contains("error: |"));
-        Assertions.assertTrue(yaml.contains("validation failed"));
-        Assertions.assertTrue(yaml.contains("message:\n"));
-        Assertions.assertTrue(yaml.contains("payload: |"));
-        Assertions.assertTrue(yaml.contains("actions:\n"));
-        Assertions.assertTrue(yaml.contains("iterations:\n"));
+        assertThat(yaml).contains("name: \"sequence\"");
+        assertThat(yaml).contains("path: \"actions.0.sequence\"");
+        assertThat(yaml).contains("error: |");
+        assertThat(yaml).contains("validation failed");
+        assertThat(yaml).contains("message:\n");
+        assertThat(yaml).contains("payload: |");
+        assertThat(yaml).contains("actions:\n");
+        assertThat(yaml).contains("iterations:\n");
     }
 
     @Test
@@ -396,6 +386,30 @@ public class TestActionResultTest {
                 .contains("\"expected\": \"{\\\"a\\\":1}\"")
                 .contains("\"actual\": \"{\\\"a\\\":2}\"")
                 .contains("\"validator\": \"org.citrusframework.validation.json.JsonMessageValidator\"");
+    }
+
+    @Test
+    public void validationFieldGettersReturnAssignedValues() {
+        TestActionResult result = new TestActionResult("receive", "when.1.receive");
+        result.setExpected("expected");
+        result.setActual("actual");
+        result.setValidator("validator");
+
+        assertThat(result.getExpected()).isEqualTo("expected");
+        assertThat(result.getActual()).isEqualTo("actual");
+        assertThat(result.getValidator()).isEqualTo("validator");
+    }
+
+    @Test
+    public void multilineErrorCanBeParsedAsJsonAndYaml() {
+        TestActionResult result = new TestActionResult("receive", "when.1.receive");
+        result.setError("first\r\nsecond\rthird\nfourth\t\\\"");
+
+        Map<String, Object> json = new Yaml().load(result.toJson());
+        Map<String, Object> yaml = new Yaml().load(result.toYaml());
+
+        assertThat(json).containsEntry("error", "first\r\nsecond\rthird\nfourth\t\\\"");
+        assertThat(yaml).containsEntry("error", "first\nsecond\nthird\nfourth\t\\\"\n");
     }
 
     @Test

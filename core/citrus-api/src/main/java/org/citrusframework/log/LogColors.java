@@ -56,6 +56,7 @@ public final class LogColors {
     }
 
     static boolean detectTerminalColor(String term, boolean consolePresent, String noColor) {
+        // Precedence: NO_COLOR disables auto mode, then a console enables it, then TERM decides.
         if (noColor != null && !noColor.isEmpty()) {
             return false;
         }

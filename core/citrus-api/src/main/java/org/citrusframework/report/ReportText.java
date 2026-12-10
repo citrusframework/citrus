@@ -18,8 +18,7 @@ package org.citrusframework.report;
 
 /**
  * Text helpers for the free text fields of the test flow report, such as message payloads, errors and log output.
- * The shared JSON and YAML string builders write such values as they are: they do not escape control characters
- * in JSON and they do not indent the continuation lines of a YAML block value.
+ * The shared JSON and YAML string builders use these rules for free text properties.
  */
 public final class ReportText {
 
@@ -66,6 +65,6 @@ public final class ReportText {
      * @return the value with indented continuation lines
      */
     public static String yamlBlock(String value) {
-        return value.replace("\n", "\n  ");
+        return value.replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\n  ");
     }
 }

@@ -17,11 +17,13 @@
 package org.citrusframework.log;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Isolated("Resolves the JVM-wide log color mode")
 public class LogColorsTest {
 
     @ParameterizedTest
@@ -30,6 +32,7 @@ public class LogColorsTest {
         "xterm-256color | true  |     | true",
         "NULL           | true  |     | true",
         "dumb           | false |     | false",
+        "dumb           | true  |     | true",
         "NULL           | false |     | false",
         "xterm-256color | true  | 1   | false",
         "xterm-256color | false | 1   | false"
@@ -46,5 +49,26 @@ public class LogColorsTest {
     @Test
     void whitespaceOnlyNoColorCountsAsSet() {
         assertThat(LogColors.detectTerminalColor("xterm", true, " ")).isFalse();
+    }
+
+    @Test
+    void explicitModesOverrideTerminalDetection() {
+        String previous = System.getProperty(CitrusLogSettings.LOG_COLOR_PROPERTY);
+        try {
+            System.setProperty(CitrusLogSettings.LOG_COLOR_PROPERTY, "always");
+            LogColors.resetColorsEnabled();
+            assertThat(LogColors.isColorEnabled()).isTrue();
+
+            System.setProperty(CitrusLogSettings.LOG_COLOR_PROPERTY, "never");
+            LogColors.resetColorsEnabled();
+            assertThat(LogColors.isColorEnabled()).isFalse();
+        } finally {
+            if (previous == null) {
+                System.clearProperty(CitrusLogSettings.LOG_COLOR_PROPERTY);
+            } else {
+                System.setProperty(CitrusLogSettings.LOG_COLOR_PROPERTY, previous);
+            }
+            LogColors.resetColorsEnabled();
+        }
     }
 }

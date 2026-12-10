@@ -16,6 +16,8 @@
 
 package org.citrusframework.util.yaml;
 
+import org.citrusframework.report.ReportText;
+
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -40,14 +42,12 @@ public interface YamlNodeStringBuilder {
     YamlNodeStringBuilder closeObject();
 
     default YamlNodeStringBuilder withProperty(String name, String value) {
-        applyIndent();
-        if (value.contains("\"")) {
-            getBuilder().append(name).append(": |\n");
-            applyIndent();
-            getBuilder().append("  ").append(value).append("\n");
-        } else {
-            getBuilder().append(name).append(": \"").append(value).append("\"\n");
+        if (value.contains("\n") || value.contains("\r") || value.contains("\"")) {
+            return withPropertyBlockStyle(name, value);
         }
+
+        applyIndent();
+        getBuilder().append(name).append(": \"").append(ReportText.escapeJson(value)).append("\"\n");
         return this;
     }
 
@@ -60,8 +60,12 @@ public interface YamlNodeStringBuilder {
     default YamlNodeStringBuilder withPropertyBlockStyle(String name, String value) {
         applyIndent();
         getBuilder().append(name).append(": |\n");
-        applyIndent();
-        getBuilder().append("  ").append(value).append("\n");
+
+        String normalized = String.valueOf(value).replace("\r\n", "\n").replace('\r', '\n');
+        for (String line : normalized.split("\n", -1)) {
+            applyIndent();
+            getBuilder().append("  ").append(line).append("\n");
+        }
         return this;
     }
 

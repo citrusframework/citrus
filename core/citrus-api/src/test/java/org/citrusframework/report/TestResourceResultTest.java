@@ -16,8 +16,11 @@
 
 package org.citrusframework.report;
 
+import java.util.Map;
+
 import org.citrusframework.TestResource;
 import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -33,7 +36,6 @@ public class TestResourceResultTest {
         when(resource.getStatus()).thenReturn("exited with code 1");
         when(resource.getError()).thenReturn("Unknown component: bogus");
         when(resource.getOutputTail(20)).thenReturn("line 1\nline 2");
-        when(resource.getKind()).thenReturn(TestResource.Kind.INTEGRATION);
 
         TestResourceResult result = new TestResourceResult(resource, "given.1.run");
         result.setOutputFile("/tmp/broken.log");
@@ -141,6 +143,44 @@ public class TestResourceResultTest {
                 .contains("outputTail: |\n  first\n  second\n")
                 .contains("outputFile: \"/tmp/broken.log\"")
                 .contains("path: \"given.1.run\"");
+    }
+
+    @Test
+    public void writesPropertiesInStableOrder() {
+        TestResourceResult result = new TestResourceResult("kafka", "4242", "running",
+                "boom", "/tmp/kafka.log", "given.1.start");
+
+        assertThat(result.toJson()).isEqualTo("{ \"name\": \"kafka\", \"id\": \"4242\", " +
+                "\"status\": \"running\", \"error\": \"boom\", " +
+                "\"outputFile\": \"/tmp/kafka.log\", \"path\": \"given.1.start\" }");
+        assertThat(result.toYaml()).isEqualTo("name: \"kafka\"\n" +
+                "id: \"4242\"\n" +
+                "status: \"running\"\n" +
+                "error: |\n" +
+                "  boom\n" +
+                "outputFile: \"/tmp/kafka.log\"\n" +
+                "path: \"given.1.start\"\n");
+    }
+
+    @Test
+    public void writesWindowsOutputPathAsValidYaml() {
+        TestResourceResult result = new TestResourceResult("broken", "4242", "exited with code 1",
+                null, "C:\\Users\\alice\\report.log", "given.1.run");
+
+        Map<String, Object> yaml = new Yaml().load(result.toYaml());
+
+        assertThat(yaml).containsEntry("outputFile", "C:\\Users\\alice\\report.log");
+    }
+
+    @Test
+    public void writesIsolatedCarriageReturnAsValidYaml() {
+        TestResource resource = mock(TestResource.class);
+        when(resource.getName()).thenReturn("broken");
+        when(resource.getOutputTail(20)).thenReturn("first\rsecond");
+
+        Map<String, Object> yaml = new Yaml().load(new TestResourceResult(resource, "given.1.run").toYaml());
+
+        assertThat(yaml).containsEntry("outputTail", "first\nsecond\n");
     }
 
     @Test
