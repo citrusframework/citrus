@@ -17,6 +17,7 @@
 package org.citrusframework.jbang;
 
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -24,6 +25,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 class ProcessAndOutputTest {
 
@@ -64,14 +66,17 @@ class ProcessAndOutputTest {
 
     @Test
     void keepsLiveChunkReadsAndReadsRemainderAfterExit() throws Exception {
-        Process process = new ProcessBuilder("sh", "-c", "printf 'first\\n'; sleep 0.1; printf 'second\\n'").start();
+        Process process = new ProcessBuilder("sh", "-c", "printf 'first\\n'; read; printf 'second\\n'").start();
         ProcessAndOutput processAndOutput = new ProcessAndOutput(process);
 
-        String live = processAndOutput.getOutput();
-        assertThat(processAndOutput.waitFor()).isEqualTo("first" + System.lineSeparator()
-                + "second" + System.lineSeparator());
-        assertThat(live).isIn("", "first" + System.lineSeparator());
-        assertThat(processAndOutput.getOutput()).isEqualTo("first" + System.lineSeparator()
-                + "second" + System.lineSeparator());
+        String live = await().atMost(2, TimeUnit.SECONDS)
+                .until(processAndOutput::getOutput, "first"::equals);
+        process.getOutputStream().write('\n');
+        process.getOutputStream().flush();
+        process.getOutputStream().close();
+
+        assertThat(live).isEqualTo("first");
+        assertThat(processAndOutput.waitFor()).isEqualTo("firstsecond" + System.lineSeparator());
+        assertThat(processAndOutput.getOutput()).isEqualTo("firstsecond" + System.lineSeparator());
     }
 }
