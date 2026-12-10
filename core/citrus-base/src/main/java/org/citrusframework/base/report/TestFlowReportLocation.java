@@ -16,7 +16,11 @@
 
 package org.citrusframework.base.report;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -97,8 +101,30 @@ public final class TestFlowReportLocation {
         return MESSAGE_PREFIX + path;
     }
 
+    /**
+     * Filesystem-safe report name. Lossy sanitization adds a deterministic fingerprint of the raw test name,
+     * so distinct raw names cannot collide and the location is predictable before report generation.
+     */
+    static String toSafeReportName(String name) {
+        if (name == null) {
+            return "";
+        }
+
+        String safeName = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (safeName.equals(name)) {
+            return safeName;
+        }
+
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(name.getBytes(StandardCharsets.UTF_8));
+            return safeName + "-" + HexFormat.of().formatHex(digest, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
     private static String reportPath(String testName, String format, String reportDirectory) {
-        return Path.of(reportDirectory, "%s-flow.%s".formatted(testName, format))
+        return Path.of(reportDirectory, "%s-flow.%s".formatted(toSafeReportName(testName), format))
                 .toAbsolutePath()
                 .toString();
     }

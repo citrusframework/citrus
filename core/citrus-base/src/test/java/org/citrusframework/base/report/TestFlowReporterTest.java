@@ -2231,7 +2231,8 @@ public class TestFlowReporterTest {
 
             Assertions.assertDoesNotThrow(() -> reporter.generate(results));
 
-            assertThat(reportDirectory.resolve("Broken_Name-flow.json")).exists();
+            assertThat(listReportFiles(reportDirectory)).anySatisfy(path -> assertThat(path.getFileName().toString())
+                    .startsWith("Broken_Name-").endsWith("-flow.json"));
             assertThat(reportDirectory.resolve("GoodTest-flow.json")).exists();
         });
     }
@@ -2254,6 +2255,89 @@ public class TestFlowReporterTest {
             assertThat(messages).contains(TestFlowReportLocation.message(
                     custom.resolve("MyTest-flow.json").toAbsolutePath().toString()));
         });
+    }
+
+    @Test
+    public void shouldUseSameSanitizedNameForReportAndLocation() throws IOException {
+        withReportDirectory("flow-report-sanitized-location", reportDirectory -> {
+            String testName = "My Test";
+            TestResult result = TestResult.failed(testName, "MyTest", "boom");
+            TestResults results = new TestResults();
+            results.addResult(result);
+            when(test.getName()).thenReturn(testName);
+            when(test.getTestResult()).thenReturn(result);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestFailure(test, result.getCause());
+            reporter.generate(results);
+
+            List<Path> reports = listReportFiles(reportDirectory);
+            assertThat(reports).hasSize(1);
+            assertThat(TestFlowReportLocation.reportPath(testName, reportDirectory.toString()))
+                    .contains(reports.get(0).toAbsolutePath().toString());
+        });
+    }
+
+    @Test
+    public void shouldKeepCollidingTestReportsAndResourceOutputsDistinct() throws IOException {
+        withReportDirectory("flow-report-colliding-test-names", reportDirectory -> {
+            TestFlowReporter reporter = new TestFlowReporter();
+            TestResults results = new TestResults();
+            TestCase first = failedTestWithResource("a/b", "first output", results);
+            TestCase second = failedTestWithResource("a:b", "second output", results);
+
+            List<String> messages = captureLoggerMessages(() -> {
+                reporter.onTestStart(first);
+                reporter.onTestActionFinish(first, first.getTestAction(0));
+                reporter.onTestFailure(first, first.getTestResult().getCause());
+                reporter.onTestStart(second);
+                reporter.onTestActionFinish(second, second.getTestAction(0));
+                reporter.onTestFailure(second, second.getTestResult().getCause());
+                reporter.generate(results);
+            });
+
+            List<Path> reports = listReportFiles(reportDirectory).stream()
+                    .filter(path -> path.getFileName().toString().startsWith("a_b"))
+                    .filter(path -> path.getFileName().toString().endsWith("-flow.json"))
+                    .toList();
+            assertThat(reports).hasSize(2);
+            Path secondReport = reports.stream()
+                    .filter(path -> readString(path).contains("\"name\": \"a:b\""))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(TestFlowReportLocation.reportPath("a:b", reportDirectory.toString()))
+                    .contains(secondReport.toAbsolutePath().toString());
+            assertThat(messages).contains(TestFlowReportLocation.message(secondReport.toAbsolutePath().toString()));
+
+            List<Path> resourceOutputs = listReportFiles(reportDirectory).stream()
+                    .filter(path -> path.getFileName().toString().endsWith("-container-postgres.log"))
+                    .toList();
+            assertThat(resourceOutputs).hasSize(2);
+            assertThat(resourceOutputs).anySatisfy(path -> assertThat(path).hasContent("first output"));
+            assertThat(resourceOutputs).anySatisfy(path -> assertThat(path).hasContent("second output"));
+        });
+    }
+
+    private TestCase failedTestWithResource(String name, String output, TestResults results) {
+        TestResult result = TestResult.failed(name, "CollidingTest", "boom");
+        results.addResult(result);
+        TestResource resource = resource(TestResource.Kind.CONTAINER, "postgres", name, "running", null, output, output);
+        TestAction action = new ResourceAction("start", List.of(resource));
+        TestCase testCase = Mockito.mock(TestCase.class);
+        when(testCase.getName()).thenReturn(name);
+        when(testCase.getTestResult()).thenReturn(result);
+        when(testCase.getActionIndex(action)).thenReturn(0);
+        when(testCase.getTestAction(0)).thenReturn(action);
+        return testCase;
+    }
+
+    private static String readString(Path path) {
+        try {
+            return Files.readString(path);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

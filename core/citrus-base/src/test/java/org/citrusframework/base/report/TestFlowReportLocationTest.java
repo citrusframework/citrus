@@ -69,10 +69,11 @@ public class TestFlowReportLocationTest {
     }
 
     @Test
-    public void returnsEmptyWhenThePathIsInvalid() {
+    public void returnsSanitizedPathWhenTheRawNameIsInvalid() {
         withSettings(null, null, () -> {
-            assertThat(TestFlowReportLocation.reportPaths(INVALID_TEST_NAME)).isEmpty();
-            assertThat(TestFlowReportLocation.reportPath(INVALID_TEST_NAME)).isEmpty();
+            assertThat(TestFlowReportLocation.reportPaths(INVALID_TEST_NAME)).singleElement()
+                    .satisfies(path -> assertThat(path).contains("Broken_Name-").endsWith("-flow.json"));
+            assertThat(TestFlowReportLocation.reportPath(INVALID_TEST_NAME)).isPresent();
         });
     }
 

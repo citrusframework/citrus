@@ -88,6 +88,25 @@ class TestFlowReporterExecutionTest {
     }
 
     @Test
+    void successfulRetryDoesNotMaskLaterUnrelatedFailure() {
+        SnapshotAction action = new SnapshotAction("receive", true, false);
+        RepeatOnErrorUntilTrue retry = new RepeatOnErrorUntilTrue.Builder()
+                .until((index, context) -> false)
+                .autoSleep(Duration.ZERO)
+                .actions(action)
+                .build();
+        Fixture fixture = new Fixture("retry-then-later-failure", retry,
+                new FailAction.Builder().message("later failure").build());
+
+        fixture.execute();
+
+        assertThat(fixture.entry().getResult().getFailedActionName()).isEqualTo("fail");
+        assertThat(fixture.entry().getResult().getFailedActionPath()).isEqualTo("actions.1.fail");
+        TestActionResult retryResult = fixture.entry().getActions().get(0);
+        assertThat(retryResult.getIterations().get(0).getActions().get(0).getError()).isEqualTo("receive-error-1");
+    }
+
+    @Test
     void repeatedParallelKeepsEarlierExecutionResources() {
         SnapshotAction action = new SnapshotAction("receive", false, false);
         Parallel parallel = new Parallel.Builder().actions(action).build();

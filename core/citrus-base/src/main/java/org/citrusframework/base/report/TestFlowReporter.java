@@ -105,6 +105,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private final ValidationSnapshot validation;
         private final List<TestResource> resources;
         private boolean resourcesRecorded;
+        private boolean failureCandidate;
 
         private NestedExecution(TestActionContainer container, TestAction action, String error,
                 ValidationSnapshot validation, List<TestResource> resources) {
@@ -113,6 +114,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             this.error = error;
             this.validation = validation;
             this.resources = resources;
+            this.failureCandidate = error != null;
         }
 
         private TestActionContainer container() {
@@ -166,12 +168,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
             String reportFileSuffix = TestFlowReporterSettings.isHistoryEnabled()
                     ? createReportFileSuffix(targetDirectory, flowReport.getEntries().stream()
-                            .map(reportEntry -> toSafeFileName(reportEntry.getName())).toList(), Instant.now().getEpochSecond())
+                            .map(reportEntry -> TestFlowReportLocation.toSafeReportName(reportEntry.getName())).toList(), Instant.now().getEpochSecond())
                     : "";
 
             flowReport.getEntries()
                 .forEach(reportEntry -> {
-                    String reportName = toSafeFileName(reportEntry.getName());
+                    String reportName = TestFlowReportLocation.toSafeReportName(reportEntry.getName());
                     writeResourceOutput(reportEntry, targetDirectory);
 
                     if (TestFlowReporterSettings.isJsonReport()) {
@@ -262,7 +264,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 continue;
             }
 
-            String baseFileName = "%s-%s-%s.log".formatted(toSafeFileName(reportEntry.getName()),
+            String baseFileName = "%s-%s-%s.log".formatted(TestFlowReportLocation.toSafeReportName(reportEntry.getName()),
                     kind.name().toLowerCase(Locale.ROOT), toSafeFileName(resource.getName()));
             String fileName = baseFileName;
             for (int discriminator = 2; !usedFileNames.add(fileName); discriminator++) {
@@ -341,6 +343,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         recordResources(reportEntry, testAction, actionPath);
 
         if (testAction instanceof TestActionContainer actionContainer) {
+            if (error == null) {
+                suppressNestedFailureCandidates(TestUtils.getTestId(test), actionContainer);
+            }
             addNestedTestActions(reportEntry, TestUtils.getTestId(test), actionPath, actionContainer, tar);
         }
 
@@ -478,7 +483,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         if (execution.action() instanceof TestActionContainer actionContainer) {
             addNestedTestActions(reportEntry, testId, nestedActionPath, actionContainer, nested);
         }
-        if (nested.isFailed()) {
+        if (nested.isFailed() && execution.failureCandidate) {
             // the deepest failed action is registered first, so it wins over the containers above it
             reportEntry.addFirstFailedAction(nested);
         }
@@ -559,6 +564,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onNestedActionSuccess(TestActionContainer container, TestAction action, TestContext context) {
+        if (action instanceof TestActionContainer successfulContainer) {
+            suppressNestedFailureCandidates(TestUtils.getTestId(context), successfulContainer);
+        }
         recordNestedAction(captureNestedExecution(container, action, null, context), context);
     }
 
@@ -597,6 +605,14 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                     nestedExecutions.remove(testId);
                 }
             }
+        }
+    }
+
+    private void suppressNestedFailureCandidates(String testId, TestActionContainer container) {
+        synchronized (nestedExecutions) {
+            nestedExecutions.getOrDefault(testId, List.of()).stream()
+                    .filter(execution -> execution.container() == container)
+                    .forEach(execution -> execution.failureCandidate = false);
         }
     }
 
