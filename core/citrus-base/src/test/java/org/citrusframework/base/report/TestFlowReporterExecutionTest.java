@@ -148,6 +148,34 @@ class TestFlowReporterExecutionTest {
     }
 
     @Test
+    void reusedContainerInstanceDoesNotLeakSuppressionAcrossExecutions() {
+        Sequence reused = new Sequence.Builder()
+                .actions(new FailAction.Builder().message("reused failure").build())
+                .build();
+        Catch absorbing = new Catch.Builder().actions(reused).build();
+        Parallel parent = new Parallel.Builder().actions(reused, absorbing).build();
+        Fixture fixture = new Fixture("reused-container-siblings", parent);
+
+        fixture.execute();
+
+        TestActionResult parentResult = fixture.entry().getActions().get(0);
+        TestActionResult failingSibling = parentResult.getActions().stream()
+                .filter(action -> "sequential".equals(action.getName()))
+                .filter(action -> "reused failure".equals(action.getError()))
+                .findFirst()
+                .orElseThrow();
+        String actualFailedDescendant = failingSibling.getActions().get(0).getPath();
+        assertThat(fixture.entry().getResult().getFailedActionName()).isEqualTo("fail");
+        assertThat(fixture.entry().getResult().getFailedActionPath()).isEqualTo(actualFailedDescendant);
+
+        TestActionResult absorbed = parentResult.getActions().stream()
+                .filter(action -> "catch".equals(action.getName()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(absorbed.getActions().get(0).getActions().get(0).getError()).isEqualTo("reused failure");
+    }
+
+    @Test
     void repeatedParallelKeepsEarlierExecutionResources() {
         SnapshotAction action = new SnapshotAction("receive", false, false);
         Parallel parallel = new Parallel.Builder().actions(action).build();
