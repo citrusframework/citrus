@@ -46,10 +46,12 @@ import org.citrusframework.endpoint.EndpointBuilder;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.TestCaseFailedException;
 import org.citrusframework.base.functions.core.CurrentDateFunction;
+import org.citrusframework.base.report.TestFlowReportLocation;
 import org.citrusframework.report.TestListener;
 import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.mockito.InOrder;
 import org.slf4j.LoggerFactory;
 
@@ -65,6 +67,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
+@Isolated("Sets the JVM-wide flow report settings")
 public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSupport {
 
     private DefaultTestCase fixture;
@@ -321,8 +324,112 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
         assertThat(fixture.getTestResult().isFailed()).isTrue();
         assertThat(fixture.getTestResult().getCause()).isSameAs(originalCause);
         assertThat(fixture.getTestResult().getErrorMessage()).isEqualTo("Original test failure");
-        assertThat(originalCause.getSuppressed()).hasSize(1);
-        assertThat(originalCause.getSuppressed()[0].getCause()).isSameAs(finalActionCause);
+
+        Throwable[] finalActionErrors = Arrays.stream(originalCause.getSuppressed())
+                .filter(suppressed -> !suppressed.getMessage().startsWith(TestFlowReportLocation.MESSAGE_PREFIX))
+                .toArray(Throwable[]::new);
+        assertThat(finalActionErrors).hasSize(1);
+        assertThat(finalActionErrors[0].getCause()).isSameAs(finalActionCause);
+    }
+
+    @Test
+    public void shouldAttachFlowReportLocationToFailedTest() {
+        fixture.setName("FailedTest");
+        TestAction failingAction = mock();
+        doThrow(new CitrusRuntimeException("boom")).when(failingAction).execute(context);
+        fixture.addTestAction(failingAction);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        // finish() does not re-throw because the test has already failed
+        fixture.finish(context);
+
+        String reportPath = TestFlowReportLocation.reportPath("FailedTest").orElseThrow();
+        Throwable[] suppressed = fixture.getTestResult().getCause().getSuppressed();
+        assertThat(suppressed).hasSize(1);
+        assertThat(suppressed[0])
+                .isInstanceOf(CitrusRuntimeException.class)
+                .hasMessage(TestFlowReportLocation.message(reportPath));
+    }
+
+    @Test
+    public void shouldAttachFlowReportLocationOfFirstFormatWhenBothAreEnabled() {
+        String previousOutput = System.getProperty("citrus.test.flow.report.output");
+
+        try {
+            System.setProperty("citrus.test.flow.report.output", "json,yaml");
+
+            fixture.setName("BothFormatsTest");
+            TestAction failingAction = mock();
+            doThrow(new CitrusRuntimeException("boom")).when(failingAction).execute(context);
+            fixture.addTestAction(failingAction);
+
+            assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+            fixture.finish(context);
+
+            String reportPath = TestFlowReportLocation.reportPath("BothFormatsTest").orElseThrow();
+            Throwable[] suppressed = fixture.getTestResult().getCause().getSuppressed();
+            assertThat(suppressed).hasSize(1);
+            assertThat(suppressed[0]).hasMessage(TestFlowReportLocation.message(reportPath));
+        } finally {
+            if (previousOutput == null) {
+                System.clearProperty("citrus.test.flow.report.output");
+            } else {
+                System.setProperty("citrus.test.flow.report.output", previousOutput);
+            }
+        }
+    }
+
+    @Test
+    public void shouldNotAttachFlowReportLocationTwice() {
+        fixture.setName("FailedTwiceTest");
+        CitrusRuntimeException cause = new CitrusRuntimeException("boom");
+        TestAction failingAction = mock();
+        doThrow(cause).when(failingAction).execute(context);
+        fixture.addTestAction(failingAction);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        cause.addSuppressed(new CitrusRuntimeException(TestFlowReportLocation.message(
+                TestFlowReportLocation.reportPath("FailedTwiceTest").orElseThrow())));
+        fixture.finish(context);
+
+        assertThat(cause.getSuppressed()).hasSize(1);
+    }
+
+    @Test
+    public void shouldNotAttachFlowReportLocationWhenReportIsDisabled() {
+        String previousEnabled = System.getProperty("citrus.test.flow.report.enabled");
+
+        try {
+            System.setProperty("citrus.test.flow.report.enabled", "false");
+
+            fixture.setName("DisabledReportTest");
+            TestAction failingAction = mock();
+            doThrow(new CitrusRuntimeException("boom")).when(failingAction).execute(context);
+            fixture.addTestAction(failingAction);
+
+            assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+            fixture.finish(context);
+
+            assertThat(fixture.getTestResult().getCause().getSuppressed()).isEmpty();
+        } finally {
+            if (previousEnabled == null) {
+                System.clearProperty("citrus.test.flow.report.enabled");
+            } else {
+                System.setProperty("citrus.test.flow.report.enabled", previousEnabled);
+            }
+        }
+    }
+
+    @Test
+    public void shouldNotAttachFlowReportLocationToSuccessfulTest() {
+        fixture.setName("SuccessfulTest");
+        fixture.addTestAction(new EchoAction.Builder().build());
+
+        fixture.doExecute(context);
+        fixture.finish(context);
+
+        assertThat(fixture.getTestResult().isSuccess()).isTrue();
+        assertThat(fixture.getTestResult().getCause()).isNull();
     }
 
     @Test

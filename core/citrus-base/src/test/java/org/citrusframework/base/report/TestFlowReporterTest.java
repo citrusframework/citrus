@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -27,6 +28,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
@@ -2041,6 +2049,86 @@ public class TestFlowReporterTest {
         });
     }
 
+    @Test
+    public void shouldLogFlowReportLocationOnTestFailure() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        TestResult result = TestResult.failed("MyTest", "MyTest", new CitrusRuntimeException("boom"));
+
+        when(test.getName()).thenReturn("MyTest");
+        when(test.getTestResult()).thenReturn(result);
+
+        List<String> messages = captureLoggerMessages(() -> {
+            reporter.onTestStart(test);
+            reporter.onTestFailure(test, new CitrusRuntimeException("boom"));
+        });
+
+        List<String> reportLines = flowReportLines(messages);
+        assertThat(reportLines).hasSize(1);
+        assertThat(reportLines.get(0)).endsWith("MyTest-flow.json");
+    }
+
+    @Test
+    public void shouldLogFlowReportLocationOfFailedResultInGenerate() throws IOException {
+        withReportDirectory("flow-report-location-generate", reportDirectory -> {
+            TestFlowReporter reporter = new TestFlowReporter();
+
+            TestCase failedTest = Mockito.mock(TestCase.class);
+            TestResult failedResult = TestResult.failed("MyTest", "MyTest", new CitrusRuntimeException("boom"));
+            when(failedTest.getName()).thenReturn("MyTest");
+            when(failedTest.getTestResult()).thenReturn(failedResult);
+
+            TestCase successfulTest = Mockito.mock(TestCase.class);
+            TestResult successfulResult = TestResult.success("OtherTest", "OtherTest");
+            when(successfulTest.getName()).thenReturn("OtherTest");
+            when(successfulTest.getTestResult()).thenReturn(successfulResult);
+
+            TestResults results = new TestResults();
+            results.addResult(failedResult);
+            results.addResult(successfulResult);
+
+            List<String> messages = captureLoggerMessages(() -> {
+                reporter.onTestStart(failedTest);
+                reporter.onTestFailure(failedTest, new CitrusRuntimeException("boom"));
+                reporter.onTestStart(successfulTest);
+                reporter.onTestSuccess(successfulTest);
+                reporter.generate(results);
+            });
+
+            // one line when the test fails and one line when the reports are written, none for the successful test
+            assertThat(flowReportLines(messages))
+                    .hasSize(2)
+                    .allSatisfy(line -> assertThat(line).endsWith("MyTest-flow.json"));
+            assertThat(messages).noneMatch(message -> message.contains("OtherTest-flow"));
+        });
+    }
+
+    /**
+     * Collect the messages that the reporter logs while the given action runs.
+     */
+    private static List<String> captureLoggerMessages(Runnable action) {
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(TestFlowReporter.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.INFO);
+
+        try {
+            action.run();
+            return List.copyOf(appender.messages);
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    private static List<String> flowReportLines(List<String> messages) {
+        return messages.stream()
+                .filter(message -> message.startsWith(TestFlowReportLocation.MESSAGE_PREFIX))
+                .toList();
+    }
+
     private static ReceiveMessageAction receiveActionWithValidationFields() {
         ReceiveMessageAction receive = Mockito.mock(ReceiveMessageAction.class);
         Message control = new DefaultMessage("{\"a\":1}");
@@ -2218,7 +2306,7 @@ public class TestFlowReporterTest {
         }
     }
 
-    private static void restoreProperty(String propertyName, String previousValue) {
+    static void restoreProperty(String propertyName, String previousValue) {
         if (previousValue == null) {
             System.clearProperty(propertyName);
         } else {
@@ -2286,6 +2374,20 @@ public class TestFlowReporterTest {
     @FunctionalInterface
     private interface ReportDirectoryCallback {
         void run(Path reportDirectory) throws IOException;
+    }
+
+    private static class TestAppender extends AbstractAppender {
+
+        private final List<String> messages = new ArrayList<>();
+
+        TestAppender() {
+            super("flow-report-location-test", null, PatternLayout.createDefaultLayout(), false, Property.EMPTY_ARRAY);
+        }
+
+        @Override
+        public void append(LogEvent event) {
+            messages.add(event.getMessage().getFormattedMessage());
+        }
     }
 
     private static class ResourceAction implements TestAction, TestResourceAware {
