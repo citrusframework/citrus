@@ -1368,6 +1368,93 @@ public class ReceiveMessageActionTest extends UnitTestSupport {
         assertThat(receiveAction.getFailedValidator()).isEmpty();
     }
 
+    @Test
+    public void shouldExposeFailedValidatorThatThrowsRuntimeException() {
+        DefaultMessageBuilder controlMessageBuilder = new DefaultMessageBuilder();
+        controlMessageBuilder.setPayloadBuilder(new DefaultPayloadBuilder("<TestRequest><Message>Hello World!</Message></TestRequest>"));
+
+        Message receivedMessage = new DefaultMessage("<TestRequest><Message>Hello Citrus!</Message></TestRequest>");
+
+        reset(endpoint, consumer, endpointConfiguration);
+        when(endpoint.createConsumer()).thenReturn(consumer);
+        when(endpoint.getEndpointConfiguration()).thenReturn(endpointConfiguration);
+        when(endpointConfiguration.getTimeout()).thenReturn(5000L);
+
+        when(consumer.receive(any(TestContext.class), anyLong())).thenReturn(receivedMessage);
+        when(endpoint.getActor()).thenReturn(null);
+
+        ReceiveMessageAction receiveAction = new ReceiveMessageAction.Builder()
+                .endpoint(endpoint)
+                .message(controlMessageBuilder)
+                .validator(new RuntimeFailingMessageValidator())
+                .build();
+
+        assertThrows(CitrusRuntimeException.class, () -> receiveAction.execute(context));
+
+        assertThat(receiveAction.getFailedValidator()).contains(RuntimeFailingMessageValidator.class.getName());
+    }
+
+    @Test
+    public void shouldNotReportMessagesOfPreviousExecutionAfterTimeout() {
+        DefaultMessageBuilder controlMessageBuilder = new DefaultMessageBuilder();
+        controlMessageBuilder.setPayloadBuilder(new DefaultPayloadBuilder("<TestRequest><Message>Hello World!</Message></TestRequest>"));
+
+        Message receivedMessage = new DefaultMessage("<TestRequest><Message>Hello Citrus!</Message></TestRequest>");
+
+        reset(endpoint, consumer, endpointConfiguration);
+        when(endpoint.createConsumer()).thenReturn(consumer);
+        when(endpoint.getEndpointConfiguration()).thenReturn(endpointConfiguration);
+        when(endpointConfiguration.getTimeout()).thenReturn(5000L);
+
+        when(consumer.receive(any(TestContext.class), anyLong())).thenReturn(receivedMessage).thenReturn(null);
+        when(endpoint.getActor()).thenReturn(null);
+
+        ReceiveMessageAction receiveAction = new ReceiveMessageAction.Builder()
+                .endpoint(endpoint)
+                .message(controlMessageBuilder)
+                .validator(new PassingMessageValidator())
+                .build();
+
+        receiveAction.execute(context);
+        assertThat(receiveAction.getReceivedMessage()).isPresent();
+
+        assertThrows(CitrusRuntimeException.class, () -> receiveAction.execute(context));
+
+        assertThat(receiveAction.getReceivedMessage()).isEmpty();
+        assertThat(receiveAction.getFailedValidator()).isEmpty();
+        assertThat(receiveAction.getControlMessage()).isPresent();
+        assertThat(receiveAction.getControlMessage().orElseThrow().getPayload(String.class))
+                .isEqualTo("<TestRequest><Message>Hello World!</Message></TestRequest>");
+    }
+
+    private static class RuntimeFailingMessageValidator implements MessageValidator<ValidationContext> {
+
+        @Override
+        public void validateMessage(Message receivedMessage, Message controlMessage, TestContext context,
+                List<ValidationContext> validationContexts) {
+            throw new CitrusRuntimeException("Failed to parse JSON text");
+        }
+
+        @Override
+        public boolean supportsMessageType(String messageType, Message message) {
+            return true;
+        }
+    }
+
+    private static class PassingMessageValidator implements MessageValidator<ValidationContext> {
+
+        @Override
+        public void validateMessage(Message receivedMessage, Message controlMessage, TestContext context,
+                List<ValidationContext> validationContexts) {
+            validationContexts.forEach(validationContext -> validationContext.updateStatus(ValidationStatus.PASSED));
+        }
+
+        @Override
+        public boolean supportsMessageType(String messageType, Message message) {
+            return true;
+        }
+    }
+
     private static class FailingMessageValidator implements MessageValidator<ValidationContext> {
 
         @Override
