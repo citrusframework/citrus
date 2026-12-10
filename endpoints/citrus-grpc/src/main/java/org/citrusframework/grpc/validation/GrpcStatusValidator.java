@@ -22,6 +22,7 @@ import org.citrusframework.grpc.message.GrpcMessageHeaders;
 import org.citrusframework.message.Message;
 import org.citrusframework.validation.AbstractMessageValidator;
 import org.citrusframework.validation.ValidationUtils;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.validation.matcher.ValidationMatcherUtils;
 
 /**
@@ -29,6 +30,8 @@ import org.citrusframework.validation.matcher.ValidationMatcherUtils;
  * {@link GrpcStatusValidationContext}. Only messages that carry a gRPC kind of
  * {@code response} or {@code stream_end} are supported.
  */
+@SchemaType(name = "grpcStatus", module = "citrus-grpc",
+        description = "Validates the gRPC status code and description of received responses.")
 public class GrpcStatusValidator extends AbstractMessageValidator<GrpcStatusValidationContext> {
 
     @Override

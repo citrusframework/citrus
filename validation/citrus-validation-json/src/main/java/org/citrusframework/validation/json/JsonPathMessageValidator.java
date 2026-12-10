@@ -35,6 +35,7 @@ import org.citrusframework.validation.AbstractMessageValidator;
 import org.citrusframework.validation.ValidationUtils;
 import org.citrusframework.validation.context.ValidationContext;
 import org.citrusframework.validation.context.ValidationStatus;
+import org.citrusframework.api.yaml.SchemaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,6 +43,8 @@ import org.slf4j.LoggerFactory;
  * Message validator evaluates set of JSONPath expressions on message payload and checks that values are as expected.
  * @since 2.3
  */
+@SchemaType(name = "json-path", module = "citrus-validation-json",
+        description = "Validates message payloads by evaluating JSONPath expressions against expected values.")
 public class JsonPathMessageValidator extends AbstractMessageValidator<JsonPathMessageValidationContext> {
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(JsonPathMessageValidator.class);

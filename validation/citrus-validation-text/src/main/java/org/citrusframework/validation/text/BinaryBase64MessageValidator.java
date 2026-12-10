@@ -21,6 +21,7 @@ import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.validation.context.ValidationContext;
+import org.citrusframework.api.yaml.SchemaType;
 import org.apache.commons.codec.binary.Base64;
 
 /**
@@ -28,6 +29,8 @@ import org.apache.commons.codec.binary.Base64;
  * message payload is also base64 encoded String, so we can compare the text data with normal plain text validation.
  *
  */
+@SchemaType(name = "binary_base64", module = "citrus-validation-text",
+        description = "Validates binary message payloads by converting to Base64 encoded text for comparison.")
 public class BinaryBase64MessageValidator extends PlainTextMessageValidator {
 
     @Override

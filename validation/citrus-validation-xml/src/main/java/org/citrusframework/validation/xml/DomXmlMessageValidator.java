@@ -52,6 +52,8 @@ import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.ls.LSException;
 
+import org.citrusframework.api.yaml.SchemaType;
+
 import static org.citrusframework.util.StringUtils.hasText;
 import static org.citrusframework.xml.support.XMLUtils.prettyPrint;
 
@@ -61,6 +63,8 @@ import static org.citrusframework.xml.support.XMLUtils.prettyPrint;
  *
  * @since 2007
  */
+@SchemaType(name = "xml", module = "citrus-validation-xml",
+        description = "Validates XML message payloads by comparing DOM tree structures.")
 public class DomXmlMessageValidator extends AbstractMessageValidator<XmlMessageValidationContext> {
 
     /** Logger */

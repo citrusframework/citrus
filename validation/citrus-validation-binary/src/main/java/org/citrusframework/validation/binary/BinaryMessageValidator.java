@@ -28,12 +28,15 @@ import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.validation.DefaultMessageValidator;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.validation.context.ValidationContext;
 
 /**
  * Message validator compares binary streams. Assumes control
  * message payload is convertable to an input stream, so we can compare the stream data with buffer read.
  */
+@SchemaType(name = "binary", module = "citrus-validation-binary",
+        description = "Validates binary message payloads by comparing stream data byte-by-byte.")
 public class BinaryMessageValidator extends DefaultMessageValidator {
 
     private static final int BUFFER_SIZE = 1024;

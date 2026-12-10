@@ -31,6 +31,8 @@ import org.citrusframework.validation.context.ValidationContext;
 import org.citrusframework.validation.context.yaml.YamlMessageValidationContext;
 import org.yaml.snakeyaml.scanner.ScannerException;
 
+import org.citrusframework.api.yaml.SchemaType;
+
 import static org.citrusframework.message.MessageType.YAML;
 import static org.citrusframework.util.MessageUtils.hasYamlPayload;
 import static org.citrusframework.util.StringUtils.hasText;
@@ -42,6 +44,8 @@ import static org.citrusframework.util.StringUtils.hasText;
  * control object fields to match. No additional fields in received YAML data structure will be accepted. In soft mode validator
  * allows additional fields in received YAML data structure so the control YAML object can be a partial subset.
  */
+@SchemaType(name = "yaml", module = "citrus-validation-yaml",
+        description = "Validates YAML message payloads by comparing expected and received YAML structures.")
 public class YamlMessageValidator extends AbstractMessageValidator<MessageValidationContext> {
 
     private boolean strict = YamlSettings.isStrict();
