@@ -98,6 +98,52 @@ public class TestResourceResultTest {
     }
 
     @Test
+    public void escapesControlCharactersInJson() {
+        TestResource resource = mock(TestResource.class);
+        when(resource.getName()).thenReturn("broken");
+        when(resource.getStatus()).thenReturn("exited with code 1");
+        when(resource.getError()).thenReturn("\u001B[31mUnknown component: bogus\u001B[0m");
+        when(resource.getOutputTail(20)).thenReturn("line 1\n\u001B[31mline 2\u001B[0m");
+
+        assertThat(new TestResourceResult(resource, "given.1.run").toJson())
+                .contains("\"error\": \"\\u001b[31mUnknown component: bogus\\u001b[0m\"")
+                .contains("\"outputTail\": \"line 1\\n\\u001b[31mline 2\\u001b[0m\"");
+    }
+
+    @Test
+    public void escapesBackslashInJson() {
+        TestResource resource = mock(TestResource.class);
+        when(resource.getName()).thenReturn("broken");
+        when(resource.getStatus()).thenReturn("exited with code 1");
+        when(resource.getOutputTail(20)).thenReturn("C:\\logs\\broken.log");
+
+        TestResourceResult result = new TestResourceResult(resource, "given.1.run");
+        result.setOutputFile("C:\\logs\\broken.log");
+
+        assertThat(result.toJson())
+                .contains("\"outputTail\": \"C:\\\\logs\\\\broken.log\"")
+                .contains("\"outputFile\": \"C:\\\\logs\\\\broken.log\"");
+    }
+
+    @Test
+    public void indentsContinuationLinesOfYamlValues() {
+        TestResource resource = mock(TestResource.class);
+        when(resource.getName()).thenReturn("say \"hi\"");
+        when(resource.getStatus()).thenReturn("line 1\nline 2");
+        when(resource.getOutputTail(20)).thenReturn("first\nsecond");
+
+        TestResourceResult result = new TestResourceResult(resource, "given.1.run");
+        result.setOutputFile("/tmp/broken.log");
+
+        assertThat(result.toYaml())
+                .contains("name: |\n  say \"hi\"\n")
+                .contains("status: |\n  line 1\n  line 2\n")
+                .contains("outputTail: |\n  first\n  second\n")
+                .contains("outputFile: \"/tmp/broken.log\"")
+                .contains("path: \"given.1.run\"");
+    }
+
+    @Test
     public void writesPlainValues() {
         TestResourceResult result = new TestResourceResult("kafka", "4242", "exited with code 1",
                 "Unknown component: bogus", "/tmp/kafka.log", "given.1.start");
