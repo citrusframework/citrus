@@ -351,7 +351,8 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             messageAware.getMessage().ifPresent(nested::setMessage);
         }
 
-        String error = nestedFailures.get(action);
+        // reading consumes the failure, so an action instance that is recorded again is not failed twice
+        String error = nestedFailures.remove(action);
         if (error != null) {
             nested.setError(error);
         }
@@ -497,7 +498,6 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     public void onTestEnd(TestCase test) {
         runs.remove(TestUtils.getTestId(test));
         finalActionsTests.remove(TestUtils.getTestId(test));
-        nestedFailures.clear();
     }
 
     @Override

@@ -2054,6 +2054,82 @@ public class TestFlowReporterTest {
         return receive;
     }
 
+    @Test
+    public void shouldKeepNestedFailureWhenAnotherTestEnds() throws IOException {
+        withReportDirectory("flow-report-nested-failure-concurrent", reportDirectory -> {
+            TestCase otherTest = Mockito.mock(TestCase.class);
+            when(otherTest.getName()).thenReturn("OtherTest");
+
+            TestResult result = TestResult.failed("MyTest", "MyTest", new CitrusRuntimeException("nested went wrong"));
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(sequence)).thenReturn(0);
+
+            when(sequence.getName()).thenReturn("sequence");
+            when(sequence.getActions()).thenReturn(List.of(send, receive));
+            when(sequence.getExecutedActions()).thenReturn(List.of(send, receive));
+            when(sequence.getActionIndex(send)).thenReturn(0);
+            when(sequence.getActionIndex(receive)).thenReturn(1);
+
+            TestContext context = createTestContext("MyTest", test);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onNestedActionFailed(sequence, receive, context, new CitrusRuntimeException("nested went wrong"));
+            reporter.onTestEnd(otherTest);
+            reporter.onTestActionFailed(test, sequence, new CitrusRuntimeException("nested went wrong"));
+            reporter.onTestFailure(test, new CitrusRuntimeException("nested went wrong"));
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json.replaceAll("\\s+", " "))
+                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\", \"error\": \"nested went wrong\"");
+            assertThat(jsonSection(json, "failedAction"))
+                    .contains("\"name\": \"receive\"")
+                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\"");
+        });
+    }
+
+    @Test
+    public void shouldRecordFailedIterationOnlyOnce() throws IOException {
+        withReportDirectory("flow-report-nested-failure-iterations", reportDirectory -> {
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(iteration)).thenReturn(0);
+
+            when(iteration.getName()).thenReturn("iterate");
+            when(iteration.getIterations()).thenReturn(2);
+            when(iteration.getActions()).thenReturn(List.of(send, receive));
+            when(iteration.getExecutedActions()).thenReturn(List.of(send, receive, send, receive));
+            when(iteration.getActionIndex(send)).thenReturn(0).thenReturn(3);
+            when(iteration.getActionIndex(receive)).thenReturn(1).thenReturn(4);
+
+            TestContext context = createTestContext("MyTest", test);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onNestedActionFailed(iteration, receive, context, new CitrusRuntimeException("iteration failed"));
+            reporter.onTestActionFinish(test, iteration);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json")).replaceAll("\\s+", " ");
+
+            assertThat(json)
+                    .contains("\"path\": \"actions.0.iterate.actions.1.receive\", \"error\": \"iteration failed\"");
+            assertThat(json.substring(json.indexOf("\"path\": \"actions.0.iterate.actions.0.receive\"")))
+                    .doesNotContain("\"error\"");
+        });
+    }
+
     private void generateReportForSuccessfulTest(TestFlowReporter reporter, String testName) {
         TestCaseMetaInfo metaInfo = new TestCaseMetaInfo();
         metaInfo.setAuthor("theAuthor");
