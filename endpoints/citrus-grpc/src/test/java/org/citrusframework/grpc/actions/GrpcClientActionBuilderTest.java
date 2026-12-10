@@ -25,6 +25,7 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.grpc.client.GrpcClient;
 import org.citrusframework.grpc.message.GrpcMessage;
 import org.citrusframework.grpc.message.GrpcMessageHeaders;
+import org.citrusframework.grpc.validation.GrpcStatusValidator;
 import org.citrusframework.message.Message;
 import org.citrusframework.messaging.Producer;
 import org.citrusframework.messaging.SelectiveConsumer;
@@ -128,6 +129,39 @@ public class GrpcClientActionBuilderTest extends AbstractUnitTest {
         assertThatThrownBy(() -> grpc.build().execute(context))
                 .hasMessageContaining("NOT_FOUND")
                 .hasMessageContaining("unknown user");
+    }
+
+    @Test
+    public void shouldCaptureActualAndValidatorOnUnexpectedErrorStatus() {
+        when(consumer.receive(any(TestContext.class), anyLong()))
+                .thenReturn(response("NOT_FOUND").statusDescription("unknown user"));
+
+        GrpcClientActionBuilder grpc = new GrpcClientActionBuilder(client);
+        grpc.receive().response();
+        GrpcClientReceiveAction action = (GrpcClientReceiveAction) grpc.build();
+
+        assertThatThrownBy(() -> action.execute(context))
+                .hasMessageContaining("NOT_FOUND");
+        assertThat(action.getReceivedMessage()).isPresent();
+        assertThat(action.getReceivedMessage().orElseThrow().getPayload(String.class))
+                .isEqualTo("{ \"message\": \"Hello Ada\" }");
+        assertThat(action.getFailedValidator()).contains(GrpcStatusValidator.class.getName());
+    }
+
+    @Test
+    public void shouldCaptureActualAndValidatorOnUnexpectedKind() {
+        when(consumer.receive(any(TestContext.class), anyLong())).thenReturn(response("OK"));
+
+        GrpcClientActionBuilder grpc = new GrpcClientActionBuilder(client);
+        grpc.receive().streamMessage();
+        GrpcClientReceiveAction action = (GrpcClientReceiveAction) grpc.build();
+
+        assertThatThrownBy(() -> action.execute(context))
+                .hasMessageContaining("is unary");
+        assertThat(action.getReceivedMessage()).isPresent();
+        assertThat(action.getReceivedMessage().orElseThrow().getPayload(String.class))
+                .isEqualTo("{ \"message\": \"Hello Ada\" }");
+        assertThat(action.getFailedValidator()).contains(GrpcClientReceiveAction.class.getName());
     }
 
     @Test

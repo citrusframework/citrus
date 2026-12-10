@@ -160,13 +160,13 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
     private final boolean isExplicitMessageType;
 
     /** Allows access to the received message for later reference */
-    private Message processedMessage;
+    private volatile Message processedMessage;
 
     /** The message this action expects, kept for the test report */
-    private Message controlMessage;
+    private volatile Message controlMessage;
 
     /** Class name of the validator that rejected the received message, kept for the test report */
-    private String failedValidator;
+    private volatile String failedValidator;
 
     private static final Logger logger = LoggerFactory.getLogger(ReceiveMessageAction.class);
 
@@ -276,7 +276,7 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
      */
     protected void validateMessage(Message message, TestContext context) {
         // save message for later reference, before any processing that may fail
-        this.processedMessage = message;
+        rememberReceivedMessage(message);
 
         messageProcessors.forEach(processor -> processor.process(message, context));
 
@@ -370,14 +370,24 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
      * Runs the given validator and remembers the validator that rejected the received message for the test report.
      * Validators report a rejection with any runtime exception, not only with a {@link ValidationException}.
      */
-    private void validateWith(MessageValidator<? extends ValidationContext> messageValidator, Message message,
+    protected final void validateWith(MessageValidator<? extends ValidationContext> messageValidator, Message message,
             Message controlMessage, TestContext context, List<ValidationContext> validationContexts) {
         try {
             messageValidator.validateMessage(message, controlMessage, context, validationContexts);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             failedValidator = messageValidator.getClass().getName();
             throw e;
         }
+    }
+
+    /** Keeps the received message before subclass-specific validation can fail. */
+    protected final void rememberReceivedMessage(Message message) {
+        this.processedMessage = message;
+    }
+
+    /** Remembers a subclass-specific validator that rejected the received message. */
+    protected final void recordFailedValidator(Class<?> validatorType) {
+        this.failedValidator = validatorType.getName();
     }
 
     /**
@@ -387,7 +397,7 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
     private void rememberControlMessage(TestContext context) {
         try {
             this.controlMessage = createControlMessage(context, messageType);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             logger.debug("Unable to create the control message of the failed receive action", e);
         }
     }
