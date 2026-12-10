@@ -44,8 +44,20 @@ class StartTestcontainersActionTest {
         List<TestResource> resources = action.getTestResources();
 
         assertThat(resources).hasSize(1);
-        assertThat(resources.get(0).getName()).isEqualTo(action.getContainerName(container, "my-container"));
+        assertThat(resources.get(0).getName()).isEqualTo("my-container (citrus-container)");
         assertThat(resources.get(0).getKind()).isEqualTo(TestResource.Kind.CONTAINER);
+    }
+
+    @Test
+    void refreshesTheResourceNameAfterTheContainerNameChanges() {
+        GenericContainer<?> container = container();
+        StartTestcontainersAction<GenericContainer<?>> action = startAction(container);
+        TestResource resource = action.getTestResources().get(0);
+        assertThat(resource.getName()).isEqualTo("my-container (citrus-container)");
+
+        when(container.getContainerInfo().getName()).thenReturn("/started-container");
+
+        assertThat(resource.getName()).isEqualTo("my-container (started-container)");
     }
 
     @Test

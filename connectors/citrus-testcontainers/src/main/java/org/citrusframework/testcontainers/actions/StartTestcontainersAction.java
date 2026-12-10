@@ -110,7 +110,7 @@ public class StartTestcontainersAction<C extends GenericContainer<?>> extends Ab
      */
     private synchronized TestcontainersResource resource() {
         if (resource == null) {
-            resource = new TestcontainersResource(resourceName(container, containerName), container);
+            resource = new TestcontainersResource(container, () -> resourceName(container, containerName));
         }
 
         return resource;

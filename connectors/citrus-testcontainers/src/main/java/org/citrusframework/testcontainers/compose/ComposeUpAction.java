@@ -17,11 +17,11 @@
 package org.citrusframework.testcontainers.compose;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.citrusframework.TestResource;
 import org.citrusframework.TestResourceAware;
@@ -55,7 +55,7 @@ public class ComposeUpAction extends AbstractTestcontainersAction implements Tes
     private final Map<String, Integer> exposedServices;
 
     /** Resources of the service containers started by this action, exposed to the test report */
-    private final List<TestResource> resources = new ArrayList<>();
+    private final List<TestResource> resources = new CopyOnWriteArrayList<>();
 
     private final TestcontainersActionBuilder testcontainers = new TestcontainersActionBuilder();
 
@@ -79,6 +79,7 @@ public class ComposeUpAction extends AbstractTestcontainersAction implements Tes
             container.getContainerByServiceName(serviceName)
                     .ifPresent(serviceContainer -> resources.add(new TestcontainersResource(serviceName, serviceContainer)));
         }
+        ComposeDownAction.registerResources(context, container, resources);
 
         if (containerName != null && !context.getReferenceResolver().isResolvable(containerName)) {
             context.getReferenceResolver().bind(containerName, container);

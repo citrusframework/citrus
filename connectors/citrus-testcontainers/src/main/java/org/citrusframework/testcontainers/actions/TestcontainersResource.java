@@ -47,13 +47,17 @@ public class TestcontainersResource implements TestResource {
 
     private static final String CAUSED_BY_PREFIX = "Caused by:";
 
-    private final String name;
+    private final Supplier<String> name;
     private final ContainerState container;
 
     private volatile boolean stoppedByTest;
     private volatile String capturedOutput;
 
     public TestcontainersResource(String name, ContainerState container) {
+        this(container, () -> name);
+    }
+
+    TestcontainersResource(ContainerState container, Supplier<String> name) {
         this.name = name;
         this.container = container;
     }
@@ -66,7 +70,7 @@ public class TestcontainersResource implements TestResource {
         try {
             capturedOutput = container.getLogs();
         } catch (RuntimeException e) {
-            logger.debug("Failed to capture the output of Testcontainers container '%s'".formatted(name), e);
+            logger.debug("Failed to capture the output of Testcontainers container '%s'".formatted(getName()), e);
         }
     }
 
@@ -85,12 +89,20 @@ public class TestcontainersResource implements TestResource {
 
     @Override
     public String getName() {
-        return name;
+        return read(() -> {
+            String resourceName = name.get();
+            if (resourceName != null && !resourceName.isBlank()) {
+                return resourceName;
+            }
+
+            String containerId = container.getContainerId();
+            return containerId != null && !containerId.isBlank() ? containerId : "container";
+        }, "container");
     }
 
     @Override
     public String getId() {
-        return read(container::getContainerId, null);
+        return read(() -> container.getContainerId(), null);
     }
 
     @Override
@@ -198,7 +210,7 @@ public class TestcontainersResource implements TestResource {
         try {
             return value.get();
         } catch (RuntimeException e) {
-            logger.debug("Failed to read the state of Testcontainers container '%s'".formatted(name), e);
+            logger.debug("Failed to read the state of Testcontainers container '%s'".formatted(getName()), e);
             return fallback;
         }
     }

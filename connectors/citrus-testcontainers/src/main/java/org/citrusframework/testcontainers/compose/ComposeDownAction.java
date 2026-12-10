@@ -16,12 +16,18 @@
 
 package org.citrusframework.testcontainers.compose;
 
+import java.util.List;
+
+import org.citrusframework.TestResource;
 import org.citrusframework.api.actions.testcontainers.TestcontainersComposeDownActionBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.testcontainers.actions.AbstractTestcontainersAction;
+import org.citrusframework.testcontainers.actions.TestcontainersResource;
 import org.testcontainers.containers.ComposeContainer;
 
 public class ComposeDownAction extends AbstractTestcontainersAction {
+
+    private static final String CONTEXT_VARIABLE_PREFIX = "citrus:testcontainers-compose-resources:";
 
     private final String containerName;
     private final ComposeContainer container;
@@ -36,12 +42,34 @@ public class ComposeDownAction extends AbstractTestcontainersAction {
     @Override
     public void doExecute(TestContext context) {
         if (container != null) {
-            container.stop();
+            stop(container, context);
         } else if (containerName != null && context.getReferenceResolver().isResolvable(containerName)) {
             Object maybeContainer = context.getReferenceResolver().resolve(containerName);
             if (maybeContainer instanceof ComposeContainer composeContainer) {
-                composeContainer.stop();
+                stop(composeContainer, context);
             }
+        }
+    }
+
+    static void registerResources(TestContext context, ComposeContainer container, List<TestResource> resources) {
+        context.setVariable(CONTEXT_VARIABLE_PREFIX + System.identityHashCode(container), List.copyOf(resources));
+    }
+
+    private static void stop(ComposeContainer container, TestContext context) {
+        captureResourcesBeforeStop(context, container);
+        container.stop();
+    }
+
+    private static void captureResourcesBeforeStop(TestContext context, ComposeContainer container) {
+        Object registered = context.getVariables().get(CONTEXT_VARIABLE_PREFIX + System.identityHashCode(container));
+        if (registered instanceof List<?> resources) {
+            resources.stream()
+                    .filter(TestcontainersResource.class::isInstance)
+                    .map(TestcontainersResource.class::cast)
+                    .forEach(resource -> {
+                        resource.captureBeforeStop();
+                        resource.markStoppedByTest();
+                    });
         }
     }
 

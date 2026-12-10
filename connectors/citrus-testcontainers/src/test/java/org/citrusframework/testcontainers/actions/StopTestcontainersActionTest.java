@@ -18,6 +18,7 @@ package org.citrusframework.testcontainers.actions;
 
 import com.github.dockerjava.api.command.InspectContainerResponse;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.spi.SimpleReferenceResolver;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.testcontainers.containers.GenericContainer;
@@ -52,6 +53,24 @@ class StopTestcontainersActionTest {
         when(container.getLogs()).thenThrow(new IllegalStateException("container removed"));
 
         assertThat(resource.getOutput()).isEqualTo("boot log");
+        assertThat(resource.getStatus()).isEqualTo("stopped by the test");
+    }
+
+    @Test
+    void capturesAndStopsContainerResolvedByName() {
+        GenericContainer<?> container = container();
+        when(container.getLogs()).thenReturn("resolved log");
+        TestcontainersResource resource = new TestcontainersResource("my-container", container);
+        TestContext context = new TestContext();
+        context.setVariable(TestcontainersResource.CONTEXT_VARIABLE_PREFIX + CONTAINER_ID, resource);
+        context.setReferenceResolver(new SimpleReferenceResolver());
+        context.getReferenceResolver().bind("my-container", container);
+
+        new StopTestcontainersAction.Builder().containerName("my-container").build().doExecute(context);
+
+        verify(container).stop();
+        when(container.isRunning()).thenReturn(false);
+        assertThat(resource.getOutput()).isEqualTo("resolved log");
         assertThat(resource.getStatus()).isEqualTo("stopped by the test");
     }
 
