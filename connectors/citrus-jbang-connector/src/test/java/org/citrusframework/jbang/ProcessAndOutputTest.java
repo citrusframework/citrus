@@ -66,7 +66,9 @@ class ProcessAndOutputTest {
 
     @Test
     void keepsLiveChunkReadsAndReadsRemainderAfterExit() throws Exception {
-        Process process = new ProcessBuilder("sh", "-c", "printf 'first\\n'; read; printf 'second\\n'").start();
+        Process process = new ProcessBuilder("sh", "-c", "printf 'first\\n'; read; printf 'second\\n'")
+                .redirectInput(ProcessBuilder.Redirect.PIPE)
+                .start();
         ProcessAndOutput processAndOutput = new ProcessAndOutput(process);
 
         String live = await().atMost(2, TimeUnit.SECONDS)
