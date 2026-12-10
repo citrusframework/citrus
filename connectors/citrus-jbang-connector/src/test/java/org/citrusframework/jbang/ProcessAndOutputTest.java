@@ -23,6 +23,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -65,17 +69,16 @@ class ProcessAndOutputTest {
     }
 
     @Test
-    void keepsLiveChunkReadsAndReadsRemainderAfterExit() throws Exception {
-        Process process = new ProcessBuilder("sh", "-c", "printf 'first\\n'; read; printf 'second\\n'")
-                .redirectInput(ProcessBuilder.Redirect.PIPE)
+    void keepsLiveChunkReadsAndReadsRemainderAfterExit(@TempDir Path tempDir) throws Exception {
+        Path go = tempDir.resolve("go");
+        Process process = new ProcessBuilder("sh", "-c",
+                "printf 'first\\n'; while [ ! -f '" + go + "' ]; do sleep 0.05; done; printf 'second\\n'")
                 .start();
         ProcessAndOutput processAndOutput = new ProcessAndOutput(process);
 
         String live = await().atMost(2, TimeUnit.SECONDS)
                 .until(processAndOutput::getOutput, "first"::equals);
-        process.getOutputStream().write('\n');
-        process.getOutputStream().flush();
-        process.getOutputStream().close();
+        Files.createFile(go);
 
         assertThat(live).isEqualTo("first");
         assertThat(processAndOutput.waitFor()).isEqualTo("firstsecond" + System.lineSeparator());
