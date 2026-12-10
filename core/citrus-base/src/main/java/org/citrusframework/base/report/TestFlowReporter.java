@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -34,6 +35,8 @@ import java.util.stream.Collectors;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionResult;
 import org.citrusframework.TestCase;
+import org.citrusframework.TestResource;
+import org.citrusframework.TestResourceAware;
 import org.citrusframework.TestResult;
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.container.AbstractIteratingActionContainer;
@@ -44,6 +47,7 @@ import org.citrusframework.report.AbstractTestReporter;
 import org.citrusframework.report.TestActionContainerListener;
 import org.citrusframework.report.TestActionListener;
 import org.citrusframework.report.TestListener;
+import org.citrusframework.report.TestResourceResult;
 import org.citrusframework.report.TestResults;
 import org.citrusframework.util.TestUtils;
 import org.citrusframework.util.json.JsonNodeStringBuilder;
@@ -101,6 +105,8 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
             flowReport.getEntries()
                 .forEach(reportEntry -> {
+                    writeResourceOutput(reportEntry, targetDirectory);
+
                     if (TestFlowReporterSettings.isJsonReport()) {
                         String jsonContent = MessagePayloadUtils.prettyPrintJson(reportEntry.toJson());
                         writeTestFlowReport(targetDirectory, "%s-flow%s.json".formatted(reportEntry.getName(), reportFileSuffix), jsonContent);
@@ -147,6 +153,48 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 });
     }
 
+    /**
+     * Write the full output of every started resource to a file next to the report and remember the file in the resource result.
+     * The resource output is read here, when the report is written, so the report shows the state of the resource at the end of the test.
+     */
+    private void writeResourceOutput(ReportEntry reportEntry, File targetDirectory) {
+        writeResourceOutput(reportEntry, targetDirectory, reportEntry.getIntegrations(), TestResource.Kind.INTEGRATION);
+        writeResourceOutput(reportEntry, targetDirectory, reportEntry.getContainers(), TestResource.Kind.CONTAINER);
+    }
+
+    private void writeResourceOutput(ReportEntry reportEntry, File targetDirectory, List<TestResourceResult> resources, TestResource.Kind kind) {
+        for (TestResourceResult result : List.copyOf(resources)) {
+            TestResource resource = result.getResource();
+            if (resource == null) {
+                continue;
+            }
+
+            String output = resource.getOutput();
+            if (output == null || output.isBlank()) {
+                continue;
+            }
+
+            String fileName = "%s-%s-%s.log".formatted(reportEntry.getName(), kind.name().toLowerCase(Locale.ROOT), toSafeFileName(resource.getName()));
+            File outputFile = new File(targetDirectory, fileName);
+
+            try (Writer fileWriter = new FileWriter(outputFile)) {
+                fileWriter.append(output);
+                fileWriter.flush();
+                result.setOutputFile(outputFile.getAbsolutePath());
+                logger.debug("Generated test report: {}{}{}", targetDirectory, File.separator, fileName);
+            } catch (IOException e) {
+                logger.error("Failed to create test report", e);
+            }
+        }
+    }
+
+    /**
+     * Replace every character of the given name that is not a letter, a digit, a dot, an underscore or a hyphen.
+     */
+    private static String toSafeFileName(String name) {
+        return name == null ? "" : name.replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
     private void writeTestFlowReport(File targetDirectory, String fileName, String content) {
         try (Writer fileWriter = new FileWriter(new File(targetDirectory, fileName))) {
             fileWriter.append(content);
@@ -188,6 +236,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         if (error != null) {
             tar.setError(error);
+            reportEntry.addFirstFailedAction(tar);
         }
 
         if (finalAction) {
@@ -196,12 +245,25 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             reportEntry.addAction(tar);
         }
 
+        recordResources(reportEntry, testAction, actionPath);
+
         if (testAction instanceof TestActionContainer actionContainer) {
-            addNestedTestActions(actionPath, actionContainer, tar);
+            addNestedTestActions(reportEntry, actionPath, actionContainer, tar);
         }
     }
 
-    private void addNestedTestActions(String actionPath, TestActionContainer container, TestActionResult tar) {
+    /**
+     * Remember the resources that the given test action has started. The values of a resource are read when the report is written.
+     */
+    private void recordResources(ReportEntry reportEntry, TestAction testAction, String actionPath) {
+        if (testAction instanceof TestResourceAware resourceAware) {
+            for (TestResource resource : resourceAware.getTestResources()) {
+                reportEntry.addResource(new TestResourceResult(resource, actionPath));
+            }
+        }
+    }
+
+    private void addNestedTestActions(ReportEntry reportEntry, String actionPath, TestActionContainer container, TestActionResult tar) {
         if (container instanceof AbstractIteratingActionContainer iteratingActionContainer) {
             int iterations = iteratingActionContainer.getIterations();
             int actionsSize = iteratingActionContainer.getActions().size();
@@ -224,8 +286,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                         messageAware.getMessage().ifPresent(nested::setMessage);
                     }
                     iterationResult.addAction(nested);
+                    recordResources(reportEntry, action, nestedActionPath);
                     if (action instanceof TestActionContainer actionContainer) {
-                        addNestedTestActions(nestedActionPath, actionContainer, nested);
+                        addNestedTestActions(reportEntry, nestedActionPath, actionContainer, nested);
                     }
                 }
 
@@ -234,13 +297,15 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         } else {
             List<TestAction> executed = container.getExecutedActions();
             for (TestAction action : executed) {
-                TestActionResult nested = new TestActionResult(action.getName(), actionPath + "." + getActionPath(container, action));
+                String nestedActionPath = actionPath + "." + getActionPath(container, action);
+                TestActionResult nested = new TestActionResult(action.getName(), nestedActionPath);
                 if (action instanceof MessageAwareTestAction messageAware) {
                     messageAware.getMessage().ifPresent(nested::setMessage);
                 }
                 tar.addAction(nested);
+                recordResources(reportEntry, action, nestedActionPath);
                 if (action instanceof TestActionContainer actionContainer) {
-                    addNestedTestActions(actionPath + "." + getActionPath(container, action), actionContainer, nested);
+                    addNestedTestActions(reportEntry, nestedActionPath, actionContainer, nested);
                 }
             }
         }
@@ -319,6 +384,8 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         targetList.add(tar);
+
+        recordResources(reportEntry, action, actionPath);
     }
 
     /**
@@ -333,7 +400,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         if (test.getTestResult() != null) {
             ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(test));
             if (reportEntry != null) {
-                reportEntry.setResult(test.getTestResult());
+                TestResult result = test.getTestResult();
+                TestActionResult failedAction = reportEntry.getFirstFailedAction();
+                if (result.isFailed() && failedAction != null) {
+                    result.withFailedAction(failedAction.getName(), failedAction.getPath());
+                }
+
+                reportEntry.setResult(result);
                 flowReport.add(test.getName(), reportEntry);
             }
         }
@@ -467,6 +540,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private final List<TestActionResult> actions = Collections.synchronizedList(new ArrayList<>());
         private final List<TestActionResult> finalActions = Collections.synchronizedList(new ArrayList<>());
         private final List<TestActionResult> afterTestActions = Collections.synchronizedList(new ArrayList<>());
+        private final List<TestResourceResult> integrations = Collections.synchronizedList(new ArrayList<>());
+        private final List<TestResourceResult> containers = Collections.synchronizedList(new ArrayList<>());
+        private volatile TestActionResult firstFailedAction;
 
         public ReportEntry(String name) {
             this.name = name;
@@ -508,15 +584,71 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             return afterTestActions;
         }
 
+        public List<TestResourceResult> getIntegrations() {
+            return integrations;
+        }
+
+        public List<TestResourceResult> getContainers() {
+            return containers;
+        }
+
+        /**
+         * Adds the resource result to the section of its resource kind.
+         * Results without a resource have no kind and are not added.
+         */
+        public void addResource(TestResourceResult resource) {
+            TestResource source = resource.getResource();
+            if (source == null || source.getKind() == null) {
+                return;
+            }
+
+            if (source.getKind() == TestResource.Kind.CONTAINER) {
+                containers.add(resource);
+            } else {
+                integrations.add(resource);
+            }
+        }
+
+        public TestActionResult getFirstFailedAction() {
+            return firstFailedAction;
+        }
+
+        /**
+         * Remember the given failed test action as the first failed action of this test run. The first action that reports a failure wins.
+         */
+        public void addFirstFailedAction(TestActionResult action) {
+            synchronized (this) {
+                if (firstFailedAction == null) {
+                    firstFailedAction = action;
+                }
+            }
+        }
+
         public String toJson() {
             List<TestActionResult> beforeTestActions = List.copyOf(this.beforeTestActions);
             List<TestActionResult> actions = List.copyOf(this.actions);
             List<TestActionResult> finalActions = List.copyOf(this.finalActions);
             List<TestActionResult> afterTestActions = List.copyOf(this.afterTestActions);
+            List<TestResourceResult> integrations = List.copyOf(this.integrations);
+            List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new JsonStringBuilder()
                 .withObject()
                     .withProperty("name", name)
                     .withProperty("result").append(Optional.ofNullable(result).map(TestResult::toJson).orElse("{}"));
+
+            if (!integrations.isEmpty()) {
+                builder.withProperty("integrations")
+                        .withArray()
+                            .append(integrations.stream().map(TestResourceResult::toJson).collect(Collectors.joining(",")))
+                        .closeArray();
+            }
+
+            if (!containers.isEmpty()) {
+                builder.withProperty("containers")
+                        .withArray()
+                            .append(containers.stream().map(TestResourceResult::toJson).collect(Collectors.joining(",")))
+                        .closeArray();
+            }
 
             if (!beforeTestActions.isEmpty()) {
                 builder.withProperty("beforeTest")
@@ -552,9 +684,27 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestActionResult> actions = List.copyOf(this.actions);
             List<TestActionResult> finalActions = List.copyOf(this.finalActions);
             List<TestActionResult> afterTestActions = List.copyOf(this.afterTestActions);
+            List<TestResourceResult> integrations = List.copyOf(this.integrations);
+            List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new YamlStringBuilder()
                 .withProperty("name", name)
                 .withObject("result").append(Optional.ofNullable(result).map(TestResult::toYaml).orElse("{}")).closeObject();
+
+            if (!integrations.isEmpty()) {
+                builder.withObject("integrations")
+                    .withArray()
+                        .append(integrations.stream().map(TestResourceResult::toYaml).toList())
+                    .closeArray()
+                    .closeObject();
+            }
+
+            if (!containers.isEmpty()) {
+                builder.withObject("containers")
+                    .withArray()
+                        .append(containers.stream().map(TestResourceResult::toYaml).toList())
+                    .closeArray()
+                    .closeObject();
+            }
 
             if (!beforeTestActions.isEmpty()) {
                 builder.withObject("beforeTest")
