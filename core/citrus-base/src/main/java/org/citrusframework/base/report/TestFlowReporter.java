@@ -518,7 +518,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     private List<NestedExecution> nestedExecutionsForRender(String testId, TestActionContainer container,
             NestedExecution containerExecution) {
         if (containerExecution != null && containerExecution.parent() != null) {
-            return findNestedExecutions(testId, containerExecution);
+            List<NestedExecution> linked = findNestedExecutions(testId, containerExecution);
+            if (!linked.isEmpty()) {
+                return linked;
+            }
+            // No children linked to this execution: its start callback never reached the reporter,
+            // so children were recorded under a synthetic parent instead. Fall through to the legacy
+            // matching below to render those slices; failure suppression stays execution-keyed.
         }
 
         List<NestedExecution> recorded = findNestedExecutions(testId, container);

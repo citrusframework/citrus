@@ -29,6 +29,7 @@ import org.citrusframework.TestResource;
 import org.citrusframework.TestResourceAware;
 import org.citrusframework.TestResult;
 import org.citrusframework.actions.ApplyTestBehaviorAction;
+import org.citrusframework.actions.EchoAction;
 import org.citrusframework.actions.FailAction;
 import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.base.DefaultTestCase;
@@ -38,6 +39,7 @@ import org.citrusframework.container.Sequence;
 import org.citrusframework.container.RepeatOnErrorUntilTrue;
 import org.citrusframework.container.SequenceAfterTest;
 import org.citrusframework.container.SequenceBeforeTest;
+import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.endpoint.Endpoint;
@@ -48,6 +50,8 @@ import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.messaging.Consumer;
+import org.citrusframework.report.TestActionContainerListener;
+import org.citrusframework.report.TestActionListener;
 import org.citrusframework.validation.MessageValidator;
 import org.citrusframework.validation.context.ValidationContext;
 import org.junit.jupiter.api.Test;
@@ -173,6 +177,35 @@ class TestFlowReporterExecutionTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(absorbed.getActions().get(0).getActions().get(0).getError()).isEqualTo("reused failure");
+    }
+
+    @Test
+    void rendersNestedSlicesWhenNoStartCallbacksReachReporter() {
+        Sequence inner = new Sequence.Builder()
+                .actions(new EchoAction.Builder().message("inner echo").build(),
+                        new FailAction.Builder().message("deep boom").build())
+                .build();
+        Sequence outer = new Sequence.Builder().actions(inner).build();
+        Fixture fixture = new Fixture("no-start-callbacks", true, outer);
+
+        fixture.execute();
+
+        TestActionResult outerResult = fixture.entry().getActions().get(0);
+        assertThat(outerResult.getName()).isEqualTo("sequential");
+        assertThat(outerResult.getActions()).hasSize(1);
+        TestActionResult innerResult = outerResult.getActions().get(0);
+        assertThat(innerResult.getName()).isEqualTo("sequential");
+        assertThat(innerResult.getPath()).isEqualTo("actions.0.sequential.actions.0.sequential");
+        assertThat(innerResult.getActions())
+                .extracting(TestActionResult::getName)
+                .containsExactly("echo", "fail");
+        assertThat(innerResult.getActions().get(0).getPath())
+                .isEqualTo("actions.0.sequential.actions.0.sequential.actions.0.echo");
+        TestActionResult leaf = innerResult.getActions().get(1);
+        assertThat(leaf.getError()).isEqualTo("deep boom");
+        assertThat(leaf.getPath()).isEqualTo("actions.0.sequential.actions.0.sequential.actions.1.fail");
+        assertThat(fixture.entry().getResult().getFailedActionName()).isEqualTo("fail");
+        assertThat(fixture.entry().getResult().getFailedActionPath()).isEqualTo(leaf.getPath());
     }
 
     @Test
@@ -370,19 +403,71 @@ class TestFlowReporterExecutionTest {
         return context;
     }
 
+    /** Delegates every callback except start notifications, as a partial listener configuration would. */
+    private static final class NoStartCallbacks implements TestActionListener, TestActionContainerListener {
+        private final TestFlowReporter delegate;
+
+        private NoStartCallbacks(TestFlowReporter delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void onTestActionStart(TestCase testCase, TestAction testAction) {
+        }
+
+        @Override
+        public void onTestActionFinish(TestCase testCase, TestAction testAction) {
+            delegate.onTestActionFinish(testCase, testAction);
+        }
+
+        @Override
+        public void onTestActionFailed(TestCase testCase, TestAction testAction, Throwable cause) {
+            delegate.onTestActionFailed(testCase, testAction, cause);
+        }
+
+        @Override
+        public void onTestActionSkipped(TestCase testCase, TestAction testAction) {
+            delegate.onTestActionSkipped(testCase, testAction);
+        }
+
+        @Override
+        public void onNestedActionStart(TestActionContainer container, TestAction action, TestContext context) {
+        }
+
+        @Override
+        public void onNestedActionSuccess(TestActionContainer container, TestAction action, TestContext context) {
+            delegate.onNestedActionSuccess(container, action, context);
+        }
+
+        @Override
+        public void onNestedActionFailed(TestActionContainer container, TestAction action, TestContext context, Throwable cause) {
+            delegate.onNestedActionFailed(container, action, context, cause);
+        }
+
+        @Override
+        public void onNestedActionSkipped(TestActionContainer container, TestAction action, TestContext context) {
+            delegate.onNestedActionSkipped(container, action, context);
+        }
+    }
+
     private static final class Fixture {
         private final TestFlowReporter reporter = new TestFlowReporter();
         private final DefaultTestCase test = new DefaultTestCase();
         private final TestContext context;
 
         private Fixture(String name, TestAction... actions) {
+            this(name, false, actions);
+        }
+
+        private Fixture(String name, boolean omitStartCallbacks, TestAction... actions) {
             test.setName(name);
             for (TestAction action : actions) {
                 test.addTestAction(action);
             }
             context = context(name, test);
             context.getTestListeners().addTestListener(reporter);
-            context.getTestActionListeners().addTestActionListener(reporter);
+            context.getTestActionListeners().addTestActionListener(
+                    omitStartCallbacks ? new NoStartCallbacks(reporter) : reporter);
         }
 
         private void execute() {
