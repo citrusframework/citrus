@@ -34,6 +34,9 @@ public class TestFlowReportLocationTest {
 
     private static final String REPORT_DIRECTORY = Path.of("target", "test-reports", "flow-report-location").toString();
 
+    /** A test name that no file system accepts as a path. */
+    private static final String INVALID_TEST_NAME = "Broken\0Name";
+
     @Test
     public void returnsJsonPathByDefault() {
         withSettings(null, null, () -> assertThat(TestFlowReportLocation.reportPath("MyTest"))
@@ -62,6 +65,14 @@ public class TestFlowReportLocationTest {
         withSettings("false", null, () -> {
             assertThat(TestFlowReportLocation.reportPath("MyTest")).isEmpty();
             assertThat(TestFlowReportLocation.reportPaths("MyTest")).isEmpty();
+        });
+    }
+
+    @Test
+    public void returnsEmptyWhenThePathIsInvalid() {
+        withSettings(null, null, () -> {
+            assertThat(TestFlowReportLocation.reportPaths(INVALID_TEST_NAME)).isEmpty();
+            assertThat(TestFlowReportLocation.reportPath(INVALID_TEST_NAME)).isEmpty();
         });
     }
 

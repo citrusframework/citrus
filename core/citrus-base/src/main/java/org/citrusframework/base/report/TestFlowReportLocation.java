@@ -22,12 +22,16 @@ import java.util.List;
 import java.util.Optional;
 
 import org.citrusframework.report.TestReporterSettings;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Location of the flow report of a test. The reporter prints it when a test fails and the test case attaches it to
  * the failure, so the console and the failure of a test always name the same file.
  */
 public final class TestFlowReportLocation {
+
+    private static final Logger logger = LoggerFactory.getLogger(TestFlowReportLocation.class);
 
     /** Prefix of the line that names a flow report on the console and in the failure of a test. */
     public static final String MESSAGE_PREFIX = "Flow report: ";
@@ -39,22 +43,29 @@ public final class TestFlowReportLocation {
     /**
      * Absolute paths of the flow reports of the given test, one per enabled output format, json before yaml.
      * The paths carry no history timestamp: they name the report files that the reporter always writes.
-     * @return the paths, empty when the flow report is disabled or when no output format is enabled
+     * Never throws: a name or directory that the file system rejects leaves the test without a location.
+     * @return the paths, empty when the flow report is disabled, when no output format is enabled or when the paths cannot be determined
      */
     public static List<String> reportPaths(String testName) {
-        if (!TestFlowReporterSettings.isReportEnabled()) {
+        try {
+            if (!TestFlowReporterSettings.isReportEnabled()) {
+                return List.of();
+            }
+
+            List<String> paths = new ArrayList<>(2);
+            if (TestFlowReporterSettings.isJsonReport()) {
+                paths.add(reportPath(testName, "json"));
+            }
+            if (TestFlowReporterSettings.isYamlReport()) {
+                paths.add(reportPath(testName, "yaml"));
+            }
+
+            return List.copyOf(paths);
+        } catch (RuntimeException e) {
+            // the location must never change the outcome of a test
+            logger.warn("Unable to determine the flow report location of test '{}'", testName, e);
             return List.of();
         }
-
-        List<String> paths = new ArrayList<>(2);
-        if (TestFlowReporterSettings.isJsonReport()) {
-            paths.add(reportPath(testName, "json"));
-        }
-        if (TestFlowReporterSettings.isYamlReport()) {
-            paths.add(reportPath(testName, "yaml"));
-        }
-
-        return List.copyOf(paths);
     }
 
     /**
