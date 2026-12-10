@@ -18,6 +18,7 @@ package org.citrusframework.testcontainers.actions;
 
 import com.github.dockerjava.api.command.InspectContainerResponse;
 import org.citrusframework.TestResource;
+import org.citrusframework.report.TestResourceResult;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.ContainerState;
 
@@ -141,6 +142,19 @@ class TestcontainersResourceTest {
 
         assertThat(resource.getName()).isEqualTo("container");
         assertThat(resource.getName()).isEqualTo("abc");
+    }
+
+    @Test
+    void failingIdLookupWithNullNameDoesNotRecurse() {
+        ContainerState container = mock(ContainerState.class);
+        when(container.getContainerId()).thenThrow(new IllegalStateException("not available"));
+        TestcontainersResource resource = new TestcontainersResource(null, container);
+
+        assertThatCode(() -> {
+            assertThat(resource.getName()).isEqualTo("container");
+            assertThat(resource.getStatus()).isEqualTo("stopped");
+            assertThat(new TestResourceResult(resource, "given.1.start").toJson()).contains("\"name\": \"container\"");
+        }).doesNotThrowAnyException();
     }
 
     @Test

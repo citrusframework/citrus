@@ -70,7 +70,7 @@ public class TestcontainersResource implements TestResource {
         try {
             capturedOutput = container.getLogs();
         } catch (RuntimeException e) {
-            logger.debug("Failed to capture the output of Testcontainers container '%s'".formatted(getName()), e);
+            logger.debug("Failed to capture the output of Testcontainers container '%s'".formatted(safeName()), e);
         }
     }
 
@@ -210,8 +210,18 @@ public class TestcontainersResource implements TestResource {
         try {
             return value.get();
         } catch (RuntimeException e) {
-            logger.debug("Failed to read the state of Testcontainers container '%s'".formatted(getName()), e);
+            logger.debug("Failed to read the state of Testcontainers container '%s'".formatted(safeName()), e);
             return fallback;
+        }
+    }
+
+    /** Fallback that never re-enters a guarded container read. */
+    private String safeName() {
+        try {
+            String resourceName = name.get();
+            return resourceName == null || resourceName.isBlank() ? "container" : resourceName;
+        } catch (RuntimeException e) {
+            return "container";
         }
     }
 }
