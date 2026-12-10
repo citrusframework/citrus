@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -610,10 +611,25 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     private void suppressNestedFailureCandidates(String testId, TestActionContainer container) {
         synchronized (nestedExecutions) {
-            nestedExecutions.getOrDefault(testId, List.of()).stream()
-                    .filter(execution -> execution.container() == container)
-                    .forEach(execution -> execution.failureCandidate = false);
+            Set<TestActionContainer> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+            suppressNestedFailureCandidates(container, nestedExecutions.getOrDefault(testId, List.of()), visited);
         }
+    }
+
+    private void suppressNestedFailureCandidates(TestActionContainer container, List<NestedExecution> executions,
+            Set<TestActionContainer> visited) {
+        if (!visited.add(container)) {
+            return;
+        }
+
+        executions.stream()
+                .filter(execution -> execution.container() == container)
+                .forEach(execution -> {
+                    execution.failureCandidate = false;
+                    if (execution.action() instanceof TestActionContainer nestedContainer) {
+                        suppressNestedFailureCandidates(nestedContainer, executions, visited);
+                    }
+                });
     }
 
     private List<NestedExecution> findNestedExecutions(String testId, TestActionContainer container) {

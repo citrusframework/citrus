@@ -32,7 +32,9 @@ import org.citrusframework.actions.ApplyTestBehaviorAction;
 import org.citrusframework.actions.FailAction;
 import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.container.Catch;
 import org.citrusframework.container.Parallel;
+import org.citrusframework.container.Sequence;
 import org.citrusframework.container.RepeatOnErrorUntilTrue;
 import org.citrusframework.container.SequenceAfterTest;
 import org.citrusframework.container.SequenceBeforeTest;
@@ -104,6 +106,45 @@ class TestFlowReporterExecutionTest {
         assertThat(fixture.entry().getResult().getFailedActionPath()).isEqualTo("actions.1.fail");
         TestActionResult retryResult = fixture.entry().getActions().get(0);
         assertThat(retryResult.getIterations().get(0).getActions().get(0).getError()).isEqualTo("receive-error-1");
+    }
+
+    @Test
+    void absorbingCatchSuppressesFailureCandidatesAcrossItsWholeSubtree() {
+        Sequence sequence = new Sequence.Builder()
+                .actions(new FailAction.Builder().message("absorbed boom").build())
+                .build();
+        Catch absorbing = new Catch.Builder().actions(sequence).build();
+        Fixture fixture = new Fixture("catch-subtree", absorbing,
+                new FailAction.Builder().message("later failure").build());
+
+        fixture.execute();
+
+        assertThat(fixture.entry().getResult().getFailedActionName()).isEqualTo("fail");
+        assertThat(fixture.entry().getResult().getFailedActionPath()).isEqualTo("actions.1.fail");
+        TestActionResult nested = fixture.entry().getActions().get(0).getActions().get(0);
+        assertThat(nested.getActions().get(0).getError()).isEqualTo("absorbed boom");
+    }
+
+    @Test
+    void deeplyNestedAbsorbingContainerSuppressesFailureCandidatesAcrossItsWholeSubtree() {
+        Sequence deepest = new Sequence.Builder()
+                .actions(new FailAction.Builder().message("deep absorbed boom").build())
+                .build();
+        Sequence middle = new Sequence.Builder().actions(deepest).build();
+        Sequence outer = new Sequence.Builder().actions(middle).build();
+        Catch absorbing = new Catch.Builder().actions(outer).build();
+        Fixture fixture = new Fixture("deep-catch-subtree", absorbing,
+                new FailAction.Builder().message("later failure").build());
+
+        fixture.execute();
+
+        assertThat(fixture.entry().getResult().getFailedActionName()).isEqualTo("fail");
+        assertThat(fixture.entry().getResult().getFailedActionPath()).isEqualTo("actions.1.fail");
+        TestActionResult nested = fixture.entry().getActions().get(0)
+                .getActions().get(0)
+                .getActions().get(0)
+                .getActions().get(0);
+        assertThat(nested.getError()).isEqualTo("deep absorbed boom");
     }
 
     @Test
