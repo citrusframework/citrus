@@ -368,7 +368,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             if (error == null && containerExecution != null) {
                 suppressNestedFailureCandidates(TestUtils.getTestId(test), containerExecution);
             }
-            addNestedTestActions(reportEntry, TestUtils.getTestId(test), actionPath, containerExecution, actionContainer, tar);
+            addNestedTestActions(reportEntry, TestUtils.getTestId(test), actionPath, containerExecution, actionContainer, tar, false, false);
             if (containerExecution != null) {
                 closeOpenExecution(TestUtils.getTestId(test), containerExecution);
             }
@@ -467,8 +467,17 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     private void addNestedTestActions(ReportEntry reportEntry, String testId, String actionPath,
-            NestedExecution containerExecution, TestActionContainer container, TestActionResult tar) {
-        List<NestedExecution> executions = nestedExecutionsForRender(testId, container, containerExecution);
+            NestedExecution containerExecution, TestActionContainer container, TestActionResult tar,
+            boolean absorbedByAncestor, boolean legacyFallbackByAncestor) {
+        RenderSelection selection = nestedExecutionsForRender(testId, container, containerExecution);
+        List<NestedExecution> executions = selection.executions();
+        // An ancestor completed successfully when its rendered result (top-level tar from the finish
+        // callback, nested result from its captured execution) has no error. Legacy matching cannot
+        // distinguish repeated executions of one container instance, so under omitted starts that
+        // outcome follows the rendered slice and may attribute absorption to the wrong sibling; the
+        // same applies to placeholder slices created for a missing recorded execution (no error).
+        boolean absorbedForChildren = absorbedByAncestor || tar.isSuccess();
+        boolean legacyFallbackForChildren = legacyFallbackByAncestor || selection.legacyFallback();
 
         if (container instanceof AbstractIteratingActionContainer iteratingActionContainer) {
             int iterations = iteratingActionContainer.getIterations();
@@ -478,19 +487,22 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 int iterationStart = iteration * actionsSize;
                 int iterationEnd = Math.min(executions.size(), (iteration + 1) * actionsSize);
                 for (int i = iterationStart; i < iterationEnd; i++) {
-                    addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, iterationResult);
+                    addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, iterationResult,
+                            absorbedForChildren, legacyFallbackForChildren);
                 }
                 tar.addIteration(iterationResult);
             }
         } else {
             for (int i = 0; i < executions.size(); i++) {
-                addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, null);
+                addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, null,
+                        absorbedForChildren, legacyFallbackForChildren);
             }
         }
     }
 
     private void addNestedExecution(ReportEntry reportEntry, String testId, String actionPath, TestActionResult tar,
-            NestedExecution execution, int executionIndex, TestActionResult iterationResult) {
+            NestedExecution execution, int executionIndex, TestActionResult iterationResult,
+            boolean absorbedByAncestor, boolean legacyFallbackByAncestor) {
         String nestedActionPath = actionPath + ".actions.%d.%s".formatted(executionIndex, execution.action().getName());
         TestActionResult nested = createNestedTestActionResult(execution, nestedActionPath);
         if (iterationResult != null) {
@@ -506,31 +518,41 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             }
         }
         if (execution.action() instanceof TestActionContainer actionContainer) {
-            addNestedTestActions(reportEntry, testId, nestedActionPath, execution, actionContainer, nested);
+            addNestedTestActions(reportEntry, testId, nestedActionPath, execution, actionContainer, nested,
+                    absorbedByAncestor, legacyFallbackByAncestor);
         }
-        if (nested.isFailed() && execution.failureCandidate) {
-            // the deepest failed action is registered first, so it wins over the containers above it
+        if (nested.isFailed() && execution.failureCandidate
+                && !(absorbedByAncestor && legacyFallbackByAncestor)) {
+            // the deepest failed action is registered first, so it wins over the containers above it;
+            // in the legacy fallback path a successful ancestor absorbed this failure (its execution
+            // could not be cleared by execution-keyed suppression), so it must not win over a later failure
             reportEntry.addFirstFailedAction(nested);
         }
     }
 
+    /** Executions selected for rendering, and whether legacy matching had to link them. */
+    private record RenderSelection(List<NestedExecution> executions, boolean legacyFallback) {
+    }
+
     /** Uses callback order when complete, and matches legacy partial listener data by action occurrence. */
-    private List<NestedExecution> nestedExecutionsForRender(String testId, TestActionContainer container,
+    private RenderSelection nestedExecutionsForRender(String testId, TestActionContainer container,
             NestedExecution containerExecution) {
+        boolean legacyFallback = containerExecution == null;
         if (containerExecution != null && containerExecution.parent() != null) {
             List<NestedExecution> linked = findNestedExecutions(testId, containerExecution);
             if (!linked.isEmpty()) {
-                return linked;
+                return new RenderSelection(linked, false);
             }
             // No children linked to this execution: its start callback never reached the reporter,
             // so children were recorded under a synthetic parent instead. Fall through to the legacy
             // matching below to render those slices; failure suppression stays execution-keyed.
+            legacyFallback = true;
         }
 
         List<NestedExecution> recorded = findNestedExecutions(testId, container);
         List<TestAction> executed = container.getExecutedActions();
         if (recorded.size() == executed.size()) {
-            return recorded;
+            return new RenderSelection(recorded, legacyFallback);
         }
 
         List<NestedExecution> remaining = new ArrayList<>(recorded);
@@ -547,7 +569,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             result.add(execution != null ? execution
                     : new NestedExecution(container, action, null, ValidationSnapshot.EMPTY, resourcesOf(action)));
         }
-        return result;
+        return new RenderSelection(result, legacyFallback);
     }
 
     private TestActionResult createNestedTestActionResult(NestedExecution execution, String actionPath) {
