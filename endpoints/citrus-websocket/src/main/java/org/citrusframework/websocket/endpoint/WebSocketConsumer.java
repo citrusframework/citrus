@@ -16,6 +16,7 @@
 
 package org.citrusframework.websocket.endpoint;
 
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import org.citrusframework.context.TestContext;
@@ -58,16 +59,17 @@ public class WebSocketConsumer extends AbstractSelectiveMessageConsumer {
     @Override
     public Message receive(String selector, TestContext context, long timeout) {
         String destination = endpointConfiguration.getEndpointUri();
-        Predicate<WebSocketMessage<?>> filter = message -> true;
+        Predicate<Message> filter = message -> true;
         if (StringUtils.hasText(selector)) {
             destination += "(" + selector + ")";
             MessageSelector messageSelector = new DelegatingMessageSelector(selector, context);
-            filter = message -> messageSelector.accept(convertInbound(message, context));
+            filter = messageSelector::accept;
         }
 
         logger.debug("Waiting {} ms for Web Socket message on '{}' ...", timeout, destination);
 
-        Message receivedMessage = convertInbound(receive(endpointConfiguration, filter, destination, timeout), context);
+        Function<WebSocketMessage<?>, Message> converter = message -> convertInbound(message, context);
+        Message receivedMessage = receive(endpointConfiguration, filter, converter, destination, timeout);
 
         logger.debug("Received Web Socket message");
         context.onInboundMessage(receivedMessage);
@@ -87,17 +89,20 @@ public class WebSocketConsumer extends AbstractSelectiveMessageConsumer {
 
     /**
      * Receive web socket message by polling on web socket handler for incoming message that matches the given filter.
+     * The handler caches the converted message alongside the raw message, so repeated polling does not
+     * re-convert messages that are still waiting in its cache.
      * @param config
      * @param filter
+     * @param converter
      * @param destination
      * @param timeout
      * @return
      */
-    private WebSocketMessage<?> receive(WebSocketEndpointConfiguration config, Predicate<WebSocketMessage<?>> filter,
-                                        String destination, long timeout) {
+    private Message receive(WebSocketEndpointConfiguration config, Predicate<Message> filter,
+                            Function<WebSocketMessage<?>, Message> converter, String destination, long timeout) {
         long timeLeft = timeout;
 
-        WebSocketMessage<?> message = config.getHandler().getMessage(filter);
+        Message message = config.getHandler().getMessage(filter, converter);
         while (message == null && timeLeft > 0) {
             timeLeft -= endpointConfiguration.getPollingInterval();
             long sleep = timeLeft > 0 ? endpointConfiguration.getPollingInterval() : endpointConfiguration.getPollingInterval() + timeLeft;
@@ -112,7 +117,7 @@ public class WebSocketConsumer extends AbstractSelectiveMessageConsumer {
                 logger.warn("Thread interrupted while waiting for message on '{}'", destination, e);
             }
 
-            message = config.getHandler().getMessage(filter);
+            message = config.getHandler().getMessage(filter, converter);
         }
 
         if (message == null) {

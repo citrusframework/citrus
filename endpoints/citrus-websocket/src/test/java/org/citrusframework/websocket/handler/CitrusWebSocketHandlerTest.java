@@ -16,6 +16,8 @@
 
 package org.citrusframework.websocket.handler;
 
+import org.citrusframework.message.DefaultMessage;
+import org.citrusframework.message.Message;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.CloseStatus;
@@ -30,6 +32,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -98,6 +102,67 @@ public class CitrusWebSocketHandlerTest {
         polled = handler.getMessage();
         assertSame(partial, polled);
         assertFalse(polled.isLast());
+        assertNull(handler.getMessage());
+    }
+
+    @Test
+    public void shouldConvertEachCachedMessageOnce() throws Exception {
+        handler.handleMessage(session, new TextMessage("Hello"));
+        handler.handleMessage(session, new TextMessage("Hola"));
+        handler.handleMessage(session, new TextMessage("Hallo"));
+
+        AtomicInteger conversions = new AtomicInteger();
+        List<Message> seen = new ArrayList<>();
+        Function<WebSocketMessage<?>, Message> converter = message -> {
+            conversions.incrementAndGet();
+            return new DefaultMessage(message.getPayload());
+        };
+
+        // first poll converts every cached message once, even though none matches
+        assertNull(handler.getMessage(message -> false, converter));
+        assertEquals(3, conversions.get());
+
+        // repeated polls reuse the cached conversions instead of converting again
+        assertNull(handler.getMessage(message -> {
+            seen.add(message);
+            return false;
+        }, converter));
+        assertEquals(3, conversions.get());
+
+        Message polled = handler.getMessage(message -> "Hola".equals(message.getPayload(String.class)), converter);
+        assertEquals("Hola", polled.getPayload());
+        assertEquals(3, conversions.get());
+        assertSame(seen.stream()
+                .filter(message -> "Hola".equals(message.getPayload(String.class)))
+                .findFirst()
+                .orElseThrow(), polled);
+
+        // messages that did not match stay in the cache with their converted representation
+        assertEquals("Hello", handler.getMessage(message -> true, converter).getPayload());
+        assertEquals("Hallo", handler.getMessage().getPayload());
+        assertEquals(3, conversions.get());
+        assertNull(handler.getMessage());
+    }
+
+    @Test
+    public void shouldConvertEqualMessagesSeparately() throws Exception {
+        // equal payloads make both messages equal, so each cached message needs its own converted representation
+        handler.handleMessage(session, new TextMessage("Hello", false));
+        handler.handleMessage(session, new TextMessage("Hello", true));
+
+        AtomicInteger conversions = new AtomicInteger();
+        Function<WebSocketMessage<?>, Message> converter = message -> {
+            conversions.incrementAndGet();
+            return new org.citrusframework.websocket.message.WebSocketMessage(message.getPayload()).last(message.isLast());
+        };
+
+        Message polled = handler.getMessage(message -> ((org.citrusframework.websocket.message.WebSocketMessage) message).isLast(), converter);
+        assertTrue(((org.citrusframework.websocket.message.WebSocketMessage) polled).isLast());
+        assertEquals(2, conversions.get());
+
+        polled = handler.getMessage(message -> true, converter);
+        assertFalse(((org.citrusframework.websocket.message.WebSocketMessage) polled).isLast());
+        assertEquals(2, conversions.get());
         assertNull(handler.getMessage());
     }
 

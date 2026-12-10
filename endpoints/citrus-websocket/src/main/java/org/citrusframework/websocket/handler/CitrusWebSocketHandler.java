@@ -16,6 +16,7 @@
 
 package org.citrusframework.websocket.handler;
 
+import org.citrusframework.message.Message;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.BinaryMessage;
@@ -32,6 +33,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -44,7 +46,7 @@ public class CitrusWebSocketHandler extends AbstractWebSocketHandler {
     private static final Logger logger = LoggerFactory.getLogger(CitrusWebSocketHandler.class);
 
     /** Inbound messages get added by the web socket container threads and polled by message consumers */
-    private final Queue<WebSocketMessage<?>> inboundMessages = new ConcurrentLinkedQueue<>();
+    private final Queue<CachedWebSocketMessage> inboundMessages = new ConcurrentLinkedQueue<>();
 
     /** Sessions get added and removed by the web socket container threads and iterated by message consumers */
     private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
@@ -58,19 +60,19 @@ public class CitrusWebSocketHandler extends AbstractWebSocketHandler {
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         logger.debug("WebSocket endpoint ({}) received text message", session.getId());
-        inboundMessages.add(message);
+        inboundMessages.add(new CachedWebSocketMessage(message));
     }
 
     @Override
     protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
         logger.debug("WebSocket endpoint ({}) received binary message", session.getId());
-        inboundMessages.add(message);
+        inboundMessages.add(new CachedWebSocketMessage(message));
     }
 
     @Override
     protected void handlePongMessage(WebSocketSession session, PongMessage message) {
         logger.debug("WebSocket endpoint ({}) received pong message", session.getId());
-        inboundMessages.add(message);
+        inboundMessages.add(new CachedWebSocketMessage(message));
     }
 
     @Override
@@ -88,7 +90,8 @@ public class CitrusWebSocketHandler extends AbstractWebSocketHandler {
      * Polls message from internal cache.
      */
     public synchronized WebSocketMessage<?> getMessage() {
-        return inboundMessages.poll();
+        CachedWebSocketMessage cachedMessage = inboundMessages.poll();
+        return cachedMessage != null ? cachedMessage.message : null;
     }
 
     /**
@@ -98,16 +101,56 @@ public class CitrusWebSocketHandler extends AbstractWebSocketHandler {
      * @return the first matching message or null if no cached message matches.
      */
     public synchronized WebSocketMessage<?> getMessage(Predicate<WebSocketMessage<?>> filter) {
-        Iterator<WebSocketMessage<?>> cachedMessages = inboundMessages.iterator();
+        Iterator<CachedWebSocketMessage> cachedMessages = inboundMessages.iterator();
         while (cachedMessages.hasNext()) {
-            WebSocketMessage<?> message = cachedMessages.next();
-            if (filter.test(message)) {
+            CachedWebSocketMessage cachedMessage = cachedMessages.next();
+            if (filter.test(cachedMessage.message)) {
                 cachedMessages.remove();
-                return message;
+                return cachedMessage.message;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Polls the first message from internal cache whose converted representation matches the given filter.
+     * The converted message is cached alongside the raw web socket message, so the converter runs only once
+     * per cached message instead of on every poll cycle. Messages that do not match stay in the cache in their
+     * original order, together with their converted representation, for later polls.
+     * @param filter the filter that the converted message must match.
+     * @param converter converts a raw web socket message to its internal representation.
+     * @return the first matching converted message or null if no cached message matches.
+     */
+    public synchronized Message getMessage(Predicate<Message> filter, Function<WebSocketMessage<?>, Message> converter) {
+        Iterator<CachedWebSocketMessage> cachedMessages = inboundMessages.iterator();
+        while (cachedMessages.hasNext()) {
+            CachedWebSocketMessage cachedMessage = cachedMessages.next();
+            if (cachedMessage.convertedMessage == null) {
+                cachedMessage.convertedMessage = converter.apply(cachedMessage.message);
+            }
+            if (filter.test(cachedMessage.convertedMessage)) {
+                cachedMessages.remove();
+                return cachedMessage.convertedMessage;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Cached inbound message pairing the raw web socket message with its converted representation.
+     * The converted message stays null until a selective poll converts the message for the first time.
+     */
+    private static final class CachedWebSocketMessage {
+
+        private final WebSocketMessage<?> message;
+
+        private Message convertedMessage;
+
+        private CachedWebSocketMessage(WebSocketMessage<?> message) {
+            this.message = message;
+        }
     }
 
     /**
