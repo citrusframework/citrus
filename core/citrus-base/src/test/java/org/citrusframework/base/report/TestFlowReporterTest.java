@@ -26,8 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.citrusframework.TestAction;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
+import org.citrusframework.TestResource;
+import org.citrusframework.TestResourceAware;
 import org.citrusframework.TestResult;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.actions.EchoAction;
@@ -257,6 +260,10 @@ public class TestFlowReporterTest {
               "result": "FAILURE",
               "cause": "org.citrusframework.exceptions.CitrusRuntimeException: This went totally wrong!",
               "errorMessage": "This went totally wrong!",
+              "failedAction": {
+                "name": "sequence",
+                "path": "actions.0.sequence"
+              },
               "duration": 2000
             },
             "actions": [
@@ -479,6 +486,10 @@ public class TestFlowReporterTest {
               "result": "FAILURE",
               "cause": "org.citrusframework.exceptions.CitrusRuntimeException: Something went completely wrong",
               "errorMessage": "Something went completely wrong",
+              "failedAction": {
+                "name": "receive",
+                "path": "actions.2.receive"
+              },
               "duration": 2000
             },
             "actions": [
@@ -1044,6 +1055,9 @@ public class TestFlowReporterTest {
               org.citrusframework.exceptions.CitrusRuntimeException: This went totally wrong!
             errorMessage: |
               This went totally wrong!
+            failedAction:
+              name: "sequence"
+              path: "actions.0.sequence"
             duration: 2000
           actions:
           - name: "echo"
@@ -1219,6 +1233,9 @@ public class TestFlowReporterTest {
               org.citrusframework.exceptions.CitrusRuntimeException: Something went completely wrong
             errorMessage: |
               Something went completely wrong
+            failedAction:
+              name: "receive"
+              path: "actions.2.receive"
             duration: 2000
           actions:
           - name: "echo"
@@ -1479,6 +1496,290 @@ public class TestFlowReporterTest {
         }
     }
 
+    @Test
+    public void shouldListStartedResourceOfAction() throws IOException {
+        withReportDirectory("flow-report-resources", reportDirectory -> {
+            TestResource resource = resource(TestResource.Kind.INTEGRATION, "a/b: route", "4242",
+                    "exited with code 1", "Unknown component: bogus", "Caused by: Unknown component: bogus",
+                    "line 1\nCaused by: Unknown component: bogus\n");
+            TestAction start = new ResourceAction("run", List.of(resource));
+
+            TestResult result = TestResult.failed("MyTest", "MyTest", "boom");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(start)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFailed(test, start, new CitrusRuntimeException("boom"));
+            reporter.onTestFailure(test, new CitrusRuntimeException("boom"));
+            reporter.generate(results);
+
+            Path outputFile = reportDirectory.resolve("MyTest-integration-a_b__route.log");
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(jsonSection(json, "integrations"))
+                    .contains("\"name\": \"a/b: route\"")
+                    .contains("\"path\": \"actions.0.run\"")
+                    .contains("\"outputFile\": \"%s\"".formatted(outputFile.toAbsolutePath().toString().replace("\\", "\\\\")));
+            assertThat(jsonSection(json, "failedAction"))
+                    .contains("\"name\": \"run\"")
+                    .contains("\"path\": \"actions.0.run\"");
+            assertThat(outputFile).exists();
+            assertThat(Files.readString(outputFile)).isEqualTo("line 1\nCaused by: Unknown component: bogus\n");
+        });
+    }
+
+    @Test
+    public void shouldNotWriteResourceSectionsWhenNoResourceWasStarted() throws IOException {
+        withReportDirectory("flow-report-no-resources", reportDirectory -> {
+            TestFlowReporter reporter = new TestFlowReporter();
+            generateReportForSuccessfulTest(reporter, "fooTest");
+
+            String json = Files.readString(reportDirectory.resolve("fooTest-flow.json"));
+
+            assertThat(json).doesNotContain("integrations").doesNotContain("containers");
+        });
+    }
+
+    @Test
+    public void shouldNotWriteOutputFileWhenResourceOutputIsEmpty() throws IOException {
+        withReportDirectory("flow-report-empty-output", reportDirectory -> {
+            TestResource resource = resource(TestResource.Kind.INTEGRATION, "kafka", "4242", "running", null, "", "");
+            TestAction start = new ResourceAction("start", List.of(resource));
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(start)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, start);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(jsonSection(json, "integrations")).contains("\"name\": \"kafka\"");
+            assertThat(jsonSection(json, "integrations")).doesNotContain("outputFile");
+            assertThat(listReportFiles(reportDirectory))
+                    .noneMatch(path -> path.getFileName().toString().endsWith(".log"));
+        });
+    }
+
+    @Test
+    public void shouldWriteFirstFailedActionOnly() throws IOException {
+        withReportDirectory("flow-report-first-failed-action", reportDirectory -> {
+            TestAction first = new ResourceAction("first", List.of());
+            TestAction second = new ResourceAction("second", List.of());
+
+            TestResult result = TestResult.failed("MyTest", "MyTest", "boom");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(first)).thenReturn(0);
+            when(test.getActionIndex(second)).thenReturn(1);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFailed(test, first, new CitrusRuntimeException("first went wrong"));
+            reporter.onTestActionFailed(test, second, new CitrusRuntimeException("second went wrong"));
+            reporter.onTestFailure(test, new CitrusRuntimeException("boom"));
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(jsonSection(json, "failedAction"))
+                    .contains("\"name\": \"first\"")
+                    .contains("\"path\": \"actions.0.first\"")
+                    .doesNotContain("second");
+        });
+    }
+
+    @Test
+    public void shouldWriteContainerSection() throws IOException {
+        withReportDirectory("flow-report-container", reportDirectory -> {
+            TestResource resource = resource(TestResource.Kind.CONTAINER, "postgres", "4242", "running", null,
+                    "ready", "database ready\n");
+            TestAction start = new ResourceAction("run", List.of(resource));
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(start)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, start);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json).doesNotContain("\"integrations\"");
+            assertThat(jsonSection(json, "containers"))
+                    .contains("\"name\": \"postgres\"")
+                    .contains("\"path\": \"actions.0.run\"");
+            assertThat(reportDirectory.resolve("MyTest-container-postgres.log")).exists();
+        });
+    }
+
+    @Test
+    public void shouldListResourceOfNestedAction() throws IOException {
+        withReportDirectory("flow-report-nested-resources", reportDirectory -> {
+            TestResource resource = resource(TestResource.Kind.INTEGRATION, "kafka", "4242", "running", null,
+                    "started", "");
+            TestAction nested = new ResourceAction("run", List.of(resource));
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(sequence)).thenReturn(0);
+
+            when(sequence.getName()).thenReturn("sequence");
+            when(sequence.getActions()).thenReturn(List.of(nested));
+            when(sequence.getExecutedActions()).thenReturn(List.of(nested));
+            when(sequence.getActionIndex(nested)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, sequence);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(jsonSection(json, "integrations"))
+                    .contains("\"name\": \"kafka\"")
+                    .contains("\"path\": \"actions.0.sequence.actions.0.run\"");
+        });
+    }
+
+    @Test
+    public void shouldListResourceOfBeforeAndAfterTestAction() throws IOException {
+        withReportDirectory("flow-report-lifecycle-resources", reportDirectory -> {
+            TestResource beforeResource = resource(TestResource.Kind.CONTAINER, "before-container", "1", "running",
+                    null, "started", "before output\n");
+            TestResource afterResource = resource(TestResource.Kind.INTEGRATION, "after-integration", "2", "stopped",
+                    null, "stopped", "after output\n");
+            TestAction beforeAction = new ResourceAction("before", List.of(beforeResource));
+            TestAction afterAction = new ResourceAction("after", List.of(afterResource));
+            SequenceBeforeTest beforeTest = new SequenceBeforeTest.Builder().actions(beforeAction).build();
+            SequenceAfterTest afterTest = new SequenceAfterTest.Builder().actions(afterAction).build();
+            TestContext context = createTestContext("MyTest", test);
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onBeforeTestStart(test);
+            reporter.onNestedActionSuccess(beforeTest, beforeAction, context);
+            reporter.onBeforeTestEnd(test);
+
+            reporter.onTestStart(test);
+            reporter.onTestSuccess(test);
+
+            reporter.onAfterTestStart(test);
+            reporter.onNestedActionSuccess(afterTest, afterAction, context);
+            reporter.onAfterTestEnd(test);
+
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(jsonSection(json, "containers")).contains("\"path\": \"beforeTest.0.before\"");
+            assertThat(jsonSection(json, "integrations")).contains("\"path\": \"afterTest.0.after\"");
+            assertThat(reportDirectory.resolve("MyTest-container-before-container.log")).exists();
+            assertThat(reportDirectory.resolve("MyTest-integration-after-integration.log")).exists();
+        });
+    }
+
+    @Test
+    public void shouldWriteResourceSectionsBetweenResultAndBeforeTest() throws IOException {
+        withReportDirectory("flow-report-resource-sections", reportDirectory -> {
+            TestResource integration = resource(TestResource.Kind.INTEGRATION, "kafka", "1", "running", null,
+                    "started", "");
+            TestResource container = resource(TestResource.Kind.CONTAINER, "postgres", "2", "running", null,
+                    "ready", "");
+            TestAction runIntegration = new ResourceAction("run-integration", List.of(integration));
+            TestAction runContainer = new ResourceAction("run-container", List.of(container));
+            EchoAction beforeEcho = new EchoAction.Builder().build();
+            SequenceBeforeTest beforeTest = new SequenceBeforeTest.Builder().actions(beforeEcho).build();
+            TestContext context = createTestContext("MyTest", test);
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(runIntegration)).thenReturn(0);
+            when(test.getActionIndex(runContainer)).thenReturn(1);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onBeforeTestStart(test);
+            reporter.onNestedActionSuccess(beforeTest, beforeEcho, context);
+            reporter.onBeforeTestEnd(test);
+
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, runIntegration);
+            reporter.onTestActionFinish(test, runContainer);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json.indexOf("\"result\"")).isLessThan(json.indexOf("\"integrations\""));
+            assertThat(json.indexOf("\"integrations\"")).isLessThan(json.indexOf("\"containers\""));
+            assertThat(json.indexOf("\"containers\"")).isLessThan(json.indexOf("\"beforeTest\""));
+        });
+    }
+
+    @Test
+    public void shouldGetJsonReportIncludesResources() throws IOException {
+        withReportDirectory("flow-report-json-report", reportDirectory -> {
+            TestResource resource = resource(TestResource.Kind.INTEGRATION, "kafka", "4242", "running", null,
+                    "started", "");
+            TestAction start = new ResourceAction("start", List.of(resource));
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(start)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, start);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            assertThat(jsonSection(reporter.getJsonReport(), "integrations"))
+                    .contains("\"name\": \"kafka\"")
+                    .contains("\"path\": \"actions.0.start\"");
+        });
+    }
     private void generateReportForSuccessfulTest(TestFlowReporter reporter, String testName) {
         TestCaseMetaInfo metaInfo = new TestCaseMetaInfo();
         metaInfo.setAuthor("theAuthor");
@@ -1542,4 +1843,83 @@ public class TestFlowReporterTest {
         return context;
     }
 
+    private void withReportDirectory(String name, ReportDirectoryCallback callback) throws IOException {
+        Path reportDirectory = prepareReportDirectory(name);
+        String previousReportDirectory = System.getProperty(REPORT_DIRECTORY_PROPERTY);
+        String previousHistory = System.getProperty(REPORT_HISTORY_PROPERTY);
+
+        try {
+            System.setProperty(REPORT_DIRECTORY_PROPERTY, reportDirectory.toString());
+            System.setProperty(REPORT_HISTORY_PROPERTY, "false");
+            callback.run(reportDirectory);
+        } finally {
+            restoreProperty(REPORT_DIRECTORY_PROPERTY, previousReportDirectory);
+            restoreProperty(REPORT_HISTORY_PROPERTY, previousHistory);
+        }
+    }
+
+    private static TestResource resource(TestResource.Kind kind, String name, String id, String status, String error,
+            String outputTail, String output) {
+        TestResource resource = Mockito.mock(TestResource.class);
+        when(resource.getKind()).thenReturn(kind);
+        when(resource.getName()).thenReturn(name);
+        when(resource.getId()).thenReturn(id);
+        when(resource.getStatus()).thenReturn(status);
+        when(resource.getError()).thenReturn(error);
+        when(resource.getOutputTail(Mockito.anyInt())).thenReturn(outputTail);
+        when(resource.getOutput()).thenReturn(output);
+        return resource;
+    }
+
+    /**
+     * Text of the array or object value of the given property, up to its closing bracket.
+     */
+    private static String jsonSection(String json, String property) {
+        int start = json.indexOf("\"%s\"".formatted(property));
+        if (start < 0) {
+            return "";
+        }
+
+        int open = start;
+        while (open < json.length() && json.charAt(open) != '{' && json.charAt(open) != '[') {
+            open++;
+        }
+
+        if (open == json.length()) {
+            return "";
+        }
+
+        int end = json.indexOf(json.charAt(open) == '{' ? '}' : ']', open);
+        return end < 0 ? "" : json.substring(start, end + 1);
+    }
+
+    @FunctionalInterface
+    private interface ReportDirectoryCallback {
+        void run(Path reportDirectory) throws IOException;
+    }
+
+    private static class ResourceAction implements TestAction, TestResourceAware {
+
+        private final String name;
+        private final List<TestResource> resources;
+
+        private ResourceAction(String name, List<TestResource> resources) {
+            this.name = name;
+            this.resources = resources;
+        }
+
+        @Override
+        public void execute(TestContext context) {
+        }
+
+        @Override
+        public String getName() {
+            return name;
+        }
+
+        @Override
+        public List<TestResource> getTestResources() {
+            return resources;
+        }
+    }
 }
