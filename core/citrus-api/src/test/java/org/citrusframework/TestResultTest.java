@@ -113,6 +113,24 @@ public class TestResultTest {
     }
 
     @Test
+    public void copyHasIndependentFailedActionAndParameters() {
+        TestResult original = TestResult.failed("broken", "BrokenTest", "boom");
+        original.getParameters().put("key", "value");
+        original.withDuration(Duration.ofMillis(10));
+
+        TestResult copy = original.copy().withFailedAction("run", "when.1.run");
+        copy.getParameters().put("other", "value");
+
+        assertThat(copy.getFailedActionName()).isEqualTo("run");
+        assertThat(copy.getFailedActionPath()).isEqualTo("when.1.run");
+        assertThat(copy.getDuration()).isEqualTo(Duration.ofMillis(10));
+        assertThat(copy.getParameters()).containsEntry("key", "value").containsEntry("other", "value");
+        assertThat(original.getFailedActionName()).isNull();
+        assertThat(original.getFailedActionPath()).isNull();
+        assertThat(original.getParameters()).containsOnly(Map.entry("key", "value"));
+    }
+
+    @Test
     public void failedActionIsOmittedWhenNotSet() {
         TestResult result = TestResult.failed("broken", "BrokenTest", "boom");
 

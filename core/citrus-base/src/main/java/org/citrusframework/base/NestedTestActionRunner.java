@@ -98,8 +98,26 @@ public final class NestedTestActionRunner implements GherkinTestActionRunner {
         try {
             container.setActiveAction(action);
 
-            if (!action.isDisabled(context)) {
+            if (action.isDisabled(context)) {
+                if (context.getTestActionListeners() != null) {
+                    context.getTestActionListeners().onNestedActionSkipped(container, action, context);
+                }
+                return;
+            }
+
+            if (context.getTestActionListeners() != null) {
+                context.getTestActionListeners().onNestedActionStart(container, action, context);
+            }
+            try {
                 action.execute(context);
+            } catch (Exception | Error e) {
+                if (context.getTestActionListeners() != null) {
+                    context.getTestActionListeners().onNestedActionFailed(container, action, context, e);
+                }
+                throw e;
+            }
+            if (context.getTestActionListeners() != null) {
+                context.getTestActionListeners().onNestedActionSuccess(container, action, context);
             }
         } catch (Exception | Error e) {
             throw new TestCaseFailedException(e);

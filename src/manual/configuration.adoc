@@ -264,7 +264,7 @@ can be configured via system properties or environment variables.
 | Maximum length of message body in log output before truncation (default="2048")
 
 | citrus.logger.color
-| ANSI color mode for log output: `auto`, `always`, `never` (default="auto"). In mode `auto` colours are off when `NO_COLOR` is set and not empty, on when the output is a console, and without a console on only when `TERM` is set to a value other than `dumb`. The mode `always` overrides `NO_COLOR`.
+| ANSI color mode for log output: `auto`, `always`, `never` (default="auto"). See <<log-colors>>.
 |===
 
 .Environment variables
@@ -311,13 +311,14 @@ can be configured via system properties or environment variables.
 | Maximum length of message body in log output before truncation (default="2048")
 
 | CITRUS_LOG_COLOR
-| ANSI color mode for log output: `auto`, `always`, `never` (default="auto"). In mode `auto` colours are off when `NO_COLOR` is set and not empty, on when the output is a console, and without a console on only when `TERM` is set to a value other than `dumb`. The mode `always` overrides `NO_COLOR`.
+| ANSI color mode for log output: `auto`, `always`, `never` (default="auto"). See <<log-colors>>.
 |===
 
-The mode `auto` turns colours off when the environment variable `NO_COLOR` is set and not empty. Otherwise colours are on
+[[log-colors]]
+The mode `auto` turns colors off when the environment variable `NO_COLOR` is set and not empty. Otherwise colors are on
 when the output is a console, and without a console only when the environment variable `TERM` is set to a value other than
-`dumb`. The mode `always` overrides `NO_COLOR`, the mode `never` turns colours off in every case. An IDE console that
-provides no console object shows no colour in mode `auto`; set `citrus.logger.color=always` to keep colour there.
+`dumb`. The mode `always` overrides `NO_COLOR`, the mode `never` turns colors off in every case. An IDE console that
+provides no console object shows no color in mode `auto`; set `citrus.logger.color=always` to keep color there.
 
 [[configuration-property-binding]]
 == Property binding support

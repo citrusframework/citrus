@@ -207,15 +207,15 @@ public class TestFlowReporterTest {
               },
               {
                 "name": "sequence",
-                "path": "actions.0.sequence",
+                "path": "actions.1.sequence",
                 "actions": [
                   {
                     "name": "send",
-                    "path": "actions.0.sequence.actions.0.send"
+                    "path": "actions.1.sequence.actions.0.send"
                   },
                   {
                     "name": "receive",
-                    "path": "actions.0.sequence.actions.1.receive"
+                    "path": "actions.1.sequence.actions.1.receive"
                   }
                 ]
               }
@@ -272,7 +272,7 @@ public class TestFlowReporterTest {
               "errorMessage": "This went totally wrong!",
               "failedAction": {
                 "name": "sequence",
-                "path": "actions.0.sequence"
+                "path": "actions.1.sequence"
               },
               "duration": 2000
             },
@@ -283,16 +283,16 @@ public class TestFlowReporterTest {
               },
               {
                 "name": "sequence",
-                "path": "actions.0.sequence",
+                "path": "actions.1.sequence",
                 "error": "This went totally wrong!",
                 "actions": [
                   {
                     "name": "send",
-                    "path": "actions.0.sequence.actions.0.send"
+                    "path": "actions.1.sequence.actions.0.send"
                   },
                   {
                     "name": "receive",
-                    "path": "actions.0.sequence.actions.1.receive"
+                    "path": "actions.1.sequence.actions.1.receive"
                   }
                 ]
               }
@@ -357,33 +357,33 @@ public class TestFlowReporterTest {
               },
               {
                 "name": "iterate",
-                "path": "actions.0.iterate",
+                "path": "actions.1.iterate",
                 "iterations": [
                   {
                     "name": "0",
-                    "path": "actions.0.iterate",
+                    "path": "actions.1.iterate",
                     "actions": [
                       {
                         "name": "send",
-                        "path": "actions.0.iterate.actions.0.send"
+                        "path": "actions.1.iterate.actions.0.send"
                       },
                       {
                         "name": "receive",
-                        "path": "actions.0.iterate.actions.1.receive"
+                        "path": "actions.1.iterate.actions.1.receive"
                       }
                     ]
                   },
                   {
                     "name": "1",
-                    "path": "actions.0.iterate",
+                    "path": "actions.1.iterate",
                     "actions": [
                       {
                         "name": "send",
-                        "path": "actions.0.iterate.actions.1.send"
+                        "path": "actions.1.iterate.actions.2.send"
                       },
                       {
                         "name": "receive",
-                        "path": "actions.0.iterate.actions.0.receive"
+                        "path": "actions.1.iterate.actions.3.receive"
                       }
                     ]
                   }
@@ -1010,12 +1010,12 @@ public class TestFlowReporterTest {
           - name: "echo"
             path: "actions.0.echo"
           - name: "sequence"
-            path: "actions.0.sequence"
+            path: "actions.1.sequence"
             actions:
             - name: "send"
-              path: "actions.0.sequence.actions.0.send"
+              path: "actions.1.sequence.actions.0.send"
             - name: "receive"
-              path: "actions.0.sequence.actions.1.receive"
+              path: "actions.1.sequence.actions.1.receive"
         """, reporter.getYamlReport());
     }
 
@@ -1067,20 +1067,20 @@ public class TestFlowReporterTest {
               This went totally wrong!
             failedAction:
               name: "sequence"
-              path: "actions.0.sequence"
+              path: "actions.1.sequence"
             duration: 2000
           actions:
           - name: "echo"
             path: "actions.0.echo"
           - name: "sequence"
-            path: "actions.0.sequence"
+            path: "actions.1.sequence"
             error: |
               This went totally wrong!
             actions:
             - name: "send"
-              path: "actions.0.sequence.actions.0.send"
+              path: "actions.1.sequence.actions.0.send"
             - name: "receive"
-              path: "actions.0.sequence.actions.1.receive"
+              path: "actions.1.sequence.actions.1.receive"
         """, reporter.getYamlReport());
     }
 
@@ -1134,22 +1134,22 @@ public class TestFlowReporterTest {
           - name: "echo"
             path: "actions.0.echo"
           - name: "iterate"
-            path: "actions.0.iterate"
+            path: "actions.1.iterate"
             iterations:
             - name: "0"
-              path: "actions.0.iterate"
+              path: "actions.1.iterate"
               actions:
               - name: "send"
-                path: "actions.0.iterate.actions.0.send"
+                path: "actions.1.iterate.actions.0.send"
               - name: "receive"
-                path: "actions.0.iterate.actions.1.receive"
+                path: "actions.1.iterate.actions.1.receive"
             - name: "1"
-              path: "actions.0.iterate"
+              path: "actions.1.iterate"
               actions:
               - name: "send"
-                path: "actions.0.iterate.actions.1.send"
+                path: "actions.1.iterate.actions.2.send"
               - name: "receive"
-                path: "actions.0.iterate.actions.0.receive"
+                path: "actions.1.iterate.actions.3.receive"
         """, reporter.getYamlReport());
     }
 
@@ -2050,6 +2050,188 @@ public class TestFlowReporterTest {
     }
 
     @Test
+    public void shouldKeepResourceOutputFilesDistinctWhenNamesCollide() throws IOException {
+        withReportDirectory("flow-report-resource-collisions", reportDirectory -> {
+            TestResource first = resource(TestResource.Kind.INTEGRATION, "kafka", "1", "running", null, "first", "first output");
+            TestResource second = resource(TestResource.Kind.INTEGRATION, "kafka", "2", "running", null, "second", "second output");
+            TestResource third = resource(TestResource.Kind.INTEGRATION, "a/b", "3", "running", null, "third", "third output");
+            TestResource fourth = resource(TestResource.Kind.INTEGRATION, "a:b", "4", "running", null, "fourth", "fourth output");
+            TestAction firstAction = new ResourceAction("start", List.of(first, third));
+            TestAction secondAction = new ResourceAction("start", List.of(second, fourth));
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(firstAction)).thenReturn(0);
+            when(test.getActionIndex(secondAction)).thenReturn(1);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, firstAction);
+            reporter.onTestActionFinish(test, secondAction);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            assertThat(reportDirectory.resolve("MyTest-integration-kafka.log")).hasContent("first output");
+            assertThat(reportDirectory.resolve("MyTest-integration-kafka-2.log")).hasContent("second output");
+            assertThat(reportDirectory.resolve("MyTest-integration-a_b.log")).hasContent("third output");
+            assertThat(reportDirectory.resolve("MyTest-integration-a_b-2.log")).hasContent("fourth output");
+        });
+    }
+
+    @Test
+    public void shouldReadResourceStateWhenReportIsWritten() throws IOException {
+        withReportDirectory("flow-report-resource-write-time", reportDirectory -> {
+            TestResource resource = resource(TestResource.Kind.CONTAINER, "postgres", "1", "running", null, "before", "before output");
+            TestAction start = new ResourceAction("start", List.of(resource));
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(start)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, start);
+            reporter.onTestSuccess(test);
+            when(resource.getStatus()).thenReturn("stopped");
+            when(resource.getOutput()).thenReturn("after output");
+            reporter.generate(results);
+
+            assertThat(reportDirectory.resolve("MyTest-container-postgres.log")).hasContent("after output");
+            assertThat(Files.readString(reportDirectory.resolve("MyTest-flow.json"))).contains("\"status\": \"stopped\"");
+        });
+    }
+
+    @Test
+    public void shouldLogSpecificErrorWhenResourceOutputCannotBeWritten() throws IOException {
+        withReportDirectory("flow-report-resource-write-error", reportDirectory -> {
+            TestResource resource = resource(TestResource.Kind.INTEGRATION, "blocked", "1", "running", null, "output", "output");
+            TestAction start = new ResourceAction("start", List.of(resource));
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(start)).thenReturn(0);
+            Files.createDirectory(reportDirectory.resolve("MyTest-integration-blocked.log"));
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            List<String> messages = captureLoggerMessages(() -> {
+                reporter.onTestStart(test);
+                reporter.onTestActionFinish(test, start);
+                reporter.onTestSuccess(test);
+                reporter.generate(results);
+            });
+
+            assertThat(messages).anyMatch(message -> message.startsWith("Failed to write resource output file ")
+                    && message.contains("MyTest-integration-blocked.log"));
+        });
+    }
+
+    @Test
+    public void shouldOmitNullValidationPayload() {
+        ReceiveMessageAction receive = Mockito.mock(ReceiveMessageAction.class);
+        when(receive.getName()).thenReturn("receive");
+        when(receive.getMessage()).thenReturn(Optional.empty());
+        when(receive.getControlMessage()).thenReturn(Optional.of(new DefaultMessage((Object) null)));
+        when(receive.getReceivedMessage()).thenReturn(Optional.empty());
+        when(receive.getFailedValidator()).thenReturn(Optional.empty());
+        TestResult result = TestResult.failed("MyTest", "MyTest", "boom");
+        when(test.getName()).thenReturn("MyTest");
+        when(test.getTestResult()).thenReturn(result);
+        when(test.getActionIndex(receive)).thenReturn(0);
+
+        TestFlowReporter reporter = new TestFlowReporter();
+        reporter.onTestStart(test);
+        reporter.onTestActionFailed(test, receive, new CitrusRuntimeException("boom"));
+        reporter.onTestFailure(test, result.getCause());
+
+        assertThat(reporter.getJsonReport()).doesNotContain("\"expected\"");
+    }
+
+    @Test
+    public void shouldKeepActionErrorWhenValidationPayloadCannotBeRead() {
+        ReceiveMessageAction receive = Mockito.mock(ReceiveMessageAction.class);
+        Message control = Mockito.mock(Message.class);
+        when(control.getPayload()).thenReturn("unreadable");
+        when(control.getPayload(String.class)).thenThrow(new CitrusRuntimeException("cannot convert"));
+        when(receive.getName()).thenReturn("receive");
+        when(receive.getMessage()).thenReturn(Optional.empty());
+        when(receive.getControlMessage()).thenReturn(Optional.of(control));
+        when(receive.getReceivedMessage()).thenReturn(Optional.empty());
+        when(receive.getFailedValidator()).thenReturn(Optional.empty());
+        TestResult result = TestResult.failed("MyTest", "MyTest", "boom");
+        when(test.getName()).thenReturn("MyTest");
+        when(test.getTestResult()).thenReturn(result);
+        when(test.getActionIndex(receive)).thenReturn(0);
+
+        TestFlowReporter reporter = new TestFlowReporter();
+        reporter.onTestStart(test);
+        Assertions.assertDoesNotThrow(() -> reporter.onTestActionFailed(test, receive, new CitrusRuntimeException("boom")));
+        reporter.onTestFailure(test, result.getCause());
+
+        assertThat(reporter.getJsonReport()).contains("\"error\": \"boom\"");
+    }
+
+    @Test
+    public void shouldUseLiveReportEnabledSetting() throws IOException {
+        String previous = System.getProperty("citrus.test.flow.report.enabled");
+        try {
+            withReportDirectory("flow-report-live-enabled", reportDirectory -> {
+                System.setProperty("citrus.test.flow.report.enabled", "false");
+                TestFlowReporter reporter = new TestFlowReporter();
+                System.setProperty("citrus.test.flow.report.enabled", "true");
+
+                generateReportForSuccessfulTest(reporter, "MyTest");
+
+                assertThat(reportDirectory.resolve("MyTest-flow.json")).exists();
+            });
+        } finally {
+            restoreProperty("citrus.test.flow.report.enabled", previous);
+        }
+    }
+
+    @Test
+    public void shouldSanitizeInvalidReportFileNameWithoutAbortingOtherReports() throws IOException {
+        withReportDirectory("flow-report-invalid-name", reportDirectory -> {
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.getFlowReport().getOrCreateNew("Broken\0Name");
+            reporter.getFlowReport().getOrCreateNew("GoodTest");
+            TestResults results = new TestResults();
+            results.addResult(TestResult.success("Broken\0Name", "BrokenTest"));
+            results.addResult(TestResult.success("GoodTest", "GoodTest"));
+
+            Assertions.assertDoesNotThrow(() -> reporter.generate(results));
+
+            assertThat(reportDirectory.resolve("Broken_Name-flow.json")).exists();
+            assertThat(reportDirectory.resolve("GoodTest-flow.json")).exists();
+        });
+    }
+
+    @Test
+    public void shouldUseCustomReporterDirectoryForLocation() throws IOException {
+        withReportDirectory("flow-report-global-directory", reportDirectory -> {
+            Path custom = reportDirectory.resolve("custom");
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.setReportDirectory(custom.toString());
+            TestResult result = TestResult.failed("MyTest", "MyTest", new CitrusRuntimeException("boom"));
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+
+            List<String> messages = captureLoggerMessages(() -> {
+                reporter.onTestStart(test);
+                reporter.onTestFailure(test, result.getCause());
+            });
+
+            assertThat(messages).contains(TestFlowReportLocation.message(
+                    custom.resolve("MyTest-flow.json").toAbsolutePath().toString()));
+        });
+    }
+
+    @Test
     public void shouldLogFlowReportLocationOnTestFailure() {
         TestFlowReporter reporter = new TestFlowReporter();
         TestResult result = TestResult.failed("MyTest", "MyTest", new CitrusRuntimeException("boom"));
@@ -2231,7 +2413,7 @@ public class TestFlowReporterTest {
 
             assertThat(json)
                     .contains("\"path\": \"actions.0.iterate.actions.1.receive\", \"error\": \"iteration failed\"");
-            assertThat(json.substring(json.indexOf("\"path\": \"actions.0.iterate.actions.0.receive\"")))
+            assertThat(json.substring(json.indexOf("\"path\": \"actions.0.iterate.actions.3.receive\"")))
                     .doesNotContain("\"error\"");
         });
     }
@@ -2267,7 +2449,7 @@ public class TestFlowReporterTest {
             String json = Files.readString(reportDirectory.resolve("MyTest-flow.json")).replaceAll("\\s+", " ");
 
             int firstIteration = json.indexOf("\"path\": \"actions.0.iterate.actions.1.receive\"");
-            int secondIteration = json.indexOf("\"path\": \"actions.0.iterate.actions.0.receive\"");
+            int secondIteration = json.indexOf("\"path\": \"actions.0.iterate.actions.3.receive\"");
 
             assertThat(firstIteration).isGreaterThan(-1);
             assertThat(secondIteration).isGreaterThan(firstIteration);
@@ -2385,8 +2567,32 @@ public class TestFlowReporterTest {
             return "";
         }
 
-        int end = json.indexOf(json.charAt(open) == '{' ? '}' : ']', open);
-        return end < 0 ? "" : json.substring(start, end + 1);
+        char close = json.charAt(open) == '{' ? '}' : ']';
+        int depth = 0;
+        boolean quoted = false;
+        boolean escaped = false;
+        for (int i = open; i < json.length(); i++) {
+            char current = json.charAt(i);
+            if (quoted) {
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\') {
+                    escaped = true;
+                } else if (current == '"') {
+                    quoted = false;
+                }
+                continue;
+            }
+
+            if (current == '"') {
+                quoted = true;
+            } else if (current == json.charAt(open)) {
+                depth++;
+            } else if (current == close && --depth == 0) {
+                return json.substring(start, i + 1);
+            }
+        }
+        return "";
     }
 
     @FunctionalInterface

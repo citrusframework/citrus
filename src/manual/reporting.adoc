@@ -333,7 +333,7 @@ The report holds one entry per test with the following properties.
 * `name` - the name of the test.
 * `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action that failed.
 * `integrations` and `containers` - the integrations and the containers that the test started. Each section is present only when the test started at least one of them.
-* `beforeTest`, `actions`, `finally` and `afterTest` - the executed test actions. The `beforeTest`, `finally` and `afterTest` sections are present only when they hold actions.
+* `beforeTest`, `actions`, `finally` and `afterTest` - the executed test actions. `actions` is always present, including when it is empty. The `beforeTest`, `finally` and `afterTest` sections are present only when they hold actions.
 
 [source,json]
 ----
@@ -367,13 +367,13 @@ The report holds one entry per test with the following properties.
 
 The example shows the `outputFile` path relative to the project directory; a real report holds the absolute path.
 
-An action in `actions` adds three optional properties when a `receive` action fails its validation:
+A failed `receive` action adds three optional properties wherever it appears in the flow, including nested actions and iterations:
 
 * `expected` - the payload of the control message.
 * `actual` - the payload of the received message.
 * `validator` - the class name of the validator that failed.
 
-A `receive` action that times out reports `expected` only.
+A `receive` action that times out reports `expected` when its control payload is available. Properties with null payloads are omitted.
 
 Each entry in `integrations` and `containers` describes one resource that a test action started.
 
@@ -394,10 +394,10 @@ Each entry in `integrations` and `containers` describes one resource that a test
 | Text after `Caused by:` of the last such line in the output. Present only when the output has such a line.
 
 | outputTail
-| The last 20 lines of the output.
+| The last 20 lines of the output, or an empty string when there is no output.
 
 | outputFile
-| Absolute path of the file that holds the full output. Present only when the output is not empty.
+| Absolute path of the file that holds the full output. Present only when the output is not blank.
 
 | path
 | Path of the test action that started the resource.
@@ -407,16 +407,19 @@ A property without a value is left out. The `status` is one of the following val
 
 * `running` - the resource is still running.
 * `exited with code N` - the resource ended with the exit code `N`.
-* `stopped by the test` - a stop action (`camel().jbang().stop(...)`, `testcontainers().stop(...)`) stopped the resource.
-* `stopped` - the container is no longer running and reports no exit code.
+* `stopped by the test` - the resource is no longer running and a stop action (`camel().jbang().stop(...)`, `testcontainers().stop(...)`, or compose down) marked it as stopped by the test. A Camel integration also needs exit code `0` or `143`; another exit code is reported as `exited with code N`.
+* `stopped` - the container is no longer running, was not marked as stopped by the test, and reports no exit code.
 * `unknown` - the state of the resource could not be read.
 
 The full output of a resource is written to `<test>-integration-<name>.log` and `<test>-container-<name>.log` in the report
 directory. Every character of the resource name that is not a letter, a digit, `.`, `_` or `-` is replaced by `_`.
+The first resource with a given sanitized base name keeps that file name. Later resources with the same base name use
+`-2`, `-3`, and so on before `.log`, so their output cannot overwrite an earlier resource's output.
 
-The `integrations` section is filled by the Camel actions `camel().jbang().run(...)` and `camel().jbang().custom(...)`.
-The Kubernetes run action adds no entry. The `containers` section is filled by `testcontainers().start(...)`, by its typed
-variants such as `testcontainers().kafka().start()` and `testcontainers().postgreSQL().start()`, and by
-`testcontainers().compose().up(...)`. The output of a container is captured before the container is stopped.
+Any custom action that implements `TestResourceAware` can contribute resources. Built-in providers include the Camel
+actions `camel().jbang().run(...)` and `camel().jbang().custom(...)` for integrations, and `testcontainers().start(...)`,
+its typed variants, and `testcontainers().compose().up(...)` for containers. The Kubernetes run action adds no entry.
+Container output is captured before explicit and automatic stop or compose-down actions. Blank output produces an empty
+`outputTail` and no `outputFile`.
 
 The YAML report mirrors the JSON report and uses the same properties.
