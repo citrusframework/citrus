@@ -17,6 +17,8 @@
 package org.citrusframework.base.report;
 
 import java.io.File;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
@@ -55,6 +57,7 @@ import org.citrusframework.report.TestResults;
 import org.citrusframework.util.TestUtils;
 import org.citrusframework.util.json.JsonNodeStringBuilder;
 import org.citrusframework.util.json.JsonStringBuilder;
+import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageAwareTestAction;
 import org.citrusframework.message.MessagePayloadUtils;
@@ -88,8 +91,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     private enum TestPhase { BEFORE_TEST, AFTER_TEST }
 
-    private record ValidationSnapshot(String expected, String actual, String validator) {
-        private static final ValidationSnapshot EMPTY = new ValidationSnapshot(null, null, null);
+    private record ValidationSnapshot(String expected, String actual, String validator, Message reportedReceivedMessage) {
+        private static final ValidationSnapshot EMPTY = new ValidationSnapshot(null, null, null, null);
+    }
+
+    private record PayloadSnapshot(String text, Message reportMessage) {
     }
 
     private static final class NestedExecution {
@@ -316,16 +322,15 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 ? "finally.%d.%s".formatted(reportEntry.getFinalActions().size(), testAction.getName())
                 : "actions.%d.%s".formatted(reportEntry.getActions().size(), testAction.getName());
         TestActionResult tar = new TestActionResult(testAction.getName(), actionPath);
+        ValidationSnapshot validation = error == null ? ValidationSnapshot.EMPTY : validationSnapshot(testAction);
 
-        if (testAction instanceof MessageAwareTestAction messageAware) {
-            messageAware.getMessage().ifPresent(tar::setMessage);
-        }
+        messageOf(testAction, validation).ifPresent(tar::setMessage);
 
         if (error != null) {
             tar.setError(error);
         }
 
-        enrich(tar, testAction);
+        applyValidationSnapshot(tar, validation);
 
         if (finalAction) {
             reportEntry.addFinalAction(tar);
@@ -348,14 +353,6 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     /**
      * Add the validation fields of a failed receive action to its report entry.
      */
-    private void enrich(TestActionResult result, TestAction action) {
-        if (!result.isFailed()) {
-            return;
-        }
-
-        applyValidationSnapshot(result, validationSnapshot(action));
-    }
-
     private static void applyValidationSnapshot(TestActionResult result, ValidationSnapshot validation) {
         result.setExpected(validation.expected());
         result.setActual(validation.actual());
@@ -368,23 +365,49 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             return ValidationSnapshot.EMPTY;
         }
 
-        return new ValidationSnapshot(
-                readPayload(messageAware.getControlMessage()),
-                readPayload(messageAware.getReceivedMessage()),
-                messageAware.getFailedValidator().orElse(null));
+        PayloadSnapshot expected = readPayload(messageAware.getControlMessage());
+        PayloadSnapshot actual = readPayload(messageAware.getReceivedMessage());
+        return new ValidationSnapshot(expected.text(), actual.text(),
+                messageAware.getFailedValidator().orElse(null), actual.reportMessage());
     }
 
-    private String readPayload(Optional<Message> message) {
+    private PayloadSnapshot readPayload(Optional<Message> message) {
+        if (message.isEmpty()) {
+            return new PayloadSnapshot(null, null);
+        }
+
+        Message source = message.get();
         try {
-            if (message.isEmpty() || message.get().getPayload() == null) {
-                return null;
+            Object payload = source.getPayload();
+            if (payload == null) {
+                return new PayloadSnapshot(null, copyMessage(source, null));
             }
 
-            return message.get().getPayload(String.class);
+            if (payload instanceof InputStream || payload instanceof byte[]) {
+                byte[] bytes = source.getPayload(byte[].class);
+                return new PayloadSnapshot(new String(bytes, StandardCharsets.UTF_8), copyMessage(source, bytes));
+            }
+
+            String text = source.getPayload(String.class);
+            return new PayloadSnapshot(text, copyMessage(source, text));
         } catch (RuntimeException e) {
             logger.debug("Unable to read a message payload for the test flow report", e);
-            return null;
+            return new PayloadSnapshot(null, copyMessage(source, ""));
         }
+    }
+
+    private Message copyMessage(Message source, Object payload) {
+        DefaultMessage copy = new DefaultMessage(payload, source.getHeaders());
+        copy.getHeaderData().addAll(source.getHeaderData());
+        return copy;
+    }
+
+    private Optional<Message> messageOf(TestAction action, ValidationSnapshot validation) {
+        if (validation.reportedReceivedMessage() != null) {
+            return Optional.of(validation.reportedReceivedMessage());
+        }
+
+        return action instanceof MessageAwareTestAction messageAware ? messageAware.getMessage() : Optional.empty();
     }
 
     /**
@@ -489,9 +512,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     private TestActionResult createNestedTestActionResult(NestedExecution execution, String actionPath) {
         TestActionResult nested = new TestActionResult(execution.action().getName(), actionPath);
 
-        if (execution.action() instanceof MessageAwareTestAction messageAware) {
-            messageAware.getMessage().ifPresent(nested::setMessage);
-        }
+        messageOf(execution.action(), execution.validation()).ifPresent(nested::setMessage);
 
         if (execution.error() != null) {
             nested.setError(execution.error());
@@ -614,9 +635,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         String actionPath = "%s.%d.%s".formatted(prefix, targetList.size(), action.getName());
         TestActionResult tar = new TestActionResult(action.getName(), actionPath);
 
-        if (action instanceof MessageAwareTestAction messageAware) {
-            messageAware.getMessage().ifPresent(tar::setMessage);
-        }
+        messageOf(action, execution.validation()).ifPresent(tar::setMessage);
 
         if (execution.error() != null) {
             tar.setError(execution.error());
