@@ -198,7 +198,9 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
      */
     @Override
     public void doExecute(TestContext context) {
-        // the validation result of a previous execution of this action must not show up in the report of this one
+        // the messages and the validation result of a previous execution of this action must not show up in the report of this one
+        processedMessage = null;
+        controlMessage = null;
         failedValidator = null;
 
         Message receivedMessage;
@@ -273,6 +275,9 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
      * Override this message if you want to add additional message validation
      */
     protected void validateMessage(Message message, TestContext context) {
+        // save message for later reference, before any processing that may fail
+        this.processedMessage = message;
+
         messageProcessors.forEach(processor -> processor.process(message, context));
 
         logger.debug("Received message:\n{}", message.print(context));
@@ -282,8 +287,6 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
             variableExtractor.extractVariables(message, context);
         }
 
-        // save message for later reference
-        this.processedMessage = message;
         Message controlMessage = createControlMessage(context, messageType);
         this.controlMessage = controlMessage;
         if (hasText(controlMessage.getName())) {
@@ -365,12 +368,13 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
 
     /**
      * Runs the given validator and remembers the validator that rejected the received message for the test report.
+     * Validators report a rejection with any runtime exception, not only with a {@link ValidationException}.
      */
     private void validateWith(MessageValidator<? extends ValidationContext> messageValidator, Message message,
             Message controlMessage, TestContext context, List<ValidationContext> validationContexts) {
         try {
             messageValidator.validateMessage(message, controlMessage, context, validationContexts);
-        } catch (ValidationException e) {
+        } catch (RuntimeException e) {
             failedValidator = messageValidator.getClass().getName();
             throw e;
         }

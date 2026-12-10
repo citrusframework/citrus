@@ -2130,6 +2130,46 @@ public class TestFlowReporterTest {
         });
     }
 
+    @Test
+    public void shouldRecordFailureOfSecondIterationOnly() throws IOException {
+        withReportDirectory("flow-report-nested-failure-second-iteration", reportDirectory -> {
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(iteration)).thenReturn(0);
+
+            when(iteration.getName()).thenReturn("iterate");
+            when(iteration.getIterations()).thenReturn(2);
+            when(iteration.getActions()).thenReturn(List.of(send, receive));
+            when(iteration.getExecutedActions()).thenReturn(List.of(send, receive, send, receive));
+            when(iteration.getActionIndex(send)).thenReturn(0).thenReturn(3);
+            when(iteration.getActionIndex(receive)).thenReturn(1).thenReturn(4);
+
+            TestContext context = createTestContext("MyTest", test);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onNestedActionSuccess(iteration, receive, context);
+            reporter.onNestedActionFailed(iteration, receive, context, new CitrusRuntimeException("iteration failed"));
+            reporter.onTestActionFinish(test, iteration);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json")).replaceAll("\\s+", " ");
+
+            int firstIteration = json.indexOf("\"path\": \"actions.0.iterate.actions.1.receive\"");
+            int secondIteration = json.indexOf("\"path\": \"actions.0.iterate.actions.0.receive\"");
+
+            assertThat(firstIteration).isGreaterThan(-1);
+            assertThat(secondIteration).isGreaterThan(firstIteration);
+            assertThat(json.substring(firstIteration, secondIteration)).doesNotContain("\"error\"");
+            assertThat(json.substring(secondIteration)).contains("\"error\": \"iteration failed\"");
+        });
+    }
+
     private void generateReportForSuccessfulTest(TestFlowReporter reporter, String testName) {
         TestCaseMetaInfo metaInfo = new TestCaseMetaInfo();
         metaInfo.setAuthor("theAuthor");

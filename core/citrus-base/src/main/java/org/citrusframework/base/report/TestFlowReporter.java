@@ -21,8 +21,10 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -81,8 +83,8 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     private final Set<String> finalActionsTests = ConcurrentHashMap.newKeySet();
 
-    /** Errors of the nested test actions that failed, by action instance */
-    private final Map<TestAction, String> nestedFailures = Collections.synchronizedMap(new IdentityHashMap<>());
+    /** Outcome of every execution of a nested test action, by action instance, in execution order */
+    private final Map<TestAction, Deque<Optional<String>>> nestedOutcomes = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private enum TestPhase { BEFORE_TEST, AFTER_TEST }
 
@@ -351,11 +353,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             messageAware.getMessage().ifPresent(nested::setMessage);
         }
 
-        // reading consumes the failure, so an action instance that is recorded again is not failed twice
-        String error = nestedFailures.remove(action);
-        if (error != null) {
-            nested.setError(error);
-        }
+        consumeNestedOutcome(action).ifPresent(nested::setError);
 
         enrich(nested, action);
         return nested;
@@ -399,14 +397,52 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onNestedActionSuccess(TestActionContainer container, TestAction action, TestContext context) {
+        recordNestedOutcome(action, null);
         recordNestedAction(action, null, context);
     }
 
     @Override
     public void onNestedActionFailed(TestActionContainer container, TestAction action, TestContext context, Throwable cause) {
         String error = Optional.ofNullable(cause.getMessage()).orElse("");
-        nestedFailures.put(action, error);
+        recordNestedOutcome(action, error);
         recordNestedAction(action, error, context);
+    }
+
+    @Override
+    public void onNestedActionSkipped(TestActionContainer container, TestAction action, TestContext context) {
+        recordNestedOutcome(action, null);
+    }
+
+    /**
+     * Remember the outcome of one execution of a nested test action. The report of a container is written after all
+     * its nested actions ran, so the outcomes are kept in execution order until the container renders its executed actions.
+     * @param error the error of the execution, null when the action succeeded or was skipped
+     */
+    private void recordNestedOutcome(TestAction action, String error) {
+        synchronized (nestedOutcomes) {
+            nestedOutcomes.computeIfAbsent(action, key -> new ArrayDeque<>()).add(Optional.ofNullable(error));
+        }
+    }
+
+    /**
+     * Take the error of the next execution of the given nested test action. Reading consumes the outcome, so an
+     * action instance that is rendered again gets the outcome of its next execution.
+     * @return the error of the next execution, empty when the action did not fail or when no outcome is left
+     */
+    private Optional<String> consumeNestedOutcome(TestAction action) {
+        synchronized (nestedOutcomes) {
+            Deque<Optional<String>> outcomes = nestedOutcomes.get(action);
+            if (outcomes == null) {
+                return Optional.empty();
+            }
+
+            Optional<String> outcome = outcomes.pollFirst();
+            if (outcomes.isEmpty()) {
+                nestedOutcomes.remove(action);
+            }
+
+            return outcome == null ? Optional.empty() : outcome;
+        }
     }
 
     private void recordNestedAction(TestAction action, String error, TestContext context) {
@@ -419,6 +455,10 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         if (reportEntry == null) {
             return;
         }
+
+        // this execution is reported here, so its outcome must not be taken by a later render of the same action instance
+        consumeNestedOutcome(action);
+
         List<TestActionResult> targetList = phase == TestPhase.BEFORE_TEST
                 ? reportEntry.getBeforeTestActions()
                 : reportEntry.getAfterTestActions();
@@ -526,7 +566,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         runs.clear();
         finalActionsTests.clear();
         lifecycleState.clear();
-        nestedFailures.clear();
+        nestedOutcomes.clear();
     }
 
     public static class TestFlowReport {
