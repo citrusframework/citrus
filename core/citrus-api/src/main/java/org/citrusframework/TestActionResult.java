@@ -37,6 +37,10 @@ public class TestActionResult {
 
     private String error;
 
+    private String expected;
+    private String actual;
+    private String validator;
+
     private final List<TestActionResult> actions = new ArrayList<>();
     private final List<TestActionResult> iterations = new ArrayList<>();
 
@@ -69,6 +73,30 @@ public class TestActionResult {
 
     public boolean isFailed() {
         return error != null;
+    }
+
+    public void setExpected(String expected) {
+        this.expected = expected;
+    }
+
+    public String getExpected() {
+        return expected;
+    }
+
+    public void setActual(String actual) {
+        this.actual = actual;
+    }
+
+    public String getActual() {
+        return actual;
+    }
+
+    public void setValidator(String validator) {
+        this.validator = validator;
+    }
+
+    public String getValidator() {
+        return validator;
     }
 
     public void addAction(TestActionResult result) {
@@ -126,6 +154,18 @@ public class TestActionResult {
                     .closeArray();
         }
 
+        if (nonNull(expected)) {
+            builder.withPropertyEscaped("expected", expected);
+        }
+
+        if (nonNull(actual)) {
+            builder.withPropertyEscaped("actual", actual);
+        }
+
+        if (nonNull(validator)) {
+            builder.withPropertyEscaped("validator", validator);
+        }
+
         return builder.closeObject().toString();
     }
 
@@ -168,6 +208,18 @@ public class TestActionResult {
                     .append(iterations.stream().map(TestActionResult::toYaml).toList())
                     .closeArray()
                 .closeObject();
+        }
+
+        if (nonNull(expected)) {
+            builder.withPropertyBlockStyle("expected", expected);
+        }
+
+        if (nonNull(actual)) {
+            builder.withPropertyBlockStyle("actual", actual);
+        }
+
+        if (nonNull(validator)) {
+            builder.withPropertyBlockStyle("validator", validator);
         }
 
         return builder.toString();
