@@ -79,6 +79,16 @@ public final class TestResult {
     private @Nullable String failureType;
 
     /**
+     * Name of the failed test action
+     */
+    private @Nullable String failedActionName;
+
+    /**
+     * Path of the failed test action
+     */
+    private @Nullable String failedActionPath;
+
+    /**
      * Execution duration
      */
     private @Nullable Duration duration;
@@ -203,6 +213,22 @@ public final class TestResult {
     }
 
     @Nullable
+    public String getFailedActionName() {
+        return failedActionName;
+    }
+
+    @Nullable
+    public String getFailedActionPath() {
+        return failedActionPath;
+    }
+
+    public TestResult withFailedAction(String name, String path) {
+        this.failedActionName = name;
+        this.failedActionPath = path;
+        return this;
+    }
+
+    @Nullable
     public Duration getDuration() {
         return duration;
     }
@@ -304,6 +330,14 @@ public final class TestResult {
             builder.withProperty("failureType", failureType);
         }
 
+        if (failedActionName != null) {
+            builder.withProperty("failedAction")
+                    .withObject()
+                        .withProperty("name", failedActionName)
+                        .withProperty("path", failedActionPath)
+                    .closeObject();
+        }
+
         if (nonNull(duration)) {
             builder.withProperty("duration", duration.toMillis());
         }
@@ -339,6 +373,13 @@ public final class TestResult {
 
         if (failureType != null) {
             builder.withProperty("failureType", failureType);
+        }
+
+        if (failedActionName != null) {
+            builder.withObject("failedAction")
+                    .withProperty("name", failedActionName)
+                    .withProperty("path", failedActionPath)
+                    .closeObject();
         }
 
         if (nonNull(duration)) {

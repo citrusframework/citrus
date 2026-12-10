@@ -1,8 +1,11 @@
 package org.citrusframework;
 
 import java.time.Duration;
+
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.citrusframework.TestResult.RESULT.FAILURE;
 import static org.citrusframework.TestResult.RESULT.SKIP;
 import static org.citrusframework.TestResult.RESULT.SUCCESS;
@@ -70,5 +73,27 @@ public class TestResultTest {
         fixture.withDuration(Duration.ofMillis(1234L));
 
         assertEquals("TestResult[testName=toStringWithDuration, className=TestResultTest, result=SKIP, duration=1234ms]", fixture.toString());
+    }
+
+    @Test
+    public void failedActionIsWrittenAsObject() {
+        TestResult result = TestResult.failed("broken", "BrokenTest", new CitrusRuntimeException("boom"))
+                .withFailedAction("run", "when.1.run");
+
+        assertThat(result.getFailedActionName()).isEqualTo("run");
+        assertThat(result.getFailedActionPath()).isEqualTo("when.1.run");
+
+        assertThat(result.toJson()).contains("\"failedAction\": { \"name\": \"run\", \"path\": \"when.1.run\" }");
+        assertThat(result.toYaml()).contains("failedAction:\n  name: \"run\"\n  path: \"when.1.run\"\n");
+    }
+
+    @Test
+    public void failedActionIsOmittedWhenNotSet() {
+        TestResult result = TestResult.failed("broken", "BrokenTest", "boom");
+
+        assertThat(result.getFailedActionName()).isNull();
+        assertThat(result.getFailedActionPath()).isNull();
+        assertThat(result.toJson()).doesNotContain("failedAction");
+        assertThat(result.toYaml()).doesNotContain("failedAction");
     }
 }

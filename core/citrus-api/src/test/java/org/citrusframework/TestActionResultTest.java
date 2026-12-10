@@ -28,6 +28,7 @@ import org.citrusframework.message.Message;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -381,5 +382,45 @@ public class TestActionResultTest {
         Assertions.assertTrue(yaml.contains("payload: |"));
         Assertions.assertTrue(yaml.contains("actions:\n"));
         Assertions.assertTrue(yaml.contains("iterations:\n"));
+    }
+
+    @Test
+    public void toJsonWithValidationFields() {
+        TestActionResult result = new TestActionResult("receive", "when.1.receive");
+        result.setError("Values not equal");
+        result.setExpected("{\"a\":1}");
+        result.setActual("{\"a\":2}");
+        result.setValidator("org.citrusframework.validation.json.JsonMessageValidator");
+
+        assertThat(result.toJson())
+                .contains("\"expected\": \"{\\\"a\\\":1}\"")
+                .contains("\"actual\": \"{\\\"a\\\":2}\"")
+                .contains("\"validator\": \"org.citrusframework.validation.json.JsonMessageValidator\"");
+    }
+
+    @Test
+    public void toJsonWithoutValidationFields() {
+        assertThat(new TestActionResult("echo", "given.1.echo").toJson())
+                .doesNotContain("expected").doesNotContain("actual").doesNotContain("validator");
+    }
+
+    @Test
+    public void toYamlWithValidationFields() {
+        TestActionResult result = new TestActionResult("receive", "when.1.receive");
+        result.setError("Values not equal");
+        result.setExpected("{\"a\":1}");
+        result.setActual("{\"a\":2}");
+        result.setValidator("org.citrusframework.validation.json.JsonMessageValidator");
+
+        assertThat(result.toYaml())
+                .contains("expected: |\n  {\"a\":1}\n")
+                .contains("actual: |\n  {\"a\":2}\n")
+                .contains("validator: |\n  org.citrusframework.validation.json.JsonMessageValidator\n");
+    }
+
+    @Test
+    public void toYamlWithoutValidationFields() {
+        assertThat(new TestActionResult("echo", "given.1.echo").toYaml())
+                .doesNotContain("expected").doesNotContain("actual").doesNotContain("validator");
     }
 }
