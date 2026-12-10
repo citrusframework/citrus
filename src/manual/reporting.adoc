@@ -407,7 +407,7 @@ A property without a value is left out. The `status` is one of the following val
 
 * `running` - the resource is still running.
 * `exited with code N` - the resource ended with the exit code `N`.
-* `stopped by the test` - a stop action or the automatic clean-up stopped the resource.
+* `stopped by the test` - a stop action (`camel().jbang().stop(...)`, `testcontainers().stop(...)`) stopped the resource.
 * `stopped` - the container is no longer running and reports no exit code.
 * `unknown` - the state of the resource could not be read.
 
