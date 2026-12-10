@@ -131,6 +131,25 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                     }
                 });
         }
+
+        // the reports exist now, so name them again for the failed tests
+        testResults.doWithResults(result -> {
+            if (result.isFailed() && flowReport.get(result.getTestName()).isPresent()) {
+                logFlowReportLocation(result.getTestName());
+            }
+        });
+    }
+
+    /**
+     * Log where the flow report of the given test is written, one line per enabled output format.
+     */
+    private void logFlowReportLocation(String testName) {
+        if (!enabled) {
+            return;
+        }
+
+        TestFlowReportLocation.reportPaths(testName)
+                .forEach(path -> logger.info(TestFlowReportLocation.message(path)));
     }
 
     /**
@@ -531,6 +550,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestFailure(TestCase test, Throwable cause) {
+        logFlowReportLocation(test.getName());
         completeReportEntry(test);
     }
 

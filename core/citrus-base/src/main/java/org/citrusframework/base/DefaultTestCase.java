@@ -18,6 +18,7 @@ package org.citrusframework.base;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.container.AbstractActionContainer;
 import org.citrusframework.api.container.AfterTest;
 import org.citrusframework.api.container.BeforeTest;
+import org.citrusframework.base.report.TestFlowReportLocation;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointBuilder;
@@ -342,6 +344,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 if (testResult.isSuccess()) {
                     context.getTestListeners().onTestSuccess(this);
                 } else {
+                    attachFlowReportLocation();
                     context.getTestListeners().onTestFailure(this, testResult.getCause());
                 }
             }
@@ -351,6 +354,28 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             completeTestResultWithDuration();
             context.getTestListeners().onTestFinalization(this);
         }
+    }
+
+    /**
+     * Attach the location of the flow report to the failure of this test, so the test engine prints it with the failure.
+     */
+    private void attachFlowReportLocation() {
+        if (!testResult.isFailed() || testResult.getCause() == null) {
+            return;
+        }
+
+        Throwable cause = testResult.getCause();
+        TestFlowReportLocation.reportPath(getName()).ifPresent(path -> {
+            String message = TestFlowReportLocation.message(path);
+            if (!hasSuppressed(cause, message)) {
+                cause.addSuppressed(new CitrusRuntimeException(message));
+            }
+        });
+    }
+
+    private static boolean hasSuppressed(Throwable cause, String message) {
+        Throwable[] suppressed = cause.getSuppressed();
+        return suppressed != null && Arrays.stream(suppressed).anyMatch(exception -> message.equals(exception.getMessage()));
     }
 
     private void restartTimer() {
