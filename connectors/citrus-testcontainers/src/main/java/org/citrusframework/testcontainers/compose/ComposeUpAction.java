@@ -17,10 +17,14 @@
 package org.citrusframework.testcontainers.compose;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.citrusframework.TestResource;
+import org.citrusframework.TestResourceAware;
 import org.citrusframework.api.actions.testcontainers.TestcontainersComposeUpActionBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -29,6 +33,7 @@ import org.citrusframework.spi.Resources;
 import org.citrusframework.testcontainers.TestContainersSettings;
 import org.citrusframework.testcontainers.actions.AbstractTestcontainersAction;
 import org.citrusframework.testcontainers.actions.TestcontainersActionBuilder;
+import org.citrusframework.testcontainers.actions.TestcontainersResource;
 import org.citrusframework.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,7 +45,7 @@ import org.testcontainers.utility.Base58;
 
 import static org.citrusframework.testcontainers.TestcontainersHelper.getEnvVarName;
 
-public class ComposeUpAction extends AbstractTestcontainersAction {
+public class ComposeUpAction extends AbstractTestcontainersAction implements TestResourceAware {
 
     private final ComposeContainer container;
     private final String containerName;
@@ -48,6 +53,9 @@ public class ComposeUpAction extends AbstractTestcontainersAction {
     private final boolean autoRemoveResources;
 
     private final Map<String, Integer> exposedServices;
+
+    /** Resources of the service containers started by this action, exposed to the test report */
+    private final List<TestResource> resources = new ArrayList<>();
 
     private final TestcontainersActionBuilder testcontainers = new TestcontainersActionBuilder();
 
@@ -67,6 +75,11 @@ public class ComposeUpAction extends AbstractTestcontainersAction {
     public void doExecute(TestContext context) {
         container.start();
 
+        for (String serviceName : exposedServices.keySet()) {
+            container.getContainerByServiceName(serviceName)
+                    .ifPresent(serviceContainer -> resources.add(new TestcontainersResource(serviceName, serviceContainer)));
+        }
+
         if (containerName != null && !context.getReferenceResolver().isResolvable(containerName)) {
             context.getReferenceResolver().bind(containerName, container);
         }
@@ -79,6 +92,11 @@ public class ComposeUpAction extends AbstractTestcontainersAction {
                     .down()
                     .container(container));
         }
+    }
+
+    @Override
+    public List<TestResource> getTestResources() {
+        return List.copyOf(resources);
     }
 
     /**
