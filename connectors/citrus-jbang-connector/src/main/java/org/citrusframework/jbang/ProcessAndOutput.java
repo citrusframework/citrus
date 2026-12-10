@@ -79,7 +79,7 @@ public class ProcessAndOutput {
         return process;
     }
 
-    public String getOutput() {
+    public synchronized String getOutput() {
         if (process.isAlive()) {
             readChunk();
         } else if (reader != null) {
@@ -90,19 +90,23 @@ public class ProcessAndOutput {
     }
 
     public String waitFor() throws InterruptedException {
-        if (reader != null) {
-            readAllAndClose();
-        }
+        readAllAndClose();
 
         process.waitFor();
 
-        return output;
+        synchronized (this) {
+            return output;
+        }
     }
 
     /**
      * Reads process output until EOF and closes the stream reader.
      */
-    private void readAllAndClose() {
+    private synchronized void readAllAndClose() {
+        if (reader == null) {
+            return;
+        }
+
         String line;
         StringBuilder builder = new StringBuilder();
         try {
