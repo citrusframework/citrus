@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.citrusframework.TestResource;
+import org.citrusframework.TestResourceAware;
 import org.citrusframework.api.actions.testcontainers.TestcontainersStartActionBuilder;
 import org.citrusframework.api.actions.testcontainers.TestcontainersStartActionBuilderBase;
 import org.citrusframework.context.TestContext;
@@ -42,12 +44,15 @@ import org.testcontainers.utility.MountableFile;
 
 import static org.citrusframework.testcontainers.TestcontainersHelper.getEnvVarName;
 
-public class StartTestcontainersAction<C extends GenericContainer<?>> extends AbstractTestcontainersAction {
+public class StartTestcontainersAction<C extends GenericContainer<?>> extends AbstractTestcontainersAction implements TestResourceAware {
 
     protected final String serviceName;
     protected final String containerName;
     private final C container;
     private final boolean autoRemoveResources;
+
+    /** Resource of the container started by this action, exposed to the test report */
+    private TestcontainersResource resource;
 
     private final TestcontainersActionBuilder testcontainers = new TestcontainersActionBuilder();
 
@@ -69,6 +74,11 @@ public class StartTestcontainersAction<C extends GenericContainer<?>> extends Ab
 
         container.start();
 
+        String containerId = container.getContainerId();
+        if (containerId != null) {
+            context.setVariable(TestcontainersResource.CONTEXT_VARIABLE_PREFIX + containerId, resource());
+        }
+
         if (containerName != null) {
             context.getReferenceResolver().bind(containerName, container);
         }
@@ -87,6 +97,36 @@ public class StartTestcontainersAction<C extends GenericContainer<?>> extends Ab
         }
 
         logger.info("Successfully started Testcontainers container '{}' with id {}", getContainerName(container, containerName), container.getContainerId());
+    }
+
+    @Override
+    public List<TestResource> getTestResources() {
+        return container == null ? List.of() : List.of(resource());
+    }
+
+    /**
+     * Creates the resource of the container on first access and keeps it, so the report shows the same
+     * resource that the stop action captures before the container is stopped.
+     */
+    private synchronized TestcontainersResource resource() {
+        if (resource == null) {
+            resource = new TestcontainersResource(resourceName(container, containerName), container);
+        }
+
+        return resource;
+    }
+
+    /**
+     * Resolves the name of the container for the test report. A failing read falls back to the configured
+     * container name, because the report must be written even when the container cannot be read.
+     */
+    private String resourceName(C container, String containerName) {
+        try {
+            return getContainerName(container, containerName);
+        } catch (RuntimeException e) {
+            logger.debug("Failed to read the name of Testcontainers container '{}'", containerName, e);
+            return containerName;
+        }
     }
 
     /**

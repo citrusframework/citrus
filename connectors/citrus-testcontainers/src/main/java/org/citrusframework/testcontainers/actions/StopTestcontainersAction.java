@@ -38,12 +38,12 @@ public class StopTestcontainersAction extends AbstractTestcontainersAction {
     @Override
     public void doExecute(TestContext context) {
         if (container != null) {
-            stop(container, "");
+            stop(container, "", context);
         } else if (containerName != null) {
             if (context.getReferenceResolver().isResolvable(containerName)) {
                 Object maybeContainer = context.getReferenceResolver().resolve(containerName);
                 if (maybeContainer instanceof GenericContainer<?> genericContainer) {
-                    stop(genericContainer, containerName);
+                    stop(genericContainer, containerName, context);
                 }
             } else {
                 logger.warn("Unable to stop Testcontainers container '{}'", containerName);
@@ -53,14 +53,34 @@ public class StopTestcontainersAction extends AbstractTestcontainersAction {
         }
     }
 
-    private void stop(GenericContainer<?> container, String name) {
+    private void stop(GenericContainer<?> container, String name, TestContext context) {
         String containerName = getContainerName(container, name);
         if (container.isRunning()) {
             String containerId = Optional.ofNullable(container.getContainerId()).orElse("unknown");
+            captureResourceBeforeStop(context, container);
             container.stop();
             logger.info("Successfully stopped Testcontainers container '{}' with id {}", containerName, containerId);
         } else {
             logger.debug("Testcontainers container '{}' is stopped", containerName);
+        }
+    }
+
+    /**
+     * Captures the output of the container and marks it as stopped by the test, so the report shows the
+     * output of a container that is removed when it is stopped.
+     * @param context the current test context
+     * @param container the container that is about to be stopped
+     */
+    private static void captureResourceBeforeStop(TestContext context, GenericContainer<?> container) {
+        String containerId = container.getContainerId();
+        if (containerId == null) {
+            return;
+        }
+
+        Object resource = context.getVariables().get(TestcontainersResource.CONTEXT_VARIABLE_PREFIX + containerId);
+        if (resource instanceof TestcontainersResource testcontainersResource) {
+            testcontainersResource.captureBeforeStop();
+            testcontainersResource.markStoppedByTest();
         }
     }
 
