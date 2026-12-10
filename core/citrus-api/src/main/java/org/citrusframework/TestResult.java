@@ -228,6 +228,23 @@ public final class TestResult {
         return this;
     }
 
+    /**
+     * Creates an independent copy of this result, including its failure details and parameters.
+     * Mutable metadata such as duration and the failed action are copied to the new instance.
+     */
+    public TestResult copy() {
+        TestResult copy = new TestResult(result, testName, className);
+        copy.parameters.putAll(parameters);
+        copy.cause = cause;
+        copy.errorMessage = errorMessage;
+        copy.failureStack = failureStack;
+        copy.failureType = failureType;
+        copy.failedActionName = failedActionName;
+        copy.failedActionPath = failedActionPath;
+        copy.duration = duration;
+        return copy;
+    }
+
     @Nullable
     public Duration getDuration() {
         return duration;

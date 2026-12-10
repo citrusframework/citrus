@@ -47,6 +47,7 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.TestCaseFailedException;
 import org.citrusframework.base.functions.core.CurrentDateFunction;
 import org.citrusframework.base.report.TestFlowReportLocation;
+import org.citrusframework.base.report.TestFlowReporter;
 import org.citrusframework.report.TestListener;
 import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
 import org.junit.jupiter.api.BeforeEach;
@@ -326,7 +327,8 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
         assertThat(fixture.getTestResult().getErrorMessage()).isEqualTo("Original test failure");
 
         Throwable[] finalActionErrors = Arrays.stream(originalCause.getSuppressed())
-                .filter(suppressed -> !suppressed.getMessage().startsWith(TestFlowReportLocation.MESSAGE_PREFIX))
+                .filter(suppressed -> suppressed.getMessage() == null
+                        || !suppressed.getMessage().startsWith(TestFlowReportLocation.MESSAGE_PREFIX))
                 .toArray(Throwable[]::new);
         assertThat(finalActionErrors).hasSize(1);
         assertThat(finalActionErrors[0].getCause()).isSameAs(finalActionCause);
@@ -334,6 +336,7 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
 
     @Test
     public void shouldAttachFlowReportLocationToFailedTest() {
+        registerFlowReporter();
         fixture.setName("FailedTest");
         TestAction failingAction = mock();
         doThrow(new CitrusRuntimeException("boom")).when(failingAction).execute(context);
@@ -353,6 +356,7 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
 
     @Test
     public void shouldAttachFlowReportLocationOfFirstFormatWhenBothAreEnabled() {
+        registerFlowReporter();
         String previousOutput = System.getProperty("citrus.test.flow.report.output");
 
         try {
@@ -407,6 +411,7 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
 
     @Test
     public void shouldNotAttachFlowReportLocationTwice() {
+        registerFlowReporter();
         fixture.setName("FailedTwiceTest");
         CitrusRuntimeException cause = new CitrusRuntimeException("boom");
         TestAction failingAction = mock();
@@ -423,6 +428,7 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
 
     @Test
     public void shouldNotAttachFlowReportLocationWhenReportIsDisabled() {
+        registerFlowReporter();
         String previousEnabled = System.getProperty("citrus.test.flow.report.enabled");
 
         try {
@@ -444,6 +450,76 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
                 System.setProperty("citrus.test.flow.report.enabled", previousEnabled);
             }
         }
+    }
+
+    @Test
+    public void shouldNotAttachFlowReportLocationWithoutRegisteredReporter() {
+        fixture.setName("NoReporterTest");
+        CitrusRuntimeException cause = new CitrusRuntimeException("boom");
+        TestAction failingAction = mock();
+        doThrow(cause).when(failingAction).execute(context);
+        fixture.addTestAction(failingAction);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        fixture.finish(context);
+
+        assertThat(cause.getSuppressed()).isEmpty();
+    }
+
+    @Test
+    public void shouldUseRegisteredReporterDirectoryForSuppressedLocation() {
+        TestFlowReporter reporter = registerFlowReporter();
+        String custom = java.nio.file.Path.of("target", "custom-flow-reports").toString();
+        reporter.setReportDirectory(custom);
+        fixture.setName("CustomDirectoryTest");
+        CitrusRuntimeException cause = new CitrusRuntimeException("boom");
+        TestAction failingAction = mock();
+        doThrow(cause).when(failingAction).execute(context);
+        fixture.addTestAction(failingAction);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        fixture.finish(context);
+
+        String path = TestFlowReportLocation.reportPath("CustomDirectoryTest", custom).orElseThrow();
+        assertThat(cause.getSuppressed()).singleElement()
+                .satisfies(suppressed -> assertThat(suppressed).hasMessage(TestFlowReportLocation.message(path)));
+    }
+
+    @Test
+    public void shouldNotMaskFailureWhenSuppressionIsDisabled() {
+        registerFlowReporter();
+        fixture.setName("SuppressionDisabledTest");
+        RuntimeException cause = new RuntimeException("boom", null, false, true) { };
+        TestAction failingAction = mock();
+        doThrow(cause).when(failingAction).execute(context);
+        fixture.addTestAction(failingAction);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        org.assertj.core.api.Assertions.assertThatCode(() -> fixture.finish(context)).doesNotThrowAnyException();
+
+        assertThat(fixture.getTestResult().getCause()).isSameAs(cause);
+    }
+
+    @Test
+    public void shouldHandleNullSuppressedArray() {
+        registerFlowReporter();
+        fixture.setName("NullSuppressedTest");
+        RuntimeException cause = mock(RuntimeException.class);
+        when(cause.getSuppressed()).thenReturn(null);
+        TestAction failingAction = mock();
+        doThrow(cause).when(failingAction).execute(context);
+        fixture.addTestAction(failingAction);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        org.assertj.core.api.Assertions.assertThatCode(() -> fixture.finish(context)).doesNotThrowAnyException();
+
+        verify(cause).addSuppressed(any(CitrusRuntimeException.class));
+    }
+
+    private TestFlowReporter registerFlowReporter() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        context.getTestListeners().addTestListener(reporter);
+        return reporter;
     }
 
     @Test

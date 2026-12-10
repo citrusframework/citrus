@@ -40,6 +40,7 @@ import org.citrusframework.container.AbstractActionContainer;
 import org.citrusframework.api.container.AfterTest;
 import org.citrusframework.api.container.BeforeTest;
 import org.citrusframework.base.report.TestFlowReportLocation;
+import org.citrusframework.base.report.TestFlowReporter;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointBuilder;
@@ -344,7 +345,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 if (testResult.isSuccess()) {
                     context.getTestListeners().onTestSuccess(this);
                 } else {
-                    attachFlowReportLocation();
+                    attachFlowReportLocation(context);
                     context.getTestListeners().onTestFailure(this, testResult.getCause());
                 }
             }
@@ -359,18 +360,27 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     /**
      * Attach the location of the flow report to the failure of this test, so the test engine prints it with the failure.
      */
-    private void attachFlowReportLocation() {
+    private void attachFlowReportLocation(TestContext context) {
         if (!testResult.isFailed() || testResult.getCause() == null) {
             return;
         }
 
         Throwable cause = testResult.getCause();
-        TestFlowReportLocation.reportPath(getName()).ifPresent(path -> {
-            String message = TestFlowReportLocation.message(path);
-            if (!hasSuppressed(cause, message)) {
-                cause.addSuppressed(new CitrusRuntimeException(message));
-            }
-        });
+        context.getTestListeners().getTestListeners().stream()
+                .filter(TestFlowReporter.class::isInstance)
+                .map(TestFlowReporter.class::cast)
+                .findFirst()
+                .ifPresent(reporter -> TestFlowReportLocation.reportPath(getName(), reporter.getReportDirectory())
+                        .ifPresent(path -> {
+                            String message = TestFlowReportLocation.message(path);
+                            if (!hasSuppressed(cause, message)) {
+                                try {
+                                    cause.addSuppressed(new CitrusRuntimeException(message));
+                                } catch (RuntimeException e) {
+                                    logger.debug("Unable to attach the flow report location to the test failure", e);
+                                }
+                            }
+                        }));
     }
 
     private static boolean hasSuppressed(Throwable cause, String message) {

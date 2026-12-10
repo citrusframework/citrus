@@ -47,6 +47,13 @@ public final class TestFlowReportLocation {
      * @return the paths, empty when the flow report is disabled, when no output format is enabled or when the paths cannot be determined
      */
     public static List<String> reportPaths(String testName) {
+        return reportPaths(testName, TestReporterSettings.getReportDirectory());
+    }
+
+    /**
+     * Absolute paths in the effective directory of the registered reporter.
+     */
+    public static List<String> reportPaths(String testName, String reportDirectory) {
         try {
             if (!TestFlowReporterSettings.isReportEnabled()) {
                 return List.of();
@@ -54,10 +61,10 @@ public final class TestFlowReportLocation {
 
             List<String> paths = new ArrayList<>(2);
             if (TestFlowReporterSettings.isJsonReport()) {
-                paths.add(reportPath(testName, "json"));
+                paths.add(reportPath(testName, "json", reportDirectory));
             }
             if (TestFlowReporterSettings.isYamlReport()) {
-                paths.add(reportPath(testName, "yaml"));
+                paths.add(reportPath(testName, "yaml", reportDirectory));
             }
 
             return List.copyOf(paths);
@@ -77,14 +84,21 @@ public final class TestFlowReportLocation {
     }
 
     /**
+     * Absolute path in the effective directory of the registered reporter.
+     */
+    public static Optional<String> reportPath(String testName, String reportDirectory) {
+        return reportPaths(testName, reportDirectory).stream().findFirst();
+    }
+
+    /**
      * The line that names the given flow report on the console and in the failure of a test.
      */
     public static String message(String path) {
         return MESSAGE_PREFIX + path;
     }
 
-    private static String reportPath(String testName, String format) {
-        return Path.of(TestReporterSettings.getReportDirectory(), "%s-flow.%s".formatted(testName, format))
+    private static String reportPath(String testName, String format, String reportDirectory) {
+        return Path.of(reportDirectory, "%s-flow.%s".formatted(testName, format))
                 .toAbsolutePath()
                 .toString();
     }

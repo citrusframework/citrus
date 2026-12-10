@@ -21,17 +21,16 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Deque;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -56,6 +55,7 @@ import org.citrusframework.report.TestResults;
 import org.citrusframework.util.TestUtils;
 import org.citrusframework.util.json.JsonNodeStringBuilder;
 import org.citrusframework.util.json.JsonStringBuilder;
+import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageAwareTestAction;
 import org.citrusframework.message.MessagePayloadUtils;
 import org.citrusframework.util.yaml.YamlNodeStringBuilder;
@@ -83,21 +83,73 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     private final Set<String> finalActionsTests = ConcurrentHashMap.newKeySet();
 
-    /** Outcome of every execution of a nested test action, by action instance, in execution order */
-    private final Map<TestAction, Deque<Optional<String>>> nestedOutcomes = Collections.synchronizedMap(new IdentityHashMap<>());
+    /** Per-execution snapshots of nested actions, keyed by test run and rendered with their container. */
+    private final Map<String, List<NestedExecution>> nestedExecutions = new HashMap<>();
 
     private enum TestPhase { BEFORE_TEST, AFTER_TEST }
 
+    private record ValidationSnapshot(String expected, String actual, String validator) {
+        private static final ValidationSnapshot EMPTY = new ValidationSnapshot(null, null, null);
+    }
+
+    private static final class NestedExecution {
+        private final TestActionContainer container;
+        private final TestAction action;
+        private final String error;
+        private final ValidationSnapshot validation;
+        private final List<TestResource> resources;
+        private boolean resourcesRecorded;
+
+        private NestedExecution(TestActionContainer container, TestAction action, String error,
+                ValidationSnapshot validation, List<TestResource> resources) {
+            this.container = container;
+            this.action = action;
+            this.error = error;
+            this.validation = validation;
+            this.resources = resources;
+        }
+
+        private TestActionContainer container() {
+            return container;
+        }
+
+        private TestAction action() {
+            return action;
+        }
+
+        private String error() {
+            return error;
+        }
+
+        private ValidationSnapshot validation() {
+            return validation;
+        }
+
+        private List<TestResource> resources() {
+            return resources;
+        }
+    }
+
     private final ConcurrentHashMap<String, TestPhase> lifecycleState = new ConcurrentHashMap<>();
 
-    private final boolean enabled = TestFlowReporterSettings.isReportEnabled();
+    private boolean isEnabled() {
+        return TestFlowReporterSettings.isReportEnabled();
+    }
 
     @Override
     protected void generate(TestResults testResults) {
         testResults.doWithResults(result -> flowReport.get(result.getTestName())
-                .ifPresent(reportEntry -> reportEntry.setResult(result)));
+                .ifPresent(reportEntry -> {
+                    TestResult completed = reportEntry.getResult();
+                    if (completed != null && completed.getFailedActionName() != null) {
+                        reportEntry.setResult(result.copy().withFailedAction(
+                                completed.getFailedActionName(), completed.getFailedActionPath()));
+                    } else {
+                        reportEntry.setResult(result);
+                    }
+                }));
 
-        if (enabled && !flowReport.getEntries().isEmpty()
+        if (isEnabled() && !flowReport.getEntries().isEmpty()
                 && (TestFlowReporterSettings.isJsonReport() || TestFlowReporterSettings.isYamlReport())) {
             File targetDirectory = new File(getReportDirectory());
             if (!targetDirectory.exists()) {
@@ -107,26 +159,28 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             }
 
             String reportFileSuffix = TestFlowReporterSettings.isHistoryEnabled()
-                    ? createReportFileSuffix(targetDirectory, flowReport.getEntries().stream().map(reportEntry -> reportEntry.getName()).toList(), Instant.now().getEpochSecond())
+                    ? createReportFileSuffix(targetDirectory, flowReport.getEntries().stream()
+                            .map(reportEntry -> toSafeFileName(reportEntry.getName())).toList(), Instant.now().getEpochSecond())
                     : "";
 
             flowReport.getEntries()
                 .forEach(reportEntry -> {
+                    String reportName = toSafeFileName(reportEntry.getName());
                     writeResourceOutput(reportEntry, targetDirectory);
 
                     if (TestFlowReporterSettings.isJsonReport()) {
                         String jsonContent = MessagePayloadUtils.prettyPrintJson(reportEntry.toJson());
-                        writeTestFlowReport(targetDirectory, "%s-flow%s.json".formatted(reportEntry.getName(), reportFileSuffix), jsonContent);
+                        writeTestFlowReport(targetDirectory, "%s-flow%s.json".formatted(reportName, reportFileSuffix), jsonContent);
                         if (!reportFileSuffix.isEmpty()) {
-                            writeTestFlowReport(targetDirectory, "%s-flow.json".formatted(reportEntry.getName()), jsonContent);
+                            writeTestFlowReport(targetDirectory, "%s-flow.json".formatted(reportName), jsonContent);
                         }
                     }
 
                     if (TestFlowReporterSettings.isYamlReport()) {
                         String yamlContent = reportEntry.toYaml();
-                        writeTestFlowReport(targetDirectory, "%s-flow%s.yaml".formatted(reportEntry.getName(), reportFileSuffix), yamlContent);
+                        writeTestFlowReport(targetDirectory, "%s-flow%s.yaml".formatted(reportName, reportFileSuffix), yamlContent);
                         if (!reportFileSuffix.isEmpty()) {
-                            writeTestFlowReport(targetDirectory, "%s-flow.yaml".formatted(reportEntry.getName()), yamlContent);
+                            writeTestFlowReport(targetDirectory, "%s-flow.yaml".formatted(reportName), yamlContent);
                         }
                     }
                 });
@@ -144,11 +198,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
      * Log where the flow report of the given test is written, one line per enabled output format.
      */
     private void logFlowReportLocation(String testName) {
-        if (!enabled) {
+        if (!isEnabled()) {
             return;
         }
 
-        TestFlowReportLocation.reportPaths(testName)
+        TestFlowReportLocation.reportPaths(testName, getReportDirectory())
                 .forEach(path -> logger.info(TestFlowReportLocation.message(path)));
     }
 
@@ -184,11 +238,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
      * The resource output is read here, when the report is written, so the report shows the state of the resource at the end of the test.
      */
     private void writeResourceOutput(ReportEntry reportEntry, File targetDirectory) {
-        writeResourceOutput(reportEntry, targetDirectory, reportEntry.getIntegrations(), TestResource.Kind.INTEGRATION);
-        writeResourceOutput(reportEntry, targetDirectory, reportEntry.getContainers(), TestResource.Kind.CONTAINER);
+        Set<String> usedFileNames = new HashSet<>();
+        writeResourceOutput(reportEntry, targetDirectory, reportEntry.getIntegrations(), TestResource.Kind.INTEGRATION, usedFileNames);
+        writeResourceOutput(reportEntry, targetDirectory, reportEntry.getContainers(), TestResource.Kind.CONTAINER, usedFileNames);
     }
 
-    private void writeResourceOutput(ReportEntry reportEntry, File targetDirectory, List<TestResourceResult> resources, TestResource.Kind kind) {
+    private void writeResourceOutput(ReportEntry reportEntry, File targetDirectory, List<TestResourceResult> resources,
+            TestResource.Kind kind, Set<String> usedFileNames) {
         for (TestResourceResult result : List.copyOf(resources)) {
             TestResource resource = result.getResource();
             if (resource == null) {
@@ -200,7 +256,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 continue;
             }
 
-            String fileName = "%s-%s-%s.log".formatted(reportEntry.getName(), kind.name().toLowerCase(Locale.ROOT), toSafeFileName(resource.getName()));
+            String baseFileName = "%s-%s-%s.log".formatted(toSafeFileName(reportEntry.getName()),
+                    kind.name().toLowerCase(Locale.ROOT), toSafeFileName(resource.getName()));
+            String fileName = baseFileName;
+            for (int discriminator = 2; !usedFileNames.add(fileName); discriminator++) {
+                fileName = baseFileName.substring(0, baseFileName.length() - ".log".length()) + "-" + discriminator + ".log";
+            }
             File outputFile = new File(targetDirectory, fileName);
 
             try (Writer fileWriter = new FileWriter(outputFile)) {
@@ -209,7 +270,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 result.setOutputFile(outputFile.getAbsolutePath());
                 logger.debug("Generated test report: {}{}{}", targetDirectory, File.separator, fileName);
             } catch (IOException e) {
-                logger.error("Failed to create test report", e);
+                logger.error("Failed to write resource output file " + outputFile.getAbsolutePath(), e);
             }
         }
     }
@@ -253,7 +314,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
         String actionPath = finalAction
                 ? "finally.%d.%s".formatted(reportEntry.getFinalActions().size(), testAction.getName())
-                : getActionPath(test, testAction);
+                : "actions.%d.%s".formatted(reportEntry.getActions().size(), testAction.getName());
         TestActionResult tar = new TestActionResult(testAction.getName(), actionPath);
 
         if (testAction instanceof MessageAwareTestAction messageAware) {
@@ -275,7 +336,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         recordResources(reportEntry, testAction, actionPath);
 
         if (testAction instanceof TestActionContainer actionContainer) {
-            addNestedTestActions(reportEntry, actionPath, actionContainer, tar);
+            addNestedTestActions(reportEntry, TestUtils.getTestId(test), actionPath, actionContainer, tar);
         }
 
         if (error != null) {
@@ -288,93 +349,154 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
      * Add the validation fields of a failed receive action to its report entry.
      */
     private void enrich(TestActionResult result, TestAction action) {
-        if (!result.isFailed() || !(action instanceof ReceivedMessageAware messageAware)) {
+        if (!result.isFailed()) {
             return;
         }
 
-        messageAware.getControlMessage().ifPresent(message -> result.setExpected(message.getPayload(String.class)));
-        messageAware.getReceivedMessage().ifPresent(message -> result.setActual(message.getPayload(String.class)));
-        messageAware.getFailedValidator().ifPresent(result::setValidator);
+        applyValidationSnapshot(result, validationSnapshot(action));
+    }
+
+    private static void applyValidationSnapshot(TestActionResult result, ValidationSnapshot validation) {
+        result.setExpected(validation.expected());
+        result.setActual(validation.actual());
+        result.setValidator(validation.validator());
+    }
+
+    /** Captures all validation fields of this execution, without reading the action again at render time. */
+    private ValidationSnapshot validationSnapshot(TestAction action) {
+        if (!(action instanceof ReceivedMessageAware messageAware)) {
+            return ValidationSnapshot.EMPTY;
+        }
+
+        return new ValidationSnapshot(
+                readPayload(messageAware.getControlMessage()),
+                readPayload(messageAware.getReceivedMessage()),
+                messageAware.getFailedValidator().orElse(null));
+    }
+
+    private String readPayload(Optional<Message> message) {
+        try {
+            if (message.isEmpty() || message.get().getPayload() == null) {
+                return null;
+            }
+
+            return message.get().getPayload(String.class);
+        } catch (RuntimeException e) {
+            logger.debug("Unable to read a message payload for the test flow report", e);
+            return null;
+        }
     }
 
     /**
      * Remember the resources that the given test action has started. The values of a resource are read when the report is written.
      */
     private void recordResources(ReportEntry reportEntry, TestAction testAction, String actionPath) {
-        if (testAction instanceof TestResourceAware resourceAware) {
-            List<TestResource> resources = resourceAware.getTestResources();
-            if (resources == null) {
-                return;
-            }
+        recordResources(reportEntry, resourcesOf(testAction), actionPath);
+    }
 
-            for (TestResource resource : resources) {
-                if (resource != null) {
-                    reportEntry.addResource(new TestResourceResult(resource, actionPath));
-                }
-            }
+    private void recordResources(ReportEntry reportEntry, List<TestResource> resources, String actionPath) {
+        for (TestResource resource : resources) {
+            reportEntry.addResource(new TestResourceResult(resource, actionPath));
         }
     }
 
-    private void addNestedTestActions(ReportEntry reportEntry, String actionPath, TestActionContainer container, TestActionResult tar) {
+    private List<TestResource> resourcesOf(TestAction action) {
+        if (!(action instanceof TestResourceAware resourceAware)) {
+            return List.of();
+        }
+
+        List<TestResource> resources = resourceAware.getTestResources();
+        if (resources == null) {
+            return List.of();
+        }
+
+        return resources.stream().filter(java.util.Objects::nonNull).toList();
+    }
+
+    private void addNestedTestActions(ReportEntry reportEntry, String testId, String actionPath,
+            TestActionContainer container, TestActionResult tar) {
+        List<NestedExecution> executions = nestedExecutionsForRender(testId, container);
+
         if (container instanceof AbstractIteratingActionContainer iteratingActionContainer) {
             int iterations = iteratingActionContainer.getIterations();
             int actionsSize = iteratingActionContainer.getActions().size();
             for (int iteration = 0; iteration < iterations; iteration++) {
                 TestActionResult iterationResult = new TestActionResult(String.valueOf(iteration), actionPath);
-
-                List<TestAction> executed = container.getExecutedActions();
-                for (int i = iteration * actionsSize; i < executed.size()
-                        && i < ((iteration + 1) * actionsSize); i++) {
-                    TestAction action = executed.get(i);
-                    String nestedActionPath;
-                    if (iteration == 0) {
-                        nestedActionPath = actionPath + "." + getActionPath(container, action);
-                    } else {
-                        nestedActionPath = actionPath + "." + getActionPath(container, action, iteration * actionsSize);
-                    }
-
-                    TestActionResult nested = createNestedTestActionResult(action, nestedActionPath);
-                    iterationResult.addAction(nested);
-                    recordResources(reportEntry, action, nestedActionPath);
-                    if (action instanceof TestActionContainer actionContainer) {
-                        addNestedTestActions(reportEntry, nestedActionPath, actionContainer, nested);
-                    }
-                    if (nested.isFailed()) {
-                        // the deepest failed action is registered first, so it wins over the containers above it
-                        reportEntry.addFirstFailedAction(nested);
-                    }
+                int iterationStart = iteration * actionsSize;
+                int iterationEnd = Math.min(executions.size(), (iteration + 1) * actionsSize);
+                for (int i = iterationStart; i < iterationEnd; i++) {
+                    addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, iterationResult);
                 }
-
                 tar.addIteration(iterationResult);
             }
         } else {
-            List<TestAction> executed = container.getExecutedActions();
-            for (TestAction action : executed) {
-                String nestedActionPath = actionPath + "." + getActionPath(container, action);
-                TestActionResult nested = createNestedTestActionResult(action, nestedActionPath);
-                tar.addAction(nested);
-                recordResources(reportEntry, action, nestedActionPath);
-                if (action instanceof TestActionContainer actionContainer) {
-                    addNestedTestActions(reportEntry, nestedActionPath, actionContainer, nested);
-                }
-                if (nested.isFailed()) {
-                    // the deepest failed action is registered first, so it wins over the containers above it
-                    reportEntry.addFirstFailedAction(nested);
-                }
+            for (int i = 0; i < executions.size(); i++) {
+                addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, null);
             }
         }
     }
 
-    private TestActionResult createNestedTestActionResult(TestAction action, String actionPath) {
-        TestActionResult nested = new TestActionResult(action.getName(), actionPath);
+    private void addNestedExecution(ReportEntry reportEntry, String testId, String actionPath, TestActionResult tar,
+            NestedExecution execution, int executionIndex, TestActionResult iterationResult) {
+        String nestedActionPath = actionPath + ".actions.%d.%s".formatted(executionIndex, execution.action().getName());
+        TestActionResult nested = createNestedTestActionResult(execution, nestedActionPath);
+        if (iterationResult != null) {
+            iterationResult.addAction(nested);
+        } else {
+            tar.addAction(nested);
+        }
 
-        if (action instanceof MessageAwareTestAction messageAware) {
+        synchronized (execution) {
+            if (!execution.resourcesRecorded) {
+                recordResources(reportEntry, execution.resources(), nestedActionPath);
+                execution.resourcesRecorded = true;
+            }
+        }
+        if (execution.action() instanceof TestActionContainer actionContainer) {
+            addNestedTestActions(reportEntry, testId, nestedActionPath, actionContainer, nested);
+        }
+        if (nested.isFailed()) {
+            // the deepest failed action is registered first, so it wins over the containers above it
+            reportEntry.addFirstFailedAction(nested);
+        }
+    }
+
+    /** Uses callback order when complete, and matches legacy partial listener data by action occurrence. */
+    private List<NestedExecution> nestedExecutionsForRender(String testId, TestActionContainer container) {
+        List<NestedExecution> recorded = findNestedExecutions(testId, container);
+        List<TestAction> executed = container.getExecutedActions();
+        if (recorded.size() == executed.size()) {
+            return recorded;
+        }
+
+        List<NestedExecution> remaining = new ArrayList<>(recorded);
+        List<NestedExecution> result = new ArrayList<>(executed.size());
+        for (TestAction action : executed) {
+            NestedExecution execution = null;
+            for (int i = 0; i < remaining.size(); i++) {
+                if (remaining.get(i).action() == action) {
+                    execution = remaining.remove(i);
+                    break;
+                }
+            }
+
+            result.add(execution != null ? execution
+                    : new NestedExecution(container, action, null, ValidationSnapshot.EMPTY, resourcesOf(action)));
+        }
+        return result;
+    }
+
+    private TestActionResult createNestedTestActionResult(NestedExecution execution, String actionPath) {
+        TestActionResult nested = new TestActionResult(execution.action().getName(), actionPath);
+
+        if (execution.action() instanceof MessageAwareTestAction messageAware) {
             messageAware.getMessage().ifPresent(nested::setMessage);
         }
 
-        consumeNestedOutcome(action).ifPresent(nested::setError);
-
-        enrich(nested, action);
+        if (execution.error() != null) {
+            nested.setError(execution.error());
+        }
+        applyValidationSnapshot(nested, execution.validation());
         return nested;
     }
 
@@ -416,73 +538,79 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onNestedActionSuccess(TestActionContainer container, TestAction action, TestContext context) {
-        recordNestedOutcome(action, null);
-        recordNestedAction(action, null, context);
+        recordNestedAction(captureNestedExecution(container, action, null, context), context);
     }
 
     @Override
     public void onNestedActionFailed(TestActionContainer container, TestAction action, TestContext context, Throwable cause) {
         String error = Optional.ofNullable(cause.getMessage()).orElse("");
-        recordNestedOutcome(action, error);
-        recordNestedAction(action, error, context);
+        recordNestedAction(captureNestedExecution(container, action, error, context), context);
     }
 
     @Override
     public void onNestedActionSkipped(TestActionContainer container, TestAction action, TestContext context) {
-        recordNestedOutcome(action, null);
-    }
-
-    /**
-     * Remember the outcome of one execution of a nested test action. The report of a container is written after all
-     * its nested actions ran, so the outcomes are kept in execution order until the container renders its executed actions.
-     * @param error the error of the execution, null when the action succeeded or was skipped
-     */
-    private void recordNestedOutcome(TestAction action, String error) {
-        synchronized (nestedOutcomes) {
-            nestedOutcomes.computeIfAbsent(action, key -> new ArrayDeque<>()).add(Optional.ofNullable(error));
+        NestedExecution execution = captureNestedExecution(container, action, null, context);
+        if (lifecycleState.containsKey(TestUtils.getTestId(context))) {
+            discardNestedExecution(TestUtils.getTestId(context), execution);
         }
     }
 
-    /**
-     * Take the error of the next execution of the given nested test action. Reading consumes the outcome, so an
-     * action instance that is rendered again gets the outcome of its next execution.
-     * @return the error of the next execution, empty when the action did not fail or when no outcome is left
-     */
-    private Optional<String> consumeNestedOutcome(TestAction action) {
-        synchronized (nestedOutcomes) {
-            Deque<Optional<String>> outcomes = nestedOutcomes.get(action);
-            if (outcomes == null) {
-                return Optional.empty();
-            }
+    /** Snapshots one execution before a reused action can overwrite its validation fields or resource. */
+    private NestedExecution captureNestedExecution(TestActionContainer container, TestAction action,
+            String error, TestContext context) {
+        NestedExecution execution = new NestedExecution(container, action, error,
+                error == null ? ValidationSnapshot.EMPTY : validationSnapshot(action), resourcesOf(action));
+        String testId = TestUtils.getTestId(context);
+        synchronized (nestedExecutions) {
+            nestedExecutions.computeIfAbsent(testId, key -> new ArrayList<>()).add(execution);
+        }
+        return execution;
+    }
 
-            Optional<String> outcome = outcomes.pollFirst();
-            if (outcomes.isEmpty()) {
-                nestedOutcomes.remove(action);
+    private void discardNestedExecution(String testId, NestedExecution execution) {
+        synchronized (nestedExecutions) {
+            List<NestedExecution> executions = nestedExecutions.get(testId);
+            if (executions != null) {
+                executions.remove(execution);
+                if (executions.isEmpty()) {
+                    nestedExecutions.remove(testId);
+                }
             }
-
-            return outcome == null ? Optional.empty() : outcome;
         }
     }
 
-    private void recordNestedAction(TestAction action, String error, TestContext context) {
-        TestPhase phase = lifecycleState.get(TestUtils.getTestId(context));
+    private List<NestedExecution> findNestedExecutions(String testId, TestActionContainer container) {
+        synchronized (nestedExecutions) {
+            List<NestedExecution> executions = nestedExecutions.get(testId);
+            if (executions == null) {
+                return List.of();
+            }
+
+            return executions.stream()
+                    .filter(execution -> execution.container() == container)
+                    .toList();
+        }
+    }
+
+    private void recordNestedAction(NestedExecution execution, TestContext context) {
+        String testId = TestUtils.getTestId(context);
+        TestPhase phase = lifecycleState.get(testId);
         if (phase == null) {
             return;
         }
 
-        ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(context));
+        // Lifecycle actions render immediately; remove their record so it cannot leak into a later container.
+        discardNestedExecution(testId, execution);
+        ReportEntry reportEntry = getReportEntry(testId);
         if (reportEntry == null) {
             return;
         }
 
-        // this execution is reported here, so its outcome must not be taken by a later render of the same action instance
-        consumeNestedOutcome(action);
-
         List<TestActionResult> targetList = phase == TestPhase.BEFORE_TEST
                 ? reportEntry.getBeforeTestActions()
                 : reportEntry.getAfterTestActions();
-
         String prefix = phase == TestPhase.BEFORE_TEST ? "beforeTest" : "afterTest";
+        TestAction action = execution.action();
         String actionPath = "%s.%d.%s".formatted(prefix, targetList.size(), action.getName());
         TestActionResult tar = new TestActionResult(action.getName(), actionPath);
 
@@ -490,15 +618,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             messageAware.getMessage().ifPresent(tar::setMessage);
         }
 
-        if (error != null) {
-            tar.setError(error);
+        if (execution.error() != null) {
+            tar.setError(execution.error());
         }
-
-        enrich(tar, action);
-
+        applyValidationSnapshot(tar, execution.validation());
         targetList.add(tar);
+        recordResources(reportEntry, execution.resources(), actionPath);
 
-        recordResources(reportEntry, action, actionPath);
+        if (execution.error() != null) {
+            reportEntry.addFirstFailedAction(tar);
+        }
     }
 
     /**
@@ -516,21 +645,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 TestResult result = test.getTestResult();
                 TestActionResult failedAction = reportEntry.getFirstFailedAction();
                 if (result.isFailed() && failedAction != null) {
-                    result.withFailedAction(failedAction.getName(), failedAction.getPath());
+                    result = result.copy().withFailedAction(failedAction.getName(), failedAction.getPath());
                 }
 
                 reportEntry.setResult(result);
                 flowReport.add(test.getName(), reportEntry);
             }
         }
-    }
-
-    private static String getActionPath(TestActionContainer container, TestAction testAction) {
-        return "actions.%d.%s".formatted(container.getActionIndex(testAction), testAction.getName());
-    }
-
-    private static String getActionPath(TestActionContainer container, TestAction testAction, int iterationIndex) {
-        return "actions.%d.%s".formatted(container.getActionIndex(testAction) % iterationIndex, testAction.getName());
     }
 
     @Override
@@ -558,6 +679,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     public void onTestEnd(TestCase test) {
         runs.remove(TestUtils.getTestId(test));
         finalActionsTests.remove(TestUtils.getTestId(test));
+        synchronized (nestedExecutions) {
+            nestedExecutions.remove(TestUtils.getTestId(test));
+        }
     }
 
     @Override
@@ -586,7 +710,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         runs.clear();
         finalActionsTests.clear();
         lifecycleState.clear();
-        nestedOutcomes.clear();
+        synchronized (nestedExecutions) {
+            nestedExecutions.clear();
+        }
     }
 
     public static class TestFlowReport {
