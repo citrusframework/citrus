@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +45,7 @@ import org.citrusframework.container.SequenceBeforeTest;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageHeaders;
@@ -1780,6 +1782,278 @@ public class TestFlowReporterTest {
                     .contains("\"path\": \"actions.0.start\"");
         });
     }
+    @Test
+    public void shouldWriteErrorOfFailedNestedAction() throws IOException {
+        withReportDirectory("flow-report-nested-failure", reportDirectory -> {
+            TestResult result = TestResult.failed("MyTest", "MyTest", new CitrusRuntimeException("nested went wrong"));
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(sequence)).thenReturn(0);
+
+            when(sequence.getName()).thenReturn("sequence");
+            when(sequence.getActions()).thenReturn(List.of(send, receive));
+            when(sequence.getExecutedActions()).thenReturn(List.of(send, receive));
+            when(sequence.getActionIndex(send)).thenReturn(0);
+            when(sequence.getActionIndex(receive)).thenReturn(1);
+
+            TestContext context = createTestContext("MyTest", test);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onNestedActionFailed(sequence, receive, context, new CitrusRuntimeException("nested went wrong"));
+            reporter.onTestActionFailed(test, sequence, new CitrusRuntimeException("nested went wrong"));
+            reporter.onTestFailure(test, new CitrusRuntimeException("nested went wrong"));
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json.replaceAll("\\s+", " "))
+                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\", \"error\": \"nested went wrong\"");
+            assertThat(jsonSection(json, "failedAction"))
+                    .contains("\"name\": \"receive\"")
+                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\"");
+        });
+    }
+
+    @Test
+    public void shouldSkipNullResourcesOfAction() throws IOException {
+        withReportDirectory("flow-report-null-resources", reportDirectory -> {
+            TestAction nullList = new ResourceAction("null-list", null);
+            TestAction nullElement = new ResourceAction("null-element", Arrays.asList((TestResource) null));
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(nullList)).thenReturn(0);
+            when(test.getActionIndex(nullElement)).thenReturn(1);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, nullList);
+            reporter.onTestActionFinish(test, nullElement);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json).doesNotContain("integrations").doesNotContain("containers");
+            assertThat(json)
+                    .contains("\"path\": \"actions.0.null-list\"")
+                    .contains("\"path\": \"actions.1.null-element\"");
+        });
+    }
+
+    @Test
+    public void shouldListResourceWithoutKindAsIntegration() throws IOException {
+        withReportDirectory("flow-report-resource-without-kind", reportDirectory -> {
+            TestResource resource = resource(null, "kafka", "4242", "running", null, "started", "");
+            TestAction start = new ResourceAction("start", List.of(resource));
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(start)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, start);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json).doesNotContain("containers");
+            assertThat(jsonSection(json, "integrations"))
+                    .contains("\"name\": \"kafka\"")
+                    .contains("\"path\": \"actions.0.start\"");
+        });
+    }
+
+    @Test
+    public void shouldGetYamlReportWithResourceSections() {
+        TestResource integration = resource(TestResource.Kind.INTEGRATION, "kafka", "1", "running", null,
+                "started", "");
+        TestResource container = resource(TestResource.Kind.CONTAINER, "postgres", "2", "running", null,
+                "ready", "");
+        TestAction runIntegration = new ResourceAction("run-integration", List.of(integration));
+        TestAction runContainer = new ResourceAction("run-container", List.of(container));
+
+        TestResult result = TestResult.success("MyTest", "MyTest");
+        TestResults results = new TestResults();
+        results.addResult(result);
+
+        when(test.getName()).thenReturn("MyTest");
+        when(test.getTestResult()).thenReturn(result);
+        when(test.getActionIndex(runIntegration)).thenReturn(0);
+        when(test.getActionIndex(runContainer)).thenReturn(1);
+
+        TestFlowReporter reporter = new TestFlowReporter();
+        reporter.onTestStart(test);
+        reporter.onTestActionFinish(test, runIntegration);
+        reporter.onTestActionFinish(test, runContainer);
+        reporter.onTestSuccess(test);
+        reporter.generate(results);
+
+        assertThat(reporter.getYamlReport())
+                .contains("integrations:")
+                .contains("name: \"kafka\"")
+                .contains("containers:")
+                .contains("name: \"postgres\"");
+    }
+
+    @Test
+    public void shouldWriteValidationFieldsOfFailedReceive() throws IOException {
+        withReportDirectory("flow-report-validation-fields", reportDirectory -> {
+            ReceiveMessageAction receiveMock = receiveActionWithValidationFields();
+
+            TestResult result = TestResult.failed("MyTest", "MyTest", new ValidationException("Values not equal"));
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(receiveMock)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFailed(test, receiveMock, new ValidationException("Values not equal"));
+            reporter.onTestFailure(test, new ValidationException("Values not equal"));
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json)
+                    .contains("\"expected\": \"{\\\"a\\\":1}\"")
+                    .contains("\"actual\": \"{\\\"a\\\":2}\"")
+                    .contains("\"validator\": \"org.citrusframework.validation.json.JsonMessageValidator\"");
+        });
+    }
+
+    @Test
+    public void shouldWriteExpectedOnlyOfTimedOutReceive() throws IOException {
+        withReportDirectory("flow-report-timed-out-receive", reportDirectory -> {
+            ReceiveMessageAction receiveMock = Mockito.mock(ReceiveMessageAction.class);
+
+            when(receiveMock.getName()).thenReturn("receive");
+            when(receiveMock.getMessage()).thenReturn(Optional.empty());
+            when(receiveMock.getControlMessage()).thenReturn(Optional.of(new DefaultMessage("{\"a\":1}")));
+            when(receiveMock.getReceivedMessage()).thenReturn(Optional.empty());
+            when(receiveMock.getFailedValidator()).thenReturn(Optional.empty());
+
+            TestResult result = TestResult.failed("MyTest", "MyTest", new CitrusRuntimeException("Failed to receive message - message is not available"));
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(receiveMock)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFailed(test, receiveMock, new CitrusRuntimeException("Failed to receive message - message is not available"));
+            reporter.onTestFailure(test, new CitrusRuntimeException("Failed to receive message - message is not available"));
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json)
+                    .contains("\"expected\": \"{\\\"a\\\":1}\"")
+                    .doesNotContain("\"actual\"")
+                    .doesNotContain("\"validator\"");
+        });
+    }
+
+    @Test
+    public void shouldWriteValidationFieldsOfFailedNestedAction() throws IOException {
+        withReportDirectory("flow-report-nested-validation-fields", reportDirectory -> {
+            ReceiveMessageAction receiveMock = receiveActionWithValidationFields();
+
+            TestResult result = TestResult.failed("MyTest", "MyTest", new ValidationException("Values not equal"));
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(sequence)).thenReturn(0);
+
+            when(sequence.getName()).thenReturn("sequence");
+            when(sequence.getActions()).thenReturn(List.of(send, receiveMock));
+            when(sequence.getExecutedActions()).thenReturn(List.of(send, receiveMock));
+            when(sequence.getActionIndex(send)).thenReturn(0);
+            when(sequence.getActionIndex(receiveMock)).thenReturn(1);
+
+            TestContext context = createTestContext("MyTest", test);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onNestedActionFailed(sequence, receiveMock, context, new ValidationException("Values not equal"));
+            reporter.onTestActionFailed(test, sequence, new ValidationException("Values not equal"));
+            reporter.onTestFailure(test, new ValidationException("Values not equal"));
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(jsonSection(json, "failedAction"))
+                    .contains("\"name\": \"receive\"")
+                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\"");
+            assertThat(json.substring(json.indexOf("\"path\": \"actions.0.sequence.actions.1.receive\"")))
+                    .contains("\"error\": \"Values not equal\"")
+                    .contains("\"expected\": \"{\\\"a\\\":1}\"")
+                    .contains("\"actual\": \"{\\\"a\\\":2}\"")
+                    .contains("\"validator\": \"org.citrusframework.validation.json.JsonMessageValidator\"");
+        });
+    }
+
+    @Test
+    public void shouldNotWriteValidationFieldsOfSuccessfulReceive() throws IOException {
+        withReportDirectory("flow-report-successful-receive", reportDirectory -> {
+            ReceiveMessageAction receiveMock = receiveActionWithValidationFields();
+
+            TestResult result = TestResult.success("MyTest", "MyTest");
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn("MyTest");
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(receiveMock)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionFinish(test, receiveMock);
+            reporter.onTestSuccess(test);
+            reporter.generate(results);
+
+            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
+
+            assertThat(json)
+                    .doesNotContain("\"expected\"")
+                    .doesNotContain("\"actual\"")
+                    .doesNotContain("\"validator\"");
+        });
+    }
+
+    private static ReceiveMessageAction receiveActionWithValidationFields() {
+        ReceiveMessageAction receive = Mockito.mock(ReceiveMessageAction.class);
+        Message control = new DefaultMessage("{\"a\":1}");
+        Message received = new DefaultMessage("{\"a\":2}");
+
+        when(receive.getName()).thenReturn("receive");
+        when(receive.getMessage()).thenReturn(Optional.of(received));
+        when(receive.getControlMessage()).thenReturn(Optional.of(control));
+        when(receive.getReceivedMessage()).thenReturn(Optional.of(received));
+        when(receive.getFailedValidator()).thenReturn(Optional.of("org.citrusframework.validation.json.JsonMessageValidator"));
+        return receive;
+    }
+
     private void generateReportForSuccessfulTest(TestFlowReporter reporter, String testName) {
         TestCaseMetaInfo metaInfo = new TestCaseMetaInfo();
         metaInfo.setAuthor("theAuthor");
