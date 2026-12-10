@@ -209,6 +209,42 @@ class TestFlowReporterExecutionTest {
     }
 
     @Test
+    void absorbedFailureDoesNotBecomeFailedActionWhenNoStartCallbacksReachReporter() {
+        Sequence sequence = new Sequence.Builder()
+                .actions(new FailAction.Builder().message("absorbed boom").build())
+                .build();
+        Catch absorbing = new Catch.Builder().actions(sequence).build();
+        Fixture fixture = new Fixture("no-start-catch", true, absorbing, new SnapshotAction("later", true));
+
+        fixture.execute();
+
+        assertThat(fixture.entry().getResult().getFailedActionName()).isEqualTo("later");
+        assertThat(fixture.entry().getResult().getFailedActionPath()).isEqualTo("actions.1.later");
+        TestActionResult absorbedLeaf = fixture.entry().getActions().get(0)
+                .getActions().get(0)
+                .getActions().get(0);
+        assertThat(absorbedLeaf.getName()).isEqualTo("fail");
+        assertThat(absorbedLeaf.getError()).isEqualTo("absorbed boom");
+        assertThat(absorbedLeaf.getPath())
+                .isEqualTo("actions.0.catch.actions.0.sequential.actions.0.fail");
+    }
+
+    @Test
+    void failingContainerLeafBecomesFailedActionWhenNoStartCallbacksReachReporter() {
+        Sequence inner = new Sequence.Builder()
+                .actions(new FailAction.Builder().message("deep boom").build())
+                .build();
+        Sequence outer = new Sequence.Builder().actions(inner).build();
+        Fixture fixture = new Fixture("no-start-failing-container", true, outer);
+
+        fixture.execute();
+
+        assertThat(fixture.entry().getResult().getFailedActionName()).isEqualTo("fail");
+        assertThat(fixture.entry().getResult().getFailedActionPath())
+                .isEqualTo("actions.0.sequential.actions.0.sequential.actions.0.fail");
+    }
+
+    @Test
     void repeatedParallelKeepsEarlierExecutionResources() {
         SnapshotAction action = new SnapshotAction("receive", false, false);
         Parallel parallel = new Parallel.Builder().actions(action).build();
