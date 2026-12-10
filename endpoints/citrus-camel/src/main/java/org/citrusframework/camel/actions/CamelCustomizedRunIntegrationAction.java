@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.stream.Collectors;
 
+import org.citrusframework.TestResource;
+import org.citrusframework.TestResourceAware;
 import org.citrusframework.api.actions.camel.CamelIntegrationRunCustomizedActionBuilder;
 import org.citrusframework.camel.cli.CamelCliSettings;
 import org.citrusframework.context.TestContext;
@@ -41,7 +43,7 @@ import static org.citrusframework.camel.dsl.CamelSupport.camel;
 /**
  * Runs given Camel (custom - parametrized) integration with Camel CLI tooling.
  */
-public class CamelCustomizedRunIntegrationAction extends AbstractCamelCliAction {
+public class CamelCustomizedRunIntegrationAction extends AbstractCamelCliAction implements TestResourceAware {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelCustomizedRunIntegrationAction.class);
@@ -71,6 +73,9 @@ public class CamelCustomizedRunIntegrationAction extends AbstractCamelCliAction 
 
     private final boolean waitForRunningState;
     private final boolean dumpIntegrationOutput;
+
+    /** Resource of the Camel integration started by this action, exposed to the test report */
+    private CamelIntegrationResource resource;
 
     /**
      * Default constructor.
@@ -126,12 +131,14 @@ public class CamelCustomizedRunIntegrationAction extends AbstractCamelCliAction 
                 context.resolveDynamicValuesInList(args).toArray(String[]::new));
 
         var _processName = processName == null ? commands[0] : processName;
+        resource = new CamelIntegrationResource(_processName, pao);
         verifyProcessIsAlive(pao, _processName);
 
         Long pid = pao.getProcessId();
 
         context.setVariable("%s:%s".formatted(_processName, CamelRunTestVariables.PID.suffix()), pid);
         context.setVariable("%s:%s:%d".formatted(_processName, CamelRunTestVariables.PROCESS.suffix(), pid), pao);
+        context.setVariable(_processName + CamelIntegrationResource.CONTEXT_VARIABLE_SUFFIX, resource);
 
         logger.info("Started Camel integration '%s' (%s)".formatted(_processName, pid));
 
@@ -151,6 +158,11 @@ public class CamelCustomizedRunIntegrationAction extends AbstractCamelCliAction 
                     .build()
                     .execute(context);
         }
+    }
+
+    @Override
+    public List<TestResource> getTestResources() {
+        return resource == null ? List.of() : List.of(resource);
     }
 
     private static void verifyProcessIsAlive(ProcessAndOutput pao, String name) {

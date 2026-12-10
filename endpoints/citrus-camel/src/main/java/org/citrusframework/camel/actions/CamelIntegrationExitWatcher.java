@@ -38,6 +38,10 @@ public class CamelIntegrationExitWatcher {
 
     static final String CONTEXT_VARIABLE = "citrus:integration-exit-watcher";
 
+    private static final String CAUSED_BY_PREFIX = "Caused by:";
+
+    private static final int TAIL_LINES = 20;
+
     private final Map<String, CompletableFuture<?>> watched = new ConcurrentHashMap<>();
 
     /**
@@ -112,38 +116,67 @@ public class CamelIntegrationExitWatcher {
 
     static String extractErrorDetail(ProcessAndOutput pao) {
         try {
-            String output = pao.getOutput();
-            if (output == null || output.isBlank()) {
-                return "";
-            }
-
-            String[] lines = output.split("\\R");
-
-            String lastCausedBy = null;
-            for (String line : lines) {
-                String trimmed = line.trim();
-                if (trimmed.startsWith("Caused by:")) {
-                    lastCausedBy = trimmed;
-                }
-            }
+            String lastCausedBy = extractLastCausedBy(pao);
             if (lastCausedBy != null) {
-                return lastCausedBy.substring("Caused by: ".length()).trim();
+                return lastCausedBy;
             }
 
-            int tailStart = Math.max(0, lines.length - 20);
-            StringBuilder tail = new StringBuilder();
-            for (int i = tailStart; i < lines.length; i++) {
-                if (!lines[i].isBlank()) {
-                    if (!tail.isEmpty()) {
-                        tail.append(" | ");
-                    }
-                    tail.append(lines[i].trim());
-                }
-            }
-            return tail.toString();
+            return tail(pao.getOutput(), TAIL_LINES);
         } catch (Exception e) {
             logger.debug("Failed to extract error detail from integration output", e);
             return "";
         }
+    }
+
+    /**
+     * Extracts the text after the {@code Caused by: } prefix of the last such line in the process output.
+     * @param pao the process and its output
+     * @return the last caused by detail or {@code null} when the output has no such line
+     */
+    static String extractLastCausedBy(ProcessAndOutput pao) {
+        String output = pao.getOutput();
+        if (output == null || output.isBlank()) {
+            return null;
+        }
+
+        String lastCausedBy = null;
+        for (String line : output.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith(CAUSED_BY_PREFIX)) {
+                lastCausedBy = trimmed;
+            }
+        }
+
+        if (lastCausedBy == null) {
+            return null;
+        }
+
+        return lastCausedBy.substring(CAUSED_BY_PREFIX.length()).trim();
+    }
+
+    /**
+     * Reduces the given output to its last lines, skipping blank lines.
+     * @param output the output to reduce
+     * @param lines the number of lines to keep
+     * @return the last lines of the output, never {@code null}
+     */
+    static String tail(String output, int lines) {
+        if (output == null || output.isBlank()) {
+            return "";
+        }
+
+        String[] allLines = output.split("\\R");
+        int tailStart = Math.max(0, allLines.length - Math.max(lines, 0));
+
+        StringBuilder tail = new StringBuilder();
+        for (int i = tailStart; i < allLines.length; i++) {
+            if (!allLines[i].isBlank()) {
+                if (!tail.isEmpty()) {
+                    tail.append(" | ");
+                }
+                tail.append(allLines[i].trim());
+            }
+        }
+        return tail.toString();
     }
 }
