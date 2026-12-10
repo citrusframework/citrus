@@ -119,12 +119,13 @@ public class CamelIntegrationExitWatcher {
 
     static String extractErrorDetail(ProcessAndOutput pao) {
         try {
-            String lastCausedBy = extractLastCausedBy(pao);
+            String output = pao.getOutput();
+            String lastCausedBy = extractLastCausedBy(output);
             if (lastCausedBy != null) {
                 return lastCausedBy;
             }
 
-            return tail(pao.getOutput(), TAIL_LINES).stream()
+            return tail(output, TAIL_LINES).stream()
                     .map(String::trim)
                     .filter(line -> !line.isBlank())
                     .collect(Collectors.joining(" | "));
@@ -140,13 +141,16 @@ public class CamelIntegrationExitWatcher {
      * @return the last caused by detail or {@code null} when the output has no such line
      */
     static String extractLastCausedBy(ProcessAndOutput pao) {
-        String output = pao.getOutput();
+        return extractLastCausedBy(pao.getOutput());
+    }
+
+    private static String extractLastCausedBy(String output) {
         if (output == null || output.isBlank()) {
             return null;
         }
 
         String lastCausedBy = null;
-        for (String line : output.split("\\R")) {
+        for (String line : lines(output)) {
             String trimmed = line.trim();
             if (trimmed.startsWith(CAUSED_BY_PREFIX)) {
                 lastCausedBy = trimmed;
@@ -172,7 +176,7 @@ public class CamelIntegrationExitWatcher {
             return List.of();
         }
 
-        String[] allLines = output.split("\\R");
+        String[] allLines = lines(output);
         int tailStart = Math.max(0, allLines.length - Math.max(lines, 0));
 
         List<String> tail = new ArrayList<>();
@@ -180,5 +184,9 @@ public class CamelIntegrationExitWatcher {
             tail.add(allLines[i]);
         }
         return tail;
+    }
+
+    private static String[] lines(String output) {
+        return output.split("\\R");
     }
 }

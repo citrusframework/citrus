@@ -17,6 +17,7 @@
 package org.citrusframework.camel.actions;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
@@ -99,6 +100,22 @@ class CamelIntegrationExitWatcherTest {
     }
 
     @Test
+    void shouldExtractCausedByWithoutSpaceAfterPrefix() {
+        ProcessAndOutput pao = createPaoWithOutput("Caused by:java.lang.IllegalArgumentException: broken\n");
+
+        assertEquals("java.lang.IllegalArgumentException: broken", CamelIntegrationExitWatcher.extractErrorDetail(pao));
+    }
+
+    @Test
+    void shouldReadOutputOnceWhenFallingBackToTail() {
+        AtomicInteger reads = new AtomicInteger();
+        ProcessAndOutput pao = createPaoWithOutput("first\nsecond\n", reads);
+
+        assertEquals("first | second", CamelIntegrationExitWatcher.extractErrorDetail(pao));
+        assertEquals(1, reads.get());
+    }
+
+    @Test
     void shouldFallBackToTailWhenNoCausedBy() {
         String output = "ERROR: Something went wrong\nFailed to start\n";
 
@@ -125,16 +142,20 @@ class CamelIntegrationExitWatcherTest {
     }
 
     private static ProcessAndOutput createPaoWithOutput(String output) {
+        return createPaoWithOutput(output, new AtomicInteger());
+    }
+
+    private static ProcessAndOutput createPaoWithOutput(String output, AtomicInteger reads) {
         try {
             Process process = new ProcessBuilder("sh", "-c", "echo done").start();
             process.waitFor(5, TimeUnit.SECONDS);
-            ProcessAndOutput pao = new ProcessAndOutput(process) {
+            return new ProcessAndOutput(process) {
                 @Override
                 public String getOutput() {
+                    reads.incrementAndGet();
                     return output;
                 }
             };
-            return pao;
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
