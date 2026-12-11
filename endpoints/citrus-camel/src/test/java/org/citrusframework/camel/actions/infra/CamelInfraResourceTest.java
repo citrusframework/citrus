@@ -130,6 +130,49 @@ public class CamelInfraResourceTest {
         assertThat(resource.getStatus()).isEqualTo("stopped by the test");
     }
 
+    @Test
+    public void masksNestedAndEmbeddedCredentials() {
+        CamelInfraResource resource = new CamelInfraResource("masked", new MyServiceImpl(), Map.of(
+                "connectionProperties", Map.of("user", "admin", "password", "secret"),
+                "getSaslJaasConfig", "required username=\"admin\" password=\"secret\";",
+                "getApiKey", "abc123",
+                "getServerUrl", "tcp://admin:secret@my-host:18088"));
+
+        assertThat(resource.getOutput())
+                .doesNotContain("abc123")
+                .doesNotContain("secret")
+                .contains("user=admin")
+                .contains("password=<redacted>")
+                .contains("getApiKey=<redacted>")
+                .contains("tcp://admin:<redacted>@my-host:18088");
+    }
+
+    @Test
+    public void serviceWithLogsOnlyStaysIntegration() {
+        CamelInfraResource resource = new CamelInfraResource("logs-only", new LogsOnlyService(), Map.of("host", "my-host"));
+
+        assertThat(resource.getKind()).isEqualTo(TestResource.Kind.INTEGRATION);
+        assertThat(resource.getOutput()).isEqualTo("log-line");
+    }
+
+    @Test
+    public void markedResourceThatStillRunsReportsRunning() {
+        MyContainerServiceImpl service = new MyContainerServiceImpl();
+        service.initialize();
+
+        CamelInfraResource resource = new CamelInfraResource("my-container", service, Map.of());
+        resource.markStoppedByTest();
+
+        assertThat(resource.getStatus()).isEqualTo("running");
+    }
+
+    public static class LogsOnlyService {
+
+        public String getLogs() {
+            return "log-line";
+        }
+    }
+
     public static class RunningProbeService {
 
         boolean running;
