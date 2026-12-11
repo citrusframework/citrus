@@ -53,11 +53,10 @@
             </http:POST>
           </http:receive-request>
           <http:send-response server="httpServer">
-            <http:response status="200">
-              <http:body>
-                <http:data>Hello Citrus!</http:data>
-              </http:body>
-            </http:response>
+            <http:headers status="200"/>
+            <http:body>
+              <http:data>Hello Citrus!</http:data>
+            </http:body>
           </http:send-response>
         </actions>
       </async>
@@ -69,11 +68,10 @@
         </http:POST>
       </http:send-request>
       <http:receive-response client="httpClient">
-        <http:response status="200">
-          <http:body>
-            <http:data>Hello Citrus!</http:data>
-          </http:body>
-        </http:response>
+        <http:headers status="200"/>
+        <http:body>
+          <http:data>Hello Citrus!</http:data>
+        </http:body>
       </http:receive-response>
     </actions>
   </testcase>

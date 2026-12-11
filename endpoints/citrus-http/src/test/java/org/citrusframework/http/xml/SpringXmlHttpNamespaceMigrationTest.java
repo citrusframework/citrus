@@ -56,7 +56,9 @@ class SpringXmlHttpNamespaceMigrationTest {
         assertThat(migrated).doesNotContain("MIGRATION WARNING")
                 .doesNotContain("<http:")
                 .contains("<http client=\"httpClient\">")
-                .contains("<http server=\"httpServer\">");
+                .contains("<http server=\"httpServer\">")
+                .contains("<response status=\"200\">")
+                .contains("<data>Hello Citrus!</data>");
 
         try (var applicationContext = new GenericXmlApplicationContext(new ByteArrayResource(migrated.getBytes(StandardCharsets.UTF_8)))) {
             SequenceBeforeTest beforeTest = applicationContext.getBean("beforeTest", SequenceBeforeTest.class);
