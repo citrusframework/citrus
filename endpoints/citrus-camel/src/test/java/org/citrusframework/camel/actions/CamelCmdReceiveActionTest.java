@@ -75,6 +75,7 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
            "jms:queue:foo",
            "--tail",
            "0",
+           "--follow",
            "--logging-color=false"
         };
         lenient().when(process.isAlive()).thenReturn(true);
@@ -130,6 +131,7 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
            "jms:queue:foo",
            "--tail",
            "0",
+           "--follow",
            "--output=json",
            "--compact=false",
            "--pretty",
@@ -218,6 +220,7 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
            "jms:queue:foo",
            "--tail",
            "0",
+           "--follow",
            "--output=json",
            "--compact=false",
            "--pretty",
@@ -403,7 +406,7 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
         CamelCmdReceiveAction action = new CamelCmdReceiveAction.Builder()
                 .integration("my-route")
                 .endpoint("jms:queue:foo")
-                .grep("Hello")
+                .grep("Hello Camel")
                 .maxAttempts(3)
                 .delayBetweenAttempts(0L)
                 .withReferenceResolver(context.getReferenceResolver())
@@ -413,13 +416,14 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
 
         Assertions.assertEquals(2, commands.size());
         Assertions.assertArrayEquals(new String[] {
-                "my-route", "--endpoint", "jms:queue:foo", "--grep", "Hello", "--tail", "0", "--logging-color=false"
+                "my-route", "--endpoint", "jms:queue:foo", "--grep=Hello Camel", "--tail", "0", "--follow", "--logging-color=false"
         }, commands.get(0));
 
         List<String> restartCommand = List.of(commands.get(1));
-        Assertions.assertEquals(List.of("my-route", "--endpoint", "jms:queue:foo", "--grep", "Hello", "--tail", "-1", "--since"),
-                restartCommand.subList(0, 8));
-        Assertions.assertTrue(Long.parseLong(restartCommand.get(8)) >= 10L);
+        Assertions.assertEquals(List.of("my-route", "--endpoint", "jms:queue:foo", "--grep=Hello Camel", "--tail", "-1", "--since"),
+                restartCommand.subList(0, 7));
+        Assertions.assertTrue(Long.parseLong(restartCommand.get(7)) >= 10L);
+        Assertions.assertEquals("--follow", restartCommand.get(8));
         Assertions.assertEquals("--logging-color=false", restartCommand.get(9));
     }
 
@@ -508,6 +512,36 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
         Assertions.assertThrows(ActionTimeoutException.class, () -> action.execute(context));
 
         verify(camelCli, times(2)).receive(any(String[].class));
+    }
+
+    @Test
+    public void shouldReceiveOnAllEndpointsWhenNoEndpointGiven() {
+        String[] expectedArgs = new String[] {
+           "my-route",
+           "--endpoint=*",
+           "--tail",
+           "0",
+           "--follow",
+           "--logging-color=false"
+        };
+        lenient().when(process.isAlive()).thenReturn(true);
+        lenient().when(process.exitValue()).thenReturn(0);
+
+        when(pao.getOutput()).thenReturn(RECEIVED_OUTPUT);
+        when(camelCli.receive(any(String[].class))).thenAnswer(invocation -> {
+            String[] args = (String[]) invocation.getRawArguments()[0];
+            Assertions.assertArrayEquals(expectedArgs, args);
+            return pao;
+        });
+
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        CamelCmdReceiveAction action = new CamelCmdReceiveAction.Builder()
+                .integration("my-route")
+                .withReferenceResolver(context.getReferenceResolver())
+                .build();
+
+        action.execute(context);
     }
 
     private static final String RECEIVED_OUTPUT = """
