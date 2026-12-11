@@ -17,7 +17,6 @@
 package org.citrusframework.http.xml;
 
 import java.io.IOException;
-import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 
 import org.citrusframework.TestCase;
@@ -28,6 +27,7 @@ import org.citrusframework.base.endpoint.adapter.EmptyResponseEndpointAdapter;
 import org.citrusframework.container.Async;
 import org.citrusframework.container.SequenceBeforeTest;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.http.client.HttpClient;
 import org.citrusframework.http.server.HttpServer;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.validation.DefaultMessageHeaderValidator;
@@ -51,9 +51,7 @@ class SpringXmlHttpNamespaceMigrationTest {
         String legacy = new ClassPathResource("org/citrusframework/http/xml/LegacyHttpSpringXmlTest.xml")
                 .getContentAsString(StandardCharsets.UTF_8);
 
-        String migrated = new SpringXmlTestMigration().migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE)
-                .replace("__PORT__", String.valueOf(freePort()))
-                .replace("__HOOK_PORT__", String.valueOf(freePort()));
+        String migrated = new SpringXmlTestMigration().migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE);
 
         assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
         assertThat(migrated).doesNotContain("MIGRATION WARNING")
@@ -85,6 +83,10 @@ class SpringXmlHttpNamespaceMigrationTest {
             server.initialize();
             hookServer.initialize();
             try {
+                applicationContext.getBean("httpClient", HttpClient.class).getEndpointConfiguration()
+                        .setRequestUrl("http://localhost:" + server.getPort());
+                applicationContext.getBean("hookHttpClient", HttpClient.class).getEndpointConfiguration()
+                        .setRequestUrl("http://localhost:" + hookServer.getPort());
                 TestContext context = new TestContext();
                 context.setEndpointFactory(new DefaultEndpointFactory());
                 context.setReferenceResolver(new SpringBeanReferenceResolver(applicationContext));
@@ -102,12 +104,6 @@ class SpringXmlHttpNamespaceMigrationTest {
                 hookServer.stop();
                 server.stop();
             }
-        }
-    }
-
-    private static int freePort() throws IOException {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
         }
     }
 }
