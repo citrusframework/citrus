@@ -129,7 +129,9 @@
                         and namespace-uri() != 'http://citrusframework.org/schema/config'
                         and namespace-uri() != 'http://citrusframework.org/schema/xml/testcase')
                     or (starts-with(namespace-uri(), 'http://www.citrusframework.org/schema/')
-                        and contains(namespace-uri(), '/testcase'))">
+                        and substring(namespace-uri(), string-length(namespace-uri()) - 8) = '/testcase'
+                        and namespace-uri() != 'http://www.citrusframework.org/schema/config'
+                        and namespace-uri() != 'http://www.citrusframework.org/schema/xml/testcase')">
         <xsl:choose>
           <xsl:when test="self::citrus:testcase or self::citrus:template">
             <xsl:apply-templates select="." mode="root"/>
