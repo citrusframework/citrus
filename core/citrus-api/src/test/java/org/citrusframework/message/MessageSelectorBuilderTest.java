@@ -161,4 +161,37 @@ public class MessageSelectorBuilderTest {
         Assertions.assertTrue(exception.getMessage().contains(selector),
                 "Exception message should quote the invalid selector: " + exception.getMessage());
     }
+
+    @Test
+    public void testToKeyValueMapWithEqualsInQuotedValue() {
+        Map<String, String> headerMap = MessageSelectorBuilder.withString("foo = 'a=b'").toKeyValueMap();
+
+        Assertions.assertEquals(1L, headerMap.size());
+        Assertions.assertEquals("a=b", headerMap.get("foo"));
+    }
+
+    @Test
+    public void testToKeyValueMapWithTrailingEqualsThrows() {
+        String selector = "foo = 'bar' =";
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> MessageSelectorBuilder.withString(selector).toKeyValueMap());
+
+        Assertions.assertTrue(exception.getMessage().contains(selector),
+                "Exception message should quote the invalid selector: " + exception.getMessage());
+        Assertions.assertTrue(exception.getMessage().contains("key = 'value'"),
+                "Exception message should show the expected form: " + exception.getMessage());
+    }
+
+    @Test
+    public void testInvalidSelectorMessageUsesGenericExample() {
+        String selector = "orderId";
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> MessageSelectorBuilder.withString(selector).toKeyValueMap());
+
+        Assertions.assertEquals(
+                "Invalid message selector \"orderId\": expected key = 'value' pairs joined with AND, such as operation = 'getOrders' AND type = 'order'",
+                exception.getMessage());
+    }
 }
