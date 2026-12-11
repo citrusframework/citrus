@@ -487,6 +487,10 @@ Spring bean XML files that already use the namespace of the XML test language ar
 
 Add the `citrus-spring-xml` module to load the migrated tests with the Spring test loader (`@CitrusTestSource(type = TestLoader.SPRING)`).
 
+NOTE: The HTTP test case namespace parsers of the `citrus-http` module are deprecated as of `5.3.0`.
+Legacy tests that use `http:send-request`, `http:receive-request`, `http:send-response` or `http:receive-response` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
 .Maven dependency
 [source,xml]
 ----
@@ -534,8 +538,9 @@ The migration copies elements that have no counterpart in the XML test language 
 This applies to any test actions from other Spring bean XML namespaces that have no XML test language counterpart.
 The tool prints all warnings, so you know which parts of the test need manual migration.
 
-NOTE: The XSLT processor of the JDK selects the templates of other Citrus namespaces only for some input layouts.
-In the other layouts, module actions such as `http:send-request` inside a test or a lifecycle hook stay in their deprecated namespace and get a `MIGRATION WARNING` comment.
+Module actions with an XML test language counterpart are converted in tests and in lifecycle hooks.
+For example, `http:send-request`, `http:receive-request`, `http:send-response` and `http:receive-response` become the `http` action with a `client` or `server` attribute.
+If an action from another Spring bean XML namespace has no XML test language counterpart, the migration keeps it as it is and adds a `MIGRATION WARNING` comment.
 Migrate these elements by hand when you see such a warning.
 
 TIP: You can also run the migration programmatically.
