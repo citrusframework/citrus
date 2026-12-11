@@ -57,12 +57,17 @@ class SpringXmlHttpNamespaceMigrationTest {
                 .doesNotContain("<http:")
                 .contains("<http client=\"httpClient\">")
                 .contains("<http server=\"httpServer\">")
+                .contains("<receive-request>")
+                .contains("<send-response>")
+                .contains("<send-request>")
+                .contains("<receive-response>")
                 .contains("<response status=\"200\">")
                 .contains("<data>Hello Citrus!</data>");
 
         try (var applicationContext = new GenericXmlApplicationContext(new ByteArrayResource(migrated.getBytes(StandardCharsets.UTF_8)))) {
             SequenceBeforeTest beforeTest = applicationContext.getBean("beforeTest", SequenceBeforeTest.class);
-            assertThat(beforeTest.getActions()).hasSize(1);
+            assertThat(beforeTest.getActions()).singleElement().isInstanceOfSatisfying(SendMessageAction.class,
+                    send -> assertThat(send.getName()).isEqualTo("http:send-request"));
 
             TestCase testCase = applicationContext.getBean("LegacyHttpSpringXmlTest", TestCase.class);
             assertThat(testCase.getActions()).satisfiesExactly(
@@ -78,7 +83,10 @@ class SpringXmlHttpNamespaceMigrationTest {
                 context.setEndpointFactory(new DefaultEndpointFactory());
                 context.getMessageValidatorRegistry().addMessageValidator(
                         "defaultMessageHeaderValidator", new DefaultMessageHeaderValidator());
-                assertThatCode(() -> testCase.execute(context)).doesNotThrowAnyException();
+                assertThatCode(() -> {
+                    testCase.execute(context);
+                    testCase.finish(context);
+                }).doesNotThrowAnyException();
             } finally {
                 server.stop();
             }
