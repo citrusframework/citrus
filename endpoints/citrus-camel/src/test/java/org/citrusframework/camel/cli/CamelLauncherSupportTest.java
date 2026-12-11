@@ -32,7 +32,8 @@ public class CamelLauncherSupportTest {
 
         List<String> command = launcher.buildCommand("run", List.of("route.yaml"));
 
-        Assertions.assertEquals(7, command.size());
+        Assertions.assertEquals(5, command.size());
+        Assertions.assertEquals("java", command.get(0));
         Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s run route.yaml".formatted(CAMEL_CLI_JAR)));
     }
 
@@ -43,8 +44,8 @@ public class CamelLauncherSupportTest {
 
         List<String> command = launcher.buildCommand("run", List.of("route.yaml"));
 
-        Assertions.assertEquals(8, command.size());
-        Assertions.assertTrue(String.join(" ", command).contains("-Dcamel.cli.version=\"4.10.0\""));
+        Assertions.assertEquals(6, command.size());
+        Assertions.assertTrue(String.join(" ", command).contains("-Dcamel.cli.version=4.10.0"));
         Assertions.assertTrue(String.join(" ", command).contains("-jar %s".formatted(CAMEL_CLI_JAR)));
         Assertions.assertTrue(String.join(" ", command).endsWith("run route.yaml"));
     }
@@ -55,7 +56,7 @@ public class CamelLauncherSupportTest {
 
         List<String> command = launcher.buildCommand("run", List.of("--name", "myIntegration", "route.yaml"));
 
-        Assertions.assertEquals(9, command.size());
+        Assertions.assertEquals(7, command.size());
         Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s run --name myIntegration route.yaml".formatted(CAMEL_CLI_JAR)));
     }
 
@@ -65,7 +66,7 @@ public class CamelLauncherSupportTest {
 
         List<String> command = launcher.buildCommand("--version", List.of());
 
-        Assertions.assertEquals(6, command.size());
+        Assertions.assertEquals(4, command.size());
         Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s --version".formatted(CAMEL_CLI_JAR)));
     }
 
@@ -75,18 +76,18 @@ public class CamelLauncherSupportTest {
 
         List<String> command = launcher.buildCommand("stop", List.of("12345"));
 
-        Assertions.assertEquals(7, command.size());
+        Assertions.assertEquals(5, command.size());
         Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s stop 12345".formatted(CAMEL_CLI_JAR)));
     }
 
     @Test
-    public void shouldUseShellWrapper() {
+    public void shouldNotUseShellWrapper() {
         CamelLauncherSupport launcher = new CamelLauncherSupport(CAMEL_CLI_JAR);
 
         List<String> command = launcher.buildCommand("ps", List.of());
 
-        Assertions.assertEquals(6, command.size());
-        Assertions.assertTrue(command.get(0).equals("sh") || command.get(0).equals("/bin/bash") || command.get(0).equals("cmd.exe"));
+        Assertions.assertEquals(4, command.size());
+        Assertions.assertEquals("java", command.get(0));
     }
 
     @Test
