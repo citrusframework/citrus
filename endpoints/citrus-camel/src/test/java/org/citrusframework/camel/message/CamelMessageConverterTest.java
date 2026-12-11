@@ -25,7 +25,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.camel.CamelException;
@@ -436,55 +435,76 @@ public class CamelMessageConverterTest extends org.citrusframework.junit.jupiter
 
     @Test
     public void shouldSerializePayloadReplacementWithOngoingJsonConversion() throws Exception {
-        CountDownLatch conversionStarted = new CountDownLatch(1);
-        CountDownLatch releaseConversion = new CountDownLatch(1);
-        context.getReferenceResolver().bind("blockingSerializer", new StructuredBodyJsonSerializer() {
-            @Override
-            public boolean supports(Object value) {
-                return value instanceof Document;
-            }
-
-            @Override
-            public String toJson(Object value) {
-                conversionStarted.countDown();
-                try {
-                    releaseConversion.await(5, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                return ((Document) value).toJson();
-            }
-
-            @Override
-            public int order() {
-                return -100;
-            }
-        });
-
-        DefaultExchange exchange = new DefaultExchange(camelContext);
-        exchange.setExchangeId(UUID.randomUUID().toString());
-        exchange.getIn().setBody(new Document("orderId", "ORD-1"));
-
-        Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
-
-        ExecutorService executor = Executors.newFixedThreadPool(2);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
-            Future<String> firstConversion = executor.submit(() -> result.getPayload(String.class));
-            Assertions.assertTrue(conversionStarted.await(5, TimeUnit.SECONDS));
+            // Repeat the interleaving because the defective read of the cached JSON text is a very
+            // narrow window between leaving the monitor and returning the field value.
+            for (int attempt = 0; attempt < 500; attempt++) {
+                CountDownLatch conversionStarted = new CountDownLatch(1);
+                CountDownLatch releaseConversion = new CountDownLatch(1);
+                context.getReferenceResolver().bind("blockingSerializer", new StructuredBodyJsonSerializer() {
+                    @Override
+                    public boolean supports(Object value) {
+                        return value instanceof Document;
+                    }
 
-            Future<Message> replacement = executor.submit(() ->
-                    result.setPayload(new Document("orderId", "ORD-2")));
-            Assertions.assertThrows(TimeoutException.class, () -> replacement.get(250, TimeUnit.MILLISECONDS));
+                    @Override
+                    public String toJson(Object value) {
+                        conversionStarted.countDown();
+                        try {
+                            releaseConversion.await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return ((Document) value).toJson();
+                    }
 
-            releaseConversion.countDown();
-            Assertions.assertEquals("{\"orderId\": \"ORD-1\"}", firstConversion.get(5, TimeUnit.SECONDS));
-            replacement.get(5, TimeUnit.SECONDS);
+                    @Override
+                    public int order() {
+                        return -100;
+                    }
+                });
 
-            Assertions.assertEquals("{\"orderId\": \"ORD-2\"}", result.getPayload(String.class));
+                DefaultExchange exchange = new DefaultExchange(camelContext);
+                exchange.setExchangeId(UUID.randomUUID().toString());
+                exchange.getIn().setBody(new Document("orderId", "ORD-1"));
+
+                Message result = messageConverter.convertInbound(exchange, endpointConfiguration, context);
+
+                Thread replacementThread = null;
+                try {
+                    Future<String> firstConversion = executor.submit(() -> result.getPayload(String.class));
+                    Assertions.assertTrue(conversionStarted.await(5, TimeUnit.SECONDS));
+
+                    replacementThread = new Thread(() -> result.setPayload(new Document("orderId", "ORD-2")));
+                    replacementThread.start();
+                    awaitBlocked(replacementThread);
+
+                    releaseConversion.countDown();
+                    Assertions.assertEquals("{\"orderId\": \"ORD-1\"}", firstConversion.get(5, TimeUnit.SECONDS));
+                    replacementThread.join(5000);
+                    Assertions.assertFalse(replacementThread.isAlive(), "payload replacement did not complete");
+
+                    Assertions.assertEquals("{\"orderId\": \"ORD-2\"}", result.getPayload(String.class));
+                } finally {
+                    releaseConversion.countDown();
+                    if (replacementThread != null) {
+                        replacementThread.join(5000);
+                    }
+                }
+            }
         } finally {
-            releaseConversion.countDown();
             executor.shutdownNow();
         }
+    }
+
+    private static void awaitBlocked(Thread thread) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (thread.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+            Thread.sleep(1);
+        }
+        Assertions.assertEquals(Thread.State.BLOCKED, thread.getState(),
+                "payload replacement must block while the JSON conversion is running");
     }
 
     @Test
