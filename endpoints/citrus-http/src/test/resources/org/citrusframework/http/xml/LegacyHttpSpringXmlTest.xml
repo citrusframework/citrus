@@ -27,11 +27,12 @@
                                   http://www.citrusframework.org/schema/http/testcase http://www.citrusframework.org/schema/http/testcase/citrus-http-testcase.xsd">
 
   <citrus-http:server id="httpServer" port="__PORT__" auto-start="true" timeout="10000"/>
+  <citrus-http:server id="httpHookServer" port="__HOOK_PORT__" auto-start="true" timeout="10000"/>
   <citrus-http:client id="httpClient" request-url="http://localhost:__PORT__" timeout="10000"/>
 
   <citrus:before-test id="beforeTest">
     <citrus:actions>
-      <http:send-request client="httpClient" uri="http://localhost:__PORT__">
+      <http:send-request client="httpClient" uri="http://localhost:__HOOK_PORT__">
         <http:POST path="/hook">
           <http:body>
             <http:data>hook</http:data>

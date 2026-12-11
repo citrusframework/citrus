@@ -24,10 +24,12 @@ import org.citrusframework.TestCase;
 import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.base.endpoint.DefaultEndpointFactory;
+import org.citrusframework.base.endpoint.adapter.EmptyResponseEndpointAdapter;
 import org.citrusframework.container.Async;
 import org.citrusframework.container.SequenceBeforeTest;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.http.server.HttpServer;
+import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.validation.DefaultMessageHeaderValidator;
 import org.citrusframework.xml.migration.SpringXmlTestMigration;
 import org.junit.jupiter.api.Test;
@@ -50,7 +52,8 @@ class SpringXmlHttpNamespaceMigrationTest {
                 .getContentAsString(StandardCharsets.UTF_8);
 
         String migrated = new SpringXmlTestMigration().migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE)
-                .replace("__PORT__", String.valueOf(freePort()));
+                .replace("__PORT__", String.valueOf(freePort()))
+                .replace("__HOOK_PORT__", String.valueOf(freePort()));
 
         assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
         assertThat(migrated).doesNotContain("MIGRATION WARNING")
@@ -61,8 +64,8 @@ class SpringXmlHttpNamespaceMigrationTest {
                 .contains("<send-response>")
                 .contains("<send-request>")
                 .contains("<receive-response>")
-                .contains("<response status=\"200\">")
                 .contains("<data>Hello Citrus!</data>");
+        assertThat(migrated.split("<response status=\"200\">", -1)).hasSize(3);
 
         try (var applicationContext = new GenericXmlApplicationContext(new ByteArrayResource(migrated.getBytes(StandardCharsets.UTF_8)))) {
             SequenceBeforeTest beforeTest = applicationContext.getBean("beforeTest", SequenceBeforeTest.class);
@@ -77,17 +80,26 @@ class SpringXmlHttpNamespaceMigrationTest {
                     action -> assertThat(action).isInstanceOf(ReceiveMessageAction.class));
 
             HttpServer server = applicationContext.getBean("httpServer", HttpServer.class);
+            HttpServer hookServer = applicationContext.getBean("httpHookServer", HttpServer.class);
+            hookServer.setEndpointAdapter(new EmptyResponseEndpointAdapter());
             server.initialize();
+            hookServer.initialize();
             try {
                 TestContext context = new TestContext();
                 context.setEndpointFactory(new DefaultEndpointFactory());
+                context.setReferenceResolver(new SpringBeanReferenceResolver(applicationContext));
                 context.getMessageValidatorRegistry().addMessageValidator(
                         "defaultMessageHeaderValidator", new DefaultMessageHeaderValidator());
                 assertThatCode(() -> {
-                    testCase.execute(context);
-                    testCase.finish(context);
+                    try {
+                        beforeTest.getActions().get(0).execute(context);
+                        testCase.execute(context);
+                    } finally {
+                        testCase.finish(context);
+                    }
                 }).doesNotThrowAnyException();
             } finally {
+                hookServer.stop();
                 server.stop();
             }
         }
