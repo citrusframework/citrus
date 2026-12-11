@@ -16,13 +16,27 @@
 
 package org.citrusframework.kafka.endpoint;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.consumer.OffsetAndTimestamp;
+import org.apache.kafka.common.PartitionInfo;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.header.internals.RecordHeaders;
+import org.apache.kafka.common.record.TimestampType;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.kafka.endpoint.selector.KafkaMessageSelector;
 import org.citrusframework.message.MessageSelectorBuilder;
 import org.junit.jupiter.api.Test;
@@ -33,11 +47,18 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static java.lang.Thread.currentThread;
+import static java.util.Collections.emptySet;
+import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.citrusframework.kafka.endpoint.selector.KafkaMessageByHeaderSelector.kafkaHeaderEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 @SuppressWarnings("unchecked")
@@ -160,5 +181,141 @@ public class KafkaMessageFilteringConsumerTest {
                 .isNotNull()
                 .isNotEqualTo(kafkaMessageFilterMock)
                 .isNotSameAs(kafkaMessageFilterMock);
+    }
+
+    private static final String TOPIC = "test-topic";
+
+    @Test
+    public void receive_waitsForMatchingRecordPublishedAfterReceiveStarted() {
+        var kafkaConsumer = mock(KafkaConsumer.class);
+        var futureRecord = consumerRecord(0L, Instant.now().plusSeconds(60).toEpochMilli(), "Bilbo", "future-body");
+        stubConsumer(kafkaConsumer, emptyRecords(), emptyRecords(), records(futureRecord), emptyRecords());
+        stubTopicResolution();
+
+        var received = filteringConsumer(kafkaConsumer).receive("", testContextMock, 5_000L);
+
+        assertThat(received.getPayload()).isEqualTo("future-body");
+    }
+
+    @Test
+    public void receive_waitsForMatchingRecordAfterNonMatchingFutureRecords() {
+        var kafkaConsumer = mock(KafkaConsumer.class);
+        var futureTimestamp = Instant.now().plusSeconds(60).toEpochMilli();
+        var nonMatchingRecord = consumerRecord(0L, futureTimestamp, "Other", "other-body");
+        var matchingRecord = consumerRecord(1L, futureTimestamp, "Bilbo", "future-body");
+        stubConsumer(kafkaConsumer, records(nonMatchingRecord), emptyRecords(), records(matchingRecord), emptyRecords());
+        stubTopicResolution();
+
+        var received = filteringConsumer(kafkaConsumer).receive("", testContextMock, 5_000L);
+
+        assertThat(received.getPayload()).isEqualTo("future-body");
+    }
+
+    @Test
+    public void receive_returnsHistoricalMatchingRecord() {
+        var kafkaConsumer = mock(KafkaConsumer.class);
+        var historicalRecord = consumerRecord(0L, Instant.now().minusSeconds(5).toEpochMilli(), "Bilbo", "historical-body");
+        stubConsumer(kafkaConsumer, records(historicalRecord), emptyRecords());
+        stubTopicResolution();
+
+        var received = filteringConsumer(kafkaConsumer).receive("", testContextMock, 5_000L);
+
+        assertThat(received.getPayload()).isEqualTo("historical-body");
+    }
+
+    @Test
+    public void receive_failsWhenMoreThanOneHistoricalRecordMatches() {
+        var kafkaConsumer = mock(KafkaConsumer.class);
+        var now = Instant.now();
+        var firstRecord = consumerRecord(0L, now.minusSeconds(5).toEpochMilli(), "Bilbo", "first-body");
+        var secondRecord = consumerRecord(1L, now.minusSeconds(4).toEpochMilli(), "Bilbo", "second-body");
+        stubConsumer(kafkaConsumer, records(firstRecord), records(secondRecord), emptyRecords());
+        stubTopicResolution();
+
+        assertThatThrownBy(() -> filteringConsumer(kafkaConsumer).receive("", testContextMock, 5_000L))
+                .isInstanceOf(CitrusRuntimeException.class)
+                .hasMessage("More than one matching record found in topic " + TOPIC);
+    }
+
+    @Test
+    public void receive_endsAtFirstMatchingRecordPublishedAfterReceiveStarted() {
+        var kafkaConsumer = mock(KafkaConsumer.class);
+        var futureTimestamp = Instant.now().plusSeconds(60).toEpochMilli();
+        var firstRecord = consumerRecord(0L, futureTimestamp, "Bilbo", "first-body");
+        var secondRecord = consumerRecord(1L, futureTimestamp, "Bilbo", "second-body");
+        stubConsumer(kafkaConsumer, emptyRecords(), records(firstRecord), records(secondRecord), emptyRecords());
+        stubTopicResolution();
+
+        var received = filteringConsumer(kafkaConsumer).receive("", testContextMock, 5_000L);
+
+        assertThat(received.getPayload()).isEqualTo("first-body");
+    }
+
+    @Test
+    public void receive_keepsPollingUntilTimeoutWhenNoRecordMatches() {
+        var kafkaConsumer = mock(KafkaConsumer.class);
+        stubConsumer(kafkaConsumer, emptyRecords());
+        stubTopicResolution();
+
+        var startNanos = System.nanoTime();
+        assertThatThrownBy(() -> filteringConsumer(kafkaConsumer).receive("", testContextMock, 500L))
+                .isInstanceOf(MessageTimeoutException.class)
+                .hasMessageStartingWith("Action timeout after 500 milliseconds");
+        assertThat(Duration.ofNanos(System.nanoTime() - startNanos))
+                .isGreaterThanOrEqualTo(Duration.ofMillis(400));
+    }
+
+    private KafkaMessageFilteringConsumer filteringConsumer(KafkaConsumer<Object, Object> kafkaConsumer) {
+        var endpointConfiguration = new KafkaEndpointConfiguration();
+        endpointConfiguration.setTopic(TOPIC);
+
+        return KafkaMessageFilteringConsumer.builder()
+                .consumer(kafkaConsumer)
+                .endpointConfiguration(endpointConfiguration)
+                .eventLookbackWindow(Duration.ofMinutes(1))
+                .pollTimeout(Duration.ofMillis(10))
+                .kafkaMessageSelector(kafkaHeaderEquals("Name", "Bilbo"))
+                .build();
+    }
+
+    private void stubTopicResolution() {
+        when(testContextMock.replaceDynamicContentInString(anyString()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    private void stubConsumer(KafkaConsumer<Object, Object> kafkaConsumer, ConsumerRecords<Object, Object>... polls) {
+        var partition = new TopicPartition(TOPIC, 0);
+        when(kafkaConsumer.subscription()).thenReturn(emptySet());
+        when(kafkaConsumer.partitionsFor(TOPIC))
+                .thenReturn(List.of(new PartitionInfo(TOPIC, 0, null, null, null)));
+        when(kafkaConsumer.offsetsForTimes(anyMap()))
+                .thenReturn(Map.of(partition, new OffsetAndTimestamp(0L, Instant.now().toEpochMilli())));
+
+        var pollResults = new ArrayDeque<>(List.of(polls));
+        when(kafkaConsumer.poll(any(Duration.class))).thenAnswer(invocation -> {
+            var pollTimeout = invocation.getArgument(0, Duration.class);
+            try {
+                Thread.sleep(pollTimeout.toMillis());
+            } catch (InterruptedException e) {
+                currentThread().interrupt();
+            }
+            return pollResults.isEmpty() ? emptyRecords() : pollResults.removeFirst();
+        });
+    }
+
+    private ConsumerRecord<Object, Object> consumerRecord(long offset, long timestamp, String name, String value) {
+        var headers = new RecordHeaders();
+        headers.add("Name", name.getBytes(StandardCharsets.UTF_8));
+
+        return new ConsumerRecord<>(TOPIC, 0, offset, timestamp, TimestampType.CREATE_TIME,
+                -1, -1, null, value, headers, Optional.empty());
+    }
+
+    private ConsumerRecords<Object, Object> records(ConsumerRecord<Object, Object>... records) {
+        return new ConsumerRecords<>(singletonMap(new TopicPartition(TOPIC, 0), List.of(records)));
+    }
+
+    private ConsumerRecords<Object, Object> emptyRecords() {
+        return new ConsumerRecords<>(Map.of());
     }
 }

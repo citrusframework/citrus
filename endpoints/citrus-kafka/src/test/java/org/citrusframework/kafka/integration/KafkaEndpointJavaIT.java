@@ -240,9 +240,10 @@ public class KafkaEndpointJavaIT implements TestActionSupport {
 
         runner.then(
                 assertException()
-                    .exception(CitrusRuntimeException.class)
-                    .message("@startsWith(Failed to resolve Kafka message using selector)@")
+                    .exception(ActionTimeoutException.class)
+                    .message("@startsWith(Action timeout after 5000 milliseconds)@")
                     .when(receive(kafkaWithRandomConsumerGroupEndpoint)
+                        .timeout(5000)
                         .selector(
                                 kafkaMessageFilter()
                                         .eventLookbackWindow(Duration.ofSeconds(1L))
@@ -272,9 +273,10 @@ public class KafkaEndpointJavaIT implements TestActionSupport {
 
         runner.then(
                 assertException()
-                    .exception(CitrusRuntimeException.class)
-                    .message("@startsWith(Failed to resolve Kafka message using selector)@")
+                    .exception(ActionTimeoutException.class)
+                    .message("@startsWith(Action timeout after 5000 milliseconds)@")
                     .when(receive(kafkaWithRandomConsumerGroupEndpoint)
+                        .timeout(5000)
                         .selector(
                                 kafkaMessageFilter()
                                         .eventLookbackWindow(Duration.ofSeconds(1L))
@@ -416,6 +418,38 @@ public class KafkaEndpointJavaIT implements TestActionSupport {
                         .message()
                         .body(body)
                     )
+        );
+    }
+
+    @Test
+    @CitrusTest
+    @GitHubIssue(2239)
+    public void findKafkaEvent_publishedAfterReceiveStarted_citrus_DSL(@CitrusResource GherkinTestActionRunner runner) {
+        var body = "findKafkaEvent_publishedAfterReceiveStarted_citrus_DSL";
+
+        var key = "Name";
+        var value = "Legolas";
+
+        runner.when(
+                parallel()
+                        .actions(
+                                sequential()
+                                        .actions(
+                                                sleep().seconds(2),
+                                                send(kafkaWithRandomConsumerGroupEndpoint)
+                                                        .message(new KafkaMessage(body).setHeader(key, value))
+                                        ),
+                                receive(kafkaWithRandomConsumerGroupEndpoint)
+                                        .timeout(10000)
+                                        .selector(
+                                                kafkaMessageFilter()
+                                                        .eventLookbackWindow(Duration.ofSeconds(5L))
+                                                        .kafkaMessageSelector(kafkaHeaderEquals(key, value))
+                                                        .build()
+                                        )
+                                        .message()
+                                        .body(body)
+                        )
         );
     }
 

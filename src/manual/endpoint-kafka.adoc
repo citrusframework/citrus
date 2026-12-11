@@ -524,6 +524,9 @@ then(
 
 |===
 
+The selector search also polls for new records until the receive timeout expires.
+A matching record published after the receive has started is therefore found without a wait before the receive.
+
 [[kafka-message-selector-types]]
 === Selector Types
 
