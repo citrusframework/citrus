@@ -209,14 +209,29 @@ public class KafkaMessageFilteringConsumer extends AbstractSelectiveMessageConsu
 
         var matchingConsumerRecords = new ArrayList<ConsumerRecord<Object, Object>>();
 
-        while (true) {
-            var consumerRecords = consumer.poll(kafkaMessageFilter.getPollTimeout());
+        // The surrounding future bounds this loop by the receive timeout and interrupts
+        // this thread on expiry. Until then, keep polling while no record matches: the
+        // matching record may only be published after this receive has started.
+        while (!currentThread().isInterrupted()) {
+            var pollTimeout = kafkaMessageFilter.getPollTimeout();
+            if (pollTimeout.isZero() || pollTimeout.isNegative()) {
+                pollTimeout = Duration.ofMillis(100);
+            }
+
+            var consumerRecords = consumer.poll(pollTimeout);
             if (consumerRecords.isEmpty()) {
-                break;  // No more records to process
+                if (!matchingConsumerRecords.isEmpty()) {
+                    break;  // No more records to process
+                }
+                logger.trace("No matching record on topic '{}' yet - keep polling until receive timeout", topic);
+                continue;
             }
 
             for (ConsumerRecord<Object, Object> consumerRecord : consumerRecords) {
-                if (isConsumerRecordNewerThanEndTime(consumerRecord, endTime)) {
+                if (isConsumerRecordNewerThanEndTime(consumerRecord, endTime)
+                        && !matchingConsumerRecords.isEmpty()) {
+                    // Records newer than the lookback window only end the search once
+                    // a match exists. Duplicates inside the window are still collected.
                     return matchingConsumerRecords;
                 } else if (!isConsumerRecordOlderThanStartTime(consumerRecord, startTime)
                         && kafkaMessageFilter.getKafkaMessageSelector().matches(consumerRecord)) {
