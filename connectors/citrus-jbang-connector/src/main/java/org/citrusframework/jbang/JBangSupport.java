@@ -352,10 +352,49 @@ public class JBangSupport implements ProcessLauncher {
             command.add("-c");
         }
 
-        String jBangCommand = jBangExecutable + " " + getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries) + String.join(" ", args);
+        String jBangCommand = jBangExecutable + " " + getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
+                + args.stream().map(JBangSupport::quoteArg).collect(Collectors.joining(" "));
         command.add(jBangCommand);
 
         return command;
+    }
+
+    /**
+     * Quotes a single command argument for the shell invocation, so that arguments containing whitespace
+     * reach the JBang application as one single argument instead of being split by the shell. Arguments
+     * that are already fully quoted are left unchanged. Characters that stay special inside double quotes
+     * in a POSIX shell are escaped.
+     */
+    private static String quoteArg(String arg) {
+        if (arg == null) {
+            return "";
+        }
+
+        if (arg.isEmpty()) {
+            return "\"\"";
+        }
+
+        boolean fullyQuoted = arg.length() >= 2
+                && ((arg.startsWith("\"") && arg.endsWith("\"")) || (arg.startsWith("'") && arg.endsWith("'")));
+        if (fullyQuoted) {
+            return arg;
+        }
+
+        boolean needsQuoting = arg.chars().anyMatch(Character::isWhitespace);
+        if (!needsQuoting) {
+            return arg;
+        }
+
+        StringBuilder escaped = new StringBuilder();
+        for (int i = 0; i < arg.length(); i++) {
+            char c = arg.charAt(i);
+            if (c == '\\' || c == '"' || c == '$' || c == '`') {
+                escaped.append('\\');
+            }
+            escaped.append(c);
+        }
+
+        return "\"" + escaped.toString() + "\"";
     }
 
     /**

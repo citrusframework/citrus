@@ -117,9 +117,16 @@ public class CamelCmdReceiveAction extends AbstractCamelCliAction {
             commandArgs.add(endpointUri);
         }
 
+        if (!StringUtils.hasText(endpoint) && !StringUtils.hasText(endpointUri)
+                && args.stream().noneMatch(arg -> arg.equals("--endpoint") || arg.startsWith("--endpoint=")
+                        || arg.equals("--uri") || arg.startsWith("--uri=")
+                        || arg.equals("--action") || arg.startsWith("--action="))) {
+            // Recent Camel CLI versions default to a status table instead of receiving messages
+            commandArgs.add("--endpoint=*");
+        }
+
         if (StringUtils.hasText(grep)) {
-            commandArgs.add("--grep");
-            commandArgs.add(grep);
+            commandArgs.add("--grep=" + grep);
         }
 
         if (StringUtils.hasText(since)) {
@@ -129,6 +136,12 @@ public class CamelCmdReceiveAction extends AbstractCamelCliAction {
 
         commandArgs.add("--tail");
         commandArgs.add(String.valueOf(tail));
+
+        if (args.stream().noneMatch(arg -> arg.equals("--follow") || arg.startsWith("--follow="))) {
+            // Follow explicitly: recent Camel CLI versions only follow on an interactive terminal,
+            // otherwise the command exits after dumping existing messages and misses later ones
+            commandArgs.add("--follow");
+        }
 
         if (jsonOutput) {
             commandArgs.add("--output=json");

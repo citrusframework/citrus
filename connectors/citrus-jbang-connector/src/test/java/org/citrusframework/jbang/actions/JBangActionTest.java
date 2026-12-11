@@ -59,6 +59,16 @@ public class JBangActionTest extends AbstractUnitTest {
     }
 
     @Test
+    public void testVerifyOutputWithSpacedArgument() {
+        JBangAction jbang = new JBangAction.Builder()
+                .file(helloScript)
+                .arg("Hello World")
+                .verifyOutput("Hello Hello World")
+                .build();
+        jbang.execute(context);
+    }
+
+    @Test
     public void testValidationProcessor() {
         JBangAction jbang = new JBangAction.Builder()
                 .file(helloScript)
