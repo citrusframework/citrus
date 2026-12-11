@@ -16,6 +16,7 @@
 package org.citrusframework.message;
 
 import java.util.Map;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -86,5 +87,78 @@ public class MessageSelectorBuilderTest {
         Assertions.assertEquals("bar", headerMap.get("xpath://foo[@key='primary']/value"));
         Assertions.assertTrue(headerMap.containsKey("operation"));
         Assertions.assertEquals("foo", headerMap.get("operation"));
+    }
+
+    @Test
+    public void testToKeyValueMapWithKafkaSelector() {
+        Map<String, String> headerMap = MessageSelectorBuilder.withString(
+                "citrus_kafka_messageKey = 'ORD-2002' AND event-lookback-window = 'PT1M'").toKeyValueMap();
+
+        Assertions.assertEquals(2L, headerMap.size());
+        Assertions.assertEquals("ORD-2002", headerMap.get("citrus_kafka_messageKey"));
+        Assertions.assertEquals("PT1M", headerMap.get("event-lookback-window"));
+    }
+
+    @Test
+    public void testToKeyValueMapWithXpathSelectorThrows() {
+        String selector = "//*[local-name()='orderId' and text()='ORD-2002']";
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> MessageSelectorBuilder.withString(selector).toKeyValueMap());
+
+        Assertions.assertTrue(exception.getMessage().contains(selector),
+                "Exception message should quote the invalid selector: " + exception.getMessage());
+        Assertions.assertTrue(exception.getMessage().contains("key = 'value'"),
+                "Exception message should show the expected form: " + exception.getMessage());
+    }
+
+    @Test
+    public void testToKeyValueMapWithBareKeyThrows() {
+        String selector = "orderId";
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> MessageSelectorBuilder.withString(selector).toKeyValueMap());
+
+        Assertions.assertTrue(exception.getMessage().contains(selector),
+                "Exception message should quote the invalid selector: " + exception.getMessage());
+        Assertions.assertTrue(exception.getMessage().contains("key = 'value'"),
+                "Exception message should show the expected form: " + exception.getMessage());
+    }
+
+    @Test
+    public void testToKeyValueMapWithUnquotedValueThrows() {
+        String selector = "foo = bar";
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> MessageSelectorBuilder.withString(selector).toKeyValueMap());
+
+        Assertions.assertTrue(exception.getMessage().contains(selector),
+                "Exception message should quote the invalid selector: " + exception.getMessage());
+        Assertions.assertTrue(exception.getMessage().contains("key = 'value'"),
+                "Exception message should show the expected form: " + exception.getMessage());
+    }
+
+    @Test
+    public void testToKeyValueMapWithInvalidAndChunkThrows() {
+        String selector = "foo = 'bar' AND operation";
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> MessageSelectorBuilder.withString(selector).toKeyValueMap());
+
+        Assertions.assertTrue(exception.getMessage().contains(selector),
+                "Exception message should quote the invalid selector: " + exception.getMessage());
+        Assertions.assertTrue(exception.getMessage().contains("key = 'value'"),
+                "Exception message should show the expected form: " + exception.getMessage());
+    }
+
+    @Test
+    public void testToKeyValueMapWithEmptyKeyThrows() {
+        String selector = " = 'bar'";
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> MessageSelectorBuilder.withString(selector).toKeyValueMap());
+
+        Assertions.assertTrue(exception.getMessage().contains(selector),
+                "Exception message should quote the invalid selector: " + exception.getMessage());
     }
 }

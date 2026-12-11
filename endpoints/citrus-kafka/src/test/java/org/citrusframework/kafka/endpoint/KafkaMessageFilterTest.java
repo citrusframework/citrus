@@ -65,6 +65,14 @@ public class KafkaMessageFilterTest {
     }
 
     @Test
+    public void kafkaMessageFilter_throwsException_whenSelectorIsNotKeyValuePairs() {
+        assertThatThrownBy(() -> KafkaMessageFilter.kafkaMessageFilter("//*[local-name()='orderId' and text()='ORD-2002']", new KafkaMessageSelectorFactory()))
+                .isInstanceOf(CitrusRuntimeException.class)
+                .hasMessageContaining("//*[local-name()='orderId' and text()='ORD-2002']")
+                .hasMessageContaining("key = 'value'");
+    }
+
+    @Test
     public void kafkaMessageFilter_extractsOffset() {
         var eventLookbackWindow = Duration.ofSeconds(1);
 
