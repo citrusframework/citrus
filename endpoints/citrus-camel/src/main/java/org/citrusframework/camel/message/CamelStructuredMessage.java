@@ -71,18 +71,19 @@ public class CamelStructuredMessage extends DefaultMessage implements Structured
     }
 
     private String resolveJson() {
-        if (!jsonResolved) {
-            synchronized (this) {
-                if (!jsonResolved) {
-                    Object converted = StructuredBodyJsonConverter.convertIfStructured(getPayload(), serializers);
-                    if (converted instanceof String convertedJson) {
-                        json = convertedJson;
-                    }
-                    jsonResolved = true;
+        synchronized (this) {
+            if (!jsonResolved) {
+                Object converted = StructuredBodyJsonConverter.convertIfStructured(getPayload(), serializers);
+                if (converted instanceof String convertedJson) {
+                    json = convertedJson;
                 }
+                jsonResolved = true;
             }
-        }
 
-        return json;
+            // Return the cached value while still holding the monitor. setPayload() clears it under
+            // the same monitor, so reading it after leaving the block could observe null and fall
+            // back to the replaced payload's default String conversion.
+            return json;
+        }
     }
 }
