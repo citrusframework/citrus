@@ -480,8 +480,8 @@ mvn exec:java -Dexec.mainClass=org.citrusframework.xml.migration.SpringXmlTestMi
 
 The migration tool keeps the Spring bean XML as it is.
 It moves only the test case and template elements to the namespace of the XML test language and converts their actions.
-The lifecycle hooks (e.g. `before-test`) and the Spring endpoint definitions stay unchanged.
-Actions in lifecycle hooks that use the test case namespace are converted too.
+The lifecycle hook elements (e.g. `before-test`) and the Spring endpoint definitions stay unchanged.
+Test actions inside lifecycle hooks that use the test case namespace are converted like test actions.
 Templates stay in the same file as the test case, so `apply-template` keeps working without a `file` attribute.
 Spring bean XML files that already use the namespace of the XML test language are skipped.
 
