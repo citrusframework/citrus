@@ -165,41 +165,46 @@ public class SpringXmlNamespaceMigrationTest {
     }
 
     @Test
-    void shouldNotCopyModuleActionsInLifecycleHooksSilently() throws Exception {
+    void shouldConvertModuleActionsInLifecycleHooks() throws Exception {
         String migrated = migration.migrateTest(fixture("NamespaceModuleActionsIT.xml"), SpringXmlTestMigration.Mode.NAMESPACE);
 
-        Assertions.assertThat(migrated).contains("<citrus:before-test id=\"beforeTest\">");
-        // The JDK XSLT processor selects the imported module templates only for some input layouts.
-        // A module action must be converted or carry a warning. It is never copied without either.
-        if (migrated.contains("<http:")) {
-            Assertions.assertThat(migrated).contains("MIGRATION WARNING");
-            String[] sections = migrated.split("<http:");
-            int depth = 0;
-            for (int i = 1; i < sections.length; i++) {
-                String before = sections[i - 1];
-                depth -= countOccurrences(before, "</http:");
-                if (depth == 0) {
-                    Assertions.assertThat(before.trim())
-                            .as("warning comment before module element")
-                            .endsWith("-->");
-                }
-                depth++;
-            }
-        } else {
-            Assertions.assertThat(migrated)
-                    .contains("<http client=\"httpClient\">")
-                    .contains("<send-request>")
-                    .contains("<POST>")
-                    .doesNotContain("MIGRATION WARNING");
-        }
+        Assertions.assertThat(migrated).contains("<citrus:before-test id=\"beforeTest\">")
+                .contains("<http client=\"httpClient\">")
+                .contains("<send-request>")
+                .contains("<POST>")
+                .doesNotContain("MIGRATION WARNING")
+                .doesNotContain("<http:");
     }
 
-    private static int countOccurrences(String text, String part) {
-        int count = 0;
-        for (int index = text.indexOf(part); index >= 0; index = text.indexOf(part, index + part.length())) {
-            count++;
-        }
-        return count;
+    @Test
+    void shouldConvertHttpActionsInTestCase() {
+        String legacy = """
+                <spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+                              xmlns:spring="http://www.springframework.org/schema/beans"
+                              xmlns:http="http://www.citrusframework.org/schema/http/testcase">
+                  <testcase name="HttpNamespaceIT">
+                    <actions>
+                      <http:send-request client="httpClient">
+                        <http:POST path="/order">
+                          <http:body>
+                            <http:payload><order>hello</order></http:payload>
+                          </http:body>
+                        </http:POST>
+                      </http:send-request>
+                    </actions>
+                  </testcase>
+                </spring:beans>
+                """;
+
+        String migrated = migration.migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE);
+
+        Assertions.assertThat(migrated).contains("<http client=\"httpClient\">")
+                .contains("<send-request>")
+                .contains("<POST path=\"/order\">")
+                .contains("<order")
+                .contains("hello</order>")
+                .doesNotContain("MIGRATION WARNING")
+                .doesNotContain("<http:");
     }
 
     private static String fixture(String name) throws Exception {

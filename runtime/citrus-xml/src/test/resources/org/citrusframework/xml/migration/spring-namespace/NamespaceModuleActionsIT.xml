@@ -15,16 +15,18 @@
   -->
 <spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
        xmlns:spring="http://www.springframework.org/schema/beans"
-       xmlns:citrus="http://citrusframework.org/schema/config"
-       xmlns:http="http://citrusframework.org/schema/http/testcase">
+       xmlns:citrus="http://www.citrusframework.org/schema/config"
+       xmlns:http="http://www.citrusframework.org/schema/http/testcase">
 
   <citrus:before-test id="beforeTest">
     <citrus:actions>
       <http:send-request client="httpClient">
         <http:POST>
-          <http:payload>
-            <TestMessage>Hello Citrus!</TestMessage>
-          </http:payload>
+          <http:body>
+            <http:payload>
+              <TestMessage>Hello Citrus!</TestMessage>
+            </http:payload>
+          </http:body>
         </http:POST>
       </http:send-request>
     </citrus:actions>
