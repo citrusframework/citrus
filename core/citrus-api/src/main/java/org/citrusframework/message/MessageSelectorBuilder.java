@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import org.citrusframework.context.TestContext;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 
 /**
  * Constructs message selectors either from string value or from key value maps. Currently only AND logical combination
@@ -92,20 +93,39 @@ public class MessageSelectorBuilder {
      */
     public Map<String, String> toKeyValueMap() {
         Map<String, String> valueMap = new HashMap<>();
-        String[] tokens;
 
         if (selectorString.contains(" AND")) {
-            String[] chunks = selectorString.split(" AND");
-            for (String chunk : chunks) {
-                tokens = escapeEqualsFromXpathNodeTest(chunk).split("=");
-                valueMap.put(unescapeEqualsFromXpathNodeTest(tokens[0].trim()), tokens[1].trim().substring(1, tokens[1].trim().length() -1));
+            for (String chunk : selectorString.split(" AND")) {
+                putSelectorChunk(valueMap, chunk);
             }
         } else if (!selectorString.isEmpty()) {
-            tokens = escapeEqualsFromXpathNodeTest(selectorString).split("=");
-            valueMap.put(unescapeEqualsFromXpathNodeTest(tokens[0].trim()), tokens[1].trim().substring(1, tokens[1].trim().length() -1));
+            putSelectorChunk(valueMap, selectorString);
         }
 
         return valueMap;
+    }
+
+    private void putSelectorChunk(Map<String, String> valueMap, String chunk) {
+        String[] tokens = escapeEqualsFromXpathNodeTest(chunk).split("=");
+
+        if (tokens.length != 2) {
+            throw invalidSelectorException();
+        }
+
+        String key = unescapeEqualsFromXpathNodeTest(tokens[0].trim());
+        String value = tokens[1].trim();
+
+        if (key.isEmpty() || value.length() < 2 || !value.startsWith("'") || !value.endsWith("'")) {
+            throw invalidSelectorException();
+        }
+
+        valueMap.put(key, value.substring(1, value.length() - 1));
+    }
+
+    private CitrusRuntimeException invalidSelectorException() {
+        return new CitrusRuntimeException(String.format(
+                "Invalid message selector \"%s\": expected key = 'value' pairs joined with AND, such as citrus_kafka_messageKey = 'ORD-2002' AND event-lookback-window = 'PT1M'",
+                selectorString));
     }
 
     /**
