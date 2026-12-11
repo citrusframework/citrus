@@ -106,7 +106,7 @@ public class MessageSelectorBuilder {
     }
 
     private void putSelectorChunk(Map<String, String> valueMap, String chunk) {
-        String[] tokens = escapeEqualsFromXpathNodeTest(chunk).split("=");
+        String[] tokens = escapeEqualsFromXpathNodeTest(chunk).split("=", 2);
 
         if (tokens.length != 2) {
             throw invalidSelectorException();
@@ -124,7 +124,7 @@ public class MessageSelectorBuilder {
 
     private CitrusRuntimeException invalidSelectorException() {
         return new CitrusRuntimeException(String.format(
-                "Invalid message selector \"%s\": expected key = 'value' pairs joined with AND, such as citrus_kafka_messageKey = 'ORD-2002' AND event-lookback-window = 'PT1M'",
+                "Invalid message selector \"%s\": expected key = 'value' pairs joined with AND, such as operation = 'getOrders' AND type = 'order'",
                 selectorString));
     }
 
