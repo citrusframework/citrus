@@ -36,7 +36,10 @@ import static org.citrusframework.util.StringUtils.hasText;
 
 /**
  * @since 2.4
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class HttpSendResponseActionParser extends SendMessageActionParser {
 
     @Override
