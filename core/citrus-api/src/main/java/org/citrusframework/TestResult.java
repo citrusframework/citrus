@@ -16,7 +16,10 @@
 
 package org.citrusframework;
 
+import java.lang.reflect.Array;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -231,10 +234,13 @@ public final class TestResult {
     /**
      * Creates an independent copy of this result, including its failure details and parameters.
      * Mutable metadata such as duration and the failed action are copied to the new instance.
+     * Parameter values that are maps, collections or arrays are copied one level deep, so mutating
+     * the original value does not leak into the copy. Any other value is shared as-is and is expected
+     * to be immutable.
      */
     public TestResult copy() {
         TestResult copy = new TestResult(result, testName, className);
-        copy.parameters.putAll(parameters);
+        parameters.forEach((name, value) -> copy.parameters.put(name, copyParameterValue(value)));
         copy.cause = cause;
         copy.errorMessage = errorMessage;
         copy.failureStack = failureStack;
@@ -243,6 +249,22 @@ public final class TestResult {
         copy.failedActionPath = failedActionPath;
         copy.duration = duration;
         return copy;
+    }
+
+    private static Object copyParameterValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return new HashMap<>(map);
+        }
+        if (value instanceof Collection<?> collection) {
+            return new ArrayList<>(collection);
+        }
+        if (value != null && value.getClass().isArray()) {
+            int length = Array.getLength(value);
+            Object copy = Array.newInstance(value.getClass().getComponentType(), length);
+            System.arraycopy(value, 0, copy, 0, length);
+            return copy;
+        }
+        return value;
     }
 
     @Nullable

@@ -1,6 +1,9 @@
 package org.citrusframework;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -138,5 +141,27 @@ public class TestResultTest {
         assertThat(result.getFailedActionPath()).isNull();
         assertThat(result.toJson()).doesNotContain("failedAction");
         assertThat(result.toYaml()).doesNotContain("failedAction");
+    }
+
+    @Test
+    public void copyDoesNotAliasMutableParameterValues() {
+        var list = new ArrayList<>(List.of("a"));
+        var map = new HashMap<>(Map.of("key", "value"));
+        var array = new String[] { "a" };
+
+        TestResult original = TestResult.failed("broken", "BrokenTest", "boom");
+        original.getParameters().put("list", list);
+        original.getParameters().put("map", map);
+        original.getParameters().put("array", array);
+
+        TestResult copy = original.copy();
+
+        list.add("b");
+        map.put("other", "value");
+        array[0] = "b";
+
+        assertThat(copy.getParameters().get("list")).isEqualTo(List.of("a"));
+        assertThat(copy.getParameters().get("map")).isEqualTo(Map.of("key", "value"));
+        assertThat((String[]) copy.getParameters().get("array")).containsExactly("a");
     }
 }
