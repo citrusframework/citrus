@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import org.apache.camel.catalog.CamelCatalog;
+import org.citrusframework.TestResource;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.log.LogModifier;
 import org.mockito.Mock;
@@ -178,5 +179,44 @@ public class CamelRunInfraActionTest extends org.citrusframework.junit.jupiter.A
         CitrusRuntimeException thrown = Assertions.assertThrows(CitrusRuntimeException.class, () -> action.execute(context));
 
         Assertions.assertTrue(thrown.getMessage().matches("Failed to resolve Camel infra service for 'service.unknown'"), "Unexpected exception message: " + thrown.getMessage());
+    }
+
+    @Test
+    public void testRunInfraExposesTestResource() {
+        CamelRunInfraAction action = new CamelRunInfraAction.Builder()
+                .service("my-service")
+                .catalog(catalog)
+                .autoRemove(false)
+                .build();
+
+        Assertions.assertTrue(action.getTestResources().isEmpty());
+
+        action.execute(context);
+
+        Assertions.assertEquals(1, action.getTestResources().size());
+        TestResource resource = action.getTestResources().get(0);
+        Assertions.assertEquals("my-service", resource.getName());
+        Assertions.assertEquals(TestResource.Kind.INTEGRATION, resource.getKind());
+        Assertions.assertEquals("running", resource.getStatus());
+        Assertions.assertTrue(resource.getOutput().contains("host=my-host"));
+        Assertions.assertFalse(resource.getOutput().contains("secret"));
+
+        CamelInfraResource contextResource = context.getVariable("my-service" + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, CamelInfraResource.class);
+        Assertions.assertSame(resource, contextResource);
+    }
+
+    @Test
+    public void testRunInfraWithImplementationExposesTestResource() {
+        CamelRunInfraAction action = new CamelRunInfraAction.Builder()
+                .service("service", "two")
+                .catalog(catalog)
+                .autoRemove(false)
+                .build();
+
+        action.execute(context);
+
+        Assertions.assertEquals(1, action.getTestResources().size());
+        Assertions.assertEquals("service.two", action.getTestResources().get(0).getName());
+        Assertions.assertNotNull(context.getVariable("service.two" + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, CamelInfraResource.class));
     }
 }
