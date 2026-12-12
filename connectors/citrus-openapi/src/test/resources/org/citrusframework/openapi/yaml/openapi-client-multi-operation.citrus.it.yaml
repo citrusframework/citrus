@@ -1,0 +1,15 @@
+name: "OpenApiClientMultiOperationTest"
+author: "Christoph"
+status: "FINAL"
+variables:
+  - name: "petstoreSpec"
+    value: classpath:org/citrusframework/openapi/petstore/petstore-v3.yaml
+actions:
+  - openapi:
+      specification: ${petstoreSpec}
+      client: "httpClient"
+      sendRequest:
+        operation: getPetById
+      receiveResponse:
+        operation: getPetById
+        status: 200

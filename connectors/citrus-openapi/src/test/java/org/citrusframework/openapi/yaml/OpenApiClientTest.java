@@ -28,6 +28,7 @@ import org.citrusframework.endpoint.EndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectEndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectSyncEndpointConfiguration;
 import org.citrusframework.endpoint.resolver.EndpointUriResolver;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.client.HttpClient;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.http.message.HttpMessageBuilder;
@@ -227,6 +228,42 @@ public class OpenApiClientTest extends AbstractYamlActionTest {
         Assertions.assertEquals("httpClient", receiveMessageAction.getEndpointUri());
 
         Assertions.assertEquals(0L, receiveMessageAction.getVariableExtractors().size());
+    }
+
+    @Test
+    public void shouldRejectClientActionWithoutClient() {
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/openapi/yaml/openapi-client-missing-client.citrus.it.yaml");
+
+        context.getReferenceResolver().bind("httpClient", httpClient);
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class, testLoader::load);
+        Assertions.assertTrue(exception.getMessage().contains(
+                "The openapi action receiveResponse (operation getPetById) needs client:"),
+                "Expected error that names the missing client, got: " + exception.getMessage());
+    }
+
+    @Test
+    public void shouldRejectClientActionWithServer() {
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/openapi/yaml/openapi-client-wrong-role.citrus.it.yaml");
+
+        context.getReferenceResolver().bind("httpServer", httpServer);
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class, testLoader::load);
+        Assertions.assertTrue(exception.getMessage().contains(
+                "The openapi action receiveResponse (operation getPetById) is a client action - use client: instead of server:"),
+                "Expected error about the wrong endpoint role, got: " + exception.getMessage());
+    }
+
+    @Test
+    public void shouldRejectMultipleOperationsInSingleAction() {
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/openapi/yaml/openapi-client-multi-operation.citrus.it.yaml");
+
+        context.getReferenceResolver().bind("httpClient", httpClient);
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class, testLoader::load);
+        Assertions.assertTrue(exception.getMessage().contains(
+                "write 'sendRequest' and 'receiveResponse' as separate openapi actions"),
+                "Expected error about mutually exclusive operations, got: " + exception.getMessage());
     }
 
     @Test

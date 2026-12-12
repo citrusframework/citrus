@@ -310,6 +310,10 @@ actions:
 </spring:beans>
 ----
 
+In XML and YAML each `openapi` action performs exactly one operation, so sending the request and receiving the response are two actions.
+Both client actions, including the one that receives the response, need the `client` setting.
+Citrus reports a clear error for an action without `client` or with more than one operation.
+
 In this very first example The client uses the OpenAPI specification to generate a proper GET HTTP request for the `getPetById` operation.
 The request is sent to the server using the request URL path `/petstore/v3/pet/${petId}` as declared in the OpenAPI specification.
 
@@ -426,6 +430,8 @@ The operation expects a HTTP POST request with a pet object as message payload.
 The OpenAPI server generates an expected Json message body according to the specification.
 This ensures that the incoming client request meets the Json schema rules for the pet object.
 Also, the server will verify the HTTP request method, the Content-Type header as well as the used resource path `/petstore/v3/pet`.
+
+As on the client side, each XML or YAML `openapi` action performs one operation, and both server actions (receive request and send response) need the `server` setting.
 
 The given HTTP status code defines the response that should be sent by the server.
 The server will generate a proper response according to the OpenAPI specification.
