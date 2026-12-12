@@ -194,6 +194,21 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('pom.xml') }}
           restore-keys: ${{ runner.os }}-playwright
+      - name: Cache Camel JBang artifacts
+        # The Camel CLI tests launch JBang for every CLI action. JBang downloads
+        # the Camel CLI app and its dependencies from Maven Central on first use;
+        # the compile job never runs JBang, so its Maven cache cannot contain
+        # them. Without this cache a Central rate limit (HTTP 429) makes every
+        # launch retry for about a minute and blows the shard timeout.
+        if: matrix.shard == 'camel'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.jbang/cache
+            ~/.m2/repository/org/apache/camel
+          key: ${{ runner.os }}-camel-jbang-${{ hashFiles('pom.xml', 'endpoints/citrus-camel/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-camel-jbang-
       - name: Download installed Citrus artifacts
         uses: actions/download-artifact@v7
         with:
