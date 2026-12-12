@@ -25,6 +25,7 @@ import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.base.endpoint.AbstractEndpointAdapter;
 import org.citrusframework.endpoint.EndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectEndpointAdapter;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.http.message.HttpMessageBuilder;
 import org.citrusframework.http.message.HttpMessageHeaders;
@@ -175,5 +176,17 @@ public class OpenApiServerTest extends AbstractYamlActionTest {
         Assertions.assertEquals("CREATED", responseHeaders.get(HttpMessageHeaders.HTTP_REASON_PHRASE));
         Assertions.assertNull(sendMessageAction.getEndpoint());
         Assertions.assertEquals("httpServer", sendMessageAction.getEndpointUri());
+    }
+
+    @Test
+    public void shouldRejectServerActionWithoutServer() {
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/openapi/yaml/openapi-server-missing-server.citrus.it.yaml");
+
+        context.getReferenceResolver().bind("httpServer", httpServer);
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class, testLoader::load);
+        Assertions.assertTrue(exception.getMessage().contains(
+                "The openapi action receiveRequest (operation getPetById) needs server:"),
+                "Expected error that names the missing server, got: " + exception.getMessage());
     }
 }

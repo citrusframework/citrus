@@ -1,0 +1,11 @@
+name: "OpenApiServerMissingServerTest"
+author: "Christoph"
+status: "FINAL"
+variables:
+  - name: "petstoreSpec"
+    value: classpath:org/citrusframework/openapi/petstore/petstore-v3.yaml
+actions:
+  - openapi:
+      specification: ${petstoreSpec}
+      receiveRequest:
+        operation: getPetById

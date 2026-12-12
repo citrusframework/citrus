@@ -17,6 +17,7 @@
 package org.citrusframework.yaml;
 
 import java.beans.Introspector;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -98,10 +99,29 @@ public final class YamlErrorTranslator {
 
         String problem = deepest.getProblem();
         if (problem == null) {
+            problem = setterErrorMessage(deepest);
+        }
+
+        if (problem == null) {
             return new CitrusRuntimeException(location + deepest.getClass().getSimpleName(), exception);
         }
 
         return new CitrusRuntimeException(location + problem.lines().findFirst().orElse(""), exception);
+    }
+
+    /**
+     * A bean setter that rejects a value surfaces below the marked exception, wrapped in an
+     * {@link InvocationTargetException}. Its own message names the cause, so the first message
+     * below the marked exception wins over the setter's wrapped causes.
+     */
+    private static String setterErrorMessage(MarkedYAMLException deepest) {
+        for (Throwable current = deepest.getCause(); current != null; current = current.getCause()) {
+            if (!(current instanceof InvocationTargetException)
+                    && current.getMessage() != null && !current.getMessage().isBlank()) {
+                return current.getMessage();
+            }
+        }
+        return null;
     }
 
     private static String location(Mark mark) {

@@ -21266,7 +21266,7 @@
         "client": {
           "type": "string",
           "title": "Client",
-          "description": "Sets the Http client used to send requests. Uses an endpoint URI or references an endpoint name."
+          "description": "Sets the Http client used to send requests. Uses an endpoint URI or references an endpoint name. Required for sendRequest and receiveResponse."
         },
         "description": {
           "type": "string",
@@ -21277,7 +21277,7 @@
         "server": {
           "type": "string",
           "title": "Server",
-          "description": "Sets the Http server that provides the Http API. Uses an endpoint URI or references an endpoint name."
+          "description": "Sets the Http server that provides the Http API. Uses an endpoint URI or references an endpoint name. Required for receiveRequest and sendResponse."
         },
         "specification": {
           "type": "string",
@@ -21288,7 +21288,59 @@
       "required": [
         "specification"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "sendRequest"
+              ]
+            },
+            {
+              "required": [
+                "receiveResponse"
+              ]
+            },
+            {
+              "required": [
+                "receiveRequest"
+              ]
+            },
+            {
+              "required": [
+                "sendResponse"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "sendRequest"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "receiveResponse"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "receiveRequest"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "sendResponse"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   },
   "openapi:receiveRequest": {

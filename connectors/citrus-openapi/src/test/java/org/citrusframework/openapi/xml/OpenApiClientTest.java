@@ -30,6 +30,7 @@ import org.citrusframework.endpoint.EndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectEndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectSyncEndpointConfiguration;
 import org.citrusframework.endpoint.resolver.EndpointUriResolver;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.client.HttpClient;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.http.message.HttpMessageBuilder;
@@ -63,6 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class OpenApiClientTest extends AbstractXmlActionTest {
@@ -244,6 +246,30 @@ public class OpenApiClientTest extends AbstractXmlActionTest {
         assertEquals("httpClient", receiveMessageAction.getEndpointUri());
 
         assertEquals(0L, receiveMessageAction.getVariableExtractors().size());
+    }
+
+    @Test
+    public void shouldRejectClientActionWithoutClient() {
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/openapi/xml/openapi-client-missing-client.citrus.it.xml");
+
+        context.getReferenceResolver().bind("httpClient", httpClient);
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class, testLoader::load);
+        assertTrue(exception.getMessage().contains(
+                "The openapi action receive-response (operation getPetById) needs the client attribute"),
+                "Expected error that names the missing client, got: " + exception.getMessage());
+    }
+
+    @Test
+    public void shouldRejectMultipleOperationsInSingleAction() {
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/openapi/xml/openapi-client-multi-operation.citrus.it.xml");
+
+        context.getReferenceResolver().bind("httpClient", httpClient);
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class, testLoader::load);
+        assertTrue(exception.getMessage().contains(
+                "write 'send-request' and 'receive-response' as separate openapi actions"),
+                "Expected error about mutually exclusive operations, got: " + exception.getMessage());
     }
 
     @Test

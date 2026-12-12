@@ -18,7 +18,6 @@ package org.citrusframework.openapi.xml;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
@@ -61,6 +60,8 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     private String description;
     private String actor;
 
+    private String activeOperation;
+
     private ReferenceResolver referenceResolver;
 
     @XmlElement
@@ -90,8 +91,9 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
 
     @XmlElement(name = "send-request")
     public void setSendRequest(ClientRequest request) {
+        verifyNoOperationSet("send-request");
         OpenApiClientRequestActionBuilder requestBuilder =
-            asClientBuilder().send(request.getOperation());
+            asClientBuilder("send-request", request.getOperation(), "sends the request").send(request.getOperation());
 
         requestBuilder.name("openapi:send-request");
         requestBuilder.description(description);
@@ -129,8 +131,10 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
 
     @XmlElement(name = "receive-response")
     public void setReceiveResponse(ClientResponse response) {
+        verifyNoOperationSet("receive-response");
         OpenApiClientResponseActionBuilder responseBuilder =
-                asClientBuilder().receive(response.getOperation(), response.getStatus());
+                asClientBuilder("receive-response", response.getOperation(), "sent the request")
+                        .receive(response.getOperation(), response.getStatus());
 
         responseBuilder.name("openapi:receive-response");
         responseBuilder.description(description);
@@ -174,8 +178,10 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
 
     @XmlElement(name = "receive-request")
     public void setReceiveRequest(ServerRequest request) {
+        verifyNoOperationSet("receive-request");
         OpenApiServerRequestActionBuilder requestBuilder =
-                asServerBuilder().receive(request.getOperation());
+                asServerBuilder("receive-request", request.getOperation(), "receives the request")
+                        .receive(request.getOperation());
 
         requestBuilder.name("openapi:receive-request");
         requestBuilder.description(description);
@@ -217,8 +223,10 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
 
     @XmlElement(name = "send-response")
     public void setSendResponse(ServerResponse response) {
+        verifyNoOperationSet("send-response");
         OpenApiServerResponseActionBuilder responseBuilder =
-                asServerBuilder().send(response.getOperation(), response.getStatus());
+                asServerBuilder("send-response", response.getOperation(), "sends the response")
+                        .send(response.getOperation(), response.getStatus());
 
         responseBuilder.name("openapi:send-response");
         responseBuilder.description(description);
@@ -278,27 +286,61 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     }
 
     /**
-     * Converts current builder to client builder.
+     * An openapi action performs exactly one operation.
      */
-    private OpenApiClientActionBuilder asClientBuilder() {
+    private void verifyNoOperationSet(String newOperation) {
+        if (activeOperation != null) {
+            throw new CitrusRuntimeException(
+                    String.format("An openapi action supports only one of send-request, receive-response, receive-request, send-response " +
+                            "- write '%s' and '%s' as separate openapi actions", activeOperation, newOperation));
+        }
+        activeOperation = newOperation;
+    }
+
+    /**
+     * Converts current builder to client builder. Fails with a message that names the missing attribute
+     * when the action has no specification or no client.
+     */
+    private OpenApiClientActionBuilder asClientBuilder(String action, String operation, String purpose) {
         if (builder instanceof OpenApiClientActionBuilder clientBuilder) {
             return clientBuilder;
         }
 
-        throw new CitrusRuntimeException(String.format("Failed to convert '%s' to openapi client action builder",
-                Optional.ofNullable(builder).map(Object::getClass).map(Class::getName).orElse("null")));
+        if (builder == null) {
+            throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) needs the specification attribute",
+                    action, operation));
+        }
+
+        if (builder instanceof OpenApiServerActionBuilder) {
+            throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) is a client action " +
+                    "- use the client attribute instead of server", action, operation));
+        }
+
+        throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) needs the client attribute " +
+                "- the Http client endpoint (URI or endpoint name) that %s", action, operation, purpose));
     }
 
     /**
-     * Converts current builder to server builder.
+     * Converts current builder to server builder. Fails with a message that names the missing attribute
+     * when the action has no specification or no server.
      */
-    private OpenApiServerActionBuilder asServerBuilder() {
+    private OpenApiServerActionBuilder asServerBuilder(String action, String operation, String purpose) {
         if (builder instanceof OpenApiServerActionBuilder serverBuilder) {
             return serverBuilder;
         }
 
-        throw new CitrusRuntimeException(String.format("Failed to convert '%s' to openapi server action builder",
-                Optional.ofNullable(builder).map(Object::getClass).map(Class::getName).orElse("null")));
+        if (builder == null) {
+            throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) needs the specification attribute",
+                    action, operation));
+        }
+
+        if (builder instanceof OpenApiClientActionBuilder) {
+            throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) is a server action " +
+                    "- use the server attribute instead of client", action, operation));
+        }
+
+        throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) needs the server attribute " +
+                "- the Http server endpoint (URI or endpoint name) that %s", action, operation, purpose));
     }
 
     @XmlAccessorType(XmlAccessType.FIELD)

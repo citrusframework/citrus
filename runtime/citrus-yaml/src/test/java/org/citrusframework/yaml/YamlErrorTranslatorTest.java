@@ -150,6 +150,32 @@ class YamlErrorTranslatorTest {
         assertTrue(exception.getMessage().lines().count() <= 5, exception.getMessage());
     }
 
+    @Test
+    void shouldReportSetterErrorMessage() {
+        Yaml beanYaml = new Yaml(new CitrusYamlConstructor(RejectingBean.class, new LoaderOptions()));
+        YAMLException cause = assertThrows(YAMLException.class, () -> beanYaml.load("""
+                mode: fast
+                """));
+
+        CitrusRuntimeException exception = YamlErrorTranslator.translate(cause);
+
+        assertTrue(exception.getMessage().matches("line 1, column \\d+: mode 'fast' is not supported - use slow"),
+                exception.getMessage());
+    }
+
+    @Test
+    void shouldReportSetterErrorMessageOverItsCause() {
+        Yaml beanYaml = new Yaml(new CitrusYamlConstructor(RejectingBean.class, new LoaderOptions()));
+        YAMLException cause = assertThrows(YAMLException.class, () -> beanYaml.load("""
+                mode: broken
+                """));
+
+        CitrusRuntimeException exception = YamlErrorTranslator.translate(cause);
+
+        assertTrue(exception.getMessage().matches("line 1, column \\d+: mode 'broken' failed to load"),
+                exception.getMessage());
+    }
+
     /**
      * A bean reached through a kebab-case YAML key, like the Camel CLI 'system-properties' key,
      * with the dash-to-camelCase property lookup the loaders install.
@@ -186,6 +212,19 @@ class YamlErrorTranslatorTest {
     }
 
     public static class DefaultBean implements ConfigBean {
+    }
+
+    /** A bean whose setter rejects the value with a Citrus error. */
+    public static class RejectingBean {
+
+        public void setMode(String mode) {
+            if ("fast".equals(mode)) {
+                throw new CitrusRuntimeException("mode '%s' is not supported - use slow".formatted(mode));
+            }
+
+            throw new CitrusRuntimeException("mode '%s' failed to load".formatted(mode),
+                    new IllegalStateException("inner detail"));
+        }
     }
 
     /** Mirrors the dash-to-camelCase property lookup the YAML loaders install. */

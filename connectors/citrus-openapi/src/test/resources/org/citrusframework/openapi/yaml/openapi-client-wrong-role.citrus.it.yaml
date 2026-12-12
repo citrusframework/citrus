@@ -1,0 +1,13 @@
+name: "OpenApiClientWrongRoleTest"
+author: "Christoph"
+status: "FINAL"
+variables:
+  - name: "petstoreSpec"
+    value: classpath:org/citrusframework/openapi/petstore/petstore-v3.yaml
+actions:
+  - openapi:
+      specification: ${petstoreSpec}
+      server: "httpServer"
+      receiveResponse:
+        operation: getPetById
+        status: 200
