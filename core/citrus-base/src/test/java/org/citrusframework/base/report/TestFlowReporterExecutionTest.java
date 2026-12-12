@@ -180,6 +180,24 @@ class TestFlowReporterExecutionTest {
     }
 
     @Test
+    void keepsRunEntryAcrossGarbageCollection() {
+        EchoAction echo = new EchoAction.Builder().message("after gc").build();
+        Fixture fixture = new Fixture("gc-run-entry");
+        fixture.reporter.onTestStart(fixture.test);
+
+        for (int i = 0; i < 5; i++) {
+            System.gc();
+        }
+
+        fixture.reporter.onTestActionStart(fixture.test, echo);
+        fixture.reporter.onTestActionFinish(fixture.test, echo);
+
+        assertThat(fixture.entry().getActions())
+                .extracting(TestActionResult::getName)
+                .containsExactly("echo");
+    }
+
+    @Test
     void rendersNestedSlicesWhenNoStartCallbacksReachReporter() {
         Sequence inner = new Sequence.Builder()
                 .actions(new EchoAction.Builder().message("inner echo").build(),
