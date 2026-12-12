@@ -58,11 +58,11 @@ public class CamelStopInfraAction extends AbstractCamelAction {
         try {
             Object instanceToStop = instance;
             if (instanceToStop == null) {
-                if (!context.getVariables().containsKey("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName))) {
+                if (!context.getVariables().containsKey("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()))) {
                     throw new CitrusRuntimeException("No such Camel infra service '" + fullServiceName + "' in current test context");
                 }
 
-                instanceToStop = context.getVariable("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName), Object.class);
+                instanceToStop = context.getVariable("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()), Object.class);
             }
 
             captureResourceBeforeStop(context, fullServiceName, instanceToStop);

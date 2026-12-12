@@ -181,6 +181,20 @@ public class CamelStopInfraActionTest extends org.citrusframework.junit.jupiter.
     }
 
     @Test
+    public void testStopInfraResolvesInstanceIndependentOfServiceNameCase() {
+        MyServiceImpl myService = new MyServiceImpl();
+        context.setVariable("citrus.camel.infra.my-service", myService);
+
+        CamelStopInfraAction action = new CamelStopInfraAction.Builder()
+                .service("My-Service")
+                .build();
+
+        action.execute(context);
+
+        Assertions.assertTrue(myService.shutdown.get());
+    }
+
+    @Test
     public void testStopInfraMatchesResourceByName() {
         MyServiceImpl myService = new MyServiceImpl();
         context.setVariable("citrus.camel.infra.my-service", myService);
