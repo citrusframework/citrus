@@ -35,6 +35,12 @@ public class GroovyCodeAnalyzer implements CodeAnalyzer {
 
     private static final Pattern CAMEL_INFRA_SERVICE_PATTERN = Pattern.compile("\\.service\\(\\s*[\"']([a-zA-Z][a-zA-Z0-9._-]*)[\"']\\s*\\)", Pattern.MULTILINE);
 
+    // A bean type is either imported (also with alias or as package wildcard) or given with its fully qualified name in bean([name, ]type)
+    private static final Pattern IMPORT_PATTERN = Pattern.compile(
+            "^\\s*import\\s+([a-zA-Z_$][\\w$]*(?:\\.[a-zA-Z_$][\\w$]*)+(?:\\.\\*)?)(?:\\s+as\\s+[a-zA-Z_$][\\w$]*)?\\s*;?\\s*$", Pattern.MULTILINE);
+    private static final Pattern BEAN_TYPE_PATTERN = Pattern.compile(
+            "\\bbean\\(\\s*(?:[\"'][^\"']*[\"']\\s*,\\s*)?([a-zA-Z_$][\\w$]*(?:\\.[a-zA-Z_$][\\w$]*)+?)(?:\\.class)?\\s*[,)]");
+
     private static final Pattern CREATE_ENDPOINT_TYPE_PATTERN = Pattern.compile("createEndpoint\\(\\).*?\\.type\\(\\s*[\"']([a-zA-Z][a-zA-Z0-9]*)[\"']\\s*\\)", Pattern.DOTALL);
     private static final Pattern CREATE_ENDPOINT_URI_PATTERN = Pattern.compile("createEndpoint\\(\\s*[\"']([a-zA-Z][a-zA-Z0-9]*):");
 
@@ -78,6 +84,9 @@ public class GroovyCodeAnalyzer implements CodeAnalyzer {
 
         // Special handling of Camel infra services
         items.addAll(resolveCamelInfraServiceDependencies(code));
+
+        // Special handling of bean types, a deps modeline naming the same artifact wins
+        BeanTypeDependencies.addIfAbsent(items, resolveBeanTypeDependencies(code));
 
         return items;
     }
@@ -168,6 +177,21 @@ public class GroovyCodeAnalyzer implements CodeAnalyzer {
             names.add(matcher.group(1));
         }
         return names;
+    }
+
+    @Override
+    public Set<String> extractBeanTypes(String code) {
+        Set<String> types = new HashSet<>();
+        Matcher importMatcher = IMPORT_PATTERN.matcher(code);
+        while (importMatcher.find()) {
+            types.add(importMatcher.group(1));
+        }
+
+        Matcher beanMatcher = BEAN_TYPE_PATTERN.matcher(code);
+        while (beanMatcher.find()) {
+            types.add(beanMatcher.group(1));
+        }
+        return types;
     }
 
     @Override

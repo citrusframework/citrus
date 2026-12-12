@@ -197,6 +197,8 @@
     <jaxb.maven.plugin.version>4.3.0</jaxb.maven.plugin.version>
     <protobuf-maven-plugin.version>5.1.13</protobuf-maven-plugin.version>
 
+    <!-- Only used by citrus-jbang to add the JMS client of a connection factory bean (no dependency management, update by hand) -->
+    <apache.activemq.version>6.4.0</apache.activemq.version>
     <apache.artemis.version>2.57.0</apache.artemis.version>
     <angus-activation.version>2.0.3</angus-activation.version>
     <angus-mail.version>2.0.5</angus-mail.version>
@@ -230,6 +232,8 @@
     <hamcrest.version>3.0</hamcrest.version>
     <httpclient.version>5.6.5</httpclient.version>
     <hsqldb.version>2.7.4</hsqldb.version>
+    <!-- Only used by citrus-jbang to add the JMS client of a connection factory bean (no dependency management, update by hand) -->
+    <ibm.mq.version>10.0.1.0</ibm.mq.version>
     <jackson.version>3.2.4</jackson.version>
     <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
     <jackson2.version>2.23.0</jackson2.version>

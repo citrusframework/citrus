@@ -35,6 +35,8 @@ public class XmlCodeAnalyzer implements CodeAnalyzer {
 
     private static final Pattern CAMEL_INFRA_SERVICE_PATTERN = Pattern.compile("<run\\s*service=\"([a-zA-Z][a-zA-Z0-9._-]*)\"", Pattern.MULTILINE);
 
+    private static final Pattern BEAN_TYPE_PATTERN = Pattern.compile("<bean\\s[^>]*?\\btype=([\"'])([^\"']+)\\1");
+
     private static final Pattern CREATE_ENDPOINT_TYPE_PATTERN = Pattern.compile("<create-endpoint[^>]*\\stype=\"([a-zA-Z][a-zA-Z0-9]*)\"");
     private static final Pattern CREATE_ENDPOINT_URI_PATTERN = Pattern.compile("<create-endpoint[^>]*\\suri=\"([a-zA-Z][a-zA-Z0-9]*):");
     private static final Pattern CREATE_ENDPOINT_CHILD_PATTERN = Pattern.compile("<create-endpoint[^>]*>\\s*<([a-zA-Z][a-zA-Z0-9]*)[ >]", Pattern.DOTALL);
@@ -79,6 +81,9 @@ public class XmlCodeAnalyzer implements CodeAnalyzer {
 
         // Special handling of Camel infra services
         items.addAll(resolveCamelInfraServiceDependencies(code));
+
+        // Special handling of bean types, a deps modeline naming the same artifact wins
+        BeanTypeDependencies.addIfAbsent(items, resolveBeanTypeDependencies(code));
 
         return items;
     }
@@ -169,6 +174,16 @@ public class XmlCodeAnalyzer implements CodeAnalyzer {
             names.add(matcher.group(1));
         }
         return names;
+    }
+
+    @Override
+    public Set<String> extractBeanTypes(String code) {
+        Set<String> types = new HashSet<>();
+        Matcher matcher = BEAN_TYPE_PATTERN.matcher(code);
+        while (matcher.find()) {
+            types.add(matcher.group(2));
+        }
+        return types;
     }
 
     @Override

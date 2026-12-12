@@ -311,6 +311,56 @@ The `jbang.properties` file may be located right next to the test source file or
 
 IMPORTANT: In case you want to run Cucumber BDD Gherkin feature files and use the predefined Citrus steps, you need to add this dependency accordingly: `org.citrusframework:citrus-cucumber-all:5.3.0-SNAPSHOT`
 
+When a YAML, XML or Groovy test declares a bean whose type is the connection factory of a known JMS client, Citrus JBang adds the client library to the run, so the test needs no `deps` modeline for it:
+
+[cols="1,1"]
+|===
+|Bean type starts with |Added dependency
+
+|`org.apache.activemq.artemis.jms.client.`
+|`org.apache.artemis:artemis-jakarta-client`
+
+|`org.apache.activemq.ActiveMQ` (ActiveMQ Classic)
+|`org.apache.activemq:activemq-client`
+
+|`com.ibm.mq.jakarta.jms.`
+|`com.ibm.mq:com.ibm.mq.jakarta.client`
+|===
+
+The version is the one that the Citrus release manages.
+To choose another version, name the artifact yourself in one of these places:
+
+* a `deps` modeline at the top of the test (`# deps:` in YAML, `<!-- deps: -->` in XML, `// deps:` in Groovy)
+* the `--dep` option of `citrus run`
+* the `citrus.jbang.dependencies` system property or the `CITRUS_JBANG_DEPENDENCIES` environment variable
+
+Citrus then does not add its own version.
+Another artifact with the same classes counts as well, such as the former Artemis groupId `org.apache.activemq` or an `-all` bundle.
+Dependencies that JBang loads at startup (`jbang --deps` or `run.deps` in `jbang.properties`) do not count, so the client gets added next to them.
+
+.Choose another Artemis client version
+[source,yaml]
+----
+# deps: org.apache.artemis:artemis-jakarta-client:2.40.0
+----
+
+.Artemis connection factory bean in YAML
+[source,yaml]
+----
+configuration:
+  beans:
+    - name: artemisCF
+      type: org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory
+      properties:
+        brokerURL: tcp://localhost:61616
+endpoints:
+  - jms:
+      synchronous:
+        name: stockService
+        destination: stock
+        connectionFactory: artemisCF
+----
+
 [[runtime-jbang-clipboard]]
 === Run from clipboard
 

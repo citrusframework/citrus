@@ -20,7 +20,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.citrusframework.CitrusInstanceManager;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
@@ -277,5 +279,41 @@ public class RunTest extends CommandTest {
         } else {
             System.setProperty(propertyName, previousValue);
         }
+    }
+
+    @Test
+    public void shouldPreferDependencyFromCommandLineOverScannedVersion() {
+        Set<String> declared = Set.of("org.apache.camel:camel-kafka:4.8.5");
+        Set<String> dependencies = new HashSet<>(declared);
+
+        Run.addScannedDependencies(dependencies, declared, new String[] {
+                "org.apache.camel:camel-kafka:4.18.0",
+                "org.apache.camel:camel-test-infra-kafka:4.18.0"
+        });
+
+        Assertions.assertEquals(Set.of("org.apache.camel:camel-kafka:4.8.5", "org.apache.camel:camel-test-infra-kafka:4.18.0"),
+                dependencies);
+    }
+
+    @Test
+    public void shouldPreferOldArtemisGroupIdFromCommandLineOverScannedClient() {
+        Set<String> declared = Set.of("org.apache.activemq:artemis-jakarta-client:2.38.0");
+        Set<String> dependencies = new HashSet<>(declared);
+
+        Run.addScannedDependencies(dependencies, declared, new String[] { "org.apache.artemis:artemis-jakarta-client:2.57.0" });
+
+        Assertions.assertEquals(Set.of("org.apache.activemq:artemis-jakarta-client:2.38.0"), dependencies);
+    }
+
+    @Test
+    public void shouldKeepAllScannedVersionsWhenCommandLineNamesNone() {
+        Set<String> dependencies = new HashSet<>();
+
+        Run.addScannedDependencies(dependencies, Set.of(), new String[] {
+                "org.apache.camel:camel-kafka:4.8.5",
+                "org.apache.camel:camel-kafka:4.18.0"
+        });
+
+        Assertions.assertEquals(Set.of("org.apache.camel:camel-kafka:4.8.5", "org.apache.camel:camel-kafka:4.18.0"), dependencies);
     }
 }
