@@ -42,6 +42,10 @@ public class YamlCodeAnalyzer implements CodeAnalyzer {
     private static final Pattern CREATE_ENDPOINT_TYPE_PATTERN = Pattern.compile("createEndpoint:[^-]*?type:\\s*\"?'?([a-zA-Z][a-zA-Z0-9]*)\"?'?", Pattern.DOTALL);
     private static final Pattern CREATE_ENDPOINT_URI_PATTERN = Pattern.compile("createEndpoint:[^-]*?uri:\\s*\"?'?([a-zA-Z][a-zA-Z0-9]*):", Pattern.DOTALL);
 
+    // Fully qualified class names as type: value, such as the bean definitions under configuration: beans:
+    private static final Pattern BEAN_TYPE_PATTERN = Pattern.compile(
+            "^[ \\t]*(?:-[ \\t]+)?type:[ \\t]*[\"']?([a-zA-Z_$][\\w$]*(?:\\.[a-zA-Z_$][\\w$]*)+)[\"']?[ \\t]*(?:#.*)?$", Pattern.MULTILINE);
+
     private static final Pattern ENDPOINTS_SECTION_PATTERN = Pattern.compile("^endpoints:", Pattern.MULTILINE);
     private static final Pattern TOP_LEVEL_KEY_PATTERN = Pattern.compile("^[a-zA-Z]", Pattern.MULTILINE);
 
@@ -85,6 +89,9 @@ public class YamlCodeAnalyzer implements CodeAnalyzer {
 
         // Special handling of Camel infra services
         items.addAll(resolveCamelInfraServiceDependencies(code));
+
+        // Special handling of bean types, a deps modeline naming the same artifact wins
+        BeanTypeDependencies.addIfAbsent(items, resolveBeanTypeDependencies(code));
 
         return items;
     }
@@ -179,6 +186,16 @@ public class YamlCodeAnalyzer implements CodeAnalyzer {
             names.add(matcher.group(1));
         }
         return names;
+    }
+
+    @Override
+    public Set<String> extractBeanTypes(String code) {
+        Set<String> types = new HashSet<>();
+        Matcher matcher = BEAN_TYPE_PATTERN.matcher(code);
+        while (matcher.find()) {
+            types.add(matcher.group(1));
+        }
+        return types;
     }
 
     @Override

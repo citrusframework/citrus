@@ -26,6 +26,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.citrusframework.jbang.cli.CitrusJBangMain.Settings.CAMEL_VERSION_DEFAULT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ARTEMIS_CLIENT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.IBM_MQ_CLIENT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.MANAGED_VERSION;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertNoClientDependency;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertSingleClientDependency;
 
 public class XmlCodeAnalyzerTest {
 
@@ -137,4 +142,83 @@ public class XmlCodeAnalyzerTest {
         Assertions.assertTrue(modules.contains("citrus-jms"));
     }
 
+    @Test
+    public void shouldAddClientOfJmsConnectionFactoryBean() {
+        XmlCodeAnalyzer analyzer = new XmlCodeAnalyzer();
+
+        String code = """
+                <test name="StockServiceTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+                  <configuration>
+                    <beans>
+                      <bean name="artemisCF" type="org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory">
+                        <property name="brokerURL" value="tcp://localhost:61616"/>
+                      </bean>
+                      <bean type="com.ibm.mq.jakarta.jms.MQConnectionFactory" name="mqCF"/>
+                    </beans>
+                  </configuration>
+                  <actions>
+                    <echo message="Hello"/>
+                  </actions>
+                </test>
+                """;
+
+        Set<String> dependencies = analyzer.scanDependencies(code);
+        assertSingleClientDependency(dependencies, ARTEMIS_CLIENT, MANAGED_VERSION);
+        assertSingleClientDependency(dependencies, IBM_MQ_CLIENT, MANAGED_VERSION);
+    }
+
+    @Test
+    public void shouldNotAddClientWithoutJmsConnectionFactoryBean() {
+        XmlCodeAnalyzer analyzer = new XmlCodeAnalyzer();
+
+        String code = """
+                <test name="BeansTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+                  <configuration>
+                    <beans>
+                      <bean name="myValidator" type="org.citrusframework.validation.DefaultTextEqualsMessageValidator"/>
+                    </beans>
+                  </configuration>
+                  <actions>
+                    <echo message="org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory"/>
+                  </actions>
+                </test>
+                """;
+
+        assertNoClientDependency(analyzer.scanDependencies(code));
+    }
+
+    @Test
+    public void shouldPreferDepsModelineOverClientOfJmsConnectionFactoryBean() {
+        XmlCodeAnalyzer analyzer = new XmlCodeAnalyzer();
+
+        String code = """
+                <!-- deps: org.apache.artemis:artemis-jakarta-client:2.40.0 -->
+                <test name="StockServiceTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+                  <configuration>
+                    <beans>
+                      <bean name="artemisCF" type="org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory"/>
+                    </beans>
+                  </configuration>
+                </test>
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), ARTEMIS_CLIENT, "2\\.40\\.0");
+    }
+
+    @Test
+    public void shouldAddClientOfSingleQuotedBeanType() {
+        XmlCodeAnalyzer analyzer = new XmlCodeAnalyzer();
+
+        String code = """
+                <test name='StockServiceTest' xmlns='http://citrusframework.org/schema/xml/testcase'>
+                  <configuration>
+                    <beans>
+                      <bean name='artemisCF' type='org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory'/>
+                    </beans>
+                  </configuration>
+                </test>
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), ARTEMIS_CLIENT, MANAGED_VERSION);
+    }
 }

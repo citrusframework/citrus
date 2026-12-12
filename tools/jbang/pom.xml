@@ -143,6 +143,10 @@
       <resource>
         <directory>${project.build.directory}/generated-resources</directory>
       </resource>
+      <resource>
+        <directory>src/main/resources-filtered</directory>
+        <filtering>true</filtering>
+      </resource>
     </resources>
 
     <plugins>

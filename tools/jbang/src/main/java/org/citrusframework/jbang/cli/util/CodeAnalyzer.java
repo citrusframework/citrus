@@ -247,6 +247,20 @@ public interface CodeAnalyzer {
         return dependencies;
     }
 
+    /**
+     * Specialized implementations add logic to extract the class names of beans that the code declares.
+     */
+    default Set<String> extractBeanTypes(String code) {
+        return Collections.emptySet();
+    }
+
+    /**
+     * Resolves the Maven artifacts that provide known bean types, such as the client of a JMS connection factory.
+     */
+    default Set<String> resolveBeanTypeDependencies(String code) {
+        return BeanTypeDependencies.resolveAll(extractBeanTypes(code));
+    }
+
     default Set<String> resolveEndpointGroups(Map<String, ComponentDefinition> components) {
         Set<String> groups = new HashSet<>();
         for (ComponentDefinition component : components.values()) {

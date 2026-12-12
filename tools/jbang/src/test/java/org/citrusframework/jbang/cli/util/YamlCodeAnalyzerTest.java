@@ -28,6 +28,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.citrusframework.jbang.cli.CitrusJBangMain.Settings.CAMEL_VERSION_DEFAULT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ACTIVEMQ_CLIENT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ARTEMIS_CLIENT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.IBM_MQ_CLIENT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.MANAGED_VERSION;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertNoClientDependency;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertSingleClientDependency;
 
 public class YamlCodeAnalyzerTest {
 
@@ -369,4 +375,134 @@ public class YamlCodeAnalyzerTest {
                 "service: in non-infra context should not be detected, but found: " + serviceNames);
     }
 
+    @Test
+    public void shouldAddClientOfJmsConnectionFactoryBean() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String code = """
+                name: stock-service-test
+                configuration:
+                  beans:
+                    - name: artemisCF
+                      type: org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory
+                      properties:
+                        brokerURL: tcp://localhost:61616
+                        user: artemis
+                        password: artemis
+                endpoints:
+                  - jms:
+                      synchronous:
+                        name: stockService
+                        destination: stock
+                        connectionFactory: artemisCF
+                actions:
+                  - send:
+                      endpoint: stockService
+                      message:
+                        body:
+                          data: '{"orderId": "ORD-3001"}'
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code),
+                ARTEMIS_CLIENT, MANAGED_VERSION);
+    }
+
+    @Test
+    public void shouldAddClientOfQuotedBeanTypes() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String code = """
+                configuration:
+                  beans:
+                    - type: "org.apache.activemq.ActiveMQConnectionFactory"
+                      name: activemqCF
+                    - name: mqCF
+                      type: 'com.ibm.mq.jakarta.jms.MQConnectionFactory'
+                actions:
+                  - echo:
+                      message: "Hello"
+                """;
+
+        Set<String> dependencies = analyzer.scanDependencies(code);
+        assertSingleClientDependency(dependencies, ACTIVEMQ_CLIENT, MANAGED_VERSION);
+        assertSingleClientDependency(dependencies, IBM_MQ_CLIENT, MANAGED_VERSION);
+    }
+
+    @Test
+    public void shouldNotAddClientWithoutJmsConnectionFactoryBean() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String noBean = """
+                actions:
+                  - createEndpoint:
+                      type: jms
+                  - echo:
+                      message: "org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory"
+                """;
+        assertNoClientDependency(analyzer.scanDependencies(noBean));
+
+        String otherBean = """
+                configuration:
+                  beans:
+                    - name: myValidator
+                      type: org.citrusframework.validation.DefaultTextEqualsMessageValidator
+                actions:
+                  - echo:
+                      message: "Hello"
+                """;
+        assertNoClientDependency(analyzer.scanDependencies(otherBean));
+    }
+
+    @Test
+    public void shouldPreferDepsModelineOverClientOfJmsConnectionFactoryBean() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String code = """
+                # deps: org.apache.artemis:artemis-jakarta-client:2.40.0
+                configuration:
+                  beans:
+                    - name: artemisCF
+                      type: org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory
+                actions:
+                  - echo:
+                      message: "Hello"
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), ARTEMIS_CLIENT, "2\\.40\\.0");
+    }
+
+    @Test
+    public void shouldNotAddClientWhenDepsModelineNamesOldArtemisGroupId() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String code = """
+                # deps: org.apache.activemq:artemis-jakarta-client:2.38.0
+                configuration:
+                  beans:
+                    - name: artemisCF
+                      type: org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory
+                actions:
+                  - echo:
+                      message: "Hello"
+                """;
+
+        Assertions.assertEquals(Set.of("org.apache.activemq:artemis-jakarta-client:2.38.0"), analyzer.scanDependencies(code));
+    }
+
+    @Test
+    public void shouldAddClientOfBeanTypeWithTrailingComment() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String code = """
+                configuration:
+                  beans:
+                    - name: artemisCF
+                      type: org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory # Artemis broker
+                actions:
+                  - echo:
+                      message: "Hello"
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), ARTEMIS_CLIENT, MANAGED_VERSION);
+    }
 }
