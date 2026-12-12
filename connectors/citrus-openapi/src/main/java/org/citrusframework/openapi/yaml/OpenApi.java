@@ -18,7 +18,6 @@ package org.citrusframework.openapi.yaml;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
@@ -44,6 +43,7 @@ import org.citrusframework.openapi.validation.OpenApiMessageValidationContext;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.yaml.actions.Message;
 import org.citrusframework.yaml.actions.Receive;
 import org.citrusframework.yaml.actions.Send;
@@ -53,6 +53,7 @@ import static org.citrusframework.openapi.OpenApiSettings.getRequestAutoFillRand
 import static org.citrusframework.openapi.OpenApiSettings.getResponseAutoFillRandomValues;
 import static org.citrusframework.api.yaml.SchemaProperty.Kind.ACTION;
 
+@SchemaType(oneOf = { "sendRequest", "receiveResponse", "receiveRequest", "sendResponse" })
 public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolverAware {
 
     private static final String OPENAPI_GROUP = "openapi";
@@ -65,6 +66,8 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
 
     private String description;
     private String actor;
+
+    private String activeOperation;
 
     private ReferenceResolver referenceResolver;
 
@@ -89,7 +92,7 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     }
 
     @SchemaProperty(description = "Sets the Http client used to send requests. " +
-            "Uses an endpoint URI or references an endpoint name.")
+            "Uses an endpoint URI or references an endpoint name. Required for sendRequest and receiveResponse.")
     public void setClient(String httpClient) {
         switch (builder) {
             case null -> builder = new OpenApiActionBuilder().client(httpClient);
@@ -103,7 +106,7 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     }
 
     @SchemaProperty(description = "Sets the Http server that provides the Http API. " +
-            "Uses an endpoint URI or references an endpoint name.")
+            "Uses an endpoint URI or references an endpoint name. Required for receiveRequest and sendResponse.")
     public void setServer(String httpServer) {
         switch (builder) {
             case null -> builder = new OpenApiActionBuilder().server(httpServer);
@@ -119,8 +122,9 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     @SchemaProperty(kind = ACTION, group = OPENAPI_GROUP, module=OPENAPI_MODULE,
             description = "Send a request as a client.")
     public void setSendRequest(ClientRequest request) {
+        verifyNoOperationSet("sendRequest");
         OpenApiClientRequestActionBuilder requestBuilder =
-            asClientBuilder().send(request.getOperation());
+            asClientBuilder("sendRequest", request.getOperation(), "sends the request").send(request.getOperation());
 
         requestBuilder.name("openapi:send-request");
         requestBuilder.description(description);
@@ -159,8 +163,10 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     @SchemaProperty(kind = ACTION, group = OPENAPI_GROUP, module=OPENAPI_MODULE,
             description = "Receives a response as a client.")
     public void setReceiveResponse(ClientResponse response) {
+        verifyNoOperationSet("receiveResponse");
         OpenApiClientResponseActionBuilder responseBuilder =
-                asClientBuilder().receive(response.getOperation(), response.getStatus());
+                asClientBuilder("receiveResponse", response.getOperation(), "sent the request")
+                        .receive(response.getOperation(), response.getStatus());
 
         responseBuilder.name("openapi:receive-response");
         responseBuilder.description(description);
@@ -205,8 +211,10 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     @SchemaProperty(kind = ACTION, group = OPENAPI_GROUP, module=OPENAPI_MODULE,
             description = "Receives a client request as a server.")
     public void setReceiveRequest(ServerRequest request) {
+        verifyNoOperationSet("receiveRequest");
         OpenApiServerRequestActionBuilder requestBuilder =
-                asServerBuilder().receive(request.getOperation());
+                asServerBuilder("receiveRequest", request.getOperation(), "receives the request")
+                        .receive(request.getOperation());
 
         requestBuilder.name("openapi:receive-request");
         requestBuilder.description(description);
@@ -249,8 +257,10 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     @SchemaProperty(kind = ACTION, group = OPENAPI_GROUP, module=OPENAPI_MODULE,
             description = "Sends a response as a server.")
     public void setSendResponse(ServerResponse response) {
+        verifyNoOperationSet("sendResponse");
         OpenApiServerResponseActionBuilder responseBuilder =
-                asServerBuilder().send(response.getOperation(), response.getStatus());
+                asServerBuilder("sendResponse", response.getOperation(), "sends the response")
+                        .send(response.getOperation(), response.getStatus());
 
         responseBuilder.name("openapi:send-response");
         responseBuilder.description(description);
@@ -310,9 +320,22 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
     }
 
     /**
-     * Converts current builder to client builder.
+     * An openapi action performs exactly one operation.
      */
-    private OpenApiClientActionBuilder asClientBuilder() {
+    private void verifyNoOperationSet(String newOperation) {
+        if (activeOperation != null) {
+            throw new CitrusRuntimeException(
+                    String.format("An openapi action supports only one of sendRequest, receiveResponse, receiveRequest, sendResponse " +
+                            "- write '%s' and '%s' as separate openapi actions", activeOperation, newOperation));
+        }
+        activeOperation = newOperation;
+    }
+
+    /**
+     * Converts current builder to client builder. Fails with a message that names the missing client
+     * when the action has a specification, but no client.
+     */
+    private OpenApiClientActionBuilder asClientBuilder(String action, String operation, String purpose) {
         if (builder == null) {
             builder = new OpenApiActionBuilder().client();
         }
@@ -321,23 +344,37 @@ public class OpenApi implements TestActionBuilder<TestAction>, ReferenceResolver
             return clientBuilder;
         }
 
-        throw new CitrusRuntimeException(String.format("Failed to convert '%s' to openapi client action builder",
-                Optional.ofNullable(builder).map(Object::getClass).map(Class::getName).orElse("null")));
+        if (builder instanceof OpenApiServerActionBuilder) {
+            throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) is a client action " +
+                    "- use client: instead of server:", action, operation));
+        }
+
+        throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) needs client: " +
+                "- the Http client endpoint (URI or endpoint name) that %s. Write client: before %s",
+                action, operation, purpose, action));
     }
 
     /**
-     * Converts current builder to server builder.
+     * Converts current builder to server builder. Fails with a message that names the missing server
+     * when the action has a specification, but no server.
      */
-    private OpenApiServerActionBuilder asServerBuilder() {
+    private OpenApiServerActionBuilder asServerBuilder(String action, String operation, String purpose) {
         if (builder == null) {
             builder = new OpenApiActionBuilder().server();
         }
+
         if (builder instanceof OpenApiServerActionBuilder serverBuilder) {
             return serverBuilder;
         }
 
-        throw new CitrusRuntimeException(String.format("Failed to convert '%s' to openapi server action builder",
-                Optional.ofNullable(builder).map(Object::getClass).map(Class::getName).orElse("null")));
+        if (builder instanceof OpenApiClientActionBuilder) {
+            throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) is a server action " +
+                    "- use server: instead of client:", action, operation));
+        }
+
+        throw new CitrusRuntimeException(String.format("The openapi action %s (operation %s) needs server: " +
+                "- the Http server endpoint (URI or endpoint name) that %s. Write server: before %s",
+                action, operation, purpose, action));
     }
 
     public static class ClientRequest {

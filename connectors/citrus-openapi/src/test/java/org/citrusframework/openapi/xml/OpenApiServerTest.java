@@ -26,6 +26,7 @@ import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.base.endpoint.AbstractEndpointAdapter;
 import org.citrusframework.endpoint.EndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectEndpointAdapter;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.http.message.HttpMessageBuilder;
 import org.citrusframework.http.message.HttpMessageHeaders;
@@ -48,6 +49,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class OpenApiServerTest extends AbstractXmlActionTest {
@@ -188,5 +190,17 @@ public class OpenApiServerTest extends AbstractXmlActionTest {
         assertEquals("CREATED", responseHeaders.get(HttpMessageHeaders.HTTP_REASON_PHRASE));
         assertNull(sendMessageAction.getEndpoint());
         assertEquals("httpServer", sendMessageAction.getEndpointUri());
+    }
+
+    @Test
+    public void shouldRejectServerActionWithoutServer() {
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/openapi/xml/openapi-server-missing-server.citrus.it.xml");
+
+        context.getReferenceResolver().bind("httpServer", httpServer);
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class, testLoader::load);
+        assertTrue(exception.getMessage().contains(
+                "The openapi action receive-request (operation getPetById) needs the server attribute"),
+                "Expected error that names the missing server, got: " + exception.getMessage());
     }
 }
