@@ -48,6 +48,7 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.LoggingSupport;
 import org.citrusframework.jbang.cli.maven.MavenDependencyResolver;
+import org.citrusframework.jbang.cli.util.BeanTypeDependencies;
 import org.citrusframework.jbang.cli.util.CodeAnalyzer;
 import org.citrusframework.jbang.cli.util.DelegatingCodeAnalyzer;
 import org.citrusframework.log.CitrusLogSettings;
@@ -294,13 +295,15 @@ public class Run extends CitrusCommand {
         }
 
         if (inspectCode) {
+            Set<String> declaredDependencies = Set.copyOf(allDependencies);
+
             // Analyze code for additional modules and dependencies
             CodeAnalyzer analyzer = new DelegatingCodeAnalyzer();
             for (String test : tests) {
                 try {
                     CodeAnalyzer.ScanResult scanResult = analyzer.scan(FileUtils.getFileResource(test));
                     allModules.addAll(Arrays.asList(scanResult.modules()));
-                    allDependencies.addAll(Arrays.asList(scanResult.dependencies()));
+                    addScannedDependencies(allDependencies, declaredDependencies, scanResult.dependencies());
                 } catch (Exception e) {
                     printer().printErr(String.format("Failed to analyze test file %s due to '%s'", test, e.getMessage()));
                 }
@@ -333,6 +336,18 @@ public class Run extends CitrusCommand {
 
             // Adapt and set class loader in main thread
             ClassLoaderHelper.updateContextClassloader(true);
+        }
+    }
+
+    /**
+     * Adds the dependencies found in the test code. A dependency whose artifact the command line
+     * or the settings already name is skipped, so the version the user gives wins.
+     */
+    static void addScannedDependencies(Set<String> dependencies, Set<String> declared, String[] scanned) {
+        for (String dependency : scanned) {
+            if (!BeanTypeDependencies.isDeclared(dependency, declared)) {
+                dependencies.add(dependency);
+            }
         }
     }
 

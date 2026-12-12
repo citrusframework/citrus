@@ -26,6 +26,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.citrusframework.jbang.cli.CitrusJBangMain.Settings.CAMEL_VERSION_DEFAULT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ARTEMIS_CLIENT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.IBM_MQ_CLIENT;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.MANAGED_VERSION;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertNoClientDependency;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertSingleClientDependency;
 
 public class GroovyCodeAnalyzerTest {
 
@@ -116,4 +121,83 @@ public class GroovyCodeAnalyzerTest {
         Assertions.assertTrue(modules.contains("citrus-jms"));
     }
 
+    @Test
+    public void shouldAddClientOfJmsConnectionFactoryBean() {
+        GroovyCodeAnalyzer analyzer = new GroovyCodeAnalyzer();
+
+        String code = """
+                import org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory
+
+                configuration {
+                    beans {
+                        bean('artemisCF', ActiveMQConnectionFactory.class)
+                        bean("mqCF", com.ibm.mq.jakarta.jms.MQConnectionFactory)
+                    }
+                }
+                """;
+
+        Set<String> dependencies = analyzer.scanDependencies(code);
+        assertSingleClientDependency(dependencies, ARTEMIS_CLIENT, MANAGED_VERSION);
+        assertSingleClientDependency(dependencies, IBM_MQ_CLIENT, MANAGED_VERSION);
+    }
+
+    @Test
+    public void shouldNotAddClientWithoutJmsConnectionFactoryBean() {
+        GroovyCodeAnalyzer analyzer = new GroovyCodeAnalyzer();
+
+        String code = """
+                import org.citrusframework.validation.DefaultTextEqualsMessageValidator
+
+                configuration {
+                    beans {
+                        bean(DefaultTextEqualsMessageValidator.class)
+                    }
+                }
+
+                actions {
+                    $(echo("org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory"))
+                }
+                """;
+
+        assertNoClientDependency(analyzer.scanDependencies(code));
+    }
+
+    @Test
+    public void shouldPreferDepsModelineOverClientOfJmsConnectionFactoryBean() {
+        GroovyCodeAnalyzer analyzer = new GroovyCodeAnalyzer();
+
+        String code = """
+                // deps: org.apache.artemis:artemis-jakarta-client:2.40.0
+                import org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory
+
+                configuration {
+                    beans {
+                        bean('artemisCF', ActiveMQConnectionFactory)
+                    }
+                }
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), ARTEMIS_CLIENT, "2\\.40\\.0");
+    }
+
+    @Test
+    public void shouldAddClientOfAliasedAndWildcardImports() {
+        GroovyCodeAnalyzer analyzer = new GroovyCodeAnalyzer();
+
+        String code = """
+                import org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory as ArtemisConnectionFactory
+                import com.ibm.mq.jakarta.jms.*
+
+                configuration {
+                    beans {
+                        bean('artemisCF', ArtemisConnectionFactory)
+                        bean('mqCF', MQConnectionFactory)
+                    }
+                }
+                """;
+
+        Set<String> dependencies = analyzer.scanDependencies(code);
+        assertSingleClientDependency(dependencies, ARTEMIS_CLIENT, MANAGED_VERSION);
+        assertSingleClientDependency(dependencies, IBM_MQ_CLIENT, MANAGED_VERSION);
+    }
 }
