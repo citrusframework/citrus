@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright the original author or authors.
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:citrus="http://www.citrusframework.org/schema/config"
+              xmlns:http="http://www.citrusframework.org/schema/http/testcase"
+              xmlns:citrus-http="http://www.citrusframework.org/schema/http/config"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://www.citrusframework.org/schema/config http://www.citrusframework.org/schema/config/citrus-config.xsd
+                                  http://www.citrusframework.org/schema/http/config http://www.citrusframework.org/schema/http/config/citrus-http-config.xsd
+                                  http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
+                                  http://www.citrusframework.org/schema/http/testcase http://www.citrusframework.org/schema/http/testcase/citrus-http-testcase.xsd">
+
+  <citrus-http:server id="httpServer" port="0" auto-start="true" timeout="10000"/>
+  <citrus-http:server id="httpHookServer" port="0" auto-start="true" timeout="10000"/>
+  <citrus-http:client id="httpClient" request-url="http://localhost:0" timeout="10000"/>
+  <citrus-http:client id="hookHttpClient" request-url="http://localhost:0" timeout="10000"/>
+
+  <citrus:before-test id="beforeTest">
+    <citrus:actions>
+      <http:send-request client="hookHttpClient">
+        <http:POST path="/hook">
+          <http:body>
+            <http:data>hook</http:data>
+          </http:body>
+        </http:POST>
+      </http:send-request>
+    </citrus:actions>
+  </citrus:before-test>
+
+  <testcase name="LegacyHttpSpringXmlTest">
+    <actions>
+      <async>
+        <actions>
+          <http:receive-request server="httpServer">
+            <http:POST path="/test">
+              <http:body>
+                <http:data>Hello Citrus!</http:data>
+              </http:body>
+            </http:POST>
+          </http:receive-request>
+          <http:send-response server="httpServer">
+            <http:headers status="200"/>
+            <http:body>
+              <http:data>Hello Citrus!</http:data>
+            </http:body>
+          </http:send-response>
+        </actions>
+      </async>
+      <http:send-request client="httpClient">
+        <http:POST path="/test">
+          <http:body>
+            <http:data>Hello Citrus!</http:data>
+          </http:body>
+        </http:POST>
+      </http:send-request>
+      <http:receive-response client="httpClient">
+        <http:headers status="200"/>
+        <http:body>
+          <http:data>Hello Citrus!</http:data>
+        </http:body>
+      </http:receive-response>
+    </actions>
+  </testcase>
+
+</spring:beans>
