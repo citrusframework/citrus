@@ -163,7 +163,7 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
             String serviceVariableName = fullServiceName.replaceAll("[^a-zA-Z0-9]", "_").toUpperCase();
             exposeServiceProperties(serviceProperties, serviceVariableName, context);
 
-            resource = new CamelInfraResource(fullServiceName, instance, serviceProperties);
+            resource = new CamelInfraResource(fullServiceName, instance, serviceProperties, context.getLogModifier());
             context.setVariable(fullServiceName.toLowerCase() + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, resource);
 
             if (autoRemove) {

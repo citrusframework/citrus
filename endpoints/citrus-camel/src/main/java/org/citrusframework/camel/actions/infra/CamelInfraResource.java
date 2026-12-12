@@ -21,13 +21,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.citrusframework.TestResource;
+import org.citrusframework.log.CitrusLogSettings;
+import org.citrusframework.log.DefaultLogModifier;
+import org.citrusframework.log.LogModifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,18 +57,13 @@ public class CamelInfraResource implements TestResource {
 
     private static final String CAUSED_BY_PREFIX = "Caused by:";
 
-    private static final String REDACTED = "<redacted>";
-
-    /** Credential pairs embedded in property values, for example {@code password=secret}. */
-    private static final Pattern CREDENTIAL_PATTERN = Pattern.compile(
-            "(?i)(password|secret|token|credential|api[-_.]?key)\\s*[=:]\\s*[^;,\\s]+");
-
     /** User info of a URL, for example {@code tcp://user:secret@host:port}. */
     private static final Pattern URL_USER_INFO_PATTERN = Pattern.compile("(://[^/:@\\s]+):[^@\\s]+@");
 
     private final String name;
     private final Object serviceInstance;
     private final Map<String, Object> serviceProperties;
+    private final LogModifier logModifier;
 
     private volatile boolean stoppedByTest;
     private volatile String capturedOutput;
@@ -77,9 +74,14 @@ public class CamelInfraResource implements TestResource {
     }
 
     public CamelInfraResource(String name, Object serviceInstance, Map<String, Object> serviceProperties) {
+        this(name, serviceInstance, serviceProperties, null);
+    }
+
+    public CamelInfraResource(String name, Object serviceInstance, Map<String, Object> serviceProperties, LogModifier logModifier) {
         this.name = name;
         this.serviceInstance = serviceInstance;
         this.serviceProperties = serviceProperties == null ? Map.of() : new LinkedHashMap<>(serviceProperties);
+        this.logModifier = logModifier != null ? logModifier : new DefaultLogModifier();
     }
 
     boolean wrapsInstance(Object instance) {
@@ -177,49 +179,43 @@ public class CamelInfraResource implements TestResource {
         return logs != null ? logs : renderServiceProperties();
     }
 
+    /**
+     * Renders the service properties as {@code key=value} lines and masks sensitive values with the log
+     * modifier of the test, so the report uses the same masking as the test output. The log modifier does
+     * not mask credentials embedded in URL user info, so those are masked separately.
+     */
     private String renderServiceProperties() {
         return serviceProperties.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
-                .map(entry -> "%s=%s".formatted(entry.getKey(), renderValue(entry.getKey(), entry.getValue())))
+                .map(entry -> mask("%s=%s".formatted(entry.getKey(), renderValue(entry.getValue()))))
                 .collect(Collectors.joining("\n"));
     }
 
     /**
-     * Renders a property value. Values of sensitive keys are redacted as a whole, nested maps are rendered
-     * recursively with each entry masked by its own key, and embedded credentials in plain values are
-     * redacted, so no credential of the service ends up in the report.
+     * Masks one rendered property line. Masking is applied per line because the key-value masking of the
+     * log modifier spans line breaks and would swallow the lines that follow a masked value.
      */
-    private static String renderValue(String key, Object value) {
-        if (isSensitive(key)) {
-            return REDACTED;
-        }
+    private String mask(String line) {
+        return URL_USER_INFO_PATTERN.matcher(logModifier.mask(line))
+                .replaceAll("$1:" + CitrusLogSettings.getLogMaskValue() + "@");
+    }
+
+    /**
+     * Renders a property value, nested maps and collections included.
+     */
+    private static String renderValue(Object value) {
         if (value instanceof Map<?, ?> map) {
             return map.entrySet().stream()
-                    .map(entry -> "%s=%s".formatted(entry.getKey(), renderValue(String.valueOf(entry.getKey()), entry.getValue())))
+                    .map(entry -> "%s=%s".formatted(entry.getKey(), renderValue(entry.getValue())))
                     .sorted()
                     .collect(Collectors.joining(", ", "{", "}"));
         }
         if (value instanceof Collection<?> collection) {
             return collection.stream()
-                    .map(item -> item instanceof Map<?, ?> map ? renderValue(key, map) : redactSecrets(String.valueOf(item)))
+                    .map(CamelInfraResource::renderValue)
                     .collect(Collectors.joining(", ", "[", "]"));
         }
-        return value == null ? "" : redactSecrets(String.valueOf(value));
-    }
-
-    private static boolean isSensitive(String key) {
-        String normalized = key.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-        return normalized.contains("password") || normalized.contains("secret") || normalized.contains("token")
-                || normalized.contains("credential") || normalized.contains("apikey") || normalized.contains("jaas");
-    }
-
-    /**
-     * Redacts credential patterns embedded in a property value, such as {@code password=...} pairs and
-     * URL user info.
-     */
-    private static String redactSecrets(String value) {
-        String redacted = CREDENTIAL_PATTERN.matcher(value).replaceAll("$1=" + REDACTED);
-        return URL_USER_INFO_PATTERN.matcher(redacted).replaceAll("$1:" + REDACTED + "@");
+        return value == null ? "" : String.valueOf(value);
     }
 
     private Object container() {

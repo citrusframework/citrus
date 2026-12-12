@@ -135,16 +135,16 @@ public class CamelInfraResourceTest {
         CamelInfraResource resource = new CamelInfraResource("masked", new MyServiceImpl(), Map.of(
                 "connectionProperties", Map.of("user", "admin", "password", "secret"),
                 "getSaslJaasConfig", "required username=\"admin\" password=\"secret\";",
-                "getApiKey", "abc123",
+                "getSecretKey", "abc123",
                 "getServerUrl", "tcp://admin:secret@my-host:18088"));
 
         assertThat(resource.getOutput())
                 .doesNotContain("abc123")
                 .doesNotContain("secret")
                 .contains("user=admin")
-                .contains("password=<redacted>")
-                .contains("getApiKey=<redacted>")
-                .contains("tcp://admin:<redacted>@my-host:18088");
+                .contains("password=****")
+                .contains("getSecretKey=****")
+                .contains("tcp://admin:****@my-host:18088");
     }
 
     @Test
