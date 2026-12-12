@@ -17,6 +17,7 @@
 package org.citrusframework.camel.actions.infra;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.Map;
 import java.util.Optional;
 
 import org.apache.camel.impl.DefaultCamelContext;
@@ -57,12 +58,14 @@ public class CamelStopInfraAction extends AbstractCamelAction {
         try {
             Object instanceToStop = instance;
             if (instanceToStop == null) {
-                if (!context.getVariables().containsKey("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName))) {
+                if (!context.getVariables().containsKey("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()))) {
                     throw new CitrusRuntimeException("No such Camel infra service '" + fullServiceName + "' in current test context");
                 }
 
-                instanceToStop = context.getVariable("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName), Object.class);
+                instanceToStop = context.getVariable("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()), Object.class);
             }
+
+            captureResourceBeforeStop(context, fullServiceName, instanceToStop);
 
             // Call shutdown method on infra service
             instanceToStop.getClass().getMethod("shutdown").invoke(instanceToStop);
@@ -73,6 +76,26 @@ public class CamelStopInfraAction extends AbstractCamelAction {
         } finally {
             System.clearProperty(CamelInfraSettings.CAMEL_INFRA_FIXED_PORT_PROPERTY);
             System.clearProperty(CamelInfraSettings.CAMEL_INFRA_PORT_PROPERTY);
+        }
+    }
+
+    /**
+     * Captures the output of the infra service resource and marks it as stopped by the test, so the report
+     * shows the output of a service that is removed when it is shut down. The resource is captured before
+     * the service is shut down, so it is captured even when shutting down fails.
+     * @param context the current test context
+     * @param serviceName the full name of the infra service to stop
+     * @param instance the infra service instance that is about to be shut down
+     */
+    private static void captureResourceBeforeStop(TestContext context, String serviceName, Object instance) {
+        for (Map.Entry<String, Object> variable : context.getVariables().entrySet()) {
+            if (variable.getKey().endsWith(CamelInfraResource.CONTEXT_VARIABLE_SUFFIX)
+                    && variable.getValue() instanceof CamelInfraResource resource
+                    && (resource.wrapsInstance(instance)
+                        || (serviceName != null && serviceName.equalsIgnoreCase(resource.getName())))) {
+                resource.captureBeforeStop();
+                resource.markStoppedByTest();
+            }
         }
     }
 
