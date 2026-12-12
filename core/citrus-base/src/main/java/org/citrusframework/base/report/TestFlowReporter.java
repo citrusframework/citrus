@@ -30,7 +30,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -83,7 +82,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     private final TestFlowReport flowReport = new TestFlowReport();
 
     /** Report entry of each test case run that has started and not yet ended */
-    private final Map<String, ReportEntry> runs = Collections.synchronizedMap(new WeakHashMap<>());
+    private final Map<String, ReportEntry> runs = new ConcurrentHashMap<>();
 
     private final Set<String> finalActionsTests = ConcurrentHashMap.newKeySet();
 
