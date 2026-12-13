@@ -78,7 +78,7 @@ These commands will be sent to the Zookeeper server for execution.
 
 See below all available Zookeeper commands that a Citrus client is able to execute.
 
-NOTE: The legacy Spring XML `zookeeper:info`, `zookeeper:create`, `zookeeper:delete`, `zookeeper:exists`, `zookeeper:get`, `zookeeper:set` and `zookeeper:children` elements are deprecated as of `5.3.0`. Legacy tests still load. Use the plain XML `<zookeeper>` element with the `citrus-spring-xml` module instead.
+NOTE: The legacy Spring XML `zookeeper:info`, `zookeeper:create`, `zookeeper:delete`, `zookeeper:exists`, `zookeeper:get`, `zookeeper:set` and `zookeeper:children` elements are deprecated as of `5.3.0`. Legacy tests still load. Use the plain XML `<zookeeper>` element with the `citrus-spring-xml` module instead. Only the test case elements are deprecated — the `citrus-zookeeper:client` configuration element stays.
 
 [source,plaintext]
 ----
