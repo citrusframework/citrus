@@ -54,6 +54,7 @@ class SpringXmlSpringIntegrationNamespaceMigrationTest {
         assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
         assertThat(migrated).doesNotContain("MIGRATION WARNING")
                 .doesNotContain("<si:")
+                .doesNotContain("spring-integration/testcase")
                 .contains("<purge-channels")
                 .contains("http://citrusframework.org/schema/xml/testcase")
                 .contains("http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd")
