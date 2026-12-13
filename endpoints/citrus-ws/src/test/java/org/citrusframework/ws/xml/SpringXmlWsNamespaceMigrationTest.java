@@ -18,15 +18,15 @@ package org.citrusframework.ws.xml;
 
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 
 import org.citrusframework.TestCase;
+import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.base.endpoint.DefaultEndpointFactory;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.message.MessageType;
-import org.citrusframework.validation.builder.StaticMessageBuilder;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
-import org.citrusframework.actions.SendMessageAction;
-import org.citrusframework.ws.validation.XmlSoapFaultValidator;
+import org.citrusframework.validation.builder.StaticMessageBuilder;
 import org.citrusframework.ws.actions.AssertSoapFault;
 import org.citrusframework.ws.actions.ReceiveSoapMessageAction;
 import org.citrusframework.ws.actions.SendSoapFaultAction;
@@ -43,6 +43,7 @@ import org.citrusframework.ws.config.xml.WebServiceServerParser;
 import org.citrusframework.ws.message.SoapAttachment;
 import org.citrusframework.ws.server.WebServiceServer;
 import org.citrusframework.ws.validation.SimpleSoapAttachmentValidator;
+import org.citrusframework.ws.validation.XmlSoapFaultValidator;
 import org.citrusframework.xml.migration.SpringXmlTestMigration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,7 +76,7 @@ class SpringXmlWsNamespaceMigrationTest {
         String migrated = new SpringXmlTestMigration().migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE);
 
         assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
-        assertThat(migrated.split("<soap", -1)).hasSize(5);
+        assertThat(countOccurrences(migrated, "<soap ")).isEqualTo(4);
         assertThat(migrated).doesNotContain("<ws:")
                 .contains("<send-request")
                 .contains("<receive-response")
@@ -93,7 +94,9 @@ class SpringXmlWsNamespaceMigrationTest {
                 .contains("charset=\"UTF-8\"")
                 .contains("content-id=\"attachment01\"")
                 .contains("content-id=\"attachment02\"");
-        assertThat(migrated.split("endpoint=\"soapClient\"", -1)).hasSize(4);
+        assertThat(countOccurrences(migrated, "client=\"soapClient\"")).isEqualTo(1);
+        assertThat(countOccurrences(migrated, "server=\"soapServer\"")).isEqualTo(1);
+        assertThat(countOccurrences(migrated, "endpoint=\"soapClient\"")).isEqualTo(3);
 
         try (var applicationContext = new GenericXmlApplicationContext(new ByteArrayResource(migrated.getBytes(StandardCharsets.UTF_8)))) {
             WebServiceClient soapClient = applicationContext.getBean("soapClient", WebServiceClient.class);
@@ -170,6 +173,10 @@ class SpringXmlWsNamespaceMigrationTest {
         Deprecated deprecation = type.getAnnotation(Deprecated.class);
         assertThat(deprecation).isNotNull();
         assertThat(deprecation.since()).isEqualTo("5.3.0");
+    }
+
+    private static int countOccurrences(String text, String token) {
+        return text.split(Pattern.quote(token), -1).length - 1;
     }
 
     @ParameterizedTest
