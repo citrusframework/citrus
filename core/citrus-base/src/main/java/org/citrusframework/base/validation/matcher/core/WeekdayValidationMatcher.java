@@ -64,6 +64,11 @@ public class WeekdayValidationMatcher implements ParameterizedValidationMatcher<
                     ". Found invalid date format", e);
         }
 
+        if (value == null) {
+            throw new ValidationException(this.getClass().getSimpleName() + " failed for field '" + fieldName + "'" +
+                    ". Received null value, expected date to be a '" + weekday + "'");
+        }
+
         try {
             Calendar cal = Calendar.getInstance();
             cal.setTime(dateFormat.parse(value));

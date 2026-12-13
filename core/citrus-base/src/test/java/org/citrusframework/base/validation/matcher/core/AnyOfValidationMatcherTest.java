@@ -88,4 +88,10 @@ public class AnyOfValidationMatcherTest extends UnitTestSupport {
         matcher.validate("field", "foobar",
                 List.of("startsWith('foo')", "endsWith('baz')"), context);
     }
+
+    @Test
+    public void shouldPassForNullValueWhenNullMatcherIsAnOption() {
+        matcher.validate("field", null, List.of("matchesDatePattern('yyyy-MM-dd')", "null()"), context);
+        matcher.validate("field", null, List.of("isWeekday(MONDAY('yyyy-MM-dd'))", "null()"), context);
+    }
 }

@@ -41,6 +41,12 @@ public class DatePatternValidationMatcher implements StringValidationMatcher {
                     + " failed for field '" + fieldName + "' " +
                     ". Found invalid date format", e);
 		}
+    	if (value == null) {
+            throw new ValidationException(this.getClass().getSimpleName()
+                    + " failed for field '" + fieldName + "'" +
+                    ". Received null value, expected date format is '" + control + "'");
+    	}
+
     	try {
 			dateFormat.parse(value);
 		} catch (ParseException e) {
