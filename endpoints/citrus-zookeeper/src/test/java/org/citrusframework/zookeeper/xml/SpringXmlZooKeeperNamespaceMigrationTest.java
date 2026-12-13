@@ -77,9 +77,8 @@ class SpringXmlZooKeeperNamespaceMigrationTest {
             String migrated = new SpringXmlTestMigration().migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE);
 
             assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
-            assertThat(migrated).doesNotContain("MIGRATION WARNING")
-                    .doesNotContain("<zookeeper:")
-                    .contains("<zookeeper")
+            assertThat(migrated.split("<zookeeper", -1)).hasSize(10);
+            assertThat(migrated).doesNotContain("<zookeeper:")
                     .contains("<info")
                     .contains("<create")
                     .contains("<delete")
@@ -96,8 +95,11 @@ class SpringXmlZooKeeperNamespaceMigrationTest {
                     .contains("data=\"new-data\"")
                     .contains("mode=\"PERSISTENT\"")
                     .contains("acl=\"OPEN_ACL_UNSAFE\"")
-                    .contains("result=")
-                    .contains("&quot;path&quot;:&quot;/legacy-zoo&quot;");
+                    .contains("&quot;path&quot;:&quot;/legacy-zoo&quot;")
+                    .contains("path=\"$.responseData.state\"")
+                    .contains("value=\"CONNECTED\"")
+                    .contains("path=\"$.responseData.sessionId\"")
+                    .contains("variable=\"sessionId\"");
             assertThat(migrated.split("client=\"zookeeperClient\"", -1)).hasSize(10);
 
             try (var applicationContext = new GenericXmlApplicationContext(new ByteArrayResource(migrated.getBytes(StandardCharsets.UTF_8)))) {
@@ -159,9 +161,16 @@ class SpringXmlZooKeeperNamespaceMigrationTest {
                         }
                     }).doesNotThrowAnyException();
 
-                    assertThat(((ZooExecuteAction) testCase.getActions().get(0)).getCommand().getCommandResult())
-                            .isInstanceOfSatisfying(ZooResponse.class, result -> assertThat(result.getResponseData())
-                                    .containsEntry("state", "CONNECTED"));
+                    ZooExecuteAction infoAction = (ZooExecuteAction) testCase.getActions().get(0);
+                    assertThat(infoAction.getJsonPathMessageValidationContext().getJsonPathExpressions())
+                            .containsEntry("$.responseData.state", "CONNECTED");
+                    assertThat(infoAction.getCommand().getCommandResult())
+                            .isInstanceOfSatisfying(ZooResponse.class, result -> {
+                                assertThat(result.getResponseData()).containsEntry("state", "CONNECTED");
+                                assertThat(context.getVariable("sessionId"))
+                                        .isNotNull()
+                                        .isEqualTo(String.valueOf(result.getResponseData().get("sessionId")));
+                            });
                     assertThat(((ZooExecuteAction) testCase.getActions().get(1)).getCommand().getCommandResult())
                             .isInstanceOfSatisfying(ZooResponse.class, result -> assertThat(result.getResponseData())
                                     .containsEntry("path", "/legacy-zoo"));

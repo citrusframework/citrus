@@ -36,7 +36,14 @@
 
   <testcase name="LegacyZooKeeperSpringXmlTest">
     <actions>
-      <zookeeper:info zookeeper-client="zookeeperClient"/>
+      <zookeeper:info zookeeper-client="zookeeperClient">
+        <zookeeper:validate>
+          <zookeeper:json-path expression="$.responseData.state" value="CONNECTED"/>
+        </zookeeper:validate>
+        <zookeeper:extract>
+          <zookeeper:message path="$.responseData.sessionId" variable="sessionId"/>
+        </zookeeper:extract>
+      </zookeeper:info>
 
       <zookeeper:create zookeeper-client="zookeeperClient" path="/legacy-zoo" mode="PERSISTENT" acl="OPEN_ACL_UNSAFE">
         <zookeeper:description>Create legacy node</zookeeper:description>
