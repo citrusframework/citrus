@@ -412,7 +412,7 @@ A property without a value is left out. The `status` is one of the following val
 
 * `running` - the resource is still running.
 * `exited with code N` - the resource ended with the exit code `N`.
-* `stopped by the test` - the resource is no longer running and a stop action (`camel().jbang().stop(...)`, `testcontainers().stop(...)`, or compose down) marked it as stopped by the test. A Camel integration also needs exit code `0` or `143`; another exit code is reported as `exited with code N`.
+* `stopped by the test` - the resource is no longer running and a stop action (`camel().jbang().stop(...)`, `camel().infra().stop(...)`, `testcontainers().stop(...)`, or compose down) marked it as stopped by the test. A Camel integration also needs exit code `0` or `143`; another exit code is reported as `exited with code N`.
 * `stopped` - the container is no longer running, was not marked as stopped by the test, and reports no exit code.
 * `unknown` - the state of the resource could not be read.
 
@@ -422,9 +422,11 @@ The first resource with a given sanitized base name keeps that file name. Later 
 `-2`, `-3`, and so on before `.log`, so their output cannot overwrite an earlier resource's output.
 
 Any custom action that implements `TestResourceAware` can contribute resources. Built-in providers include the Camel
-actions `camel().jbang().run(...)` and `camel().jbang().custom(...)` for integrations, and `testcontainers().start(...)`,
-its typed variants, and `testcontainers().compose().up(...)` for containers. The Kubernetes run action adds no entry.
-Container output is captured before explicit and automatic stop or compose-down actions. Blank output produces an empty
+actions `camel().jbang().run(...)`, `camel().jbang().custom(...)` and `camel().infra().run(...)` for integrations, and
+`testcontainers().start(...)`, its typed variants, and `testcontainers().compose().up(...)` for containers. A Camel infra
+service that wraps a container is reported as a container. The Kubernetes run action adds no entry.
+Container output is captured before explicit and automatic stop or compose-down actions, and Camel infra service output
+is captured before `camel().infra().stop(...)`. Blank output produces an empty
 `outputTail` and no `outputFile`.
 Compose discovery includes non-exposed services when the Testcontainers internal service map is accessible. If the
 runtime forbids that reflective access, discovery falls back without failing compose up/down to services configured

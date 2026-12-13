@@ -21,6 +21,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -29,6 +30,8 @@ import java.util.stream.Collectors;
 import org.apache.camel.catalog.CamelCatalog;
 import org.apache.camel.catalog.DefaultCamelCatalog;
 import org.apache.camel.impl.DefaultCamelContext;
+import org.citrusframework.TestResource;
+import org.citrusframework.TestResourceAware;
 import org.citrusframework.api.actions.camel.CamelInfraRunActionBuilder;
 import org.citrusframework.camel.actions.AbstractCamelAction;
 import org.citrusframework.camel.cli.CamelCliSettings;
@@ -49,7 +52,7 @@ import static org.citrusframework.camel.dsl.CamelSupport.camel;
  * Saves service instance and metadata to the test context for later reference (e.g. when stopping the service.
  * Supports auto removal of the service after the test has finished.
  */
-public class CamelRunInfraAction extends AbstractCamelAction {
+public class CamelRunInfraAction extends AbstractCamelAction implements TestResourceAware {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelRunInfraAction.class);
@@ -64,6 +67,9 @@ public class CamelRunInfraAction extends AbstractCamelAction {
 
     private final boolean autoRemove;
     private final boolean dumpServiceOutput;
+
+    /** Resource of the Camel infra service started by this action, exposed to the test report */
+    private CamelInfraResource resource;
 
     protected CamelRunInfraAction(Builder builder) {
         super("infra:run", builder);
@@ -157,6 +163,9 @@ public class CamelRunInfraAction extends AbstractCamelAction {
             String serviceVariableName = fullServiceName.replaceAll("[^a-zA-Z0-9]", "_").toUpperCase();
             exposeServiceProperties(serviceProperties, serviceVariableName, context);
 
+            resource = new CamelInfraResource(fullServiceName, instance, serviceProperties, context.getLogModifier());
+            context.setVariable(fullServiceName.toLowerCase() + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, resource);
+
             if (autoRemove) {
                 context.doFinally(camel()
                         .infra()
@@ -171,6 +180,11 @@ public class CamelRunInfraAction extends AbstractCamelAction {
                  IllegalAccessException | InvocationTargetException e) {
             throw new CitrusRuntimeException("Failed to run Camel infra service '%s'".formatted(fullServiceName), e);
         }
+    }
+
+    @Override
+    public List<TestResource> getTestResources() {
+        return resource == null ? List.of() : List.of(resource);
     }
 
     @SuppressWarnings("unchecked")
