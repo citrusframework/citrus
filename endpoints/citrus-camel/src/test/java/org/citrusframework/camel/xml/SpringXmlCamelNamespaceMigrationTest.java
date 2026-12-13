@@ -17,7 +17,6 @@
 package org.citrusframework.camel.xml;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 
 import org.apache.camel.CamelContext;
 import org.citrusframework.TestCase;
@@ -27,8 +26,11 @@ import org.citrusframework.camel.actions.CreateCamelRouteAction;
 import org.citrusframework.camel.actions.RemoveCamelRouteAction;
 import org.citrusframework.camel.actions.StartCamelRouteAction;
 import org.citrusframework.camel.actions.StopCamelRouteAction;
+import org.citrusframework.camel.config.handler.CitrusCamelConfigNamespaceHandler;
 import org.citrusframework.camel.config.handler.CitrusCamelTestcaseNamespaceHandler;
 import org.citrusframework.camel.config.xml.CamelControlBusActionParser;
+import org.citrusframework.camel.config.xml.CamelEndpointParser;
+import org.citrusframework.camel.config.xml.CamelSyncEndpointParser;
 import org.citrusframework.camel.config.xml.CreateCamelRouteActionParser;
 import org.citrusframework.camel.config.xml.RemoveCamelRouteActionParser;
 import org.citrusframework.camel.config.xml.StartCamelRouteActionParser;
@@ -38,6 +40,8 @@ import org.citrusframework.context.TestContext;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.xml.migration.SpringXmlTestMigration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.GenericXmlApplicationContext;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
@@ -69,6 +73,7 @@ class SpringXmlCamelNamespaceMigrationTest {
                 .contains("<control-bus")
                 .contains("http://citrusframework.org/schema/xml/testcase")
                 .contains("http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd")
+                .contains("camel-context=\"citrusCamelContext\"")
                 .contains("id=\"route_1\"")
                 .contains("id=\"route_2\"")
                 .contains("<result>Stopped</result>")
@@ -154,25 +159,29 @@ class SpringXmlCamelNamespaceMigrationTest {
         }
     }
 
-    @Test
     @SuppressWarnings("deprecation")
-    void shouldMarkLegacyCamelSpringXmlParsersDeprecated() {
-        String since = "5.3.0";
+    @ParameterizedTest
+    @ValueSource(classes = {
+            CitrusCamelTestcaseNamespaceHandler.class,
+            CreateCamelRouteActionParser.class,
+            StartCamelRouteActionParser.class,
+            StopCamelRouteActionParser.class,
+            RemoveCamelRouteActionParser.class,
+            CamelControlBusActionParser.class
+    })
+    void shouldMarkLegacyCamelSpringXmlTypeDeprecated(Class<?> type) {
+        Deprecated deprecation = type.getAnnotation(Deprecated.class);
+        assertThat(deprecation).isNotNull();
+        assertThat(deprecation.since()).isEqualTo("5.3.0");
+    }
 
-        Deprecated handlerDeprecated = CitrusCamelTestcaseNamespaceHandler.class.getAnnotation(Deprecated.class);
-        assertThat(handlerDeprecated).isNotNull();
-        assertThat(handlerDeprecated.since()).isEqualTo(since);
-
-        List<Class<?>> parsers = List.of(
-                CreateCamelRouteActionParser.class,
-                StartCamelRouteActionParser.class,
-                StopCamelRouteActionParser.class,
-                RemoveCamelRouteActionParser.class,
-                CamelControlBusActionParser.class);
-        for (Class<?> parser : parsers) {
-            Deprecated parserDeprecated = parser.getAnnotation(Deprecated.class);
-            assertThat(parserDeprecated).isNotNull();
-            assertThat(parserDeprecated.since()).isEqualTo(since);
-        }
+    @ParameterizedTest
+    @ValueSource(classes = {
+            CitrusCamelConfigNamespaceHandler.class,
+            CamelEndpointParser.class,
+            CamelSyncEndpointParser.class
+    })
+    void shouldRetainSharedCamelSpringXmlType(Class<?> type) {
+        assertThat(type.isAnnotationPresent(Deprecated.class)).isFalse();
     }
 }
