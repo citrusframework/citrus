@@ -41,4 +41,10 @@ public class TrimValidationMatcherTest extends UnitTestSupport {
             matcher.validate("field", " value ", singletonList("wrong"), context);
         });
     }
+
+    @Test
+    public void testValidateNullValue() {
+        assertThrows(ValidationException.class,
+                () -> matcher.validate("field", null, singletonList("value"), context));
+    }
 }

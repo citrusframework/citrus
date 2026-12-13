@@ -31,6 +31,11 @@ public class TrimValidationMatcher implements StringValidationMatcher {
 
     public void validate(String fieldName, String value, String controlValue, TestContext context) throws ValidationException {
         String control = controlValue.strip();
+        if (value == null) {
+            throw new ValidationException(this.getClass().getSimpleName()
+                    + " failed for field '" + fieldName
+                    + "'. Received value is 'null', control value is '" + control + "'.");
+        }
         if (!value.strip().equalsIgnoreCase(control)) {
             throw new ValidationException(this.getClass().getSimpleName()
                     + " failed for field '" + fieldName

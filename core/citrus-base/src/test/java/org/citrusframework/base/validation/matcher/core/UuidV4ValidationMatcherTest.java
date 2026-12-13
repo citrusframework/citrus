@@ -51,4 +51,11 @@ public class UuidV4ValidationMatcherTest extends UnitTestSupport {
                 .isInstanceOf(ValidationException.class)
                 .hasMessage("UuidV4ValidationMatcher failed for field 'field'. Received value '34be571d-7180-3bcf-bbda-20cffbfae9ed' is not a uuid v4.");
     }
+
+    @Test
+    public void testValidateNullValue() {
+        assertThatThrownBy(() -> matcher.validate("field", null, null, context))
+                .isInstanceOf(ValidationException.class)
+                .hasMessage("UuidV4ValidationMatcher failed for field 'field'. Received value 'null' is not a uuid v4.");
+    }
 }
