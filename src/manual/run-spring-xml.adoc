@@ -502,6 +502,10 @@ Use the `citrus-spring-xml` module and the namespace migration to move these act
 </dependency>
 ----
 
+NOTE: The Web Service (SOAP) test case namespace parsers of the `citrus-ws` module are deprecated as of `5.3.0`.
+Legacy tests that use `ws:send`, `ws:receive`, `ws:send-fault` or `ws:assert-fault` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
 The namespace migration changes the test case element and its namespace.
 The following listing shows the Spring bean XML test from above after the namespace migration.
 The migration adds the `xmlns:xsi` declaration and the `xsi:schemaLocation` attribute when the source defines neither of them.
