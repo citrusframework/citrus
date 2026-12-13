@@ -46,7 +46,6 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -60,7 +59,7 @@ class SpringXmlJmsNamespaceMigrationTest {
 
     @Test
     void shouldLoadAndExecuteNamespaceMigratedJmsTest() throws Exception {
-        String legacy = new ClassPathResource("org/citrusframework/jms/xml/LegacyJmsSpringXmlTest.xml")
+        String legacy = new ClassPathResource("org/citrusframework/jms/xml/LegacyJmsSpring.xml")
                 .getContentAsString(StandardCharsets.UTF_8);
 
         String migrated = new SpringXmlTestMigration().migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE);
@@ -69,6 +68,8 @@ class SpringXmlJmsNamespaceMigrationTest {
         assertThat(migrated).doesNotContain("MIGRATION WARNING")
                 .doesNotContain("<jms:")
                 .contains("<purge-jms-queues")
+                .contains("http://citrusframework.org/schema/xml/testcase")
+                .contains("http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd")
                 .contains("connection-factory=\"connectionFactory\"")
                 .contains("<queue name=\"JMS.Queue.1\"")
                 .contains("<queue name=\"JMS.Queue.2\"")
@@ -84,7 +85,10 @@ class SpringXmlJmsNamespaceMigrationTest {
                     purge -> {
                         assertThat(purge.getName()).isEqualTo("purge-queue");
                         assertThat(purge.getQueueNames()).containsExactly("JMS.Queue.1", "JMS.Queue.2");
+                        assertThat(purge.getConnectionFactory()).isSameAs(connectionFactory);
+                        assertThat(purge.getQueues()).isEmpty();
                         assertThat(purge.getReceiveTimeout()).isEqualTo(100L);
+                        assertThat(purge.getSleepTime()).isEqualTo(350L);
                     });
 
             TestCase testCase = applicationContext.getBean("LegacyJmsSpringXmlTest", TestCase.class);
@@ -121,18 +125,21 @@ class SpringXmlJmsNamespaceMigrationTest {
             }).doesNotThrowAnyException();
 
             verify(connectionFactory, times(2)).createConnection();
-            verify(session, atLeast(5)).createConsumer(any(Destination.class));
+            verify(session, times(5)).createConsumer(any(Destination.class));
         }
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void shouldMarkLegacyJmsSpringXmlParsersDeprecated() {
+        String since = "5.3.0";
+
         Deprecated handlerDeprecated = CitrusJmsTestcaseNamespaceHandler.class.getAnnotation(Deprecated.class);
         assertThat(handlerDeprecated).isNotNull();
-        assertThat(handlerDeprecated.since()).isEqualTo("5.3.0");
+        assertThat(handlerDeprecated.since()).isEqualTo(since);
 
         Deprecated parserDeprecated = PurgeJmsQueuesActionParser.class.getAnnotation(Deprecated.class);
         assertThat(parserDeprecated).isNotNull();
-        assertThat(parserDeprecated.since()).isEqualTo("5.3.0");
+        assertThat(parserDeprecated.since()).isEqualTo(since);
     }
 }
