@@ -41,6 +41,14 @@ public class DatePatternValidationMatcherTest extends UnitTestSupport {
     	assertException("field", "201110-10", singletonList("yy-MM-dd"));
     }
 
+    @Test
+    public void testValidateNullValue() {
+        ValidationException e = Assertions.assertThrows(ValidationException.class,
+                () -> matcher.validate("field", null, singletonList("yyyy-MM-dd"), context));
+        Assertions.assertTrue(e.getMessage().contains("field"));
+        Assertions.assertTrue(e.getMessage().contains("yyyy-MM-dd"));
+    }
+
     private void assertException(String fieldName, String value, List<String> control) {
     	try {
     		matcher.validate(fieldName, value, control, context);

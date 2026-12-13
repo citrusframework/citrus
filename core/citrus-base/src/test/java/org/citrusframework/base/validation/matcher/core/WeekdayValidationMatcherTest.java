@@ -18,6 +18,7 @@ package org.citrusframework.base.validation.matcher.core;
 
 import org.citrusframework.base.UnitTestSupport;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.exceptions.ValidationException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -95,6 +96,13 @@ public class WeekdayValidationMatcherTest extends UnitTestSupport {
     public void testInvalidDateFormatSyntax() {
         assertThrows(IllegalArgumentException.class, () -> {
             matcher.validate("fieldName", defaultDateFormat.format(getNext(Calendar.MONDAY).getTime()), List.of("MONDAY", "ABC"), context);
+        });
+    }
+
+    @Test
+    public void testNullValue() {
+        assertThrows(ValidationException.class, () -> {
+            matcher.validate("fieldName", null, List.of("MONDAY", "yyyy-MM-dd"), context);
         });
     }
 
