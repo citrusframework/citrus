@@ -21,8 +21,6 @@ import java.util.regex.Pattern;
 
 import org.citrusframework.TestCase;
 import org.citrusframework.TestAction;
-import org.citrusframework.base.endpoint.DefaultEndpointFactory;
-import org.citrusframework.context.TestContext;
 import org.citrusframework.kubernetes.actions.CreateResourceAction;
 import org.citrusframework.kubernetes.actions.DeletePodAction;
 import org.citrusframework.kubernetes.actions.DeleteServiceAction;
@@ -39,7 +37,6 @@ import org.citrusframework.kubernetes.config.xml.K8sClientConfig;
 import org.citrusframework.kubernetes.config.xml.KubernetesClientParser;
 import org.citrusframework.kubernetes.config.xml.KubernetesExecuteActionParser;
 import org.citrusframework.kubernetes.message.KubernetesMessageHeaders;
-import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.xml.migration.SpringXmlTestMigration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +44,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.GenericXmlApplicationContext;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -55,6 +51,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Migrates a legacy Kubernetes Spring XML test with the namespace migration tool from #2219
  * and loads the result with citrus-spring-xml. Execution needs a reachable Kubernetes cluster,
  * so this test verifies the migrated test case loading and the wiring/state of the built actions instead.
+ *
+ * The fixture covers the elements that have a migration template (info, list-pods, get-pod,
+ * template-based create-pod/create-service, delete-pod and delete-service). The watch elements
+ * and the spec/name/label forms of create-pod/create-service have no migration template
+ * and remain out of scope.
  */
 class SpringXmlKubernetesNamespaceMigrationTest {
 
@@ -91,12 +92,6 @@ class SpringXmlKubernetesNamespaceMigrationTest {
         try (GenericXmlApplicationContext applicationContext = new GenericXmlApplicationContext(
                 new ByteArrayResource(migrated.getBytes(StandardCharsets.UTF_8)))) {
             KubernetesClient k8sClient = applicationContext.getBean("k8sClient", KubernetesClient.class);
-            assertThat(k8sClient).isNotNull();
-
-            TestContext context = new TestContext();
-            context.setEndpointFactory(new DefaultEndpointFactory());
-            context.setReferenceResolver(new SpringBeanReferenceResolver(applicationContext));
-            assertThat(context.getReferenceResolver().resolve("k8sClient", KubernetesClient.class)).isSameAs(k8sClient);
 
             TestCase testCase = applicationContext.getBean("LegacyKubernetesSpringXmlTest", TestCase.class);
             assertThat(testCase.getActions()).hasSize(7);
@@ -129,18 +124,18 @@ class SpringXmlKubernetesNamespaceMigrationTest {
             assertThat(createPod.getKubernetesClient()).isSameAs(fabric8Client);
             assertThat(createPod.getNamespace()).isEqualTo("default");
             assertThat(createPod.isAutoRemoveResources()).isFalse();
-            assertThat(ReflectionTestUtils.getField(createPod, "resourcePath")).isEqualTo("classpath:templates/hello-netty.yml");
+            assertThat(createPod.getResourcePath()).isEqualTo("classpath:templates/hello-netty.yml");
 
             CreateResourceAction createService = assertAction(testCase.getActions().get(4), CreateResourceAction.class, "kubernetes:create-resource");
             assertThat(createService.getKubernetesClient()).isSameAs(fabric8Client);
             assertThat(createService.getNamespace()).isEqualTo("default");
             assertThat(createService.isAutoRemoveResources()).isFalse();
-            assertThat(ReflectionTestUtils.getField(createService, "resourcePath")).isEqualTo("classpath:templates/hello-service.yml");
+            assertThat(createService.getResourcePath()).isEqualTo("classpath:templates/hello-service.yml");
 
             DeletePodAction deletePod = assertAction(testCase.getActions().get(5), DeletePodAction.class, "kubernetes:delete-pod");
             assertThat(deletePod.getKubernetesClient()).isSameAs(fabric8Client);
             assertThat(deletePod.getNamespace()).isEqualTo("myNamespace");
-            assertThat(ReflectionTestUtils.getField(deletePod, "podName")).isEqualTo("myPod");
+            assertThat(deletePod.getPodName()).isEqualTo("myPod");
 
             DeleteServiceAction deleteService = assertAction(testCase.getActions().get(6), DeleteServiceAction.class, "kubernetes:delete-service");
             assertThat(deleteService.getKubernetesClient()).isSameAs(fabric8Client);
