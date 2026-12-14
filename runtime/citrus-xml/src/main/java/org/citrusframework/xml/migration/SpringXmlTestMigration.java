@@ -317,6 +317,7 @@ public class SpringXmlTestMigration {
      * using the given migration mode. The migrated tests are written to the target directory keeping the relative directory
      * structure of the source directory. XML files that are not Spring bean XML tests or templates (e.g. Spring bean
      * configuration files) are skipped.
+     * Cucumber step definition files without a test case or template are also skipped in {@link Mode#FULL} mode; migrate them with {@link Mode#NAMESPACE} mode instead.
      * @param source Spring bean XML test file or directory.
      * @param targetDirectory directory to write the migrated tests to.
      * @param mode the migration mode.
@@ -359,7 +360,7 @@ public class SpringXmlTestMigration {
                     document = parse(new InputSource(sourceStream));
                 }
 
-                if (!isSpringXmlTest(document)) {
+                if (!isSpringXmlTest(document) || (mode == Mode.FULL && isCucumberStepsOnly(document))) {
                     skipped.add(sourceFile);
                     continue;
                 }
@@ -755,6 +756,12 @@ public class SpringXmlTestMigration {
                 .mapToObj(i -> (Element) templates.item(i))
                 .filter(template -> templateName.equals(template.getAttribute("name")))
                 .count();
+    }
+
+    private static boolean isCucumberStepsOnly(Document document) {
+        return document.getElementsByTagNameNS(SPRING_TEST_NS, "testcase").getLength() == 0
+                && document.getElementsByTagNameNS(SPRING_TEST_NS, "template").getLength() == 0
+                && document.getElementsByTagNameNS(CUCUMBER_TESTCASE_NS, "step").getLength() > 0;
     }
 
     private static boolean isSpringXmlTest(Document document) {

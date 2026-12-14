@@ -779,6 +779,26 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
     }
 
     @Test
+    public void shouldSkipCucumberStepsInFullDirectoryMigration() throws Exception {
+        Path sourceDirectory = tempDir.resolve("source");
+        Files.createDirectories(sourceDirectory);
+        Path stepsFile = sourceDirectory.resolve("HelloSteps.xml");
+        Files.writeString(stepsFile, "<spring:beans xmlns=\"http://www.citrusframework.org/schema/cucumber/testcase\" " +
+                "xmlns:spring=\"http://www.springframework.org/schema/beans\">" +
+                "<step given=\"^Hello (.*)$\" parameter-names=\"name\"/>" +
+                "</spring:beans>");
+        Files.writeString(sourceDirectory.resolve("EchoIT.xml"), springTest("<testcase name=\"EchoIT\"><actions><echo><message>Hello</message></echo></actions></testcase>"));
+
+        SpringXmlTestMigration.MigrationResult result = migration.migrate(sourceDirectory, tempDir.resolve("target"));
+
+        Assertions.assertEquals(List.of(stepsFile), result.skipped());
+        Assertions.assertEquals(Collections.emptyList(), result.failed());
+        Assertions.assertEquals(1, result.migrated().size());
+        Assertions.assertEquals(tempDir.resolve("target/EchoIT.xml"), result.migrated().get(0).target());
+        Assertions.assertFalse(Files.exists(tempDir.resolve("target/HelloSteps.xml")));
+    }
+
+    @Test
     public void shouldRejectInvalidArguments() {
         Path sourceDirectory = tempDir.resolve("source");
         Assertions.assertThrows(CitrusRuntimeException.class, () -> migration.migrate(sourceDirectory, tempDir.resolve("target")));
