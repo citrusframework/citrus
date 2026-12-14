@@ -32,6 +32,8 @@ import org.citrusframework.openapi.OpenApiSpecification;
 import org.citrusframework.openapi.integration.OpenApiV31IT.Config;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.spring.config.CitrusSpringConfig;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
+
+import java.util.Locale;
 
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.OK;
@@ -55,6 +59,19 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 @DirtiesContext
 @Isolated("ITs share one HTTP server instance and bind an ephemeral TCP port that may collide with other parallel test classes")
 public class OpenApiV31IT implements TestActionSupport {
+
+    private static Locale originalLocale;
+
+    @BeforeAll
+    static void forceEnglishLocale() {
+        originalLocale = Locale.getDefault();
+        Locale.setDefault(Locale.ENGLISH);
+    }
+
+    @AfterAll
+    static void restoreLocale() {
+        Locale.setDefault(originalLocale);
+    }
 
     private static final String VALID_PET = """
         {
