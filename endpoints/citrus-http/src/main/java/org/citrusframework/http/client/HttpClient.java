@@ -24,6 +24,7 @@ import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.http.interceptor.LoggingClientInterceptor;
+import org.citrusframework.http.message.DelegatingHttpEntityMessageConverter;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageHeaders;
@@ -143,7 +144,8 @@ public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsu
                                 .orElse(MediaType.ALL);
 
             boolean binaryResponse = getEndpointConfiguration().getBinaryMediaTypes().stream()
-                    .anyMatch(mediaType -> mediaType.includes(accept));
+                    .anyMatch(mediaType -> mediaType.includes(accept))
+                    || DelegatingHttpEntityMessageConverter.isBinaryMediaType(accept);
 
             RestClient.RequestBodySpec request = getEndpointConfiguration().getRestClient()
                     .method(HttpMethod.valueOf(method.toString()))
@@ -154,13 +156,15 @@ public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsu
                 request.body(requestEntity.getBody());
             }
 
-            Class<?> responseType = binaryResponse ? byte[].class : String.class;
             RestClient.ResponseSpec.ErrorHandler errorHandler = getEndpointConfiguration().getErrorHandler();
             response = request.exchange((clientRequest, clientResponse) -> {
                 if (clientResponse.getStatusCode().isError()) {
                     errorHandler.handle(clientRequest, clientResponse);
                 }
 
+                MediaType responseContentType = clientResponse.getHeaders().getContentType();
+                Class<?> responseType = binaryResponse || DelegatingHttpEntityMessageConverter.isBinaryMediaType(responseContentType)
+                        ? byte[].class : String.class;
                 Object body = clientResponse.bodyTo(responseType);
                 return ResponseEntity.status(clientResponse.getStatusCode())
                         .headers(clientResponse.getHeaders())

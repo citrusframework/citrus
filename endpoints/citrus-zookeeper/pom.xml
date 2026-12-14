@@ -122,6 +122,11 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-params</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.citrusframework</groupId>
       <artifactId>citrus-validation-json</artifactId>
       <version>${project.version}</version>
@@ -130,6 +135,12 @@
     <dependency>
       <groupId>org.citrusframework</groupId>
       <artifactId>citrus-xml</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.citrusframework</groupId>
+      <artifactId>citrus-spring-xml</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>

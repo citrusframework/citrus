@@ -218,6 +218,11 @@ NOTE: We added a special docker namespace in Spring XML with the prefix *docker:
 
 In this very simple example we first ping the Docker daemon to make sure we have connectivity up and running. After that we get the Docker version information. The second action shows an important concept when executing Docker commands in Citrus. As a tester we might be interested in validating the command result. So we can specify an optional *docker:result* which is usually in JSON data format. As usual we can use test variables here and ignore some values explicitly such as the *GitCommit* value.
 
+NOTE: All elements of the legacy Spring XML Docker test case namespace (`docker:info`, `docker:ping`, `docker:version`, `docker:build`, `docker:pull`, `docker:inspect`, `docker:remove`, `docker:start`, `docker:stop`, `docker:create`, `docker:wait` and all other elements of the Docker test case namespace) are deprecated as of `5.3.0`.
+Legacy tests that use these elements still load.
+Use the plain XML `<docker>` actions via the `citrus-spring-xml` module and the namespace migration instead.
+Only the test case elements are deprecated — the `citrus-docker:client` configuration element stays undeprecated.
+
 Based on that we can execute several Docker commands in a test case:
 
 .Java

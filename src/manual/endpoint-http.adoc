@@ -424,6 +424,23 @@ are supported in response messages.
 TIP: For requests that must carry a Playwright browser session (the cookies and HTTP credentials of
 a logged-in browser), use an Http client whose transport is the browser. See <<playwright-api-requests>>.
 
+[[http-binary-payloads]]
+=== Binary payloads and media types
+
+Endpoints treat payloads as binary when the media type is registered in the endpoint's
+*binary-media-types* setting (Java: `binaryMediaTypes`). In addition, inherently binary media
+types are detected automatically on the client and on the server: `image/*`, `audio/*` and
+`video/*` are handled as raw bytes without explicit registration, except for textual types using
+the structured syntax suffix `+xml` (for example `image/svg+xml`), which stay textual. Unknown
+`application/*` media types keep textual (String) handling by default; register them via
+*binary-media-types* to process them as raw bytes.
+
+`byte[]`, `InputStream` and Citrus `Resource` payloads can be sent and received as raw bytes
+with these media types, including a `Resource` supplied directly as the message payload. When a
+binary payload or media type is processed with a custom message converter list that contains no
+`ByteArrayHttpMessageConverter`, processing fails with an `HttpMessageNotReadableException` or
+`HttpMessageNotWritableException` instead of silently falling back to textual conversion.
+
 Now we can send and receive messages as Http client with specific test actions. Now let's move on to the Http server.
 
 [[http-client-interceptors]]

@@ -309,6 +309,35 @@ public class HttpClientTest extends AbstractUnitTest {
         assertEquals(MediaType.APPLICATION_OCTET_STREAM, requestFactory.headers.getContentType());
     }
 
+
+    @Test
+    public void testBinaryResponseFromResponseContentType() {
+        byte[] binaryResponseBody = new byte[20];
+        new Random().nextBytes(binaryResponseBody);
+        requestFactory = new StubRequestFactory(HttpStatus.OK, MediaType.valueOf("image/tiff"), binaryResponseBody);
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
+
+        httpClient.send(new HttpMessage(requestBody), context);
+
+        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
+        assertArrayEquals(binaryResponseBody, (byte[]) responseMessage.getPayload());
+    }
+
+    @Test
+    public void testBinaryResponseFromAcceptHeader() {
+        byte[] binaryResponseBody = new byte[20];
+        new Random().nextBytes(binaryResponseBody);
+        requestFactory = new StubRequestFactory(HttpStatus.OK, MediaType.valueOf("application/custom"), binaryResponseBody);
+        HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.POST);
+        HttpClient httpClient = new HttpClient(endpointConfiguration);
+
+        httpClient.send(new HttpMessage(requestBody).accept("image/tiff"), context);
+
+        HttpMessage responseMessage = (HttpMessage) httpClient.receive(context, endpointConfiguration.getTimeout());
+        assertArrayEquals(binaryResponseBody, (byte[]) responseMessage.getPayload());
+    }
+
     @Test
     public void testNotWellFormedContentType() {
         HttpEndpointConfiguration endpointConfiguration = createConfiguration(RequestMethod.GET);

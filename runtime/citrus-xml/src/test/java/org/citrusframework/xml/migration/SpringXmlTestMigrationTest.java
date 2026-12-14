@@ -389,6 +389,9 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/camel/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/selenium/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/zookeeper/testcase"));
+        // Kafka has no testcase elements; only its core send/receive actions migrate in FULL mode.
+        // (NAMESPACE mode drops the unused kafka declaration as well - see SpringXmlKafkaNamespaceMigrationTest.)
+        Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/kafka/testcase"));
         Document document = parse(migrated);
 
         String actions = "/t:test/t:actions/";
@@ -401,12 +404,14 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "true", actions + "t:docker[3]/t:build-image/@no-cache");
         assertXPath(document, "library", actions + "t:docker[4]/t:pull-image/@repository");
         assertXPath(document, "top", actions + "t:docker[5]/t:create/@cmd");
+        assertXPath(document, "/opt/data:/data:ro", actions + "t:docker[5]/t:create/@binds");
         assertXPath(document, "myContainer", actions + "t:docker[6]/t:start/@container");
         assertXPath(document, "myContainer", actions + "t:docker[7]/t:inspect/@container");
         assertXPath(document, "busybox", actions + "t:docker[8]/t:inspect-image/@image");
         assertXPath(document, "myContainer", actions + "t:docker[9]/t:stop/@container");
-        assertXPath(document, "true", actions + "t:docker[10]/t:remove/@force");
-        assertXPath(document, "busybox", actions + "t:docker[11]/t:remove-image/@image");
+        assertXPath(document, "myContainer", actions + "t:docker[10]/t:wait/@container");
+        assertXPath(document, "true", actions + "t:docker[11]/t:remove/@force");
+        assertXPath(document, "busybox", actions + "t:docker[12]/t:remove-image/@image");
 
         assertXPath(document, "camelContext", actions + "t:camel[1]/@camel-context");
         assertXPath(document, "Create routes", actions + "t:camel[1]/t:description");
@@ -469,6 +474,21 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "1", "count(" + actions + "t:zookeeper[6]/t:children)");
         assertXPath(document, "/node", actions + "t:zookeeper[7]/t:delete/@path");
         assertXPath(document, "1", actions + "t:zookeeper[7]/t:delete/@version");
+        assertXPath(document, "kafkaEndpoint", actions + "t:send[1]/@endpoint");
+        assertXPath(document, "true", actions + "t:send[1]/@fork");
+        assertXPath(document, "Send Kafka message", actions + "t:send[1]/t:description");
+        assertXPath(document, "Hello Kafka!", actions + "t:send[1]/t:message/t:body/t:data");
+        assertXPath(document, "Operation", actions + "t:send[1]/t:message/t:headers/t:header[1]/@name");
+        assertXPath(document, "sayHello", actions + "t:send[1]/t:message/t:headers/t:header[1]/@value");
+        assertXPath(document, "citrus_kafka_messageKey", actions + "t:send[1]/t:message/t:headers/t:header[2]/@name");
+        assertXPath(document, "1", actions + "t:send[1]/t:message/t:headers/t:header[2]/@value");
+        assertXPath(document, "5000", actions + "t:receive[1]/@timeout");
+        assertXPath(document, "Hello Kafka!", actions + "t:receive[1]/t:message/t:body/t:data");
+        assertXPath(document, "hello", actions + "t:receive[1]/t:message/t:headers/t:header[2]/@value");
+        assertXPath(document, "42", actions + "t:send[2]/t:message/t:body/t:payload/*[local-name() = 'HelloRequest']/*[local-name() = 'MessageId']");
+        assertXPath(document, "Hello Citrus", actions + "t:send[2]/t:message/t:body/t:payload/*[local-name() = 'HelloRequest']/*[local-name() = 'Text']");
+        assertXPath(document, "42", actions + "t:receive[2]/t:message/t:body/t:payload/*[local-name() = 'HelloRequest']/*[local-name() = 'MessageId']");
+        assertXPath(document, "1", actions + "t:receive[2]/t:message/t:headers/t:header[1]/@value");
     }
 
     @Test
