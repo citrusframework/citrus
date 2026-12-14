@@ -34,7 +34,10 @@ import org.w3c.dom.Element;
 /**
  * Parser configures a step template with pattern and parameter names.
  * @since 2.6
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class StepTemplateParser implements BeanDefinitionParser {
 
     @Override

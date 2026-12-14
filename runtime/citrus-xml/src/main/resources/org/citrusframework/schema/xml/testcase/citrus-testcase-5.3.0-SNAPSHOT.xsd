@@ -1605,6 +1605,7 @@
         <xs:element ref="tns:playwright"/>
         <xs:element ref="tns:docker"/>
         <xs:element ref="tns:zookeeper"/>
+        <xs:element ref="tns:step"/>
         <xs:any namespace="##other" processContents="lax"/>
       </xs:choice>
     </xs:sequence>
@@ -1632,6 +1633,18 @@
     </xs:sequence>
     <xs:attribute name="global-context" type="xs:boolean" default="true"/>
     <xs:attribute name="name" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Step">
+    <xs:sequence>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+      <xs:element name="actions" type="tns:TestActions" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="given" type="xs:string"/>
+    <xs:attribute name="when" type="xs:string"/>
+    <xs:attribute name="then" type="xs:string"/>
+    <xs:attribute name="parameter-names" type="xs:string"/>
+    <xs:attribute name="global-context" type="xs:boolean" default="true"/>
   </xs:complexType>
 
   <xs:complexType name="Action">
@@ -2272,6 +2285,7 @@
   <xs:element name="knative" type="tns:Knative"/>
   <xs:element name="testcontainers" type="tns:Testcontainers"/>
   <xs:element name="playwright" type="tns:Playwright"/>
+  <xs:element name="step" type="tns:Step"/>
 
   <xs:complexType name="Plsql">
     <xs:sequence>
