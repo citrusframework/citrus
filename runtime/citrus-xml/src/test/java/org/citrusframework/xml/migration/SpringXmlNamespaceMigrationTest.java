@@ -28,9 +28,6 @@ import org.citrusframework.util.FileUtils;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
-/**
- * @author Christoph Deppisch
- */
 public class SpringXmlNamespaceMigrationTest {
 
     private static final String SOURCE_PATH = "org/citrusframework/xml/migration/spring-namespace/";
