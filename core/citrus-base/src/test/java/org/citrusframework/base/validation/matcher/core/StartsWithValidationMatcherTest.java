@@ -53,4 +53,10 @@ public class StartsWithValidationMatcherTest extends UnitTestSupport {
 			Assertions.assertTrue(e.getMessage().contains(control.get(0)));
 		}
     }
+
+    @Test
+    public void testValidateNullValue() {
+        Assertions.assertThrows(ValidationException.class,
+                () -> matcher.validate("field", null, singletonList("This"), context));
+    }
 }
