@@ -29,7 +29,7 @@ import org.citrusframework.validation.matcher.StringValidationMatcher;
 public class ContainsIgnoreCaseValidationMatcher implements StringValidationMatcher {
 
     public void validate(String fieldName, String value, String control, TestContext context) throws ValidationException {
-        if (!value.toLowerCase().contains(control.toLowerCase())) {
+        if (value == null || !value.toLowerCase().contains(control.toLowerCase())) {
             throw new ValidationException(this.getClass().getSimpleName()
                     + " failed for field '" + fieldName
                     + "'. Received value is '" + value

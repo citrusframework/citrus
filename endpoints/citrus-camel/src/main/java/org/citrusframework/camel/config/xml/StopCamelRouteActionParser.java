@@ -29,7 +29,10 @@ import org.w3c.dom.Element;
  * Bean definition parser for starting Camel routes action in test case.
  *
  * @since 2.4
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class StopCamelRouteActionParser extends AbstractCamelRouteActionParser {
 
     @Override

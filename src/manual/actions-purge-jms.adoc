@@ -67,6 +67,8 @@ actions:
 </spring:beans>
 ----
 
+NOTE: The legacy Spring XML `jms:purge-jms-queues` element is deprecated as of `5.3.0`. Legacy tests still load. Use the plain XML `<purge-jms-queues>` element with the `citrus-spring-xml` module instead.
+
 NOTE: Citrus provides special support for JMS related features when using the Spring XML bean integration. You have to activate those JMS features in our test case by adding a special "jms" namespace and schema definition location to the test case XML.
 
 .Spring XML

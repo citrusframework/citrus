@@ -50,4 +50,10 @@ public class IgnoreNewLineValidationMatcherTest extends UnitTestSupport {
             matcher.validate("field", "value1 \nvalue2 \nvalue3!", Collections.singletonList("value1! value2! value3!"), context);
         });
     }
+
+    @Test
+    public void testValidateNullValue() {
+        assertThrows(ValidationException.class,
+                () -> matcher.validate("field", null, Collections.singletonList("value"), context));
+    }
 }
