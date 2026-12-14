@@ -106,7 +106,7 @@ class SpringXmlSeleniumNamespaceMigrationTest {
                 .contains("<find")
                 .contains("<click")
                 .contains("<hover")
-                .contains("<alert")
+                .contains("<alert ")
                 .contains("<page")
                 .contains("<set-input")
                 .contains("<check-input")
