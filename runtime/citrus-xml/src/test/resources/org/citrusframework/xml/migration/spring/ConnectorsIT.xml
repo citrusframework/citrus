@@ -40,11 +40,12 @@
       </docker:version>
       <docker:build tag="citrus:latest" basedir="/tmp" dockerfile="Dockerfile" no-cache="true" quiet="false" remove="true"/>
       <docker:pull image="busybox" tag="latest" registry="localhost" repository="library"/>
-      <docker:create image="busybox" name="myContainer" cmd="top" attach-stdout="true"/>
+      <docker:create image="busybox" name="myContainer" cmd="top" attach-stdout="true" binds="/opt/data:/data:ro"/>
       <docker:start container="myContainer"/>
       <docker:inspect container="myContainer"/>
       <docker:inspect image="busybox"/>
       <docker:stop container="myContainer"/>
+      <docker:wait container="myContainer"/>
       <docker:remove container="myContainer" force="true"/>
       <docker:remove image="busybox"/>
 

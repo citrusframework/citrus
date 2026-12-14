@@ -517,6 +517,10 @@ Use the `citrus-spring-xml` module and the namespace migration to move this acti
 </dependency>
 ----
 
+NOTE: The Docker test case namespace parsers of the `citrus-docker` module are deprecated as of `5.3.0`.
+Legacy tests that use the Docker test case elements (`docker:info`, `docker:ping`, `docker:version`, `docker:build`, `docker:pull`, `docker:inspect`, `docker:remove`, `docker:start`, `docker:stop`, `docker:create`, `docker:wait` and all other elements of the Docker test case namespace) still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
 NOTE: The Kubernetes test case namespace parsers of the `citrus-kubernetes` module are deprecated as of `5.3.0`.
 Legacy tests that use the Kubernetes test case elements (`k8s:info`, `k8s:list-pods`, `k8s:get-pod`, `k8s:create-pod`, `k8s:delete-pod`, `k8s:create-service`, `k8s:delete-service` and all other elements of the Kubernetes test case namespace) still load.
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.

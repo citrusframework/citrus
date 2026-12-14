@@ -404,12 +404,14 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "true", actions + "t:docker[3]/t:build-image/@no-cache");
         assertXPath(document, "library", actions + "t:docker[4]/t:pull-image/@repository");
         assertXPath(document, "top", actions + "t:docker[5]/t:create/@cmd");
+        assertXPath(document, "/opt/data:/data:ro", actions + "t:docker[5]/t:create/@binds");
         assertXPath(document, "myContainer", actions + "t:docker[6]/t:start/@container");
         assertXPath(document, "myContainer", actions + "t:docker[7]/t:inspect/@container");
         assertXPath(document, "busybox", actions + "t:docker[8]/t:inspect-image/@image");
         assertXPath(document, "myContainer", actions + "t:docker[9]/t:stop/@container");
-        assertXPath(document, "true", actions + "t:docker[10]/t:remove/@force");
-        assertXPath(document, "busybox", actions + "t:docker[11]/t:remove-image/@image");
+        assertXPath(document, "myContainer", actions + "t:docker[10]/t:wait/@container");
+        assertXPath(document, "true", actions + "t:docker[11]/t:remove/@force");
+        assertXPath(document, "busybox", actions + "t:docker[12]/t:remove-image/@image");
 
         assertXPath(document, "camelContext", actions + "t:camel[1]/@camel-context");
         assertXPath(document, "Create routes", actions + "t:camel[1]/t:description");
