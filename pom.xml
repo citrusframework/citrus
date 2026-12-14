@@ -319,7 +319,7 @@
     <wire.version>7.2.2</wire.version>
     <wsdl4j.version>1.6.3</wsdl4j.version>
     <xbean-spring.version>5.0.0</xbean-spring.version>
-    <xmlbeans.version>5.2.1</xmlbeans.version>
+    <xmlbeans.version>5.4.1</xmlbeans.version>
     <xmlbeans-xpath.version>2.6.0</xmlbeans-xpath.version>
     <xerces.version>2.12.2</xerces.version>
     <xstream.version>1.4.21</xstream.version>
