@@ -502,6 +502,10 @@ Use the `citrus-spring-xml` module and the namespace migration to move these act
 </dependency>
 ----
 
+NOTE: The JMX test case namespace handler of the `citrus-jmx` module is deprecated as of `5.3.0`.
+Legacy tests still load, since the handler registers no parsers and the `send`/`receive` actions with their MBean message payloads migrate unchanged.
+Use the `citrus-spring-xml` module and the namespace migration to move these tests to the XML test language; only the test case handler is deprecated, the `citrus-jmx:client` and `citrus-jmx:server` configuration elements stay undeprecated.
+
 The namespace migration changes the test case element and its namespace.
 The following listing shows the Spring bean XML test from above after the namespace migration.
 The migration adds the `xmlns:xsi` declaration and the `xsi:schemaLocation` attribute when the source defines neither of them.
