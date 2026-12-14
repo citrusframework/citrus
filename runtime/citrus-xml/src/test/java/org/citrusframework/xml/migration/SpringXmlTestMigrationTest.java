@@ -390,7 +390,7 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/selenium/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/zookeeper/testcase"));
         // Kafka has no testcase elements; only its core send/receive actions migrate in FULL mode.
-        // (NAMESPACE mode retains the unused kafka declaration - see SpringXmlKafkaNamespaceMigrationTest.)
+        // (NAMESPACE mode drops the unused kafka declaration as well - see SpringXmlKafkaNamespaceMigrationTest.)
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/kafka/testcase"));
         Document document = parse(migrated);
 
