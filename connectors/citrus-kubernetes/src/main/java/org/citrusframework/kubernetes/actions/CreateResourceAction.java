@@ -41,6 +41,10 @@ public class CreateResourceAction extends AbstractKubernetesAction implements Ku
         this.resourcePath = builder.resourcePath;
     }
 
+    public String getResourcePath() {
+        return resourcePath;
+    }
+
     @Override
     @SuppressWarnings("deprecation")
     public void doExecute(TestContext context) {
