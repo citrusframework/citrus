@@ -469,6 +469,23 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "1", "count(" + actions + "t:zookeeper[6]/t:children)");
         assertXPath(document, "/node", actions + "t:zookeeper[7]/t:delete/@path");
         assertXPath(document, "1", actions + "t:zookeeper[7]/t:delete/@version");
+        Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/jmx/testcase"));
+        String jmxPayload = "/*[local-name() = 'mbean-invocation']";
+        assertXPath(document, "java.lang:type=Memory", actions + "t:send[1]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'mbean']");
+        assertXPath(document, "Verbose", actions + "t:send[1]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@name");
+        assertXPath(document, "true", actions + "t:send[1]/@fork");
+        assertXPath(document, "org.citrusframework.jmx.mbean", actions + "t:send[2]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectDomain']");
+        assertXPath(document, "type=HelloBean", actions + "t:send[2]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectName']");
+        assertXPath(document, "name", actions + "t:send[2]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectKey']");
+        assertXPath(document, "HelloBean", actions + "t:send[2]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectValue']");
+        assertXPath(document, "sayHello", actions + "t:send[2]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'operation']/@name");
+        assertXPath(document, "Hello JMX!", actions + "t:send[2]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'operation']/*[local-name() = 'parameter']/*[local-name() = 'param'][1]/@value");
+        assertXPath(document, "jmxMessage", actions + "t:send[2]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'operation']/*[local-name() = 'parameter']/*[local-name() = 'param'][2]/@ref");
+        assertXPath(document, "used", actions + "t:send[3]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@inner-path");
+        assertXPath(document, "memoryAttribute", actions + "t:send[3]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@ref");
+        assertXPath(document, "java.lang.Boolean", actions + "t:receive[1]/t:message/t:body/t:payload/*[local-name() = 'mbean-result']/*[local-name() = 'object']/@type");
+        assertXPath(document, "false", actions + "t:receive[1]/t:message/t:body/t:payload/*[local-name() = 'mbean-result']/*[local-name() = 'object']/@value");
+        assertXPath(document, "expectedResult", actions + "t:receive[2]/t:message/t:body/t:payload/*[local-name() = 'mbean-result']/*[local-name() = 'object']/@ref");
     }
 
     @Test

@@ -21,6 +21,7 @@
               xmlns:camel="http://www.citrusframework.org/schema/camel/testcase"
               xmlns:selenium="http://www.citrusframework.org/schema/selenium/testcase"
               xmlns:zookeeper="http://www.citrusframework.org/schema/zookeeper/testcase"
+              xmlns:jmx="http://www.citrusframework.org/schema/jmx/testcase"
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
                                   http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd">
@@ -161,6 +162,63 @@
       </zookeeper:set>
       <zookeeper:children zookeeper-client="zookeeperClient" path="/node"/>
       <zookeeper:delete zookeeper-client="zookeeperClient" path="/node" version="1"/>
+
+      <send endpoint="jmxClient" fork="true">
+        <message>
+          <payload>
+            <mbean-invocation xmlns="http://www.citrusframework.org/schema/jmx/message">
+              <mbean>java.lang:type=Memory</mbean>
+              <attribute name="Verbose"/>
+            </mbean-invocation>
+          </payload>
+        </message>
+      </send>
+      <send endpoint="jmxClient">
+        <message>
+          <payload>
+            <mbean-invocation xmlns="http://www.citrusframework.org/schema/jmx/message">
+              <objectDomain>org.citrusframework.jmx.mbean</objectDomain>
+              <objectName>type=HelloBean</objectName>
+              <objectKey>name</objectKey>
+              <objectValue>HelloBean</objectValue>
+              <operation name="sayHello">
+                <parameter>
+                  <param type="java.lang.String" value="Hello JMX!"/>
+                  <param type="java.lang.String" ref="jmxMessage"/>
+                </parameter>
+              </operation>
+            </mbean-invocation>
+          </payload>
+        </message>
+      </send>
+      <send endpoint="jmxClient">
+        <message>
+          <payload>
+            <mbean-invocation xmlns="http://www.citrusframework.org/schema/jmx/message">
+              <mbean>java.lang:type=Memory</mbean>
+              <attribute name="HeapMemoryUsage" inner-path="used" ref="memoryAttribute"/>
+            </mbean-invocation>
+          </payload>
+        </message>
+      </send>
+      <receive endpoint="jmxClient">
+        <message>
+          <payload>
+            <mbean-result xmlns="http://www.citrusframework.org/schema/jmx/message">
+              <object type="java.lang.Boolean" value="false"/>
+            </mbean-result>
+          </payload>
+        </message>
+      </receive>
+      <receive endpoint="jmxClient">
+        <message>
+          <payload>
+            <mbean-result xmlns="http://www.citrusframework.org/schema/jmx/message">
+              <object type="java.lang.String" ref="expectedResult"/>
+            </mbean-result>
+          </payload>
+        </message>
+      </receive>
     </actions>
   </testcase>
 </spring:beans>
