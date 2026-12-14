@@ -50,7 +50,10 @@ import java.util.Map;
  * Bean definition parser for zookeeper client action in test case.
  *
  * @since 2.5
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class ZooExecuteActionParser implements BeanDefinitionParser {
 
     /** ZooKeeper command to execute */

@@ -589,6 +589,8 @@ The endpoint has to pick the context to use with the attribute *camel-context* w
 
 Since Citrus 2.4 we introduced some Camel specific test actions that enable easy interaction with Camel routes and the Camel context.
 
+NOTE: The legacy Spring XML `camel:create-routes`, `camel:start-routes`, `camel:stop-routes`, `camel:remove-routes` and `camel:control-bus` elements are deprecated as of `5.3.0`. Legacy tests still load. Use the plain XML `<camel>` element with the `citrus-spring-xml` module instead.
+
 NOTE: In XML the Camel route test actions do follow a specific XML namespace.
 This means you have to add this namespace to the test case when using the actions.
 
@@ -999,6 +1001,8 @@ $(camel().camelContext(camelContext)
 
 The Camel controlbus component is a good way to access route statistics and route status information within a Camel context.
 Citrus provides controlbus test actions to easily access the controlbus operations at runtime.
+
+NOTE: The legacy Spring XML `camel:control-bus` element is deprecated as of `5.3.0`. Legacy tests still load. Use the plain XML `<control-bus>` element with the `citrus-spring-xml` module instead.
 
 .Java
 [source,java,indent=0,role="primary"]

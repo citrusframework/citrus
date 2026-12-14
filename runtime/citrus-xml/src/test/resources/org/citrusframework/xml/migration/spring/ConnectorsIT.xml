@@ -22,6 +22,7 @@
               xmlns:selenium="http://www.citrusframework.org/schema/selenium/testcase"
               xmlns:zookeeper="http://www.citrusframework.org/schema/zookeeper/testcase"
               xmlns:cucumber="http://www.citrusframework.org/schema/cucumber/testcase"
+              xmlns:kafka="http://www.citrusframework.org/schema/kafka/testcase"
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
                                   http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd">
@@ -162,6 +163,51 @@
       </zookeeper:set>
       <zookeeper:children zookeeper-client="zookeeperClient" path="/node"/>
       <zookeeper:delete zookeeper-client="zookeeperClient" path="/node" version="1"/>
+
+      <!-- Kafka payloads use core send/receive actions; xmlns:kafka stays unused on purpose -->
+      <send endpoint="kafkaEndpoint" fork="true">
+        <description>Send Kafka message</description>
+        <message>
+          <data>Hello Kafka!</data>
+        </message>
+        <header>
+          <element name="Operation" value="sayHello"/>
+          <element name="citrus_kafka_messageKey" value="1"/>
+        </header>
+      </send>
+      <receive endpoint="kafkaEndpoint" timeout="5000">
+        <message>
+          <data>Hello Kafka!</data>
+        </message>
+        <header>
+          <element name="Operation" value="sayHello"/>
+          <element name="citrus_kafka_topic" value="hello"/>
+          <element name="citrus_kafka_partition" value="1"/>
+        </header>
+      </receive>
+      <send endpoint="kafkaEndpoint">
+        <message>
+          <payload>
+            <HelloRequest xmlns="http://citrusframework.org/schemas/samples/HelloService.xsd">
+              <MessageId>42</MessageId>
+              <Text>Hello Citrus</Text>
+            </HelloRequest>
+          </payload>
+        </message>
+      </send>
+      <receive endpoint="kafkaEndpoint">
+        <message>
+          <payload>
+            <HelloRequest xmlns="http://citrusframework.org/schemas/samples/HelloService.xsd">
+              <MessageId>42</MessageId>
+              <Text>Hello Citrus</Text>
+            </HelloRequest>
+          </payload>
+        </message>
+        <header>
+          <element name="citrus_kafka_messageKey" value="1"/>
+        </header>
+      </receive>
 
       <cucumber:step given="^I say hello.*$" parameter-names="username" global-context="false">
         <cucumber:description>Say hello</cucumber:description>
