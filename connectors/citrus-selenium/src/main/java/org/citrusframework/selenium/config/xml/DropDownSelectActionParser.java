@@ -29,7 +29,10 @@ import org.w3c.dom.Element;
 
 /**
  * @since 2.7
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class DropDownSelectActionParser extends FindElementActionParser {
 
     @Override

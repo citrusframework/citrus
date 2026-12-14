@@ -40,7 +40,10 @@ import org.w3c.dom.Node;
  * Bean definition parser for docker client action in test case.
  *
  * @since 2.4
+ *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class DockerExecuteActionParser implements BeanDefinitionParser {
 
     /** Docker command to execute */

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright the original author or authors.
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xmlns:selenium="http://www.citrusframework.org/schema/selenium/testcase"
+              xmlns:citrus-selenium="http://www.citrusframework.org/schema/selenium/config"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
+                                  http://www.citrusframework.org/schema/selenium/testcase http://www.citrusframework.org/schema/selenium/testcase/citrus-selenium-testcase.xsd
+                                  http://www.citrusframework.org/schema/selenium/config http://www.citrusframework.org/schema/selenium/config/citrus-selenium-config.xsd">
+
+    <spring:bean id="userForm" class="org.citrusframework.selenium.pages.UserFormPage"/>
+    <spring:bean id="pageValidator" class="org.citrusframework.selenium.pages.UserFormPage"/>
+
+    <citrus-selenium:browser id="webBrowser" type="htmlunit"/>
+
+    <testcase name="LegacySeleniumSpringXmlTest">
+        <actions>
+            <selenium:start browser="webBrowser">
+                <selenium:description>Start the Selenium browser</selenium:description>
+            </selenium:start>
+
+            <selenium:navigate browser="webBrowser" page="http://localhost:19090"/>
+
+            <selenium:find browser="webBrowser">
+                <selenium:description>Find heading</selenium:description>
+                <selenium:element tag-name="h1" text="Welcome!" displayed="true" enabled="false" validate-tag-name="h1">
+                    <selenium:attributes>
+                        <selenium:attribute name="type" value="heading"/>
+                    </selenium:attributes>
+                    <selenium:styles>
+                        <selenium:style name="font-size" value="40px"/>
+                    </selenium:styles>
+                </selenium:element>
+            </selenium:find>
+
+            <selenium:click browser="webBrowser">
+                <selenium:element id="open-alert"/>
+            </selenium:click>
+
+            <selenium:hover browser="webBrowser">
+                <selenium:element link-text="Say Hello!"/>
+            </selenium:hover>
+
+            <selenium:alert browser="webBrowser" accept="true">
+                <selenium:alert-text>Hello</selenium:alert-text>
+            </selenium:alert>
+
+            <selenium:alert browser="webBrowser" accept="false" text="Warning"/>
+
+            <selenium:page browser="webBrowser" name="userForm" action="setUserName">
+                <selenium:arguments>
+                    <selenium:argument>${username}</selenium:argument>
+                </selenium:arguments>
+            </selenium:page>
+
+            <selenium:page browser="webBrowser" type="org.citrusframework.selenium.pages.UserFormPage" action="validate" validator="pageValidator"/>
+
+            <selenium:set-input browser="webBrowser" value="Citrus">
+                <selenium:element id="username"/>
+            </selenium:set-input>
+
+            <selenium:check-input browser="webBrowser" checked="true">
+                <selenium:element xpath="//input[@type='checkbox']"/>
+            </selenium:check-input>
+
+            <selenium:dropdown-select browser="webBrowser" option="adult">
+                <selenium:element id="age"/>
+            </selenium:dropdown-select>
+
+            <selenium:dropdown-select browser="webBrowser">
+                <selenium:element css-selector="select.title"/>
+                <selenium:options>
+                    <selenium:option>Mr.</selenium:option>
+                    <selenium:option>Dr.</selenium:option>
+                </selenium:options>
+            </selenium:dropdown-select>
+
+            <selenium:wait browser="webBrowser" until="hidden">
+                <selenium:element name="dialog"/>
+            </selenium:wait>
+
+            <selenium:javascript browser="webBrowser">
+                <selenium:script>alert('Hello')</selenium:script>
+                <selenium:errors>
+                    <selenium:error>Something went wrong</selenium:error>
+                </selenium:errors>
+            </selenium:javascript>
+
+            <selenium:screenshot browser="webBrowser" output-dir="target"/>
+
+            <selenium:open-window browser="webBrowser" name="newWindow"/>
+
+            <selenium:switch-window browser="webBrowser" name="newWindow"/>
+
+            <selenium:close-window browser="webBrowser" name="newWindow"/>
+
+            <selenium:store-file browser="webBrowser" file-path="classpath:download/file.txt"/>
+
+            <selenium:get-stored-file browser="webBrowser" file-name="file.txt"/>
+
+            <selenium:clear-cache browser="webBrowser"/>
+
+            <selenium:stop browser="webBrowser"/>
+        </actions>
+    </testcase>
+</spring:beans>

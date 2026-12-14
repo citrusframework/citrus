@@ -38,6 +38,10 @@ public class DeletePodAction extends AbstractKubernetesAction {
         this.labels = builder.labels;
     }
 
+    public String getPodName() {
+        return podName;
+    }
+
     @Override
     public void doExecute(TestContext context) {
         if (podName != null) {

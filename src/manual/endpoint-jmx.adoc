@@ -202,6 +202,10 @@ actions:
 
 As you can see we just used a normal send action referencing the jmx client component that we have just added. The message payload is an XML representation of the managed bean access. This is a special Citrus XML representation. Citrus will convert this XML payload to the actuel managed bean access. In the example above we try to access a managed bean with object name *java.lang:type=Memory* . The object name is defined in JMX specification and consists of a key *java.lang:type* and a value *Memory* . So we identify the managed bean on the server by its type.
 
+NOTE: The JMX test case namespace handler (`http://www.citrusframework.org/schema/jmx/testcase`) is deprecated as of `5.3.0`.
+The handler registers no parsers, so legacy tests keep loading unchanged: their `send`/`receive` actions and MBean payloads are core elements and migrate with the namespace migration.
+Use the `citrus-spring-xml` module and the namespace migration to move these tests to the plain XML test language; only the test case handler is deprecated — the `citrus-jmx:client` and `citrus-jmx:server` configuration elements stay undeprecated.
+
 Now that we have access to the managed bean we can read its managed attributes such as *Verbose* . This is a boolean type attribute so the mbean invocation result will be a respective Boolean object. We can validate the managed bean attribute access in a receive action.
 
 .Java

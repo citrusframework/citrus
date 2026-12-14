@@ -393,8 +393,10 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         // (execution of migrated step beans is covered by the namespace migration test in citrus-cucumber).
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/cucumber/testcase"));
         // Kafka has no testcase elements; only its core send/receive actions migrate in FULL mode.
-        // (NAMESPACE mode retains the unused kafka declaration - see SpringXmlKafkaNamespaceMigrationTest.)
+        // (NAMESPACE mode drops the unused kafka declaration as well - see SpringXmlKafkaNamespaceMigrationTest.)
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/kafka/testcase"));
+        // JMX has no testcase elements; only its payloads in the message namespace migrate in FULL mode.
+        Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/jmx/testcase"));
         Document document = parse(migrated);
 
         String actions = "/t:test/t:actions/";
@@ -407,12 +409,14 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "true", actions + "t:docker[3]/t:build-image/@no-cache");
         assertXPath(document, "library", actions + "t:docker[4]/t:pull-image/@repository");
         assertXPath(document, "top", actions + "t:docker[5]/t:create/@cmd");
+        assertXPath(document, "/opt/data:/data:ro", actions + "t:docker[5]/t:create/@binds");
         assertXPath(document, "myContainer", actions + "t:docker[6]/t:start/@container");
         assertXPath(document, "myContainer", actions + "t:docker[7]/t:inspect/@container");
         assertXPath(document, "busybox", actions + "t:docker[8]/t:inspect-image/@image");
         assertXPath(document, "myContainer", actions + "t:docker[9]/t:stop/@container");
-        assertXPath(document, "true", actions + "t:docker[10]/t:remove/@force");
-        assertXPath(document, "busybox", actions + "t:docker[11]/t:remove-image/@image");
+        assertXPath(document, "myContainer", actions + "t:docker[10]/t:wait/@container");
+        assertXPath(document, "true", actions + "t:docker[11]/t:remove/@force");
+        assertXPath(document, "busybox", actions + "t:docker[12]/t:remove-image/@image");
 
         assertXPath(document, "camelContext", actions + "t:camel[1]/@camel-context");
         assertXPath(document, "Create routes", actions + "t:camel[1]/t:description");
@@ -496,6 +500,22 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "false", actions + "t:step[1]/@global-context");
         assertXPath(document, "Say hello", actions + "t:step[1]/t:description");
         assertXPath(document, "Hello ${username}!", actions + "t:step[1]/t:actions/t:echo/t:message");
+        String jmxPayload = "/*[local-name() = 'mbean-invocation']";
+        assertXPath(document, "java.lang:type=Memory", actions + "t:send[3]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'mbean']");
+        assertXPath(document, "Verbose", actions + "t:send[3]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@name");
+        assertXPath(document, "true", actions + "t:send[3]/@fork");
+        assertXPath(document, "org.citrusframework.jmx.mbean", actions + "t:send[4]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectDomain']");
+        assertXPath(document, "type=HelloBean", actions + "t:send[4]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectName']");
+        assertXPath(document, "name", actions + "t:send[4]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectKey']");
+        assertXPath(document, "HelloBean", actions + "t:send[4]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'objectValue']");
+        assertXPath(document, "sayHello", actions + "t:send[4]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'operation']/@name");
+        assertXPath(document, "Hello JMX!", actions + "t:send[4]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'operation']/*[local-name() = 'parameter']/*[local-name() = 'param'][1]/@value");
+        assertXPath(document, "jmxMessage", actions + "t:send[4]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'operation']/*[local-name() = 'parameter']/*[local-name() = 'param'][2]/@ref");
+        assertXPath(document, "used", actions + "t:send[5]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@inner-path");
+        assertXPath(document, "memoryAttribute", actions + "t:send[5]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@ref");
+        assertXPath(document, "java.lang.Boolean", actions + "t:receive[3]/t:message/t:body/t:payload/*[local-name() = 'mbean-result']/*[local-name() = 'object']/@type");
+        assertXPath(document, "false", actions + "t:receive[3]/t:message/t:body/t:payload/*[local-name() = 'mbean-result']/*[local-name() = 'object']/@value");
+        assertXPath(document, "expectedResult", actions + "t:receive[4]/t:message/t:body/t:payload/*[local-name() = 'mbean-result']/*[local-name() = 'object']/@ref");
     }
 
     @Test

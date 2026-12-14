@@ -65,11 +65,12 @@ class SpringXmlKafkaNamespaceMigrationTest {
         assertThat(migrated)
                 .contains("http://citrusframework.org/schema/xml/testcase")
                 .doesNotContain("http://www.citrusframework.org/schema/testcase");
-        // The namespace migration retargets only the core testcase namespace; the unused kafka declaration is retained
-        // verbatim, including its schemaLocation pair, and contributes no elements to the migrated document.
+        // The namespace migration retargets the core testcase namespace and drops the unused legacy kafka
+        // testcase namespace declaration together with its schemaLocation pair, because the fixture uses no
+        // kafka testcase elements.
         assertThat(migrated)
-                .contains("xmlns:kafka=\"http://www.citrusframework.org/schema/kafka/testcase\"")
-                .contains("http://www.citrusframework.org/schema/kafka/testcase http://www.citrusframework.org/schema/kafka/testcase/citrus-kafka-testcase.xsd")
+                .doesNotContain("xmlns:kafka=\"http://www.citrusframework.org/schema/kafka/testcase\"")
+                .doesNotContain("http://www.citrusframework.org/schema/kafka/testcase http://www.citrusframework.org/schema/kafka/testcase/citrus-kafka-testcase.xsd")
                 .doesNotContain("<kafka:");
         assertThat(countOccurrences(migrated, "<send ")).isEqualTo(2);
         assertThat(countOccurrences(migrated, "<receive ")).isEqualTo(2);
