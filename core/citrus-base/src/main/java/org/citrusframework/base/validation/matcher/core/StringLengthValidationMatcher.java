@@ -31,7 +31,7 @@ public class StringLengthValidationMatcher implements StringValidationMatcher {
         try {
             int control = Integer.parseInt(controlValue.strip());
 
-            if (!(value.length() == control)) {
+            if (value == null || value.length() != control) {
                 throw new ValidationException(this.getClass().getSimpleName()
                         + " failed for field '" + fieldName
                         + "'. Received value '" + value

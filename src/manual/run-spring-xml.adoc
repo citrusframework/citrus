@@ -487,9 +487,24 @@ Spring bean XML files that already use the namespace of the XML test language ar
 
 Add the `citrus-spring-xml` module to load the migrated tests with the Spring test loader (`@CitrusTestSource(type = TestLoader.SPRING)`).
 
-NOTE: The HTTP test case namespace parsers of the `citrus-http` module are deprecated as of `5.3.0`.
-Legacy tests that use `http:send-request`, `http:receive-request`, `http:send-response` or `http:receive-response` still load.
+NOTE: The following Spring XML test case namespace parsers are deprecated as of `5.3.0`:
+
+* HTTP (`citrus-http`): legacy tests that use `http:send-request`, `http:receive-request`, `http:send-response` or `http:receive-response` still load.
+* Kafka (`citrus-kafka`): the test case namespace handler registers no parsers, so legacy tests keep loading unchanged; their `send`/`receive` actions and payloads migrate with the namespace migration. Only the test case handler is deprecated — the `citrus-kafka:endpoint` and `citrus-kafka:embedded-server` configuration elements stay undeprecated.
+
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
+NOTE: The Camel test case namespace parsers of the `citrus-camel` module are deprecated as of `5.3.0`.
+Legacy tests that use `camel:create-routes`, `camel:start-routes`, `camel:stop-routes`, `camel:remove-routes` or `camel:control-bus` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
+NOTE: The Spring Integration test case namespace parsers of the `citrus-spring-integration` module are deprecated as of `5.3.0`.
+Legacy tests that use `si:purge-channel` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move this action to the XML test language.
+
+NOTE: The JMS test case namespace parsers of the `citrus-jms` module are deprecated as of `5.3.0`.
+Legacy tests that use `jms:purge-jms-queues` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move this action to the XML test language.
 
 .Maven dependency
 [source,xml]
@@ -504,6 +519,14 @@ Use the `citrus-spring-xml` module and the namespace migration to move these act
 
 NOTE: The Kubernetes test case namespace parsers of the `citrus-kubernetes` module are deprecated as of `5.3.0`.
 Legacy tests that use the Kubernetes test case elements (`k8s:info`, `k8s:list-pods`, `k8s:get-pod`, `k8s:create-pod`, `k8s:delete-pod`, `k8s:create-service`, `k8s:delete-service` and all other elements of the Kubernetes test case namespace) still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
+NOTE: The Web Service (SOAP) test case namespace parsers of the `citrus-ws` module are deprecated as of `5.3.0`.
+Legacy tests that use `ws:send`, `ws:receive`, `ws:send-fault` or `ws:assert-fault` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
+NOTE: The Zookeeper test case namespace parsers of the `citrus-zookeeper` module are deprecated as of `5.3.0`.
+Legacy tests that use `zookeeper:info`, `zookeeper:create`, `zookeeper:delete`, `zookeeper:exists`, `zookeeper:get`, `zookeeper:set` or `zookeeper:children` still load.
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
 
 The namespace migration changes the test case element and its namespace.

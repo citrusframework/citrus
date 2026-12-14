@@ -33,7 +33,7 @@ public class MatchesValidationMatcher implements StringValidationMatcher {
     	boolean success;
 
     	try {
-    		success = value.matches(control);
+    		success = value != null && value.matches(control);
     	} catch (PatternSyntaxException e) {
     		throw new ValidationException(this.getClass().getSimpleName()
                     + " failed for field '" + fieldName
