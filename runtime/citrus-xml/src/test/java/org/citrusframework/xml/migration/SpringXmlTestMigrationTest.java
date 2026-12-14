@@ -389,6 +389,9 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/camel/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/selenium/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/zookeeper/testcase"));
+        // Cucumber step definitions are top level beans in steps files; in a test case the step element is migrated mechanically
+        // (execution of migrated step beans is covered by the namespace migration test in citrus-cucumber).
+        Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/cucumber/testcase"));
         Document document = parse(migrated);
 
         String actions = "/t:test/t:actions/";
@@ -469,6 +472,12 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "1", "count(" + actions + "t:zookeeper[6]/t:children)");
         assertXPath(document, "/node", actions + "t:zookeeper[7]/t:delete/@path");
         assertXPath(document, "1", actions + "t:zookeeper[7]/t:delete/@version");
+
+        assertXPath(document, "^I say hello.*$", actions + "t:step[1]/@given");
+        assertXPath(document, "username", actions + "t:step[1]/@parameter-names");
+        assertXPath(document, "false", actions + "t:step[1]/@global-context");
+        assertXPath(document, "Say hello", actions + "t:step[1]/t:description");
+        assertXPath(document, "Hello ${username}!", actions + "t:step[1]/t:actions/t:echo/t:message");
     }
 
     @Test
