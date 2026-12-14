@@ -389,6 +389,8 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/camel/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/selenium/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/zookeeper/testcase"));
+        // JMX has no testcase elements; only its payloads in the message namespace migrate in FULL mode.
+        Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/jmx/testcase"));
         Document document = parse(migrated);
 
         String actions = "/t:test/t:actions/";
@@ -469,7 +471,6 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "1", "count(" + actions + "t:zookeeper[6]/t:children)");
         assertXPath(document, "/node", actions + "t:zookeeper[7]/t:delete/@path");
         assertXPath(document, "1", actions + "t:zookeeper[7]/t:delete/@version");
-        Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/jmx/testcase"));
         String jmxPayload = "/*[local-name() = 'mbean-invocation']";
         assertXPath(document, "java.lang:type=Memory", actions + "t:send[1]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'mbean']");
         assertXPath(document, "Verbose", actions + "t:send[1]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@name");

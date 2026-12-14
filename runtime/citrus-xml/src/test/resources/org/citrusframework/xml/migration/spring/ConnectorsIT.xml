@@ -163,6 +163,7 @@
       <zookeeper:children zookeeper-client="zookeeperClient" path="/node"/>
       <zookeeper:delete zookeeper-client="zookeeperClient" path="/node" version="1"/>
 
+      <!-- JMX payloads use core send/receive actions; xmlns:jmx stays unused on purpose -->
       <send endpoint="jmxClient" fork="true">
         <message>
           <payload>

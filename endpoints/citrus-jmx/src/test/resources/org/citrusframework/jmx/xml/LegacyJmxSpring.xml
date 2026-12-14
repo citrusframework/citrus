@@ -24,6 +24,8 @@
                                   http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
                                   http://www.citrusframework.org/schema/jmx/config http://www.citrusframework.org/schema/jmx/config/citrus-jmx-config.xsd">
 
+    <!-- xmlns:jmx is intentionally unused: it proves the declaration carries no testcase elements -->
+
     <citrus-jmx:client id="jmxClient"
                        server-url="platform"
                        timeout="10000"/>

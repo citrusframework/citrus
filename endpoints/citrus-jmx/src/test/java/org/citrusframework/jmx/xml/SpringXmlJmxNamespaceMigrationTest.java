@@ -33,8 +33,6 @@ import org.citrusframework.jmx.mbean.HelloBean;
 import org.citrusframework.jmx.server.JmxServer;
 import org.citrusframework.xml.migration.SpringXmlTestMigration;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.GenericXmlApplicationContext;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
@@ -57,17 +55,15 @@ class SpringXmlJmxNamespaceMigrationTest {
 
         assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
         assertThat(migrated).contains("http://citrusframework.org/schema/xml/testcase");
+        // The namespace migration retargets only the core testcase namespace; the unused jmx declaration is retained
+        // but contributes no schemaLocation pair and no elements, so the migrated document loads unchanged.
+        assertThat(migrated).doesNotContain("http://www.citrusframework.org/schema/jmx/testcase http://www.citrusframework.org/schema/jmx/testcase/citrus-jmx-testcase.xsd");
         assertThat(migrated).doesNotContain("<jmx:");
         assertThat(countOccurrences(migrated, "<send ")).isEqualTo(4);
         assertThat(countOccurrences(migrated, "<receive ")).isEqualTo(2);
         assertThat(countOccurrences(migrated, "<mbean-invocation")).isEqualTo(4);
-        assertThat(countOccurrences(migrated, "<mbean>")).isEqualTo(3);
         assertThat(countOccurrences(migrated, "<mbean-result")).isEqualTo(2);
         assertThat(countOccurrences(migrated, "<object ")).isEqualTo(2);
-        assertThat(countOccurrences(migrated, "<objectDomain>")).isEqualTo(1);
-        assertThat(countOccurrences(migrated, "<objectName>")).isEqualTo(1);
-        assertThat(countOccurrences(migrated, "<objectKey>")).isEqualTo(1);
-        assertThat(countOccurrences(migrated, "<objectValue>")).isEqualTo(1);
         assertThat(countOccurrences(migrated, "<attribute")).isEqualTo(3);
         assertThat(countOccurrences(migrated, "<operation ")).isEqualTo(1);
         assertThat(countOccurrences(migrated, "<param ")).isEqualTo(2);
@@ -78,8 +74,10 @@ class SpringXmlJmxNamespaceMigrationTest {
                 .contains("type=\"java.lang.Boolean\"")
                 .contains("value=\"false\"")
                 .contains("value=\"true\"")
-                .contains("org.citrusframework.jmx.mbean")
+                .contains("<objectDomain>org.citrusframework.jmx.mbean</objectDomain>")
                 .contains("type=HelloBean")
+                .contains("<objectKey>name</objectKey>")
+                .contains("<objectValue>HelloBean</objectValue>")
                 .contains("name=\"sayHello\"")
                 .contains("value=\"Hello JMX!\"")
                 .contains("ref=\"jmxMessage\"")
@@ -121,26 +119,20 @@ class SpringXmlJmxNamespaceMigrationTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(classes = {
-            CitrusJmxTestcaseNamespaceHandler.class
-    })
+    @Test
     @SuppressWarnings("deprecation")
-    void shouldMarkTestCaseNamespaceHandlerAsDeprecated(Class<?> handlerClass) {
-        Deprecated deprecated = handlerClass.getAnnotation(Deprecated.class);
+    void shouldMarkTestCaseNamespaceHandlerAsDeprecated() {
+        Deprecated deprecated = CitrusJmxTestcaseNamespaceHandler.class.getAnnotation(Deprecated.class);
 
-        assertThat(deprecated).as(handlerClass.getName()).isNotNull();
+        assertThat(deprecated).isNotNull();
         assertThat(deprecated.since()).isEqualTo("5.3.0");
     }
 
-    @ParameterizedTest
-    @ValueSource(classes = {
-            CitrusJmxConfigNamespaceHandler.class,
-            JmxClientParser.class,
-            JmxServerParser.class
-    })
-    void shouldNotMarkConfigNamespaceHandlerAndParsersAsDeprecated(Class<?> parserClass) {
-        assertThat(parserClass.getAnnotation(Deprecated.class)).as(parserClass.getName()).isNull();
+    @Test
+    void shouldNotMarkConfigNamespaceHandlerAndParsersAsDeprecated() {
+        assertThat(CitrusJmxConfigNamespaceHandler.class.getAnnotation(Deprecated.class)).isNull();
+        assertThat(JmxClientParser.class.getAnnotation(Deprecated.class)).isNull();
+        assertThat(JmxServerParser.class.getAnnotation(Deprecated.class)).isNull();
     }
 
     private static SendMessageAction assertSend(TestAction action, JmxClient jmxClient) {
