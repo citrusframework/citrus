@@ -20,6 +20,7 @@ import org.apache.camel.CamelContext;
 import org.apache.camel.Expression;
 import org.apache.camel.ExpressionFactory;
 import org.apache.camel.builder.DataFormatClause;
+import org.citrusframework.camel.message.kamelet.KameletProcessor;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.MessageProcessor;
 import org.citrusframework.message.processor.camel.CamelExpressionClause;
@@ -42,6 +43,14 @@ public class CamelMessageProcessorSupport implements CamelMessageProcessors {
     public CamelMessageProcessorSupport camelContext(CamelContext camelContext) {
         this.camelContext = camelContext;
         return this;
+    }
+
+    @Override
+    public KameletProcessor.Builder kamelet() {
+        KameletProcessor.Builder builder = new KameletProcessor.Builder()
+                .camelContext(camelContext);
+        this.delegate = builder;
+        return builder;
     }
 
     @Override

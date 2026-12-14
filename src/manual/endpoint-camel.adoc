@@ -2772,6 +2772,168 @@ The fluent endpoint DSL in Camel allows to build the endpoint uri.
 The `camel().endpoint(seda("test")::getRawUri)` builds the endpoint uri `seda:test`.
 The endpoint DSL provides all settings and properties that you can set for a Camel endpoint component.
 
+[[camel-kamelet-support]]
+== Camel Kamelet support
+
+link:https://camel.apache.org/camel-kamelets/latest/[Kamelets] are reusable Camel integration building blocks that encapsulate a source, sink, or action pattern and declare their required properties via a JSON Schema definition.
+Citrus provides first-class Kamelet support with three usage styles: inline send/receive endpoints, standalone endpoints, and action Kamelet message processors.
+
+When a Kamelet definition is available on the classpath (e.g. from the `camel-kamelets-catalog` dependency), Citrus validates that all required Kamelet properties are set at build time (fail-fast).
+When the definition is not found (custom or locally defined Kamelets), validation is skipped and a debug message is logged.
+
+=== Kamelet as inline send/receive endpoint
+
+Use `kamelet()` on a `camel().send()` or `camel().receive()` action to target a Kamelet endpoint directly in a test action.
+Pass the Kamelet name and an optional map of parameters.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+$(camel().send()
+    .kamelet("kafka-sink", Map.of(
+        "topic", "orders",
+        "bootstrapServers", "localhost:9092"))
+    .message()
+    .body("{ \"orderId\": \"ORD-1001\" }"));
+----
+
+The corresponding receive action follows the same pattern:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+$(camel().receive()
+    .kamelet("kafka-source", Map.of(
+        "topic", "orders",
+        "bootstrapServers", "localhost:9092"))
+    .message()
+    .body("{ \"orderId\": \"ORD-1001\" }"));
+----
+
+For Kamelets without parameters (or with defaults), use the name-only variant:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+$(camel().send()
+    .kamelet("log-sink")
+    .message()
+    .body("Hello Kamelet!"));
+----
+
+=== Standalone Kamelet endpoint
+
+Use `camel().kamelet()` to build a reusable `CamelEndpoint` backed by a Kamelet URI.
+This is useful when you want to reference the same Kamelet endpoint across multiple test actions.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+CamelEndpoint kameletEndpoint = camel()
+    .kamelet("kafka-sink")
+    .parameter("topic", "orders")
+    .parameter("bootstrapServers", "localhost:9092")
+    .asEndpoint();
+
+$(send(kameletEndpoint)
+    .message()
+    .body("{ \"orderId\": \"ORD-1001\" }"));
+----
+
+For synchronous (InOut) communication, use `asEndpoint(true)`:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+CamelEndpoint syncEndpoint = camel()
+    .kamelet("http-sink")
+    .parameter("url", "http://localhost:8080/api")
+    .asEndpoint(true);
+----
+
+=== Action Kamelet as message processor
+
+Action Kamelets transform or enrich messages in a processing pipeline.
+Use `asProcessor()` to get a `KameletProcessor.Builder` that can be passed to the `process()` method on send/receive actions.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+$(send(camel().endpoint(seda("test")::getRawUri))
+    .process(camel()
+        .kamelet("set-header-action")
+        .parameter("name", "X-Processed")
+        .parameter("value", "true")
+        .asProcessor())
+    .message()
+    .body("Hello Kamelet!"));
+----
+
+The Kamelet processor creates a temporary Camel route under the hood: it routes the message through the Kamelet and removes the temporary route after processing.
+This follows the same disposable-route pattern used by the Camel route processor.
+
+The `KameletProcessor` can also be used in the `CamelMessageProcessors` DSL:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+$(send(camel().endpoint(seda("test")::getRawUri))
+    .process(processor()
+        .camel()
+        .camelContext(camelContext)
+        .kamelet()
+        .kamelet("insert-field-action")
+        .parameter("name", "source")
+        .parameter("value", "citrus"))
+    .message()
+    .body("{ \"orderId\": \"ORD-1001\" }"));
+----
+
+=== Property validation
+
+When a Kamelet definition is available on the classpath under `kamelets/<name>.kamelet.yaml`, Citrus reads the `spec.definition.required` list and validates that all required properties have been set.
+Missing required properties cause a `CitrusRuntimeException` at build time:
+
+----
+Missing required Kamelet properties for 'kafka-sink': [topic, bootstrapServers]
+----
+
+When the Kamelet definition cannot be found, validation is skipped so that custom or programmatically registered Kamelets work without requiring a YAML definition on the classpath.
+
+=== Using Kamelets in YAML and XML tests
+
+In YAML and XML test definitions, you can use Kamelets as dynamic endpoints with the `camel:kamelet:` URI prefix:
+
+.YAML
+[source,yaml,indent=0,role="primary"]
+----
+actions:
+  - send:
+      endpoint: "camel:kamelet:kafka-sink?topic=orders&bootstrapServers=localhost:9092"
+      message:
+        body:
+          data: '{ "orderId": "ORD-1001" }'
+  - receive:
+      endpoint: "camel:kamelet:kafka-source?topic=orders&bootstrapServers=localhost:9092"
+      message:
+        body:
+          data: '{ "orderId": "ORD-1001" }'
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<send endpoint="camel:kamelet:kafka-sink?topic=orders&amp;bootstrapServers=localhost:9092">
+  <message>
+    <body>
+      <data>{ "orderId": "ORD-1001" }</data>
+    </body>
+  </message>
+</send>
+----
+
+NOTE: The fail-fast property validation is a Java DSL feature. When using Kamelets via dynamic endpoint URIs in YAML/XML tests, missing required properties will be reported by the Camel runtime at execution time rather than at build time.
+
 [[camel-processor-support]]
 == Camel processor support
 

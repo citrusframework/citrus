@@ -16,11 +16,14 @@
 
 package org.citrusframework.camel.actions;
 
+import java.util.Map;
+
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.actions.SendMessageAction;
 import org.apache.camel.builder.EndpointProducerBuilder;
+import org.citrusframework.camel.endpoint.KameletEndpointBuilder;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointUriBuilder;
 import org.citrusframework.base.message.builder.MessageBuilderSupport;
@@ -90,6 +93,23 @@ public class CamelExchangeActionBuilder<T extends MessageBuilderSupport.MessageA
             delegate.endpoint(prefix + endpointUri);
         }
         return delegate;
+    }
+
+    /**
+     * Configures a Kamelet as the endpoint for this send/receive action.
+     */
+    public T kamelet(String name) {
+        return kamelet(name, Map.of());
+    }
+
+    /**
+     * Configures a Kamelet with parameters as the endpoint for this send/receive action.
+     */
+    public T kamelet(String name, Map<String, Object> parameters) {
+        KameletEndpointBuilder kameletBuilder = new KameletEndpointBuilder(name);
+        parameters.forEach(kameletBuilder::parameter);
+        kameletBuilder.validate();
+        return endpoint(kameletBuilder.buildKameletUri());
     }
 
     @Override
