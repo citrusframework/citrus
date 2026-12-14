@@ -27,6 +27,7 @@ import jakarta.servlet.http.Cookie;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.http.client.HttpEndpointConfiguration;
 import org.citrusframework.message.DefaultMessage;
+import org.citrusframework.spi.Resources;
 import org.citrusframework.message.Message;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -37,6 +38,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.integration.mapping.HeaderMapper;
 import org.springframework.messaging.MessageHeaders;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,6 +83,19 @@ public class HttpMessageConverterTest {
 
         // THEN
         assertEquals(payload, httpEntity.getBody());
+    }
+
+    @Test
+    public void testResourcePayloadIsConvertedOnOutbound() {
+        // GIVEN
+        byte[] binaryData = new byte[] {0x00, 0x01, 0x02, (byte) 0xFF};
+        Message message = new DefaultMessage(new Resources.ByteArrayResource(binaryData));
+
+        // WHEN
+        final HttpEntity<?> httpEntity = messageConverter.convertOutbound(message, endpointConfiguration, testContext);
+
+        // THEN
+        Assertions.assertArrayEquals(binaryData, (byte[]) httpEntity.getBody());
     }
 
     @Test

@@ -34,6 +34,7 @@ import javax.xml.transform.dom.DOMSource;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.api.xml.StringSource;
+import org.citrusframework.spi.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Node;
@@ -106,13 +107,16 @@ public class DefaultTypeConverter implements TypeConverter {
                 }
                 case InputStream is -> {
                     try {
-                        ByteBuffer byteBuffer = ByteBuffer.allocate(is.available());
-                        while (is.available() > 0) {
-                            byteBuffer.put((byte) is.read());
-                        }
-                        return (T) byteBuffer.array();
+                        return (T) is.readAllBytes();
                     } catch (IOException e) {
                         throw new CitrusRuntimeException("Failed to convert input stream to byte[]");
+                    }
+                }
+                case Resource resource -> {
+                    try (InputStream is = resource.getInputStream()) {
+                        return (T) is.readAllBytes();
+                    } catch (IOException e) {
+                        throw new CitrusRuntimeException("Failed to convert resource to byte[]");
                     }
                 }
                 case null, default -> {
@@ -129,6 +133,9 @@ public class DefaultTypeConverter implements TypeConverter {
                 }
                 case byte[] bytes -> {
                     return (T) new ByteArrayInputStream(bytes);
+                }
+                case Resource resource -> {
+                    return (T) resource.getInputStream();
                 }
                 case String s -> {
                     try {

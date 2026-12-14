@@ -30,6 +30,7 @@ import java.util.zip.GZIPOutputStream;
 import javax.xml.transform.Source;
 
 import org.citrusframework.api.xml.StringSource;
+import org.citrusframework.spi.Resources;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.MultiValueMap;
@@ -86,6 +87,35 @@ public class DefaultTypeConverterTest {
         Assertions.assertEquals(payload, converter.convertIfNecessary(ByteBuffer.wrap(payload.getBytes()), String.class));
         Assertions.assertEquals(Arrays.toString(payload.getBytes()), converter.convertIfNecessary(new ByteArrayInputStream(payload.getBytes()), String.class));
         Assertions.assertEquals(Arrays.toString(payload.getBytes()), converter.convertIfNecessary(new GZIPInputStream(new ByteArrayInputStream(getZipped(payload.getBytes()))), String.class));
+    }
+
+    @Test
+    public void testConvertResourceToByteArray() {
+        byte[] content = "Hello Citrus!".getBytes();
+
+        Assertions.assertArrayEquals(content, converter.convertIfNecessary(new Resources.ByteArrayResource(content), byte[].class));
+    }
+
+    @Test
+    public void testConvertResourceToInputStream() throws IOException {
+        byte[] content = "Hello Citrus!".getBytes();
+
+        InputStream converted = converter.convertIfNecessary(new Resources.ByteArrayResource(content), InputStream.class);
+
+        Assertions.assertArrayEquals(content, converted.readAllBytes());
+    }
+
+    @Test
+    public void testConvertInputStreamWithIncompleteAvailableToByteArray() {
+        byte[] content = "Hello Citrus!".getBytes();
+        InputStream limitedAvailable = new ByteArrayInputStream(content) {
+            @Override
+            public synchronized int available() {
+                return 1;
+            }
+        };
+
+        Assertions.assertArrayEquals(content, converter.convertIfNecessary(limitedAvailable, byte[].class));
     }
 
     private byte[] getZipped(byte[] in) throws IOException {

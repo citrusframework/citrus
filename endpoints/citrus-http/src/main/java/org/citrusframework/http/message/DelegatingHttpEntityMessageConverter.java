@@ -16,6 +16,7 @@
 
 package org.citrusframework.http.message;
 
+import org.citrusframework.spi.Resource;
 import org.springframework.core.ResolvableType;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpOutputMessage;
@@ -32,8 +33,11 @@ import org.springframework.http.converter.multipart.MultipartHttpMessageConverte
 import org.springframework.util.MultiValueMap;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 import static java.lang.String.format;
 import static java.util.Arrays.asList;
@@ -109,13 +113,22 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
 
     @Override
     protected Object readInternal(Class<?> clazz, HttpInputMessage inputMessage) throws IOException, HttpMessageNotReadableException {
-        HttpMessageConverter<?> delegate = requestMessageConverters.stream()
+        Optional<HttpMessageConverter<?>> matchingConverter = requestMessageConverters.stream()
                                 .filter(converter -> converter.getSupportedMediaTypes()
                                                                 .stream()
                                                                 .filter(mediaType -> !mediaType.equals(MediaType.ALL))
                                                                 .anyMatch(mediaType -> mediaType.equals(inputMessage.getHeaders().getContentType())))
-                                .findFirst()
-                                .orElse(defaultRequestMessageConverter);
+                                .findFirst();
+
+        HttpMessageConverter<?> delegate;
+        if (matchingConverter.isPresent()) {
+            delegate = matchingConverter.get();
+        } else if (isBinaryMediaType(inputMessage.getHeaders().getContentType())) {
+            delegate = findByteArrayConverter(requestMessageConverters)
+                    .orElseThrow(() -> new HttpMessageNotReadableException(format("Failed to read binary content type '%s' - no ByteArrayHttpMessageConverter available", inputMessage.getHeaders().getContentType()), inputMessage));
+        } else {
+            delegate = defaultRequestMessageConverter;
+        }
 
         if (delegate instanceof ByteArrayHttpMessageConverter) {
             return ((ByteArrayHttpMessageConverter)delegate).read(byte[].class, inputMessage);
@@ -133,13 +146,22 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
     @Override
     @SuppressWarnings("unchecked")
     protected void writeInternal(Object responseBody, HttpOutputMessage outputMessage) throws IOException, HttpMessageNotWritableException {
-        HttpMessageConverter<?> delegate = responseMessageConverters.stream()
+        Optional<HttpMessageConverter<?>> matchingConverter = responseMessageConverters.stream()
                 .filter(converter -> converter.getSupportedMediaTypes()
                         .stream()
                         .filter(mediaType -> !mediaType.equals(MediaType.ALL))
                         .anyMatch(mediaType -> mediaType.equals(outputMessage.getHeaders().getContentType())))
-                .findFirst()
-                .orElse(defaultResponseMessageConverter);
+                .findFirst();
+
+        HttpMessageConverter<?> delegate;
+        if (matchingConverter.isPresent()) {
+            delegate = matchingConverter.get();
+        } else if (isBinaryBody(responseBody)) {
+            delegate = findByteArrayConverter(responseMessageConverters)
+                    .orElseThrow(() -> new HttpMessageNotWritableException(format("Failed to write binary body for content type '%s' - no ByteArrayHttpMessageConverter available", outputMessage.getHeaders().getContentType())));
+        } else {
+            delegate = defaultResponseMessageConverter;
+        }
 
         switch (delegate) {
             case ByteArrayHttpMessageConverter byteArrayHttpMessageConverter ->
@@ -162,6 +184,33 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
 
     private static HttpMessageConverters defaultMultipartPartConverters() {
         return HttpMessageConverters.forClient().registerDefaults().build();
+    }
+
+    private static boolean isBinaryBody(Object responseBody) {
+        return responseBody instanceof byte[] || responseBody instanceof InputStream || responseBody instanceof Resource;
+    }
+
+    private static java.util.Optional<HttpMessageConverter<?>> findByteArrayConverter(List<HttpMessageConverter<?>> converters) {
+        return converters.stream()
+                .filter(ByteArrayHttpMessageConverter.class::isInstance)
+                .findFirst();
+    }
+
+    /**
+     * Whether media type is inherently binary (image, audio or video), regardless of
+     * explicit binary media type registration on the endpoint. Unknown application
+     * types stay textual by default and need binary media type registration to be
+     * treated as raw bytes. Textual types using a structured syntax suffix (such as
+     * image/svg+xml) are not considered binary.
+     */
+    public static boolean isBinaryMediaType(MediaType mediaType) {
+        if (mediaType == null) {
+            return false;
+        }
+        String type = mediaType.getType();
+        boolean binaryType = "image".equalsIgnoreCase(type) || "audio".equalsIgnoreCase(type) || "video".equalsIgnoreCase(type);
+        String subtype = mediaType.getSubtype();
+        return binaryType && (subtype == null || !subtype.toLowerCase(Locale.ROOT).endsWith("+xml"));
     }
 
     /**
