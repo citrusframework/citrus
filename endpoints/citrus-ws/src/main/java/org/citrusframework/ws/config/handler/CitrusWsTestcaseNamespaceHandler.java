@@ -23,7 +23,9 @@ import org.citrusframework.ws.config.xml.*;
 /**
  * Namespace handler for test action components in Citrus ws namespace.
  *
+ * @deprecated Use {@code citrus-spring-xml} ({@code http://citrusframework.org/schema/xml/testcase}) instead.
  */
+@Deprecated(since = "5.3.0")
 public class CitrusWsTestcaseNamespaceHandler extends NamespaceHandlerSupport {
 
     public void init() {

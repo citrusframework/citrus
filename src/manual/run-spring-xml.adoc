@@ -514,6 +514,10 @@ Use the `citrus-spring-xml` module and the namespace migration to move this acti
 </dependency>
 ----
 
+NOTE: The Web Service (SOAP) test case namespace parsers of the `citrus-ws` module are deprecated as of `5.3.0`.
+Legacy tests that use `ws:send`, `ws:receive`, `ws:send-fault` or `ws:assert-fault` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
 NOTE: The Zookeeper test case namespace parsers of the `citrus-zookeeper` module are deprecated as of `5.3.0`.
 Legacy tests that use `zookeeper:info`, `zookeeper:create`, `zookeeper:delete`, `zookeeper:exists`, `zookeeper:get`, `zookeeper:set` or `zookeeper:children` still load.
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
