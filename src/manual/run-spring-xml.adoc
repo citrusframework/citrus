@@ -487,8 +487,11 @@ Spring bean XML files that already use the namespace of the XML test language ar
 
 Add the `citrus-spring-xml` module to load the migrated tests with the Spring test loader (`@CitrusTestSource(type = TestLoader.SPRING)`).
 
-NOTE: The HTTP test case namespace parsers of the `citrus-http` module are deprecated as of `5.3.0`.
-Legacy tests that use `http:send-request`, `http:receive-request`, `http:send-response` or `http:receive-response` still load.
+NOTE: The following Spring XML test case namespace parsers are deprecated as of `5.3.0`:
+
+* HTTP (`citrus-http`): legacy tests that use `http:send-request`, `http:receive-request`, `http:send-response` or `http:receive-response` still load.
+* Kafka (`citrus-kafka`): the test case namespace handler registers no parsers, so legacy tests keep loading unchanged; their `send`/`receive` actions and payloads migrate with the namespace migration. Only the test case handler is deprecated — the `citrus-kafka:endpoint` and `citrus-kafka:embedded-server` configuration elements stay undeprecated.
+
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
 
 .Maven dependency
