@@ -41,4 +41,10 @@ public class TrimAllWhitespacesValidationMatcherTest extends UnitTestSupport {
             matcher.validate("field", " This is a value ", singletonList("This is a wrong value"), context);
         });
     }
+
+    @Test
+    public void testValidateNullValue() {
+        assertThrows(ValidationException.class,
+                () -> matcher.validate("field", null, singletonList("value"), context));
+    }
 }

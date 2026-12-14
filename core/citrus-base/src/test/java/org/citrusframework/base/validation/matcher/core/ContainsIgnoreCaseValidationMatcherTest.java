@@ -54,4 +54,10 @@ public class ContainsIgnoreCaseValidationMatcherTest extends UnitTestSupport {
 			Assertions.assertTrue(e.getMessage().contains(control.get(0)));
 		}
     }
+
+    @Test
+    public void testValidateNullValue() {
+        Assertions.assertThrows(ValidationException.class,
+                () -> matcher.validate("field", null, singletonList("is a"), context));
+    }
 }

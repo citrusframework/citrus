@@ -495,6 +495,14 @@ NOTE: The Camel test case namespace parsers of the `citrus-camel` module are dep
 Legacy tests that use `camel:create-routes`, `camel:start-routes`, `camel:stop-routes`, `camel:remove-routes` or `camel:control-bus` still load.
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
 
+NOTE: The Spring Integration test case namespace parsers of the `citrus-spring-integration` module are deprecated as of `5.3.0`.
+Legacy tests that use `si:purge-channel` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move this action to the XML test language.
+
+NOTE: The JMS test case namespace parsers of the `citrus-jms` module are deprecated as of `5.3.0`.
+Legacy tests that use `jms:purge-jms-queues` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move this action to the XML test language.
+
 .Maven dependency
 [source,xml]
 ----

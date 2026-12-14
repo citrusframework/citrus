@@ -30,6 +30,12 @@ import org.citrusframework.validation.matcher.StringValidationMatcher;
 public class TrimAllWhitespacesValidationMatcher implements StringValidationMatcher {
 
     public void validate(String fieldName, String value, String control, TestContext context) throws ValidationException {
+        if (value == null) {
+            throw new ValidationException(this.getClass().getSimpleName()
+                    + " failed for field '" + fieldName
+                    + "'. Received value is 'null', control value is '" + control + "'.");
+        }
+
         String controlNoWhitespace = control.replaceAll("\\s", "");
         String valueNoWhitespace = value.replaceAll("\\s", "");
         if (!valueNoWhitespace.equalsIgnoreCase(controlNoWhitespace)) {
