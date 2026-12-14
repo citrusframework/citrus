@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright the original author or authors.
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:citrus="http://www.citrusframework.org/schema/config"
+              xmlns:zookeeper="http://www.citrusframework.org/schema/zookeeper/testcase"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://www.citrusframework.org/schema/config http://www.citrusframework.org/schema/config/citrus-config.xsd
+                                  http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
+                                  http://www.citrusframework.org/schema/zookeeper/testcase http://www.citrusframework.org/schema/zookeeper/testcase/citrus-zookeeper-testcase.xsd">
+
+  <spring:bean id="zookeeperClientConfig" class="org.citrusframework.zookeeper.client.ZooClientConfig">
+    <spring:property name="id" value="zookeeperClient"/>
+    <spring:property name="url" value="127.0.0.1:__EPHEMERAL_PORT__"/>
+    <spring:property name="timeout" value="10000"/>
+  </spring:bean>
+
+  <spring:bean id="zookeeperClient" class="org.citrusframework.zookeeper.client.ZooClient">
+    <spring:property name="zookeeperClientConfig" ref="zookeeperClientConfig"/>
+  </spring:bean>
+
+  <testcase name="LegacyZooKeeperSpringXmlTest">
+    <actions>
+      <zookeeper:info zookeeper-client="zookeeperClient">
+        <zookeeper:validate>
+          <zookeeper:json-path expression="$.responseData.state" value="CONNECTED"/>
+        </zookeeper:validate>
+        <zookeeper:extract>
+          <zookeeper:message path="$.responseData.sessionId" variable="sessionId"/>
+        </zookeeper:extract>
+      </zookeeper:info>
+
+      <zookeeper:create zookeeper-client="zookeeperClient" path="/legacy-zoo" mode="PERSISTENT" acl="OPEN_ACL_UNSAFE">
+        <zookeeper:description>Create legacy node</zookeeper:description>
+        <zookeeper:data>some-data</zookeeper:data>
+        <zookeeper:expect>
+          <zookeeper:result>{"responseData":{"path":"/legacy-zoo"}}</zookeeper:result>
+        </zookeeper:expect>
+      </zookeeper:create>
+
+      <zookeeper:exists zookeeper-client="zookeeperClient" path="/legacy-zoo"/>
+
+      <zookeeper:get zookeeper-client="zookeeperClient" path="/legacy-zoo"/>
+
+      <zookeeper:set zookeeper-client="zookeeperClient" path="/legacy-zoo" version="0">
+        <zookeeper:data>new-data</zookeeper:data>
+      </zookeeper:set>
+
+      <zookeeper:create zookeeper-client="zookeeperClient" path="/legacy-zoo/child1" mode="PERSISTENT" acl="OPEN_ACL_UNSAFE">
+        <zookeeper:data></zookeeper:data>
+      </zookeeper:create>
+
+      <zookeeper:children zookeeper-client="zookeeperClient" path="/legacy-zoo"/>
+
+      <zookeeper:delete zookeeper-client="zookeeperClient" path="/legacy-zoo/child1" version="0"/>
+
+      <zookeeper:delete zookeeper-client="zookeeperClient" path="/legacy-zoo" version="1"/>
+    </actions>
+  </testcase>
+
+</spring:beans>

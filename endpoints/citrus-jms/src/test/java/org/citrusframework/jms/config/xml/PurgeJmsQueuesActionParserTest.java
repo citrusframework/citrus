@@ -67,6 +67,7 @@ public class PurgeJmsQueuesActionParserTest extends AbstractActionParserTest<Pur
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     public void shouldLookupTestActionParser() {
         Assertions.assertTrue(CitrusNamespaceParserRegistry.lookupBeanParser().containsKey("purge-jms-queues"));
         Assertions.assertEquals(PurgeJmsQueuesActionParser.class, CitrusNamespaceParserRegistry.lookupBeanParser().get("purge-jms-queues").getClass());

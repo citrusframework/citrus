@@ -76,6 +76,10 @@ The endpoint component receives a unique id as well as a Kafka topic name. The b
 message brokers completes our first Kafka endpoint component definition. With this configuration you will be able to send and
 receive records on the given topic.
 
+NOTE: The Kafka test case namespace handler (`http://www.citrusframework.org/schema/kafka/testcase`) is deprecated as of `5.3.0`.
+The handler registers no parsers, so legacy tests keep loading unchanged: their `send`/`receive` actions and payloads are core elements and migrate with the namespace migration.
+Use the `citrus-spring-xml` module and the namespace migration to move these tests to the plain XML test language; only the test case handler is deprecated — the `citrus-kafka:endpoint` and `citrus-kafka:embedded-server` configuration elements stay undeprecated.
+
 By default, the endpoint uses the topic partition `0`. The consumer on this endpoint is automatically added to a consumer
 group `citrus_kafka_group`. You can customize these settings on the endpoint.
 

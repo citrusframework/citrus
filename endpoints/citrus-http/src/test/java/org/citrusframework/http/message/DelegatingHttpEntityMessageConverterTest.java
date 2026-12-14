@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -30,6 +31,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpOutputMessage;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.converter.HttpMessageNotWritableException;
+import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.junit.jupiter.api.Assertions;
@@ -68,6 +72,49 @@ public class DelegatingHttpEntityMessageConverterTest {
         }
     }
 
+
+    @Test
+    public void testIsBinaryMediaType() {
+        Assertions.assertTrue(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.IMAGE_PNG));
+        Assertions.assertTrue(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.valueOf("image/tiff")));
+        Assertions.assertTrue(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.valueOf("video/mp4")));
+        Assertions.assertTrue(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.valueOf("audio/mpeg")));
+        Assertions.assertFalse(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.valueOf("image/svg+xml")));
+        Assertions.assertFalse(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.valueOf("application/custom")));
+        Assertions.assertFalse(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.TEXT_PLAIN));
+        Assertions.assertFalse(DelegatingHttpEntityMessageConverter.isBinaryMediaType(MediaType.ALL));
+        Assertions.assertFalse(DelegatingHttpEntityMessageConverter.isBinaryMediaType(null));
+    }
+
+    @Test
+    public void testReadBinaryMediaTypeWithoutByteArrayConverterFailsFast() throws IOException {
+        DelegatingHttpEntityMessageConverter converter = new DelegatingHttpEntityMessageConverter(
+                List.of(new StringHttpMessageConverter()), List.of(new StringHttpMessageConverter()));
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.valueOf("image/tiff"));
+        HttpInputMessage message = Mockito.mock(HttpInputMessage.class);
+        when(message.getHeaders()).thenReturn(headers);
+        when(message.getBody()).thenReturn(new ByteArrayInputStream(new byte[] { 1, 2, 3 }));
+
+        Assertions.assertThrows(HttpMessageNotReadableException.class, () -> converter.read(Object.class, message));
+    }
+
+    @Test
+    public void testWriteBinaryBodyWithoutByteArrayConverterFailsFast() throws IOException {
+        DelegatingHttpEntityMessageConverter converter = new DelegatingHttpEntityMessageConverter(
+                List.of(new StringHttpMessageConverter()), List.of(new StringHttpMessageConverter()));
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.valueOf("application/custom"));
+        HttpOutputMessage message = Mockito.mock(HttpOutputMessage.class);
+        when(message.getHeaders()).thenReturn(headers);
+        when(message.getBody()).thenReturn(new ByteArrayOutputStream());
+
+        Assertions.assertThrows(HttpMessageNotWritableException.class,
+                () -> converter.write(new byte[] { 1, 2, 3 }, MediaType.valueOf("application/custom"), message));
+    }
+
     static Stream<Arguments> readProvider() {
         MultiValueMap<String, Object> formData = new LinkedMultiValueMap<>();
         formData.add("message", "Hello Citrus!");
@@ -86,7 +133,10 @@ public class DelegatingHttpEntityMessageConverterTest {
                 Arguments.of(new ByteArrayInputStream("message=Hello+Citrus%21&user=Leonard".getBytes()), formData, MediaType.APPLICATION_FORM_URLENCODED),
                 Arguments.of(new ByteArrayInputStream(pdfData), pdfData, MediaType.APPLICATION_PDF),
                 Arguments.of(new ByteArrayInputStream(imageData), imageData, MediaType.APPLICATION_OCTET_STREAM),
-                Arguments.of(new ByteArrayInputStream(imageData), imageData, MediaType.IMAGE_PNG)
+                Arguments.of(new ByteArrayInputStream(imageData), imageData, MediaType.IMAGE_PNG),
+                Arguments.of(new ByteArrayInputStream(imageData), imageData, MediaType.valueOf("image/tiff")),
+                Arguments.of(new ByteArrayInputStream("<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Hello Citrus!</text></svg>".getBytes()), "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Hello Citrus!</text></svg>", MediaType.valueOf("image/svg+xml")),
+                Arguments.of(new ByteArrayInputStream("Hello Citrus!".getBytes()), "Hello Citrus!", new MediaType("application", "custom", StandardCharsets.UTF_8))
         );
     }
 
@@ -126,6 +176,11 @@ public class DelegatingHttpEntityMessageConverterTest {
                 Arguments.of(pdfData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(pdfData, outStream.toByteArray()), MediaType.APPLICATION_PDF),
                 Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.APPLICATION_OCTET_STREAM),
                 Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.IMAGE_PNG),
+                Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("image/tiff")),
+                Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("application/custom")),
+                Arguments.of("<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Hello Citrus!</text></svg>", (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertEquals("<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Hello Citrus!</text></svg>", new String(outStream.toByteArray())), MediaType.valueOf("image/svg+xml")),
+                Arguments.of(new ByteArrayInputStream(imageData), (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("image/tiff")),
+                Arguments.of(new org.citrusframework.spi.Resources.ByteArrayResource(imageData), (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("image/tiff")),
                 Arguments.of(formData, (Consumer<ByteArrayOutputStream>) outStream -> {
                     String body = new String(outStream.toByteArray());
                     Assertions.assertTrue(body.contains("Content-Disposition: form-data; name=\"message\""));

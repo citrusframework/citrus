@@ -29,6 +29,7 @@ import org.citrusframework.http.client.HttpEndpointConfiguration;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageConverter;
 import org.citrusframework.message.MessageHeaderUtils;
+import org.citrusframework.spi.Resource;
 import org.citrusframework.message.MessageHeaders;
 import org.citrusframework.util.StringUtils;
 import org.springframework.http.HttpEntity;
@@ -77,7 +78,7 @@ public class HttpMessageConverter implements MessageConverter<HttpEntity<?>, Htt
         }
 
         Object payload = httpMessage.getPayload();
-        if (payload instanceof InputStream) {
+        if (payload instanceof InputStream || payload instanceof Resource) {
             payload = httpMessage.getPayload(byte[].class);
         }
         if (httpMessage.getStatusCode() != null) {

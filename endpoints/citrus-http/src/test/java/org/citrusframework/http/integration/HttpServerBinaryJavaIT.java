@@ -55,6 +55,13 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
     @HttpServerConfig(binaryMediaTypes = { MEDIA_TYPE_APPLICATION_CUSTOM })
     private HttpServer httpServer;
 
+    private void startHttpServerOnDynamicPort(GherkinTestActionRunner runner) {
+        httpServer.setPort(0);
+        runner.given(start(httpServer));
+        httpClient.getEndpointConfiguration().setRequestUrl(String.format("http://localhost:%s/test", httpServer.getPort()));
+        runner.run(doFinally().actions(stop(httpServer)));
+    }
+
     @Test
     @CitrusTest
     public void customMediaTypeAndEncoding(@CitrusResource GherkinTestActionRunner runner) {
@@ -141,7 +148,8 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
     @Test
     @CitrusTest
     public void httpServerBinaryBodyFromResource(@CitrusResource GherkinTestActionRunner runner) {
-        runner.given(http().client("echoHttpClient")
+        startHttpServerOnDynamicPort(runner);
+        runner.given(http().client(httpClient)
                 .send()
                 .post()
                 .fork(true)
@@ -151,16 +159,16 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
                 .contentType(MediaType.IMAGE_PNG_VALUE)
                 .accept(MediaType.IMAGE_PNG_VALUE));
 
-        runner.when(http().server("echoHttpServer")
+        runner.when(http().server(httpServer)
                 .receive()
-                .post("/echo")
+                .post("/test")
                 .message()
                 .type(MessageType.BINARY)
                 .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
                 .contentType(MediaType.IMAGE_PNG_VALUE)
                 .accept(MediaType.IMAGE_PNG_VALUE));
 
-        runner.then(http().server("echoHttpServer")
+        runner.then(http().server(httpServer)
                 .send()
                 .response(HttpStatus.OK.value())
                 .message()
@@ -168,12 +176,88 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
                 .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
                 .contentType(MediaType.IMAGE_PNG_VALUE));
 
-        runner.then(http().client("echoHttpClient")
+        runner.then(http().client(httpClient)
                 .receive()
                 .response(HttpStatus.OK)
                 .message()
                 .type(MessageType.BINARY)
                 .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType(MediaType.IMAGE_PNG_VALUE));
+    }
+
+    @Test
+    @CitrusTest
+    public void httpServerBinaryBodyFromResourceWithNonDefaultMediaType(@CitrusResource GherkinTestActionRunner runner) {
+        startHttpServerOnDynamicPort(runner);
+        runner.given(http().client(httpClient)
+                .send()
+                .post()
+                .fork(true)
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType("image/tiff")
+                .accept("image/tiff"));
+
+        runner.when(http().server(httpServer)
+                .receive()
+                .post("/test")
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType("image/tiff")
+                .accept("image/tiff"));
+
+        runner.then(http().server(httpServer)
+                .send()
+                .response(HttpStatus.OK.value())
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType("image/tiff"));
+
+        runner.then(http().client(httpClient)
+                .receive()
+                .response(HttpStatus.OK)
+                .message()
+                .type(MessageType.BINARY)
+                .body(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"))
+                .contentType("image/tiff"));
+    }
+
+    @Test
+    @CitrusTest
+    public void httpServerBinaryDirectResourcePayload(@CitrusResource GherkinTestActionRunner runner) {
+        startHttpServerOnDynamicPort(runner);
+        runner.given(http().client(httpClient)
+                .send()
+                .post()
+                .fork(true)
+                .message(new DefaultMessage(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png")))
+                .type(MessageType.BINARY)
+                .contentType(MediaType.IMAGE_PNG_VALUE)
+                .accept(MediaType.IMAGE_PNG_VALUE));
+
+        runner.when(http().server(httpServer)
+                    .receive()
+                    .post("/test")
+                    .message(new DefaultMessage(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png")))
+                    .type(MessageType.BINARY)
+                    .contentType(MediaType.IMAGE_PNG_VALUE)
+                    .accept(MediaType.IMAGE_PNG_VALUE));
+
+        runner.then(http().server(httpServer)
+                .send()
+                .response(HttpStatus.OK.value())
+                .message(new DefaultMessage(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png")))
+                .type(MessageType.BINARY)
+                .contentType(MediaType.IMAGE_PNG_VALUE));
+
+        runner.then(http().client(httpClient)
+                .receive()
+                .response(HttpStatus.OK)
+                .message(new DefaultMessage(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png")))
+                .type(MessageType.BINARY)
                 .contentType(MediaType.IMAGE_PNG_VALUE));
     }
 }

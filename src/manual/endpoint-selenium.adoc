@@ -399,6 +399,12 @@ Citrus knows which browser instance is currently active and will automatically u
 Next in this example we find some element on the displayed page by its tag-name and text. We also validate the element style _font-size_ to meet the expected value _40px_ in this step.
 
 In addition to that the example performs a click operation on the element with the id _ok-button_.
+
+NOTE: All elements of the legacy Spring XML Selenium test case namespace (`selenium:start`, `selenium:stop`, `selenium:open-window`, `selenium:close-window`, `selenium:switch-window`, `selenium:clear-cache`, `selenium:find`, `selenium:page`, `selenium:click`, `selenium:hover`, `selenium:set-input`, `selenium:check-input`, `selenium:dropdown-select`, `selenium:wait`, `selenium:javascript`, `selenium:screenshot`, `selenium:navigate`, `selenium:alert`, `selenium:store-file`, `selenium:get-stored-file` and all other elements of the Selenium test case namespace) are deprecated as of `5.3.0`.
+Legacy tests that use these elements still load.
+Use the plain XML `<selenium>` actions via the `citrus-spring-xml` module and the namespace migration instead.
+Only the test case elements are deprecated — the `citrus-selenium:browser` configuration element stays undeprecated.
+
 Selenium supports element find operations on different properties:
 
 [horizontal]

@@ -21,7 +21,7 @@
   Without parameters the stylesheet migrates the single test case in the source document.
   The parameter "template" selects a template defined in the source document by its name and migrates this template instead.
 
-  Actions of the Docker, Camel, Selenium, Kubernetes, Http, SOAP web service, JMS and Zookeeper modules are migrated to the actions
+  Actions of the Docker, Camel, Selenium, Kubernetes, Http, SOAP web service, JMS, Spring Integration and Zookeeper modules are migrated to the actions
   of the same modules in the plain XML DSL.
   Elements that have no counterpart in the plain XML DSL are copied as is and are marked with a migration warning comment.
 -->
@@ -36,19 +36,20 @@
                 xmlns:http="http://www.citrusframework.org/schema/http/testcase"
                 xmlns:ws="http://www.citrusframework.org/schema/ws/testcase"
                 xmlns:jms="http://www.citrusframework.org/schema/jms/testcase"
+                xmlns:si="http://www.citrusframework.org/schema/spring-integration/testcase"
                 xmlns:zookeeper="http://www.citrusframework.org/schema/zookeeper/testcase"
                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                 xmlns="http://citrusframework.org/schema/xml/testcase"
-                exclude-result-prefixes="spring citrus docker camel selenium k8s http ws jms zookeeper">
+                exclude-result-prefixes="spring citrus docker camel selenium k8s http ws jms si zookeeper">
 
   <xsl:output method="xml" encoding="UTF-8" indent="yes"
               cdata-section-elements="data builder script source xslt value content"/>
 
-  <xsl:strip-space elements="spring:* citrus:* docker:* camel:* selenium:* k8s:* http:* ws:* jms:* zookeeper:*"/>
+  <xsl:strip-space elements="spring:* citrus:* docker:* camel:* selenium:* k8s:* http:* ws:* jms:* si:* zookeeper:*"/>
   <xsl:preserve-space elements="citrus:data citrus:message citrus:value citrus:script citrus:builder citrus:statement
                                 citrus:groovy citrus:xml-data citrus:xslt-data citrus:select citrus:description
                                 docker:result camel:language camel:result selenium:script selenium:alert-text
-                                k8s:result http:data http:script http:description ws:data jms:description
+                                k8s:result http:data http:script http:description ws:data jms:description si:description
                                 zookeeper:data zookeeper:result zookeeper:description"/>
 
   <!-- Name of a template in the source document that should be migrated instead of the test case -->
@@ -877,7 +878,7 @@
   <!-- Docker actions                                                 -->
   <!-- ============================================================== -->
 
-  <xsl:template match="docker:info|docker:ping|docker:version|docker:build|docker:pull|docker:inspect|docker:remove|docker:start|docker:stop|docker:create">
+  <xsl:template match="docker:info|docker:ping|docker:version|docker:build|docker:pull|docker:inspect|docker:remove|docker:start|docker:stop|docker:wait|docker:create">
     <docker>
       <xsl:if test="@docker-client">
         <xsl:attribute name="client"><xsl:value-of select="@docker-client"/></xsl:attribute>
@@ -941,7 +942,7 @@
     </xsl:choose>
   </xsl:template>
 
-  <xsl:template match="docker:start|docker:stop" mode="docker-command">
+  <xsl:template match="docker:start|docker:stop|docker:wait" mode="docker-command">
     <xsl:element name="{local-name()}">
       <xsl:copy-of select="@container"/>
     </xsl:element>
@@ -949,7 +950,7 @@
 
   <xsl:template match="docker:create" mode="docker-command">
     <create>
-      <xsl:copy-of select="@image|@name|@capability-add|@capability-drop|@attach-stderr|@attach-stdin|@attach-stdout|@domain-name|@cmd|@env|@hostname|@entrypoint|@port-specs|@port-bindings|@exposed-ports|@volumes|@working-dir"/>
+      <xsl:copy-of select="@image|@name|@capability-add|@capability-drop|@attach-stderr|@attach-stdin|@attach-stdout|@domain-name|@cmd|@env|@hostname|@entrypoint|@port-specs|@port-bindings|@exposed-ports|@volumes|@binds|@working-dir"/>
     </create>
   </xsl:template>
 
@@ -1436,6 +1437,22 @@
         </queue>
       </xsl:for-each>
     </purge-jms-queues>
+  </xsl:template>
+
+  <!-- ============================================================== -->
+  <!-- Spring Integration actions                                     -->
+  <!-- ============================================================== -->
+
+  <xsl:template match="si:purge-channel">
+    <purge-channels>
+      <xsl:copy-of select="@channel-resolver|@message-selector"/>
+      <xsl:apply-templates select="si:description" mode="ext"/>
+      <xsl:for-each select="si:channel">
+        <channel>
+          <xsl:copy-of select="@name|@ref"/>
+        </channel>
+      </xsl:for-each>
+    </purge-channels>
   </xsl:template>
 
   <!-- ============================================================== -->

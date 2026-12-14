@@ -101,6 +101,7 @@ class SpringXmlBeanSupportTest {
                 () -> SpringXmlBeanSupport.unmarshal(element, jaxbContext, TestActionBuilder.class));
         assertTrue(failure.getMessage().contains("unknown-element"));
         var cause = assertInstanceOf(UnmarshalException.class, failure.getCause());
+        assertTrue(cause.getMessage().contains("unexpected element"));
         assertTrue(cause.getMessage().contains("unknown-element"));
     }
 
