@@ -36,6 +36,8 @@ import org.citrusframework.kafka.config.xml.KafkaEmbeddedServerParser;
 import org.citrusframework.kafka.config.xml.KafkaEndpointParser;
 import org.citrusframework.kafka.embedded.EmbeddedKafkaServer;
 import org.citrusframework.kafka.endpoint.KafkaEndpoint;
+import org.citrusframework.kafka.message.KafkaMessageConverter;
+import org.citrusframework.kafka.message.KafkaMessageHeaderMapper;
 import org.citrusframework.xml.migration.SpringXmlTestMigration;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericXmlApplicationContext;
@@ -46,9 +48,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Migrates a legacy Kafka Spring XML test with the namespace migration tool from #2219 and loads the result
- * with citrus-spring-xml. Execution needs a live Kafka broker, so this test verifies the migrated test case
- * loading and the wiring and state of the built actions instead. The legacy fixture uses the core send/receive
- * actions only: the Kafka testcase namespace handler registers no parsers and its XSD defines no elements.
+ * with citrus-spring-xml. Executing the test case needs a running broker, so this test verifies the migrated test
+ * case loading and the wiring and state of the built actions instead; execution stays covered by the Kafka
+ * integration tests. The legacy fixture uses the core send/receive actions only: the Kafka testcase namespace
+ * handler registers no parsers and its XSD defines no elements.
  */
 class SpringXmlKafkaNamespaceMigrationTest {
 
@@ -59,11 +62,15 @@ class SpringXmlKafkaNamespaceMigrationTest {
         String migrated = new SpringXmlTestMigration().migrateTest(legacy, SpringXmlTestMigration.Mode.NAMESPACE);
 
         assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
-        assertThat(migrated).contains("http://citrusframework.org/schema/xml/testcase");
+        assertThat(migrated)
+                .contains("http://citrusframework.org/schema/xml/testcase")
+                .doesNotContain("http://www.citrusframework.org/schema/testcase");
         // The namespace migration retargets only the core testcase namespace; the unused kafka declaration is retained
-        // but contributes no schemaLocation pair and no elements, so the migrated document loads unchanged.
-        assertThat(migrated).doesNotContain("http://www.citrusframework.org/schema/kafka/testcase http://www.citrusframework.org/schema/kafka/testcase/citrus-kafka-testcase.xsd");
-        assertThat(migrated).doesNotContain("<kafka:");
+        // verbatim, including its schemaLocation pair, and contributes no elements to the migrated document.
+        assertThat(migrated)
+                .contains("xmlns:kafka=\"http://www.citrusframework.org/schema/kafka/testcase\"")
+                .contains("http://www.citrusframework.org/schema/kafka/testcase http://www.citrusframework.org/schema/kafka/testcase/citrus-kafka-testcase.xsd")
+                .doesNotContain("<kafka:");
         assertThat(countOccurrences(migrated, "<send ")).isEqualTo(2);
         assertThat(countOccurrences(migrated, "<receive ")).isEqualTo(2);
         assertThat(countOccurrences(migrated, "<HelloRequest")).isEqualTo(2);
@@ -82,7 +89,6 @@ class SpringXmlKafkaNamespaceMigrationTest {
             KafkaEndpoint kafkaEndpoint = context.getBean("kafkaEndpoint", KafkaEndpoint.class);
             assertThat(kafkaEndpoint.getEndpointConfiguration().getClientId()).isEqualTo("kafkaClient");
             assertThat(kafkaEndpoint.getEndpointConfiguration().getBootstrapServers()).isEqualTo("localhost:9092");
-            assertThat(kafkaEndpoint.getEndpointConfiguration().getServer()).isEqualTo("localhost:9092");
             assertThat(kafkaEndpoint.getEndpointConfiguration().getTopic()).isEqualTo("hello");
             assertThat(kafkaEndpoint.getEndpointConfiguration().getPartition()).isEqualTo(1);
             assertThat(kafkaEndpoint.getEndpointConfiguration().getConsumerGroup()).isEqualTo("citrus_group");
@@ -99,6 +105,10 @@ class SpringXmlKafkaNamespaceMigrationTest {
             assertThat(kafkaEndpoint.getEndpointConfiguration().getProducerProperties().get(ProducerConfig.MAX_REQUEST_SIZE_CONFIG)).isEqualTo(1024);
             assertThat(kafkaEndpoint.getEndpointConfiguration().getConsumerProperties()).hasSize(1);
             assertThat(kafkaEndpoint.getEndpointConfiguration().getConsumerProperties().get(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG)).isEqualTo(true);
+            assertThat(kafkaEndpoint.getEndpointConfiguration().getMessageConverter())
+                    .isSameAs(context.getBean("kafkaMessageConverter", KafkaMessageConverter.class));
+            assertThat(kafkaEndpoint.getEndpointConfiguration().getHeaderMapper())
+                    .isSameAs(context.getBean("kafkaHeaderMapper", KafkaMessageHeaderMapper.class));
 
             EmbeddedKafkaServer kafkaServer = context.getBean("kafkaServer", EmbeddedKafkaServer.class);
             assertThat(kafkaServer.getTopics()).isEqualTo("hello,foo");

@@ -24,6 +24,7 @@
               xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
                                   http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
                                   http://www.citrusframework.org/schema/kafka/config http://www.citrusframework.org/schema/kafka/config/citrus-kafka-config.xsd
+                                  http://www.citrusframework.org/schema/kafka/testcase http://www.citrusframework.org/schema/kafka/testcase/citrus-kafka-testcase.xsd
                                   http://www.springframework.org/schema/util http://www.springframework.org/schema/util/spring-util.xsd">
 
     <!-- xmlns:kafka is intentionally unused: it proves the declaration carries no testcase elements -->
@@ -44,7 +45,9 @@
                            value-serializer="org.apache.kafka.common.serialization.ByteArraySerializer"
                            value-deserializer="org.apache.kafka.common.serialization.ByteArrayDeserializer"
                            producer-properties="producerProps"
-                           consumer-properties="consumerProps"/>
+                           consumer-properties="consumerProps"
+                           message-converter="kafkaMessageConverter"
+                           header-mapper="kafkaHeaderMapper"/>
 
     <citrus-kafka:embedded-server id="kafkaServer"
                                   topics="hello,foo"
@@ -54,6 +57,9 @@
                                   broker-properties="brokerProps"
                                   kafka-server-port="9091"
                                   controller-port="21181"/>
+
+    <spring:bean id="kafkaMessageConverter" class="org.citrusframework.kafka.message.KafkaMessageConverter"/>
+    <spring:bean id="kafkaHeaderMapper" class="org.citrusframework.kafka.message.KafkaMessageHeaderMapper"/>
 
     <util:map id="producerProps" xmlns="http://www.springframework.org/schema/beans">
         <entry key="max.request.size" value="1024" value-type="java.lang.Integer"/>
