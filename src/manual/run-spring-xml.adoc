@@ -491,6 +491,10 @@ NOTE: The HTTP test case namespace parsers of the `citrus-http` module are depre
 Legacy tests that use `http:send-request`, `http:receive-request`, `http:send-response` or `http:receive-response` still load.
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
 
+NOTE: The Camel test case namespace parsers of the `citrus-camel` module are deprecated as of `5.3.0`.
+Legacy tests that use `camel:create-routes`, `camel:start-routes`, `camel:stop-routes`, `camel:remove-routes` or `camel:control-bus` still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
 NOTE: The Spring Integration test case namespace parsers of the `citrus-spring-integration` module are deprecated as of `5.3.0`.
 Legacy tests that use `si:purge-channel` still load.
 Use the `citrus-spring-xml` module and the namespace migration to move this action to the XML test language.

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright the original author or authors.
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:citrus="http://www.citrusframework.org/schema/config"
+              xmlns:camel="http://www.citrusframework.org/schema/camel/testcase"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://www.citrusframework.org/schema/config http://www.citrusframework.org/schema/config/citrus-config.xsd
+                                  http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
+                                  http://www.citrusframework.org/schema/camel/testcase http://www.citrusframework.org/schema/camel/testcase/citrus-camel-testcase.xsd">
+
+  <spring:bean id="citrusCamelContext" class="org.apache.camel.impl.DefaultCamelContext"/>
+
+  <citrus:before-test id="beforeTest">
+    <citrus:actions>
+      <camel:create-routes camel-context="citrusCamelContext">
+        <routeContext xmlns="http://camel.apache.org/schema/spring">
+          <route id="route_1">
+            <from uri="direct:legacy1"/>
+            <to uri="mock:legacy1"/>
+          </route>
+          <route id="route_2">
+            <from uri="direct:legacy2"/>
+            <to uri="mock:legacy2"/>
+          </route>
+        </routeContext>
+      </camel:create-routes>
+    </citrus:actions>
+  </citrus:before-test>
+
+  <testcase name="LegacyCamelSpringXmlTest">
+    <actions>
+      <camel:stop-routes camel-context="citrusCamelContext">
+        <camel:route id="route_1"/>
+      </camel:stop-routes>
+
+      <camel:control-bus camel-context="citrusCamelContext">
+        <camel:route id="route_1" action="status"/>
+        <camel:result>Stopped</camel:result>
+      </camel:control-bus>
+
+      <camel:start-routes camel-context="citrusCamelContext">
+        <camel:route id="route_1"/>
+      </camel:start-routes>
+
+      <camel:control-bus camel-context="citrusCamelContext">
+        <camel:route id="route_1" action="status"/>
+        <camel:result>Started</camel:result>
+      </camel:control-bus>
+
+      <camel:stop-routes camel-context="citrusCamelContext">
+        <camel:route id="route_2"/>
+      </camel:stop-routes>
+
+      <camel:remove-routes camel-context="citrusCamelContext">
+        <camel:route id="route_2"/>
+      </camel:remove-routes>
+    </actions>
+  </testcase>
+
+</spring:beans>
