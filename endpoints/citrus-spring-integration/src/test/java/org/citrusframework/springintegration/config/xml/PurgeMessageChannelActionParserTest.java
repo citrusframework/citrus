@@ -59,6 +59,7 @@ public class PurgeMessageChannelActionParserTest extends AbstractActionParserTes
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     public void shouldLookupTestActionParser() {
         Assertions.assertTrue(CitrusNamespaceParserRegistry.lookupBeanParser().containsKey("purge-channel"));
         Assertions.assertEquals(PurgeMessageChannelActionParser.class, CitrusNamespaceParserRegistry.lookupBeanParser().get("purge-channel").getClass());
