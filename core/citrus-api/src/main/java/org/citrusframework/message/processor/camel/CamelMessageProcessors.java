@@ -22,6 +22,8 @@ public interface CamelMessageProcessors extends MessageProcessor.Builder<Message
 
     CamelMessageProcessors camelContext(Object camelContext);
 
+    CamelKameletProcessorBuilder<?, ?> kamelet();
+
     CamelMessageProcessorBuilder<?, ?> process();
 
     CamelRouteProcessorBuilder<?, ?> route();

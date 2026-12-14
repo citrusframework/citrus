@@ -39,6 +39,7 @@ import org.citrusframework.camel.actions.infra.CamelInfraActionBuilder;
 import org.citrusframework.camel.endpoint.CamelEndpoint;
 import org.citrusframework.camel.endpoint.CamelEndpointBuilder;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
+import org.citrusframework.camel.endpoint.KameletEndpointBuilder;
 import org.citrusframework.camel.endpoint.CamelSyncEndpoint;
 import org.citrusframework.camel.endpoint.CamelSyncEndpointConfiguration;
 import org.citrusframework.camel.message.CamelDataFormatMessageProcessor;
@@ -177,6 +178,14 @@ public class CamelSupport {
         return new CamelActionBuilder()
                 .camelContext(camelContext)
                 .controlBus();
+    }
+
+    /**
+     * Creates a Kamelet-backed endpoint or processor builder.
+     */
+    public KameletEndpointBuilder kamelet(String name) {
+        return new KameletEndpointBuilder(name)
+                .camelContext(camelContext);
     }
 
     /**

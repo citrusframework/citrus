@@ -207,6 +207,7 @@
     <angus-mail.version>2.0.5</angus-mail.version>
     <apache.ant.version>1.10.18</apache.ant.version>
     <apache.camel.version>4.23.0</apache.camel.version>
+    <apache.camel.kamelets.version>${apache.camel.version}</apache.camel.kamelets.version>
     <apicurio.data-models.version>1.1.33</apicurio.data-models.version>
     <ascii-table-version>1.13.0</ascii-table-version>
     <assertj.version>3.27.7</assertj.version>
@@ -1104,6 +1105,11 @@
         <groupId>org.apache.camel</groupId>
         <artifactId>camel-management</artifactId>
         <version>${apache.camel.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-kamelet</artifactId>
+        <version>${apache.camel.kamelets.version}</version>
       </dependency>
       <dependency>
         <groupId>org.apache.camel</groupId>

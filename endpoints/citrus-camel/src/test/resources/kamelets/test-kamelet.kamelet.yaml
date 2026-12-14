@@ -1,0 +1,29 @@
+apiVersion: camel.apache.org/v1
+kind: Kamelet
+metadata:
+  name: test-kamelet
+  labels:
+    camel.apache.org/kamelet.type: action
+spec:
+  definition:
+    title: Test Kamelet
+    description: A test Kamelet for validating property checking.
+    required:
+      - field
+    properties:
+      field:
+        title: Field Name
+        description: The name of the field.
+        type: string
+      value:
+        title: Field Value
+        description: Optional value for the field.
+        type: string
+        default: "default"
+  template:
+    from:
+      uri: kamelet:source
+      steps:
+        - set-header:
+            name: TestField
+            simple: "{{field}}"

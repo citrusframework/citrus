@@ -1,0 +1,29 @@
+apiVersion: camel.apache.org/v1
+kind: Kamelet
+metadata:
+  name: set-header-action
+  labels:
+    camel.apache.org/kamelet.type: action
+spec:
+  definition:
+    title: Set Header Action
+    description: Sets a header on the message exchange.
+    required:
+      - name
+      - value
+    properties:
+      name:
+        title: Header Name
+        description: The name of the header to set.
+        type: string
+      value:
+        title: Header Value
+        description: The value to set.
+        type: string
+  template:
+    from:
+      uri: kamelet:source
+      steps:
+        - set-header:
+            name: "{{name}}"
+            constant: "{{value}}"
