@@ -28,6 +28,7 @@ import org.citrusframework.docker.command.ContainerInspect;
 import org.citrusframework.docker.command.ContainerRemove;
 import org.citrusframework.docker.command.ContainerStart;
 import org.citrusframework.docker.command.ContainerStop;
+import org.citrusframework.docker.command.ContainerWait;
 import org.citrusframework.docker.command.ImageBuild;
 import org.citrusframework.docker.command.ImageInspect;
 import org.citrusframework.docker.command.ImagePull;
@@ -51,9 +52,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and loads the result with citrus-spring-xml. Execution needs a reachable Docker daemon,
  * so this test verifies the migrated test case loading and the wiring/state of the built actions instead.
  *
- * The fixture covers the elements that have a migration template (info, ping, version, build, pull,
- * inspect for image and container, remove for image and container, start, stop and create).
- * The wait element has no migration template and remains out of scope.
+ * The fixture covers all elements of the Docker test case namespace: info, ping, version, build, pull,
+ * inspect for image and container, remove for image and container, start, stop, wait and create.
  */
 class SpringXmlDockerNamespaceMigrationTest {
 
@@ -66,10 +66,12 @@ class SpringXmlDockerNamespaceMigrationTest {
 
         assertThat(SpringXmlTestMigration.getWarnings(migrated)).isEmpty();
         assertThat(migrated).doesNotContain("<docker:");
-        assertThat(countOccurrences(migrated, "<docker")).isEqualTo(12);
-        assertThat(countOccurrences(migrated, "client=\"dockerClient\"")).isEqualTo(12);
-        assertThat(countOccurrences(migrated, "<inspect")).isEqualTo(2);
-        assertThat(countOccurrences(migrated, "<remove")).isEqualTo(2);
+        assertThat(countOccurrences(migrated, "<docker")).isEqualTo(13);
+        assertThat(countOccurrences(migrated, "client=\"dockerClient\"")).isEqualTo(13);
+        assertThat(countOccurrences(migrated, "<inspect ")).isEqualTo(1);
+        assertThat(countOccurrences(migrated, "<inspect-image")).isEqualTo(1);
+        assertThat(countOccurrences(migrated, "<remove ")).isEqualTo(1);
+        assertThat(countOccurrences(migrated, "<remove-image")).isEqualTo(1);
         assertThat(migrated)
             .contains("http://citrusframework.org/schema/xml/testcase")
             .contains("<description>Show Docker system information</description>")
@@ -85,8 +87,10 @@ class SpringXmlDockerNamespaceMigrationTest {
             .contains("<remove")
             .contains("<start")
             .contains("<stop")
+            .contains("<wait")
             .contains("<create")
             .contains("docker-file=\"path_to_dockerfile\"")
+            .contains("binds=\"/opt/data:/data:ro\"")
             .contains("image=\"image_pull\"")
             .contains("container=\"container_start\"");
 
@@ -95,7 +99,7 @@ class SpringXmlDockerNamespaceMigrationTest {
             DockerClient dockerClient = applicationContext.getBean("dockerClient", DockerClient.class);
 
             TestCase testCase = applicationContext.getBean("LegacyDockerSpringXmlTest", TestCase.class);
-            assertThat(testCase.getActions()).hasSize(12);
+            assertThat(testCase.getActions()).hasSize(13);
 
             DockerExecuteAction info = assertAction(testCase.getActions().get(0));
             assertThat(info.getDockerClient()).isSameAs(dockerClient);
@@ -192,7 +196,14 @@ class SpringXmlDockerNamespaceMigrationTest {
                 .containsEntry("exposed-ports", "tcp:8080")
                 .containsEntry("port-specs", "8080;8088")
                 .containsEntry("port-bindings", "8088:8080")
-                .containsEntry("volumes", "path/to/volume");
+                .containsEntry("volumes", "path/to/volume")
+                .containsEntry("binds", "/opt/data:/data:ro");
+
+            DockerExecuteAction wait = assertAction(testCase.getActions().get(12));
+            assertThat(wait.getDockerClient()).isSameAs(dockerClient);
+            assertThat(wait.getCommand()).isInstanceOf(ContainerWait.class);
+            assertThat(wait.getCommand().getParameters())
+                .containsEntry("container", "container_wait");
         }
     }
 
