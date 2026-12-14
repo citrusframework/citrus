@@ -90,6 +90,8 @@ actions:
 </spring:beans>
 ----
 
+NOTE: The legacy Spring XML `purge-channel` element (in the Spring Integration test case namespace, also written `si:purge-channel`) is deprecated as of `5.3.0`. Legacy tests still load. Use the plain XML `<purge-channels>` element with the `citrus-spring-xml` module instead.
+
 As you can see the test action supports channel names as well as channel references to Spring bean instances.
 When using channel references you refer to the bean id or name in your application context.
 

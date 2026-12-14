@@ -578,6 +578,11 @@ So we have created a special SOAP test actions for all your SOAP related send an
 
 NOTE: In a Spring XML DSL test the *ws:* Citrus namespace is added to your test case, so you can use special send and receive operations in the test.
 
+NOTE: The legacy Spring XML `ws:send`, `ws:receive`, `ws:send-fault` and `ws:assert-fault` elements are deprecated as of `5.3.0`.
+Legacy tests that use these elements still load.
+Use the plain XML `<soap>` actions via the `citrus-spring-xml` module and the namespace migration instead.
+Only the test case elements are deprecated — the `citrus-ws:client` and `citrus-ws:server` configuration elements stay undeprecated.
+
 .Java
 [source,java,indent=0,role="primary"]
 ----

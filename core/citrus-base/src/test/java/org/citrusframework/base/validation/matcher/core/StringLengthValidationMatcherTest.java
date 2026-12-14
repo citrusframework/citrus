@@ -49,4 +49,10 @@ public class StringLengthValidationMatcherTest extends UnitTestSupport {
             matcher.validate("field", "value", Collections.singletonList("foo"), context);
         });
     }
+
+    @Test
+    public void testValidateNullValue() {
+        assertThrows(ValidationException.class,
+                () -> matcher.validate("field", null, Collections.singletonList("0"), context));
+    }
 }

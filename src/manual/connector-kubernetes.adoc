@@ -1610,6 +1610,12 @@ After that you are able to use customized Citrus XML elements in order to define
 
 We have several Citrus test actions each representing a Kubernetes command.
 These actions can be part of a test case where you can manage Kubernetes pods inside the test.
+
+NOTE: All elements of the legacy Spring XML Kubernetes test case namespace (`k8s:info`, `k8s:list-pods`, `k8s:get-pod`, `k8s:create-pod`, `k8s:delete-pod`, `k8s:create-service`, `k8s:delete-service` and the other `k8s:list-*`, `k8s:get-*`, `k8s:delete-*` and `k8s:watch-*` elements) are deprecated as of `5.3.0`.
+Legacy tests that use these elements still load.
+Use the plain XML `<kubernetes>` actions via the `citrus-spring-xml` module and the namespace migration instead.
+Only the test case elements are deprecated — the `citrus-k8s:client` configuration element stays undeprecated.
+
 As a prerequisite we have to enable the Kubernetes specific test actions in our XML test as follows:
 
 [source,xml]

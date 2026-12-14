@@ -28,7 +28,7 @@ import org.citrusframework.validation.matcher.StringValidationMatcher;
 public class EndsWithValidationMatcher implements StringValidationMatcher {
 
     public void validate(String fieldName, String value, String control, TestContext context) throws ValidationException {
-        if (!value.endsWith(control)) {
+        if (value == null || !value.endsWith(control)) {
             throw new ValidationException(this.getClass().getSimpleName()
                     + " failed for field '" + fieldName
                     + "'. Received value is '" + value

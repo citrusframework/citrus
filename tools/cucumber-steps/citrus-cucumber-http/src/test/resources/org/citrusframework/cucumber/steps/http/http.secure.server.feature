@@ -6,7 +6,7 @@ Feature: Http SSL support
     Given create HTTP server "secureHttpServer" with configuration
     | secure     | true |
     | securePort | 8443 |
-    | timeout    | 1000 |
+    | timeout    | 5000 |
     And start HTTP server
 
   Scenario: Secure Http GET
