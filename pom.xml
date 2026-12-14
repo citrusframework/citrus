@@ -154,6 +154,9 @@
     <project.docs.version>${project.version}</project.docs.version>
     <java.version>21</java.version>
 
+    <!-- Prevents "Could not find or load main class @{argLine}" when JaCoCo is disabled or absent -->
+    <argLine/>
+
     <!--
       gitflow-incremental-builder (registered in .mvn/extensions.xml) is off
       unless the `gib` profile activates it. Kept here rather than only in the
@@ -1693,7 +1696,7 @@
           <artifactId>maven-surefire-plugin</artifactId>
           <version>${maven.surefire.plugin.version}</version>
           <configuration>
-            <argLine>-Duser.language=en -Duser.country=US</argLine>
+            <argLine>@{argLine} -Duser.language=en -Duser.country=US</argLine>
             <failIfNoTests>false</failIfNoTests>
             <skipTests>${skip.unit.tests}</skipTests>
             <workingDirectory>${project.build.directory}</workingDirectory>
@@ -1719,7 +1722,7 @@
                 <goal>verify</goal>
               </goals>
               <configuration>
-                <argLine>-Duser.language=en -Duser.country=US</argLine>
+                <argLine>@{argLine} -Duser.language=en -Duser.country=US</argLine>
                 <failIfNoTests>false</failIfNoTests>
                 <skipTests>${skip.integration.tests}</skipTests>
               </configuration>
