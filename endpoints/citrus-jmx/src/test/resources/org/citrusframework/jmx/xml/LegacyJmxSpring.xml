@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright the original author or authors.
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xmlns:jmx="http://www.citrusframework.org/schema/jmx/testcase"
+              xmlns:citrus-jmx="http://www.citrusframework.org/schema/jmx/config"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
+                                  http://www.citrusframework.org/schema/jmx/config http://www.citrusframework.org/schema/jmx/config/citrus-jmx-config.xsd">
+
+    <!-- xmlns:jmx is intentionally unused: it proves the declaration carries no testcase elements -->
+
+    <citrus-jmx:client id="jmxClient"
+                       server-url="platform"
+                       timeout="10000"/>
+
+    <citrus-jmx:server id="jmxServer"
+                       server-url="platform"
+                       auto-start="false"
+                       timeout="10000">
+        <citrus-jmx:mbeans>
+            <citrus-jmx:mbean type="org.citrusframework.jmx.mbean.HelloBean"/>
+        </citrus-jmx:mbeans>
+    </citrus-jmx:server>
+
+    <testcase name="LegacyJmxSpringXmlTest">
+        <actions>
+            <send endpoint="jmxClient" fork="true">
+                <description>Read Verbose attribute</description>
+                <message>
+                    <payload>
+                        <mbean-invocation xmlns="http://www.citrusframework.org/schema/jmx/message">
+                            <mbean>java.lang:type=Memory</mbean>
+                            <attribute name="Verbose"/>
+                        </mbean-invocation>
+                    </payload>
+                </message>
+            </send>
+
+            <receive endpoint="jmxClient">
+                <message>
+                    <payload>
+                        <mbean-result xmlns="http://www.citrusframework.org/schema/jmx/message">
+                            <object type="java.lang.Boolean" value="false"/>
+                        </mbean-result>
+                    </payload>
+                </message>
+            </receive>
+
+            <send endpoint="jmxClient">
+                <message>
+                    <payload>
+                        <mbean-invocation xmlns="http://www.citrusframework.org/schema/jmx/message">
+                            <mbean>java.lang:type=Memory</mbean>
+                            <attribute name="Verbose" type="java.lang.Boolean" value="true"/>
+                        </mbean-invocation>
+                    </payload>
+                </message>
+            </send>
+
+            <send endpoint="jmxClient">
+                <message>
+                    <payload>
+                        <mbean-invocation xmlns="http://www.citrusframework.org/schema/jmx/message">
+                            <objectDomain>org.citrusframework.jmx.mbean</objectDomain>
+                            <objectName>type=HelloBean</objectName>
+                            <objectKey>name</objectKey>
+                            <objectValue>HelloBean</objectValue>
+                            <operation name="sayHello">
+                                <parameter>
+                                    <param type="java.lang.String" value="Hello JMX!"/>
+                                    <param type="java.lang.String" ref="jmxMessage"/>
+                                </parameter>
+                            </operation>
+                        </mbean-invocation>
+                    </payload>
+                </message>
+            </send>
+
+            <send endpoint="jmxClient">
+                <message>
+                    <payload>
+                        <mbean-invocation xmlns="http://www.citrusframework.org/schema/jmx/message">
+                            <mbean>java.lang:type=Memory</mbean>
+                            <attribute name="HeapMemoryUsage" inner-path="used" ref="memoryAttribute"/>
+                        </mbean-invocation>
+                    </payload>
+                </message>
+            </send>
+
+            <receive endpoint="jmxClient">
+                <message>
+                    <payload>
+                        <mbean-result xmlns="http://www.citrusframework.org/schema/jmx/message">
+                            <object type="java.lang.String" ref="expectedResult"/>
+                        </mbean-result>
+                    </payload>
+                </message>
+            </receive>
+        </actions>
+    </testcase>
+</spring:beans>

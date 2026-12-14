@@ -491,6 +491,7 @@ NOTE: The following Spring XML test case namespace parsers are deprecated as of 
 
 * HTTP (`citrus-http`): legacy tests that use `http:send-request`, `http:receive-request`, `http:send-response` or `http:receive-response` still load.
 * Kafka (`citrus-kafka`): the test case namespace handler registers no parsers, so legacy tests keep loading unchanged; their `send`/`receive` actions and payloads migrate with the namespace migration. Only the test case handler is deprecated — the `citrus-kafka:endpoint` and `citrus-kafka:embedded-server` configuration elements stay undeprecated.
+* JMX (`citrus-jmx`): the test case namespace handler registers no parsers, so legacy tests keep loading unchanged; their `send`/`receive` actions and MBean payloads migrate with the namespace migration. Only the test case handler is deprecated — the `citrus-jmx:client` and `citrus-jmx:server` configuration elements stay undeprecated.
 
 Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
 
