@@ -24,9 +24,12 @@ package org.citrusframework.openapi.validator;
 import org.citrusframework.openapi.validator.model.Request;
 import org.citrusframework.openapi.validator.model.SimpleRequest;
 import org.citrusframework.openapi.validator.report.ValidationReport;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import static org.citrusframework.openapi.validator.util.ValidatorTestUtil.assertPass;
@@ -34,6 +37,19 @@ import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class OpenApiInteractionValidatorBase64ValidationTest {
+
+    private static Locale originalLocale;
+
+    @BeforeAll
+    static void forceEnglishLocale() {
+        originalLocale = Locale.getDefault();
+        Locale.setDefault(Locale.ENGLISH);
+    }
+
+    @AfterAll
+    static void restoreLocale() {
+        Locale.setDefault(originalLocale);
+    }
 
     private final OpenApiInteractionValidator swaggerValidator =
             OpenApiInteractionValidator.createForSpecificationUrl("/org/citrusframework/openapi/validator/oai/v2/api-string-byte-pattern.json").build();
