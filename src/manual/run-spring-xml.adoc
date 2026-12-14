@@ -502,6 +502,10 @@ Use the `citrus-spring-xml` module and the namespace migration to move these act
 </dependency>
 ----
 
+NOTE: The Selenium test case namespace parsers of the `citrus-selenium` module are deprecated as of `5.3.0`.
+Legacy tests that use the Selenium test case elements (`selenium:start`, `selenium:stop`, `selenium:open-window`, `selenium:close-window`, `selenium:switch-window`, `selenium:clear-cache`, `selenium:find`, `selenium:page`, `selenium:click`, `selenium:hover`, `selenium:set-input`, `selenium:check-input`, `selenium:dropdown-select`, `selenium:wait`, `selenium:javascript`, `selenium:screenshot`, `selenium:navigate`, `selenium:alert`, `selenium:store-file`, `selenium:get-stored-file` and all other elements of the Selenium test case namespace) still load.
+Use the `citrus-spring-xml` module and the namespace migration to move these actions to the XML test language.
+
 The namespace migration changes the test case element and its namespace.
 The following listing shows the Spring bean XML test from above after the namespace migration.
 The migration adds the `xmlns:xsi` declaration and the `xsi:schemaLocation` attribute when the source defines neither of them.
