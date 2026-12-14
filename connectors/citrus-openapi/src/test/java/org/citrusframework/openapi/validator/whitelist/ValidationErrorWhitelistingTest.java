@@ -30,13 +30,30 @@ import org.citrusframework.openapi.validator.whitelist.rule.WhitelistRules;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+
+import java.util.Locale;
 
 import static org.citrusframework.openapi.validator.report.ValidationReport.Level.IGNORE;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 
 public class ValidationErrorWhitelistingTest {
+
+    private static Locale originalLocale;
+
+    @BeforeAll
+    static void forceEnglishLocale() {
+        originalLocale = Locale.getDefault();
+        Locale.setDefault(Locale.ENGLISH);
+    }
+
+    @AfterAll
+    static void restoreLocale() {
+        Locale.setDefault(originalLocale);
+    }
 
     @Test
     public void whitelistedRequestFailuresShouldBeIgnored() {
