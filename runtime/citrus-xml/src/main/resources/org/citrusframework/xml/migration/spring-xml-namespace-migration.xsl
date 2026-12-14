@@ -36,9 +36,10 @@
                 xmlns:jms="http://citrusframework.org/schema/jms/testcase"
                 xmlns:si="http://citrusframework.org/schema/spring-integration/testcase"
                 xmlns:zookeeper="http://citrusframework.org/schema/zookeeper/testcase"
+                xmlns:cucumber="http://www.citrusframework.org/schema/cucumber/testcase"
                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                 xmlns="http://citrusframework.org/schema/xml/testcase"
-                exclude-result-prefixes="spring citrus docker camel selenium k8s http ws jms si zookeeper">
+                exclude-result-prefixes="spring citrus docker camel selenium k8s http ws jms si zookeeper cucumber">
 
   <xsl:import href="spring-xml-test-migration.xsl"/>
 
@@ -46,12 +47,12 @@
   <xsl:output method="xml" encoding="UTF-8" indent="yes"
               cdata-section-elements="data builder script source xslt value content"/>
 
-  <xsl:strip-space elements="spring:* citrus:* docker:* camel:* selenium:* k8s:* http:* ws:* jms:* si:* zookeeper:*"/>
+  <xsl:strip-space elements="spring:* citrus:* docker:* camel:* selenium:* k8s:* http:* ws:* jms:* si:* zookeeper:* cucumber:*"/>
   <xsl:preserve-space elements="citrus:data citrus:message citrus:value citrus:script citrus:builder citrus:statement
                                 citrus:groovy citrus:xml-data citrus:xslt-data citrus:select citrus:description
                                 docker:result camel:language camel:result selenium:script selenium:alert-text
                                 k8s:result http:data http:script http:description ws:data jms:description si:description
-                                zookeeper:data zookeeper:result zookeeper:description"/>
+                                zookeeper:data zookeeper:result zookeeper:description cucumber:description"/>
 
   <!-- ============================================================== -->
   <!-- Document root                                                  -->

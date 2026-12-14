@@ -21,6 +21,7 @@
               xmlns:camel="http://www.citrusframework.org/schema/camel/testcase"
               xmlns:selenium="http://www.citrusframework.org/schema/selenium/testcase"
               xmlns:zookeeper="http://www.citrusframework.org/schema/zookeeper/testcase"
+              xmlns:cucumber="http://www.citrusframework.org/schema/cucumber/testcase"
               xmlns:kafka="http://www.citrusframework.org/schema/kafka/testcase"
               xmlns:jmx="http://www.citrusframework.org/schema/jmx/testcase"
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -210,6 +211,12 @@
         </header>
       </receive>
 
+      <cucumber:step given="^I say hello.*$" parameter-names="username" global-context="false">
+        <cucumber:description>Say hello</cucumber:description>
+        <echo>
+          <message>Hello ${username}!</message>
+        </echo>
+      </cucumber:step>
       <!-- JMX payloads use core send/receive actions; xmlns:jmx stays unused on purpose -->
       <send endpoint="jmxClient" fork="true">
         <message>

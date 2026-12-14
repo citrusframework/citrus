@@ -507,6 +507,10 @@ NOTE: The JMS test case namespace parsers of the `citrus-jms` module are depreca
 Legacy tests that use `jms:purge-jms-queues` still load.
 Use the `citrus-spring-xml` module and the namespace migration to move this action to the XML test language.
 
+NOTE: The Cucumber test case namespace parsers of the `citrus-cucumber` module are deprecated as of `5.3.0`.
+Legacy Cucumber XML step definitions that use the `step` element still load.
+Use the `citrus-spring-xml` module and migrate steps files with the namespace migration mode to move the step definitions to the XML test language.
+
 .Maven dependency
 [source,xml]
 ----

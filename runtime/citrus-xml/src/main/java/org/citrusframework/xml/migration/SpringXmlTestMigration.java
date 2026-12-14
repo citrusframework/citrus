@@ -145,6 +145,7 @@ public class SpringXmlTestMigration {
 
     private static final String SPRING_BEANS_NS = "http://www.springframework.org/schema/beans";
     private static final String SPRING_TEST_NS = "http://www.citrusframework.org/schema/testcase";
+    private static final String CUCUMBER_TESTCASE_NS = "http://www.citrusframework.org/schema/cucumber/testcase";
 
     private static final String XML_TESTCASE_NS = "http://citrusframework.org/schema/xml/testcase";
     private static final String XML_TESTCASE_SCHEMA = XML_TESTCASE_NS + "/citrus-testcase.xsd";
@@ -316,6 +317,7 @@ public class SpringXmlTestMigration {
      * using the given migration mode. The migrated tests are written to the target directory keeping the relative directory
      * structure of the source directory. XML files that are not Spring bean XML tests or templates (e.g. Spring bean
      * configuration files) are skipped.
+     * Cucumber step definition files without a test case or template are also skipped in {@link Mode#FULL} mode; migrate them with {@link Mode#NAMESPACE} mode instead.
      * @param source Spring bean XML test file or directory.
      * @param targetDirectory directory to write the migrated tests to.
      * @param mode the migration mode.
@@ -358,7 +360,7 @@ public class SpringXmlTestMigration {
                     document = parse(new InputSource(sourceStream));
                 }
 
-                if (!isSpringXmlTest(document)) {
+                if (!isSpringXmlTest(document) || (mode == Mode.FULL && isCucumberStepsOnly(document))) {
                     skipped.add(sourceFile);
                     continue;
                 }
@@ -455,8 +457,9 @@ public class SpringXmlTestMigration {
         if (templateName == null) {
             int testCases = document.getElementsByTagNameNS(SPRING_TEST_NS, "testcase").getLength();
             if (mode == Mode.NAMESPACE) {
-                if (testCases == 0 && document.getElementsByTagNameNS(SPRING_TEST_NS, "template").getLength() == 0) {
-                    throw new CitrusRuntimeException("Spring XML test source must define a test case or a template");
+                if (testCases == 0 && document.getElementsByTagNameNS(SPRING_TEST_NS, "template").getLength() == 0
+                        && document.getElementsByTagNameNS(CUCUMBER_TESTCASE_NS, "step").getLength() == 0) {
+                    throw new CitrusRuntimeException("Spring XML test source must define a test case, a template or a Cucumber step definition");
                 }
             } else if (testCases != 1) {
                 throw new CitrusRuntimeException("Spring XML test source must define exactly one test case, but found %d".formatted(testCases));
@@ -598,7 +601,7 @@ public class SpringXmlTestMigration {
             document.renameNode(root, root.getNamespaceURI(), root.getLocalName());
         }
         for (Map.Entry<String, String> declaration : declarations.entrySet()) {
-            if (!declaration.getKey().isEmpty() && droppedNamespaces.contains(declaration.getValue())) {
+            if (droppedNamespaces.contains(declaration.getValue())) {
                 continue;
             }
             root.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, XMLConstants.XMLNS_ATTRIBUTE + (declaration.getKey().isEmpty() ? "" : ":" + declaration.getKey()), declaration.getValue());
@@ -613,7 +616,8 @@ public class SpringXmlTestMigration {
                 }
             }
             useTestPrefix(document, root, testPrefix);
-            if (declarations.get("") != null && !declarations.get("").isEmpty()) {
+            if (declarations.get("") != null && !declarations.get("").isEmpty()
+                    && !droppedNamespaces.contains(declarations.get(""))) {
                 restoreDefaultNamespace(document, root, declarations);
             }
         }
@@ -754,11 +758,18 @@ public class SpringXmlTestMigration {
                 .count();
     }
 
+    private static boolean isCucumberStepsOnly(Document document) {
+        return document.getElementsByTagNameNS(SPRING_TEST_NS, "testcase").getLength() == 0
+                && document.getElementsByTagNameNS(SPRING_TEST_NS, "template").getLength() == 0
+                && document.getElementsByTagNameNS(CUCUMBER_TESTCASE_NS, "step").getLength() > 0;
+    }
+
     private static boolean isSpringXmlTest(Document document) {
         Element root = document.getDocumentElement();
         return SPRING_BEANS_NS.equals(root.getNamespaceURI()) && "beans".equals(root.getLocalName())
                 && (root.getElementsByTagNameNS(SPRING_TEST_NS, "testcase").getLength() > 0
-                    || root.getElementsByTagNameNS(SPRING_TEST_NS, "template").getLength() > 0);
+                    || root.getElementsByTagNameNS(SPRING_TEST_NS, "template").getLength() > 0
+                    || root.getElementsByTagNameNS(CUCUMBER_TESTCASE_NS, "step").getLength() > 0);
     }
 
     private static Document parse(InputSource source) {

@@ -704,6 +704,28 @@ last step where the *then* attribute is escaping quotation characters.
 
 We have to do this because otherwise the quotation characters will interfere with the XML syntax in the attribute.
 
+NOTE: The Cucumber test case namespace parsers are deprecated as of `5.3.0`.
+Legacy XML step definitions that use the `step` element in the Cucumber test case namespace still load.
+Use the `citrus-spring-xml` module and migrate steps files with the namespace migration mode described in link:#run-spring-xml-namespace-migration[Keep the Spring bean XML] to move the step definitions to the XML test language.
+The `*Steps.xml` naming convention and the way CitrusSpringBackend loads the definitions from the Spring application context do not change.
+After migration a step definition uses the plain XML test case namespace and wraps its actions in an `actions` element:
+
+.Migrated step definition
+[source,xml]
+----
+<spring:beans xmlns="http://citrusframework.org/schema/xml/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans">
+  <step given="^My name is (.*)$" parameter-names="username" global-context="false">
+    <description>Introduce the user</description>
+    <actions>
+      <create-variables>
+        <variable name="username" value="${username}"/>
+      </create-variables>
+    </actions>
+  </step>
+</spring:beans>
+----
+
 This completes the description of how to add XML step definitions to the cucumber BDD tests.
 
 [[cucumber-spring]]

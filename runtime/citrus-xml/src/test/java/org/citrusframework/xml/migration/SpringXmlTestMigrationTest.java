@@ -389,6 +389,9 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/camel/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/selenium/testcase"));
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/zookeeper/testcase"));
+        // Cucumber step definitions are top level beans in steps files; in a test case the step element is migrated mechanically
+        // (execution of migrated step beans is covered by the namespace migration test in citrus-cucumber).
+        Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/cucumber/testcase"));
         // Kafka has no testcase elements; only its core send/receive actions migrate in FULL mode.
         // (NAMESPACE mode drops the unused kafka declaration as well - see SpringXmlKafkaNamespaceMigrationTest.)
         Assertions.assertFalse(migrated.contains("http://www.citrusframework.org/schema/kafka/testcase"));
@@ -491,6 +494,12 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         assertXPath(document, "Hello Citrus", actions + "t:send[2]/t:message/t:body/t:payload/*[local-name() = 'HelloRequest']/*[local-name() = 'Text']");
         assertXPath(document, "42", actions + "t:receive[2]/t:message/t:body/t:payload/*[local-name() = 'HelloRequest']/*[local-name() = 'MessageId']");
         assertXPath(document, "1", actions + "t:receive[2]/t:message/t:headers/t:header[1]/@value");
+
+        assertXPath(document, "^I say hello.*$", actions + "t:step[1]/@given");
+        assertXPath(document, "username", actions + "t:step[1]/@parameter-names");
+        assertXPath(document, "false", actions + "t:step[1]/@global-context");
+        assertXPath(document, "Say hello", actions + "t:step[1]/t:description");
+        assertXPath(document, "Hello ${username}!", actions + "t:step[1]/t:actions/t:echo/t:message");
         String jmxPayload = "/*[local-name() = 'mbean-invocation']";
         assertXPath(document, "java.lang:type=Memory", actions + "t:send[3]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'mbean']");
         assertXPath(document, "Verbose", actions + "t:send[3]/t:message/t:body/t:payload" + jmxPayload + "/*[local-name() = 'attribute']/@name");
@@ -805,6 +814,26 @@ public class SpringXmlTestMigrationTest extends AbstractXmlActionTest {
         Assertions.assertTrue(result.failed().get(0).error().startsWith("Failed to parse Spring XML test source"));
         Assertions.assertEquals(sourceDirectory.resolve("MultipleIT.xml"), result.failed().get(1).source());
         Assertions.assertEquals("Spring XML test source must define exactly one test case, but found 2", result.failed().get(1).error());
+    }
+
+    @Test
+    public void shouldSkipCucumberStepsInFullDirectoryMigration() throws Exception {
+        Path sourceDirectory = tempDir.resolve("source");
+        Files.createDirectories(sourceDirectory);
+        Path stepsFile = sourceDirectory.resolve("HelloSteps.xml");
+        Files.writeString(stepsFile, "<spring:beans xmlns=\"http://www.citrusframework.org/schema/cucumber/testcase\" " +
+                "xmlns:spring=\"http://www.springframework.org/schema/beans\">" +
+                "<step given=\"^Hello (.*)$\" parameter-names=\"name\"/>" +
+                "</spring:beans>");
+        Files.writeString(sourceDirectory.resolve("EchoIT.xml"), springTest("<testcase name=\"EchoIT\"><actions><echo><message>Hello</message></echo></actions></testcase>"));
+
+        SpringXmlTestMigration.MigrationResult result = migration.migrate(sourceDirectory, tempDir.resolve("target"));
+
+        Assertions.assertEquals(List.of(stepsFile), result.skipped());
+        Assertions.assertEquals(Collections.emptyList(), result.failed());
+        Assertions.assertEquals(1, result.migrated().size());
+        Assertions.assertEquals(tempDir.resolve("target/EchoIT.xml"), result.migrated().get(0).target());
+        Assertions.assertFalse(Files.exists(tempDir.resolve("target/HelloSteps.xml")));
     }
 
     @Test
