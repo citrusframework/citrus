@@ -877,7 +877,7 @@
   <!-- Docker actions                                                 -->
   <!-- ============================================================== -->
 
-  <xsl:template match="docker:info|docker:ping|docker:version|docker:build|docker:pull|docker:inspect|docker:remove|docker:start|docker:stop|docker:create">
+  <xsl:template match="docker:info|docker:ping|docker:version|docker:build|docker:pull|docker:inspect|docker:remove|docker:start|docker:stop|docker:wait|docker:create">
     <docker>
       <xsl:if test="@docker-client">
         <xsl:attribute name="client"><xsl:value-of select="@docker-client"/></xsl:attribute>
@@ -941,7 +941,7 @@
     </xsl:choose>
   </xsl:template>
 
-  <xsl:template match="docker:start|docker:stop" mode="docker-command">
+  <xsl:template match="docker:start|docker:stop|docker:wait" mode="docker-command">
     <xsl:element name="{local-name()}">
       <xsl:copy-of select="@container"/>
     </xsl:element>
@@ -949,7 +949,7 @@
 
   <xsl:template match="docker:create" mode="docker-command">
     <create>
-      <xsl:copy-of select="@image|@name|@capability-add|@capability-drop|@attach-stderr|@attach-stdin|@attach-stdout|@domain-name|@cmd|@env|@hostname|@entrypoint|@port-specs|@port-bindings|@exposed-ports|@volumes|@working-dir"/>
+      <xsl:copy-of select="@image|@name|@capability-add|@capability-drop|@attach-stderr|@attach-stdin|@attach-stdout|@domain-name|@cmd|@env|@hostname|@entrypoint|@port-specs|@port-bindings|@exposed-ports|@volumes|@binds|@working-dir"/>
     </create>
   </xsl:template>
 
