@@ -16,32 +16,46 @@
 
 package org.citrusframework.camel.xml;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import jakarta.xml.bind.JAXBException;
+import jakarta.xml.bind.annotation.XmlAccessType;
+import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
+import jakarta.xml.bind.annotation.XmlType;
 import org.apache.camel.model.RouteDefinition;
 import org.apache.camel.spring.xml.CamelRouteContextFactoryBean;
 import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActor;
+import org.citrusframework.actions.ReceiveMessageAction;
+import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.camel.actions.*;
 import org.citrusframework.camel.actions.infra.CamelRunInfraAction;
 import org.citrusframework.camel.actions.infra.CamelStopInfraAction;
+import org.citrusframework.camel.endpoint.KameletEndpointBuilder;
 import org.citrusframework.camel.util.CamelUtils;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.util.StringUtils;
+import org.citrusframework.xml.actions.Message;
+import org.citrusframework.xml.actions.Receive;
+import org.citrusframework.xml.actions.Send;
 
 @XmlRootElement(name = "camel")
 public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAware {
 
     private AbstractTestActionBuilder<?, ?> builder;
+
+    private Send send;
+    private Receive receive;
 
     private String description;
     private String actor;
@@ -533,6 +547,93 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
         }
     }
 
+    @XmlElement(name = "send")
+    public void setSend(ExchangeSend exchangeSend) {
+        SendMessageAction.Builder sendBuilder = new SendMessageAction.Builder();
+        configureExchangeEndpoint(sendBuilder, exchangeSend.getEndpoint(), exchangeSend.getKamelet());
+
+        Send send = new Send(sendBuilder) {
+            @Override
+            protected SendMessageAction doBuild() {
+                return null;
+            }
+        };
+        if (exchangeSend.getMessage() != null) {
+            send.setMessage(exchangeSend.getMessage());
+        }
+        if (exchangeSend.isFork() != null) {
+            send.setFork(exchangeSend.isFork());
+        }
+        if (exchangeSend.getExtract() != null) {
+            send.setExtract(exchangeSend.getExtract());
+        }
+
+        this.send = send;
+        this.builder = sendBuilder;
+    }
+
+    @XmlElement(name = "receive")
+    public void setReceive(ExchangeReceive exchangeReceive) {
+        ReceiveMessageAction.Builder receiveBuilder = new ReceiveMessageAction.Builder();
+        configureExchangeEndpoint(receiveBuilder, exchangeReceive.getEndpoint(), exchangeReceive.getKamelet());
+
+        Receive receive = receive(receiveBuilder, exchangeReceive);
+
+        this.receive = receive;
+        this.builder = receiveBuilder;
+    }
+
+    private static Receive receive(ReceiveMessageAction.ReceiveMessageActionBuilder<?, ?, ?> receiveBuilder, ExchangeReceive element) {
+        Receive receive = new Receive(receiveBuilder) {
+            @Override
+            protected ReceiveMessageAction doBuild() {
+                return null;
+            }
+        };
+
+        if (element.getMessage() != null) {
+            receive.setMessage(element.getMessage());
+        }
+        if (element.getTimeout() != null) {
+            receive.setTimeout(element.getTimeout());
+        }
+        if (element.getSelector() != null) {
+            receive.setSelector(element.getSelector());
+        }
+        receive.setSelect(element.getSelect());
+        receive.setValidator(element.getValidator());
+        receive.setValidators(element.getValidators());
+        receive.setHeaderValidator(element.getHeaderValidator());
+        receive.setHeaderValidators(element.getHeaderValidators());
+        element.getValidates().forEach(receive.getValidates()::add);
+        if (element.getExtract() != null) {
+            receive.setExtract(element.getExtract());
+        }
+
+        return receive;
+    }
+
+    private void configureExchangeEndpoint(
+            org.citrusframework.base.message.builder.MessageBuilderSupport.MessageActionBuilder<?, ?, ?> builder,
+            String endpoint, ExchangeKamelet kamelet) {
+        if (kamelet != null) {
+            KameletEndpointBuilder kameletBuilder = new KameletEndpointBuilder(kamelet.getName());
+            if (kamelet.getParameters() != null) {
+                for (ExchangeKamelet.Parameter param : kamelet.getParameters()) {
+                    kameletBuilder.parameter(param.getName(), param.getValue());
+                }
+            }
+            kameletBuilder.validate();
+            builder.endpoint("camel:" + kameletBuilder.buildKameletUri());
+        } else if (endpoint != null) {
+            if (endpoint.startsWith("camel:")) {
+                builder.endpoint(endpoint);
+            } else {
+                builder.endpoint("camel:" + endpoint);
+            }
+        }
+    }
+
     @XmlElement(name = "start-routes")
     public void setStartRoutes(Routes startRoutes) {
         StartCamelRouteAction.Builder builder = new StartCamelRouteAction.Builder();
@@ -606,6 +707,18 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
             throw new CitrusRuntimeException("Missing Camel action - please provide proper action details");
         }
 
+        if (send != null) {
+            send.setReferenceResolver(referenceResolver);
+            send.setActor(actor);
+            send.build();
+        }
+
+        if (receive != null) {
+            receive.setReferenceResolver(referenceResolver);
+            receive.setActor(actor);
+            receive.build();
+        }
+
         if (builder instanceof ReferenceResolverAware referenceResolverAware) {
             referenceResolverAware.setReferenceResolver(referenceResolver);
         }
@@ -629,4 +742,254 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
     public void setReferenceResolver(ReferenceResolver referenceResolver) {
         this.referenceResolver = referenceResolver;
     }
+
+    @XmlAccessorType(XmlAccessType.FIELD)
+    @XmlType(name = "", propOrder = {
+            "kamelet",
+            "message",
+            "extract"
+    })
+    public static class ExchangeSend {
+
+        @XmlAttribute
+        private String endpoint;
+        @XmlElement(name = "kamelet")
+        private ExchangeKamelet kamelet;
+        @XmlElement(name = "message")
+        private Message message;
+        @XmlElement(name = "extract")
+        private Message.Extract extract;
+        @XmlAttribute
+        private Boolean fork;
+
+        public String getEndpoint() {
+            return endpoint;
+        }
+
+        public void setEndpoint(String endpoint) {
+            this.endpoint = endpoint;
+        }
+
+        public ExchangeKamelet getKamelet() {
+            return kamelet;
+        }
+
+        public void setKamelet(ExchangeKamelet kamelet) {
+            this.kamelet = kamelet;
+        }
+
+        public Message getMessage() {
+            return message;
+        }
+
+        public void setMessage(Message message) {
+            this.message = message;
+        }
+
+        public Message.Extract getExtract() {
+            return extract;
+        }
+
+        public void setExtract(Message.Extract extract) {
+            this.extract = extract;
+        }
+
+        public Boolean isFork() {
+            return fork;
+        }
+
+        public void setFork(Boolean fork) {
+            this.fork = fork;
+        }
+    }
+
+    @XmlAccessorType(XmlAccessType.FIELD)
+    @XmlType(name = "", propOrder = {
+            "selector",
+            "kamelet",
+            "message",
+            "validates",
+            "extract"
+    })
+    public static class ExchangeReceive {
+
+        @XmlAttribute
+        private String endpoint;
+        @XmlElement(name = "kamelet")
+        private ExchangeKamelet kamelet;
+        @XmlElement(name = "selector")
+        private Receive.Selector selector;
+        @XmlElement(name = "message")
+        private Message message;
+        @XmlElement(name = "validate")
+        private List<Receive.Validate> validates;
+        @XmlElement(name = "extract")
+        private Message.Extract extract;
+        @XmlAttribute
+        private Integer timeout;
+        @XmlAttribute
+        private String select;
+        @XmlAttribute
+        private String validator;
+        @XmlAttribute
+        private String validators;
+        @XmlAttribute(name = "header-validator")
+        private String headerValidator;
+        @XmlAttribute(name = "header-validators")
+        private String headerValidators;
+
+        public String getEndpoint() {
+            return endpoint;
+        }
+
+        public void setEndpoint(String endpoint) {
+            this.endpoint = endpoint;
+        }
+
+        public ExchangeKamelet getKamelet() {
+            return kamelet;
+        }
+
+        public void setKamelet(ExchangeKamelet kamelet) {
+            this.kamelet = kamelet;
+        }
+
+        public Receive.Selector getSelector() {
+            return selector;
+        }
+
+        public void setSelector(Receive.Selector selector) {
+            this.selector = selector;
+        }
+
+        public Message getMessage() {
+            return message;
+        }
+
+        public void setMessage(Message message) {
+            this.message = message;
+        }
+
+        public List<Receive.Validate> getValidates() {
+            if (validates == null) {
+                validates = new ArrayList<>();
+            }
+            return validates;
+        }
+
+        public void setValidates(List<Receive.Validate> validates) {
+            this.validates = validates;
+        }
+
+        public Message.Extract getExtract() {
+            return extract;
+        }
+
+        public void setExtract(Message.Extract extract) {
+            this.extract = extract;
+        }
+
+        public Integer getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(Integer timeout) {
+            this.timeout = timeout;
+        }
+
+        public String getSelect() {
+            return select;
+        }
+
+        public void setSelect(String select) {
+            this.select = select;
+        }
+
+        public String getValidator() {
+            return validator;
+        }
+
+        public void setValidator(String validator) {
+            this.validator = validator;
+        }
+
+        public String getValidators() {
+            return validators;
+        }
+
+        public void setValidators(String validators) {
+            this.validators = validators;
+        }
+
+        public String getHeaderValidator() {
+            return headerValidator;
+        }
+
+        public void setHeaderValidator(String headerValidator) {
+            this.headerValidator = headerValidator;
+        }
+
+        public String getHeaderValidators() {
+            return headerValidators;
+        }
+
+        public void setHeaderValidators(String headerValidators) {
+            this.headerValidators = headerValidators;
+        }
+    }
+
+    @XmlAccessorType(XmlAccessType.FIELD)
+    @XmlType(name = "", propOrder = {
+            "parameters"
+    })
+    public static class ExchangeKamelet {
+
+        @XmlAttribute(required = true)
+        private String name;
+        @XmlElement(name = "parameter")
+        private List<Parameter> parameters;
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public List<Parameter> getParameters() {
+            return parameters;
+        }
+
+        public void setParameters(List<Parameter> parameters) {
+            this.parameters = parameters;
+        }
+
+        @XmlAccessorType(XmlAccessType.FIELD)
+        @XmlType(name = "")
+        public static class Parameter {
+
+            @XmlAttribute(required = true)
+            private String name;
+            @XmlAttribute(required = true)
+            private String value;
+
+            public String getName() {
+                return name;
+            }
+
+            public void setName(String name) {
+                this.name = name;
+            }
+
+            public String getValue() {
+                return value;
+            }
+
+            public void setValue(String value) {
+                this.value = value;
+            }
+        }
+    }
+
 }

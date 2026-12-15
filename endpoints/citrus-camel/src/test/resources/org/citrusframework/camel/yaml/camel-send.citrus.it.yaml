@@ -1,0 +1,45 @@
+name: CamelSendTest
+author: Christoph
+status: FINAL
+actions:
+  - camel:
+      send:
+        endpoint: "seda:camel-yaml-send"
+        message:
+          body:
+            data: "Hello from Camel send"
+
+  - camel:
+      send:
+        endpoint: "seda:camel-yaml-send-headers"
+        message:
+          type: PLAINTEXT
+          body:
+            data: "Hello with headers"
+          headers:
+            - name: "operation"
+              value: "greeting"
+
+  - camel:
+      send:
+        kamelet:
+          name: "seda-forwarder"
+          parameters:
+            destinationName: "kamelet-yaml-send"
+        message:
+          body:
+            data: "Hello via Kamelet"
+
+  - camel:
+      send:
+        endpoint: "seda:camel-yaml-send-extract"
+        message:
+          body:
+            data: "Hello with extract"
+          headers:
+            - name: "operation"
+              value: "extract-test"
+        extract:
+          header:
+            - name: "operation"
+              variable: "extractedOperation"

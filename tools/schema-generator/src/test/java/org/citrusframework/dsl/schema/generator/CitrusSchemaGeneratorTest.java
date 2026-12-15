@@ -349,6 +349,16 @@ public class CitrusSchemaGeneratorTest {
                 {"name":"PlaywrightScreencastAndOptionsTest","actions":[{"playwright":{"screencast":{"command":"start","path":"target/run.webm","fps":24}}},{"playwright":{"screencast":{"command":"show-actions","cursor":"pointer","stylePoint":"color: red","styleHighlight":"border: 1px solid blue","styleTitle":"font-size: 18px"}}},{"playwright":{"credentials":{"command":"create","origin":"https://example.com","signCount":5}}},{"playwright":{"extract":{"value":"page-source","includeShadow":true,"variable":"pageHtml"}}},{"playwright":{"cookies":{"command":"clear","name":"sid","domain":"example.com","path":"/api"}}}]}
                 """);
 
+        assertValidTestCase("""
+                {"name":"CamelSendTest","actions":[{"camel":{"send":{"endpoint":"seda:test","message":{"body":{"data":"Hello"}}}}}]}
+                """);
+        assertValidTestCase("""
+                {"name":"CamelReceiveTest","actions":[{"camel":{"receive":{"endpoint":"seda:test","timeout":5000,"message":{"type":"PLAINTEXT","body":{"data":"Hello"},"headers":{"operation":"greeting"}}}}}]}
+                """);
+        assertValidTestCase("""
+                {"name":"CamelKameletSendTest","actions":[{"camel":{"send":{"kamelet":{"name":"seda-forwarder","parameters":{"destinationName":"test"}},"message":{"body":{"data":"Hello"}}}}}]}
+                """);
+
         for (String container : NESTED_ACTION_CONTAINERS) {
             assertValidTestCase(container.formatted(KNOWN_ACTION));
         }

@@ -2902,37 +2902,201 @@ When the Kamelet definition cannot be found, validation is skipped so that custo
 
 === Using Kamelets in YAML and XML tests
 
-In YAML and XML test definitions, you can use Kamelets as dynamic endpoints with the `camel:kamelet:` URI prefix:
+The `camel` action group provides structured `send` and `receive` sub-actions with built-in Kamelet support and fail-fast property validation.
+This avoids the need to craft raw endpoint URIs manually.
 
 .YAML
 [source,yaml,indent=0,role="primary"]
 ----
 actions:
-  - send:
-      endpoint: "camel:kamelet:kafka-sink?topic=orders&bootstrapServers=localhost:9092"
-      message:
-        body:
-          data: '{ "orderId": "ORD-1001" }'
-  - receive:
-      endpoint: "camel:kamelet:kafka-source?topic=orders&bootstrapServers=localhost:9092"
-      message:
-        body:
-          data: '{ "orderId": "ORD-1001" }'
+  - camel:
+      send:
+        kamelet:
+          name: "kafka-sink"
+          parameters:
+            topic: orders
+            bootstrapServers: "localhost:9092"
+        message:
+          body:
+            data: '{ "orderId": "ORD-1001" }'
+
+  - camel:
+      receive:
+        kamelet:
+          name: "kafka-source"
+          parameters:
+            topic: orders
+            bootstrapServers: "localhost:9092"
+        timeout: 5000
+        message:
+          body:
+            data: '{ "orderId": "ORD-1001" }'
 ----
 
 .XML
 [source,xml,indent=0,role="secondary"]
 ----
-<send endpoint="camel:kamelet:kafka-sink?topic=orders&amp;bootstrapServers=localhost:9092">
-  <message>
-    <body>
-      <data>{ "orderId": "ORD-1001" }</data>
-    </body>
-  </message>
-</send>
+<camel>
+  <send>
+    <kamelet name="kafka-sink">
+      <parameter name="topic" value="orders"/>
+      <parameter name="bootstrapServers" value="localhost:9092"/>
+    </kamelet>
+    <message>
+      <body>{ "orderId": "ORD-1001" }</body>
+    </message>
+  </send>
+</camel>
+
+<camel>
+  <receive timeout="5000">
+    <kamelet name="kafka-source">
+      <parameter name="topic" value="orders"/>
+      <parameter name="bootstrapServers" value="localhost:9092"/>
+    </kamelet>
+    <message>
+      <body>{ "orderId": "ORD-1001" }</body>
+    </message>
+  </receive>
+</camel>
 ----
 
-NOTE: The fail-fast property validation is a Java DSL feature. When using Kamelets via dynamic endpoint URIs in YAML/XML tests, missing required properties will be reported by the Camel runtime at execution time rather than at build time.
+You can also use a plain Camel endpoint URI instead of a Kamelet:
+
+.YAML
+[source,yaml,indent=0,role="primary"]
+----
+actions:
+  - camel:
+      send:
+        endpoint: "seda:orders"
+        message:
+          type: JSON
+          body:
+            data: '{ "orderId": "ORD-1001" }'
+          headers:
+            operation: "create"
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<camel>
+  <send endpoint="seda:orders">
+    <message type="JSON">
+      <body>{ "orderId": "ORD-1001" }</body>
+      <header name="operation" value="create"/>
+    </message>
+  </send>
+</camel>
+----
+
+The `camel:` prefix is added automatically to the endpoint URI.
+
+TIP: For dynamic endpoint URIs without the structured Kamelet DSL, you can still use the core `send` and `receive` actions directly with a `camel:kamelet:name?params` endpoint URI.
+
+==== Extracting variables
+
+The `extract` element extracts message header or body values into test variables.
+This works on both `send` and `receive` actions.
+
+.YAML
+[source,yaml,indent=0,role="primary"]
+----
+actions:
+  - camel:
+      receive:
+        endpoint: "seda:orders"
+        message:
+          body:
+            data: '{ "orderId": "ORD-1001" }'
+        extract:
+          header:
+            - name: "operation"
+              variable: "extractedOperation"
+          body:
+            - path: "$.orderId"
+              variable: "extractedOrderId"
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<camel>
+  <receive endpoint="seda:orders">
+    <message>
+      <body>{ "orderId": "ORD-1001" }</body>
+    </message>
+    <extract>
+      <header name="operation" variable="extractedOperation"/>
+      <body path="$.orderId" variable="extractedOrderId"/>
+    </extract>
+  </receive>
+</camel>
+----
+
+==== Validation
+
+The `receive` action supports explicit message validators, header validators, and inline validation expressions via `validate`, `validator`, `validators`, `headerValidator`, and `headerValidators`.
+
+.YAML
+[source,yaml,indent=0,role="primary"]
+----
+actions:
+  - camel:
+      receive:
+        endpoint: "seda:orders"
+        validator: "myJsonValidator"
+        headerValidator: "myHeaderValidator"
+        message:
+          body:
+            data: '{ "orderId": "ORD-1001" }'
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<camel>
+  <receive endpoint="seda:orders" validator="myJsonValidator"
+           header-validator="myHeaderValidator">
+    <message>
+      <body>{ "orderId": "ORD-1001" }</body>
+    </message>
+  </receive>
+</camel>
+----
+
+==== Message selector
+
+Use `select` or `selector` on a `receive` action to selectively consume messages from the endpoint.
+
+.YAML
+[source,yaml,indent=0,role="primary"]
+----
+actions:
+  - camel:
+      receive:
+        endpoint: "seda:orders"
+        select: "operation = 'create'"
+        message:
+          body:
+            data: '{ "orderId": "ORD-1001" }'
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<camel>
+  <receive endpoint="seda:orders">
+    <selector>
+      <element name="operation" value="create"/>
+    </selector>
+    <message>
+      <body>{ "orderId": "ORD-1001" }</body>
+    </message>
+  </receive>
+</camel>
+----
 
 [[camel-processor-support]]
 == Camel processor support
