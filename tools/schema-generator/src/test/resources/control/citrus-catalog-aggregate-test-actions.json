@@ -1671,6 +1671,789 @@
       "additionalProperties": false
     }
   },
+  "camel:receive": {
+    "kind": "testAction",
+    "version": "${citrus.version}",
+    "name": "camel:receive",
+    "group": "camel",
+    "module": "citrus-camel",
+    "title": "Receive",
+    "description": "Receive a message from a Camel endpoint or Kamelet.",
+    "propertiesSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "title": "Endpoint",
+          "description": "Camel endpoint URI."
+        },
+        "extract": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "title": "Body",
+              "description": "Extract elements from the message body into test variables.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "title": "Path",
+                    "description": "The path expression to evaluate."
+                  },
+                  "resultType": {
+                    "type": "string",
+                    "title": "ResultType",
+                    "description": "The expression result type. By default the path expression evaluate to String values.With this setting you can force another expression result type.",
+                    "$comment": "group:advanced"
+                  },
+                  "variable": {
+                    "type": "string",
+                    "title": "Variable",
+                    "description": "The test variable name."
+                  }
+                },
+                "required": [
+                  "variable"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "header": {
+              "title": "Header",
+              "description": "Extract elements from the message header into test variables.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "title": "Name",
+                    "description": "The name of the message header."
+                  },
+                  "variable": {
+                    "type": "string",
+                    "title": "Variable",
+                    "description": "The test variable name."
+                  }
+                },
+                "required": [
+                  "name",
+                  "variable"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false,
+          "title": "Extract",
+          "description": "Extract message content to test variables after the message validation."
+        },
+        "headerValidator": {
+          "type": "string",
+          "title": "HeaderValidator",
+          "description": "Explicit message header validator reference."
+        },
+        "headerValidators": {
+          "type": "string",
+          "title": "HeaderValidators",
+          "description": "Explicit message header validator references (comma-separated)."
+        },
+        "kamelet": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "The Kamelet name."
+            },
+            "parameters": {
+              "type": "object",
+              "title": "Parameters",
+              "description": "Kamelet parameters as key-value pairs."
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "title": "Kamelet",
+          "description": "Kamelet endpoint configuration."
+        },
+        "message": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string",
+                  "title": "Data",
+                  "description": "The message body content as inline data."
+                },
+                "resource": {},
+                "script": {}
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "oneOf": [
+                    {
+                      "required": [
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "resource": {
+                          "type": "object",
+                          "properties": {
+                            "charset": {
+                              "type": "string",
+                              "title": "Charset",
+                              "$comment": "group:advanced"
+                            },
+                            "file": {
+                              "type": "string",
+                              "title": "File"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "title": "Resource",
+                          "description": "The message body loaded from a file resource."
+                        }
+                      },
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "object",
+                          "properties": {
+                            "charset": {
+                              "type": "string",
+                              "title": "Charset",
+                              "description": "The charset used to load the file resource.",
+                              "$comment": "group:advanced"
+                            },
+                            "content": {
+                              "type": "string",
+                              "title": "Content",
+                              "description": "The script content as inline data."
+                            },
+                            "file": {
+                              "type": "string",
+                              "title": "File",
+                              "description": "The script content loaded as a file resource."
+                            },
+                            "type": {
+                              "type": "string",
+                              "title": "Type",
+                              "description": "The script type.",
+                              "default": "groovy"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "title": "Script",
+                          "description": "The message body set via script."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ]
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "data"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "resource"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "script"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "title": "Body",
+              "description": "The message body."
+            },
+            "dataDictionary": {
+              "type": "string",
+              "title": "DataDictionary",
+              "description": "Sets a data dictionary that transforms message content before it is being processed.",
+              "$comment": "group:dictionary"
+            },
+            "expression": {
+              "title": "Expression",
+              "description": "List of path expressions to evaluate on the message content before processing the message.",
+              "$comment": "group:advanced",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "title": "Path",
+                    "description": "The path expression to evaluate."
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value",
+                    "description": "The expected expression result value."
+                  }
+                },
+                "required": [
+                  "path",
+                  "value"
+                ],
+                "additionalProperties": false,
+                "$comment": "group:advanced"
+              }
+            },
+            "headerIgnoreCase": {
+              "type": "boolean",
+              "title": "HeaderIgnoreCase",
+              "description": "When enabled the header case is not verified.",
+              "$comment": "group:advanced"
+            },
+            "headers": {
+              "title": "Headers",
+              "description": "The message headers.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "title": "Data",
+                    "description": "The message header value as inline data."
+                  },
+                  "name": {
+                    "type": "string",
+                    "title": "Name",
+                    "description": "The message header name."
+                  },
+                  "resource": {},
+                  "type": {
+                    "type": "string",
+                    "title": "Type",
+                    "description": "The message header type to create typed message headers.",
+                    "$comment": "group:advanced"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value",
+                    "description": "The message header value."
+                  }
+                },
+                "additionalProperties": false,
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "required": [
+                          "value"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "resource": {
+                            "type": "object",
+                            "properties": {
+                              "charset": {
+                                "type": "string",
+                                "title": "Charset",
+                                "description": "Optional file resource charset used to read the file content.",
+                                "$comment": "group:advanced"
+                              },
+                              "file": {
+                                "type": "string",
+                                "title": "File",
+                                "description": "The file resource path."
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false,
+                            "title": "Resource",
+                            "description": "The header data loaded from a file resource."
+                          }
+                        },
+                        "required": [
+                          "resource"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "data"
+                        ]
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "required": [
+                                "value"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "resource"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "data"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "The message name. Named messages may be referenced in subsequent test steps."
+            },
+            "schema": {
+              "type": "string",
+              "title": "Schema",
+              "description": "The reference to a schema in the bean registry that should be used for validation.",
+              "$comment": "group:schema"
+            },
+            "schemaRepository": {
+              "type": "string",
+              "title": "SchemaRepository",
+              "description": "The schema repository holding the schema.",
+              "$comment": "group:schema"
+            },
+            "schemaValidation": {
+              "type": "boolean",
+              "title": "SchemaValidation",
+              "description": "Enables the schema validation.",
+              "$comment": "group:schema"
+            },
+            "type": {
+              "type": "string",
+              "title": "Type",
+              "description": "The message type. Gives the test action a hint which validators are capable of performing proper message validation for this message.",
+              "$comment": "group:advanced"
+            }
+          },
+          "additionalProperties": false,
+          "title": "Message",
+          "description": "The expected message to receive."
+        },
+        "process": {
+          "title": "Process",
+          "description": "Process the message content when received.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "binary": {
+                "type": "object",
+                "properties": {
+                  "encoding": {
+                    "type": "string",
+                    "title": "Encoding",
+                    "description": "Sets a custom file encoding.",
+                    "$comment": "group:advanced"
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Binary",
+                "description": "Message processor to create binary message content."
+              },
+              "camel": {
+                "type": "object",
+                "properties": {
+                  "camelContext": {
+                    "type": "string",
+                    "title": "CamelContext",
+                    "description": "Camel context used with this processor."
+                  },
+                  "convertBodyTo": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "title": "Type",
+                        "description": "Fully qualified class name of the target type."
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false,
+                    "title": "ConvertBodyTo",
+                    "description": "Converts message body to given type."
+                  },
+                  "marshal": {
+                    "type": "object",
+                    "title": "Marshal",
+                    "description": "Marshal message content with a Camel data format."
+                  },
+                  "processor": {
+                    "type": "string",
+                    "title": "Processor",
+                    "description": "Camel message processor referenced by its bean name."
+                  },
+                  "transform": {
+                    "type": "object",
+                    "title": "Transform",
+                    "description": "Transform message content with a Camel expression."
+                  },
+                  "unmarshal": {
+                    "type": "object",
+                    "title": "Unmarshal",
+                    "description": "Unmarshal message content with a Camel data format."
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Camel",
+                "description": "Camel message processors using transform capabilities of Apache Camel with supported data formats."
+              },
+              "gzip": {
+                "type": "object",
+                "properties": {
+                  "encoding": {
+                    "type": "string",
+                    "title": "Encoding",
+                    "description": "Sets a custom file encoding.",
+                    "$comment": "group:advanced"
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Gzip",
+                "description": "Gzip message processor transforms content into zipped content."
+              },
+              "json": {
+                "type": "object",
+                "properties": {
+                  "expressions": {
+                    "title": "Expressions",
+                    "description": "List of expressions to evaluate.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "title": "Path",
+                          "description": "The path expression to evaluate."
+                        },
+                        "value": {
+                          "type": "string",
+                          "title": "Value",
+                          "description": "The path expression value."
+                        }
+                      },
+                      "required": [
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Json",
+                "description": "Json message processors."
+              },
+              "xpath": {
+                "type": "object",
+                "properties": {
+                  "expressions": {
+                    "title": "Expressions",
+                    "description": "List of expressions to evaluate.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "title": "Path",
+                          "description": "The path expression to evaluate."
+                        },
+                        "value": {
+                          "type": "string",
+                          "title": "Value",
+                          "description": "The path expression value."
+                        }
+                      },
+                      "required": [
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "namespaces": {
+                    "title": "Namespaces",
+                    "description": "List of namespaces that should be used with the expression evaluation.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {
+                          "type": "string",
+                          "title": "Prefix",
+                          "description": "The namespace prefix."
+                        },
+                        "uri": {
+                          "type": "string",
+                          "title": "Uri",
+                          "description": "The namespace uri."
+                        }
+                      },
+                      "required": [
+                        "prefix",
+                        "uri"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Xpath",
+                "description": "Xml message processors."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "select": {
+          "type": "string",
+          "title": "Select",
+          "description": "Message select expression to selectively receive a message."
+        },
+        "selector": {
+          "type": "object",
+          "properties": {
+            "element": {
+              "title": "Element",
+              "description": "List of elements to build the selector expression.",
+              "$comment": "group:advanced",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "title": "Name",
+                    "description": "Select element key name."
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value",
+                    "description": "Select expression value."
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false,
+                "$comment": "group:advanced"
+              }
+            },
+            "value": {
+              "type": "string",
+              "title": "Value",
+              "description": "Selector expression value."
+            }
+          },
+          "additionalProperties": false,
+          "title": "Selector",
+          "description": "Message selector used to selectively receive a message."
+        },
+        "timeout": {
+          "type": "integer",
+          "title": "Timeout",
+          "description": "Receive timeout in milliseconds."
+        },
+        "validate": {
+          "title": "Validate",
+          "description": "Validation expressions evaluated on the message.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "jsonPath": {
+                "title": "JsonPath",
+                "description": "JsonPath validation expression.",
+                "$comment": "group:jsonPath",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "expression": {
+                      "type": "string",
+                      "title": "Expression",
+                      "description": "The Json path expression to evaluate."
+                    },
+                    "value": {
+                      "type": "string",
+                      "title": "Value",
+                      "description": "The expected result."
+                    }
+                  },
+                  "required": [
+                    "expression",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "$comment": "group:jsonPath"
+                }
+              },
+              "namespace": {
+                "title": "Namespace",
+                "description": "List of expected namespaces.",
+                "$comment": "group:xml",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "prefix": {
+                      "type": "string",
+                      "title": "Prefix",
+                      "description": "The expected namespace prefix."
+                    },
+                    "value": {
+                      "type": "string",
+                      "title": "Value",
+                      "description": "The expected namespace value."
+                    }
+                  },
+                  "required": [
+                    "prefix",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "$comment": "group:xml"
+                }
+              },
+              "path": {
+                "type": "string",
+                "title": "Path",
+                "description": "Message validation expression."
+              },
+              "resultType": {
+                "type": "string",
+                "title": "ResultType",
+                "description": "Expected expression result type.",
+                "$comment": "group:advanced"
+              },
+              "script": {
+                "type": "object",
+                "properties": {
+                  "charset": {
+                    "type": "string",
+                    "title": "Charset",
+                    "description": "The charset used to load the file resource.",
+                    "$comment": "group:advanced"
+                  },
+                  "content": {
+                    "type": "string",
+                    "title": "Content",
+                    "description": "The script content as inline data."
+                  },
+                  "file": {
+                    "type": "string",
+                    "title": "File",
+                    "description": "The script content loaded as a file resource."
+                  },
+                  "type": {
+                    "type": "string",
+                    "title": "Type",
+                    "description": "The script type.",
+                    "default": "groovy"
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Script",
+                "description": "Script that builds the expected validate value.",
+                "$comment": "group:script"
+              },
+              "value": {
+                "type": "string",
+                "title": "Value",
+                "description": "Expected message validation expression value."
+              },
+              "xpath": {
+                "title": "Xpath",
+                "description": "Xpath validation expression.",
+                "$comment": "group:xml",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "expression": {
+                      "type": "string",
+                      "title": "Expression",
+                      "description": "The Xpath expression to evaluate."
+                    },
+                    "resultType": {
+                      "type": "string",
+                      "title": "ResultType",
+                      "description": "The expected result type.",
+                      "$comment": "group:advanced"
+                    },
+                    "value": {
+                      "type": "string",
+                      "title": "Value",
+                      "description": "The expected result."
+                    }
+                  },
+                  "required": [
+                    "expression",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "$comment": "group:xml"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "validator": {
+          "type": "string",
+          "title": "Validator",
+          "description": "Explicit message validator reference."
+        },
+        "validators": {
+          "type": "string",
+          "title": "Validators",
+          "description": "Explicit message validator references (comma-separated)."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
   "camel:removeRoutes": {
     "kind": "testAction",
     "version": "${citrus.version}",
@@ -1711,6 +2494,579 @@
           "type": "string",
           "title": "Route",
           "description": "The Camel route id to reset statistics for."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "camel:send": {
+    "kind": "testAction",
+    "version": "${citrus.version}",
+    "name": "camel:send",
+    "group": "camel",
+    "module": "citrus-camel",
+    "title": "Send",
+    "description": "Send a message to a Camel endpoint or Kamelet.",
+    "propertiesSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "title": "Endpoint",
+          "description": "Camel endpoint URI."
+        },
+        "extract": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "title": "Body",
+              "description": "Extract elements from the message body into test variables.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "title": "Path",
+                    "description": "The path expression to evaluate."
+                  },
+                  "resultType": {
+                    "type": "string",
+                    "title": "ResultType",
+                    "description": "The expression result type. By default the path expression evaluate to String values.With this setting you can force another expression result type.",
+                    "$comment": "group:advanced"
+                  },
+                  "variable": {
+                    "type": "string",
+                    "title": "Variable",
+                    "description": "The test variable name."
+                  }
+                },
+                "required": [
+                  "variable"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "header": {
+              "title": "Header",
+              "description": "Extract elements from the message header into test variables.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "title": "Name",
+                    "description": "The name of the message header."
+                  },
+                  "variable": {
+                    "type": "string",
+                    "title": "Variable",
+                    "description": "The test variable name."
+                  }
+                },
+                "required": [
+                  "name",
+                  "variable"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false,
+          "title": "Extract",
+          "description": "Extract message content to test variables before the message is sent."
+        },
+        "fork": {
+          "type": "boolean",
+          "title": "Fork",
+          "description": "When set the send operation does not block while waiting for the response."
+        },
+        "kamelet": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "The Kamelet name."
+            },
+            "parameters": {
+              "type": "object",
+              "title": "Parameters",
+              "description": "Kamelet parameters as key-value pairs."
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "title": "Kamelet",
+          "description": "Kamelet endpoint configuration."
+        },
+        "message": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string",
+                  "title": "Data",
+                  "description": "The message body content as inline data."
+                },
+                "resource": {},
+                "script": {}
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "oneOf": [
+                    {
+                      "required": [
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "resource": {
+                          "type": "object",
+                          "properties": {
+                            "charset": {
+                              "type": "string",
+                              "title": "Charset",
+                              "$comment": "group:advanced"
+                            },
+                            "file": {
+                              "type": "string",
+                              "title": "File"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "title": "Resource",
+                          "description": "The message body loaded from a file resource."
+                        }
+                      },
+                      "required": [
+                        "resource"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "object",
+                          "properties": {
+                            "charset": {
+                              "type": "string",
+                              "title": "Charset",
+                              "description": "The charset used to load the file resource.",
+                              "$comment": "group:advanced"
+                            },
+                            "content": {
+                              "type": "string",
+                              "title": "Content",
+                              "description": "The script content as inline data."
+                            },
+                            "file": {
+                              "type": "string",
+                              "title": "File",
+                              "description": "The script content loaded as a file resource."
+                            },
+                            "type": {
+                              "type": "string",
+                              "title": "Type",
+                              "description": "The script type.",
+                              "default": "groovy"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "title": "Script",
+                          "description": "The message body set via script."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ]
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "data"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "resource"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "script"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "title": "Body",
+              "description": "The message body."
+            },
+            "dataDictionary": {
+              "type": "string",
+              "title": "DataDictionary",
+              "description": "Sets a data dictionary that transforms message content before it is being processed.",
+              "$comment": "group:dictionary"
+            },
+            "expression": {
+              "title": "Expression",
+              "description": "List of path expressions to evaluate on the message content before processing the message.",
+              "$comment": "group:advanced",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "title": "Path",
+                    "description": "The path expression to evaluate."
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value",
+                    "description": "The expected expression result value."
+                  }
+                },
+                "required": [
+                  "path",
+                  "value"
+                ],
+                "additionalProperties": false,
+                "$comment": "group:advanced"
+              }
+            },
+            "headerIgnoreCase": {
+              "type": "boolean",
+              "title": "HeaderIgnoreCase",
+              "description": "When enabled the header case is not verified.",
+              "$comment": "group:advanced"
+            },
+            "headers": {
+              "title": "Headers",
+              "description": "The message headers.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "title": "Data",
+                    "description": "The message header value as inline data."
+                  },
+                  "name": {
+                    "type": "string",
+                    "title": "Name",
+                    "description": "The message header name."
+                  },
+                  "resource": {},
+                  "type": {
+                    "type": "string",
+                    "title": "Type",
+                    "description": "The message header type to create typed message headers.",
+                    "$comment": "group:advanced"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value",
+                    "description": "The message header value."
+                  }
+                },
+                "additionalProperties": false,
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "required": [
+                          "value"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "resource": {
+                            "type": "object",
+                            "properties": {
+                              "charset": {
+                                "type": "string",
+                                "title": "Charset",
+                                "description": "Optional file resource charset used to read the file content.",
+                                "$comment": "group:advanced"
+                              },
+                              "file": {
+                                "type": "string",
+                                "title": "File",
+                                "description": "The file resource path."
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false,
+                            "title": "Resource",
+                            "description": "The header data loaded from a file resource."
+                          }
+                        },
+                        "required": [
+                          "resource"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "data"
+                        ]
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "required": [
+                                "value"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "resource"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "data"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "The message name. Named messages may be referenced in subsequent test steps."
+            },
+            "schema": {
+              "type": "string",
+              "title": "Schema",
+              "description": "The reference to a schema in the bean registry that should be used for validation.",
+              "$comment": "group:schema"
+            },
+            "schemaRepository": {
+              "type": "string",
+              "title": "SchemaRepository",
+              "description": "The schema repository holding the schema.",
+              "$comment": "group:schema"
+            },
+            "schemaValidation": {
+              "type": "boolean",
+              "title": "SchemaValidation",
+              "description": "Enables the schema validation.",
+              "$comment": "group:schema"
+            },
+            "type": {
+              "type": "string",
+              "title": "Type",
+              "description": "The message type. Gives the test action a hint which validators are capable of performing proper message validation for this message.",
+              "$comment": "group:advanced"
+            }
+          },
+          "additionalProperties": false,
+          "title": "Message",
+          "description": "The message to send."
+        },
+        "process": {
+          "title": "Process",
+          "description": "Process the message content when sent.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "binary": {
+                "type": "object",
+                "properties": {
+                  "encoding": {
+                    "type": "string",
+                    "title": "Encoding",
+                    "description": "Sets a custom file encoding.",
+                    "$comment": "group:advanced"
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Binary",
+                "description": "Message processor to create binary message content."
+              },
+              "camel": {
+                "type": "object",
+                "properties": {
+                  "camelContext": {
+                    "type": "string",
+                    "title": "CamelContext",
+                    "description": "Camel context used with this processor."
+                  },
+                  "convertBodyTo": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "title": "Type",
+                        "description": "Fully qualified class name of the target type."
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false,
+                    "title": "ConvertBodyTo",
+                    "description": "Converts message body to given type."
+                  },
+                  "marshal": {
+                    "type": "object",
+                    "title": "Marshal",
+                    "description": "Marshal message content with a Camel data format."
+                  },
+                  "processor": {
+                    "type": "string",
+                    "title": "Processor",
+                    "description": "Camel message processor referenced by its bean name."
+                  },
+                  "transform": {
+                    "type": "object",
+                    "title": "Transform",
+                    "description": "Transform message content with a Camel expression."
+                  },
+                  "unmarshal": {
+                    "type": "object",
+                    "title": "Unmarshal",
+                    "description": "Unmarshal message content with a Camel data format."
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Camel",
+                "description": "Camel message processors using transform capabilities of Apache Camel with supported data formats."
+              },
+              "gzip": {
+                "type": "object",
+                "properties": {
+                  "encoding": {
+                    "type": "string",
+                    "title": "Encoding",
+                    "description": "Sets a custom file encoding.",
+                    "$comment": "group:advanced"
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Gzip",
+                "description": "Gzip message processor transforms content into zipped content."
+              },
+              "json": {
+                "type": "object",
+                "properties": {
+                  "expressions": {
+                    "title": "Expressions",
+                    "description": "List of expressions to evaluate.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "title": "Path",
+                          "description": "The path expression to evaluate."
+                        },
+                        "value": {
+                          "type": "string",
+                          "title": "Value",
+                          "description": "The path expression value."
+                        }
+                      },
+                      "required": [
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Json",
+                "description": "Json message processors."
+              },
+              "xpath": {
+                "type": "object",
+                "properties": {
+                  "expressions": {
+                    "title": "Expressions",
+                    "description": "List of expressions to evaluate.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "title": "Path",
+                          "description": "The path expression to evaluate."
+                        },
+                        "value": {
+                          "type": "string",
+                          "title": "Value",
+                          "description": "The path expression value."
+                        }
+                      },
+                      "required": [
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "namespaces": {
+                    "title": "Namespaces",
+                    "description": "List of namespaces that should be used with the expression evaluation.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {
+                          "type": "string",
+                          "title": "Prefix",
+                          "description": "The namespace prefix."
+                        },
+                        "uri": {
+                          "type": "string",
+                          "title": "Uri",
+                          "description": "The namespace uri."
+                        }
+                      },
+                      "required": [
+                        "prefix",
+                        "uri"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "title": "Xpath",
+                "description": "Xml message processors."
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

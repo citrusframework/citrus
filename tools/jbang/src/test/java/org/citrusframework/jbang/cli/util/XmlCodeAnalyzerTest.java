@@ -58,13 +58,15 @@ public class XmlCodeAnalyzerTest {
         Assertions.assertEquals("org.apache.camel:camel-test-infra-aws-v2:" + CAMEL_VERSION_DEFAULT, foundDeps[2]);
         Assertions.assertEquals("org.apache.camel:camel-test-infra-kafka:" + CAMEL_VERSION_DEFAULT, foundDeps[3]);
 
-        Assertions.assertEquals(5, scanResult.actions().length);
+        Assertions.assertEquals(7, scanResult.actions().length);
         String[] foundActions = Arrays.stream(scanResult.actions()).sorted().toArray(String[]::new);
         Assertions.assertEquals("camel:cli:run", foundActions[0]);
         Assertions.assertEquals("camel:infra:run", foundActions[1]);
-        Assertions.assertEquals("print", foundActions[2]);
-        Assertions.assertEquals("receive", foundActions[3]);
-        Assertions.assertEquals("send", foundActions[4]);
+        Assertions.assertEquals("camel:receive", foundActions[2]);
+        Assertions.assertEquals("camel:send", foundActions[3]);
+        Assertions.assertEquals("print", foundActions[4]);
+        Assertions.assertEquals("receive", foundActions[5]);
+        Assertions.assertEquals("send", foundActions[6]);
 
         Assertions.assertEquals(1, scanResult.containers().length);
         Assertions.assertEquals("iterate", scanResult.containers()[0]);

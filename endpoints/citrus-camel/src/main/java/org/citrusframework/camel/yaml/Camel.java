@@ -136,6 +136,18 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
         this.delegate = builder;
     }
 
+    @SchemaProperty(kind = ACTION, group = CAMEL_GROUP, module=CAMEL_MODULE,
+            description = "Send a message to a Camel endpoint or Kamelet.")
+    public void setSend(CamelSend builder) {
+        this.delegate = builder;
+    }
+
+    @SchemaProperty(kind = ACTION, group = CAMEL_GROUP, module=CAMEL_MODULE,
+            description = "Receive a message from a Camel endpoint or Kamelet.")
+    public void setReceive(CamelReceive builder) {
+        this.delegate = builder;
+    }
+
     @SchemaProperty(kind = ACTION_GROUP, group = CAMEL_GROUP, module=CAMEL_MODULE,
             description = "Connect with Camel CLI to run commands.")
     public void setCli(Cli builder) {

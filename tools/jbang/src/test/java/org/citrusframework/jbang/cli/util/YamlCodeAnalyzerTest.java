@@ -61,14 +61,16 @@ public class YamlCodeAnalyzerTest {
         Assertions.assertEquals("org.apache.camel:camel-test-infra-aws-v2:" + CAMEL_VERSION_DEFAULT, foundDeps[2]);
         Assertions.assertEquals("org.apache.camel:camel-test-infra-kafka:" + CAMEL_VERSION_DEFAULT, foundDeps[3]);
 
-        Assertions.assertEquals(6, scanResult.actions().length);
+        Assertions.assertEquals(8, scanResult.actions().length);
         String[] foundActions = Arrays.stream(scanResult.actions()).sorted().toArray(String[]::new);
         Assertions.assertEquals("camel:cli:run", foundActions[0]);
         Assertions.assertEquals("camel:infra:run", foundActions[1]);
-        Assertions.assertEquals("createEndpoint", foundActions[2]);
-        Assertions.assertEquals("print", foundActions[3]);
-        Assertions.assertEquals("receive", foundActions[4]);
-        Assertions.assertEquals("send", foundActions[5]);
+        Assertions.assertEquals("camel:receive", foundActions[2]);
+        Assertions.assertEquals("camel:send", foundActions[3]);
+        Assertions.assertEquals("createEndpoint", foundActions[4]);
+        Assertions.assertEquals("print", foundActions[5]);
+        Assertions.assertEquals("receive", foundActions[6]);
+        Assertions.assertEquals("send", foundActions[7]);
 
         Assertions.assertEquals(1, scanResult.containers().length);
         Assertions.assertEquals("iterate", scanResult.containers()[0]);

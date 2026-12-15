@@ -1,0 +1,35 @@
+name: CamelReceiveTest
+author: Christoph
+status: FINAL
+actions:
+  - camel:
+      receive:
+        endpoint: "seda:camel-yaml-receive"
+        timeout: 2000
+        message:
+          type: PLAINTEXT
+          body:
+            data: "Hello from Camel receive"
+
+  - camel:
+      receive:
+        endpoint: "seda:camel-yaml-receive-headers"
+        message:
+          body:
+            data: "Hello with headers"
+          headers:
+            - name: "operation"
+              value: "greeting"
+
+  - camel:
+      receive:
+        endpoint: "seda:camel-yaml-receive-extract"
+        timeout: 5000
+        message:
+          type: PLAINTEXT
+          body:
+            data: "Hello with extract"
+        extract:
+          header:
+            - name: "operation"
+              variable: "extractedOperation"
