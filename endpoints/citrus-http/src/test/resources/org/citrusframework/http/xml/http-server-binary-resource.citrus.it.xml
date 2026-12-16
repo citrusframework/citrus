@@ -1,0 +1,21 @@
+<test name="HttpBinaryResourceTest" author="Christoph" status="FINAL"
+      xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <actions>
+    <http server="httpServer">
+      <receive-request>
+        <POST path="/binary" content-type="application/octet-stream" type="binary">
+          <body>
+            <resource file="classpath:org/citrusframework/http/response.bin"/>
+          </body>
+        </POST>
+      </receive-request>
+    </http>
+    <http server="httpServer">
+      <send-response>
+        <response status="200" reason-phrase="OK"/>
+      </send-response>
+    </http>
+  </actions>
+</test>

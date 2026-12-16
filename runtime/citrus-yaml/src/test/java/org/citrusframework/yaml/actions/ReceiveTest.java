@@ -17,9 +17,11 @@
 package org.citrusframework.yaml.actions;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
+import org.citrusframework.CitrusSettings;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.actions.ReceiveMessageAction;
@@ -45,6 +47,8 @@ import org.citrusframework.validation.context.script.DefaultScriptValidationCont
 import org.citrusframework.validation.context.script.ScriptValidationContext;
 import org.citrusframework.validation.context.xml.XmlMessageValidationContext;
 import org.citrusframework.validation.context.xml.XpathMessageValidationContext;
+import org.citrusframework.validation.interceptor.BinaryMessageProcessor;
+import org.citrusframework.validation.interceptor.GzipMessageProcessor;
 import org.citrusframework.variable.MessageHeaderVariableExtractor;
 import org.citrusframework.variable.dictionary.DataDictionary;
 import org.citrusframework.yaml.NoopMessageProcessor;
@@ -440,5 +444,65 @@ public class ReceiveTest extends AbstractYamlActionTest {
         Assertions.assertEquals(2, headerValidationContext.getValidatorNames().size());
         Assertions.assertEquals("myHeaderValidator", headerValidationContext.getValidatorNames().get(0));
         Assertions.assertEquals("defaultHeaderValidator", headerValidationContext.getValidatorNames().get(1));
+    }
+
+    @Test
+    public void shouldProcessBinaryResourceControlMessageWithFallbackValidation() throws IOException {
+        String previous = System.setProperty(CitrusSettings.CACHE_INPUT_STREAM_PROPERTY, "false");
+        try {
+            MessageQueue binaryQueue = new DefaultMessageQueue("binaryQueue");
+            context.getReferenceResolver().bind("binaryEndpoint", direct().asynchronous().queue(binaryQueue).build());
+
+            YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/yaml/actions/receive-binary-resource.citrus.it.yaml");
+
+            binaryQueue.send(new DefaultMessage(binaryBytes()));
+            testLoader.load();
+
+            ReceiveMessageAction action = (ReceiveMessageAction) testLoader.getTestCase().getTestAction(0);
+            Assertions.assertEquals(0, action.getMessageProcessors().size());
+            Assertions.assertEquals(1, action.getControlMessageProcessors().size());
+            Assertions.assertTrue(action.getControlMessageProcessors().get(0) instanceof BinaryMessageProcessor);
+        } finally {
+            if (previous == null) {
+                System.clearProperty(CitrusSettings.CACHE_INPUT_STREAM_PROPERTY);
+            } else {
+                System.setProperty(CitrusSettings.CACHE_INPUT_STREAM_PROPERTY, previous);
+            }
+        }
+    }
+
+    @Test
+    public void shouldReceiveGzipControlMessage() throws IOException {
+        MessageQueue gzipQueue = new DefaultMessageQueue("gzipQueue");
+        context.getReferenceResolver().bind("gzipEndpoint", direct().asynchronous().queue(gzipQueue).build());
+
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/yaml/actions/receive-gzip.citrus.it.yaml");
+
+        Message gzipMessage = new DefaultMessage("Hello GZIP!".getBytes(StandardCharsets.UTF_8));
+        new GzipMessageProcessor().process(gzipMessage, context);
+        gzipQueue.send(gzipMessage);
+
+        testLoader.load();
+
+        ReceiveMessageAction action = (ReceiveMessageAction) testLoader.getTestCase().getTestAction(0);
+        Assertions.assertEquals(1, action.getControlMessageProcessors().size());
+        Assertions.assertTrue(action.getControlMessageProcessors().get(0) instanceof GzipMessageProcessor);
+    }
+
+    @Test
+    public void shouldProcessGzipControlMessage() {
+        Receive receive = new Receive();
+        org.citrusframework.yaml.actions.Message message = new org.citrusframework.yaml.actions.Message();
+        message.setType(MessageType.GZIP.name());
+        receive.setMessage(message);
+
+        ReceiveMessageAction action = receive.build();
+        Assertions.assertEquals(0, action.getMessageProcessors().size());
+        Assertions.assertEquals(1, action.getControlMessageProcessors().size());
+        Assertions.assertTrue(action.getControlMessageProcessors().get(0) instanceof GzipMessageProcessor);
+    }
+
+    private static byte[] binaryBytes() {
+        return new byte[] {'$', '&', '%', '!', '!', '$', '{', 'n', 'o', 't', 'A', 'V', 'a', 'r', 'i', 'a', 'b', 'l', 'e', '}', 0, (byte) 0xFF};
     }
 }
