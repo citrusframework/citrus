@@ -18,6 +18,7 @@ package org.citrusframework.jbang.engine;
 
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.List;
 
 import org.citrusframework.TestSource;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -58,6 +59,33 @@ public class JBangTestEngineTest {
         TestRunConfiguration configuration = new TestRunConfiguration();
         configuration.setPackages(Collections.singletonList("some.foo.directory"));
         Assertions.assertThrows(CitrusRuntimeException.class, () -> runTestEngine(configuration));
+    }
+
+    @Test
+    public void shouldConvertPackageNameToDirectory() {
+        Assertions.assertEquals("com/foo/bar", JBangTestEngine.toDirectory("com.foo.bar"));
+        Assertions.assertEquals("foo", JBangTestEngine.toDirectory("foo"));
+        Assertions.assertEquals("", JBangTestEngine.toDirectory(""));
+    }
+
+    @Test
+    public void shouldNotConvertDirectoryPath() {
+        List<String> paths = List.of(
+                "/home/john.doe/tests",
+                "C:\\Users\\john.doe\\tests",
+                "C:/Users/john.doe/tests",
+                "tests/v1.0",
+                "tests\\v1.0",
+                "my.tests/",
+                "./tests",
+                "../tests",
+                ".",
+                "..",
+                ".hidden");
+
+        for (String path : paths) {
+            Assertions.assertEquals(path, JBangTestEngine.toDirectory(path));
+        }
     }
 
     @Test

@@ -80,7 +80,7 @@ public class JBangTestEngine extends AbstractTestEngine {
         List<String> packagesToRun = Optional.ofNullable(configuration.getPackages())
                 .orElseGet(Collections::emptyList)
                 .stream()
-                .map(packageName -> packageName.replace(".", "/"))
+                .map(JBangTestEngine::toDirectory)
                 .collect(Collectors.toList());
 
         if (packagesToRun.isEmpty()) {
@@ -97,6 +97,19 @@ public class JBangTestEngine extends AbstractTestEngine {
 
             citrus.run(packageName, Collections.emptyMap());
         }
+    }
+
+    /**
+     * Converts a package name (e.g. com.foo.bar) to its relative directory (com/foo/bar).
+     * Values that have a file separator or a leading dot can not be package names. They are directory paths and
+     * stay as they are, because dots are valid characters in directory names.
+     */
+    static String toDirectory(String packageName) {
+        if (packageName.contains("/") || packageName.contains("\\") || packageName.startsWith(".")) {
+            return packageName;
+        }
+
+        return packageName.replace(".", "/");
     }
 
     private void runTestSources(CitrusJBang citrus, TestRunConfiguration configuration) {
