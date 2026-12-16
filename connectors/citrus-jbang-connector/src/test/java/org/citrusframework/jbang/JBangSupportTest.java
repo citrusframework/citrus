@@ -22,7 +22,9 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -120,6 +122,29 @@ public class JBangSupportTest {
     }
 
     @Test
+    public void shouldEscapeShellCommandOnWindows() {
+        String args = "-Dname=\"my value\" run \"hello world\" 'a b' \"C:\\\\my dir\\\\\" $HOME C:\\";
+        String escaped = "-Dname=\\\"my value\\\" run \\\"hello world\\\" 'a b' \\\"C:\\\\\\\\my dir\\\\\\\\\\\" $HOME C:\\";
+
+        Assertions.assertEquals(List.of("sh", "-c", "/c/tools/jbang " + escaped),
+                JBangSupport.getCommand("/c/tools/jbang", args, true, false));
+        Assertions.assertEquals(List.of("sh", "-c", "'/c/my tools/jbang' " + escaped),
+                JBangSupport.getCommand("/c/my tools/jbang", args, true, false));
+        Assertions.assertEquals(List.of("/bin/bash", "-c", "jbang " + escaped),
+                JBangSupport.getCommand("jbang", args, true, true));
+    }
+
+    @Test
+    public void shouldNotEscapeCommandForCmdAndUnix() {
+        String args = "-Dname=\"my value\" run \"hello world\" 'a b' \"C:\\\\my dir\\\\\" $HOME C:\\";
+
+        Assertions.assertEquals(List.of("cmd.exe", "/c", "jbang " + args),
+                JBangSupport.getCommand("jbang", args, true, false));
+        Assertions.assertEquals(List.of("sh", "-c", "jbang " + args),
+                JBangSupport.getCommand("jbang", args, false, false));
+    }
+
+    @Test
     public void shouldRunExecutableWithCmd() throws IOException, InterruptedException {
         Assumptions.assumeTrue(ProcessLauncher.IS_OS_WINDOWS && !ProcessLauncher.IS_OS_CYGWIN);
 
@@ -145,6 +170,41 @@ public class JBangSupportTest {
                 // each argument is printed in brackets, the spaces in "hello world" and "my value" do not separate arguments
                 String expected = "[" + args.replaceAll(" (?!world|value)", "][").replace("\"", "") + "]";
                 Assertions.assertEquals(expected, run(JBangSupport.getCommand(executable.toString(), args, false, false)));
+            }
+        }
+    }
+
+    @Test
+    public void shouldRunExecutableWithShellOnWindows() throws IOException, InterruptedException {
+        Assumptions.assumeTrue(ProcessLauncher.IS_OS_WINDOWS && !ProcessLauncher.IS_OS_CYGWIN);
+        Assumptions.assumeTrue(isShellAvailable(), "sh is not available");
+
+        // shell arguments and the arguments that the executable receives
+        Map<String, String> arguments = new LinkedHashMap<>();
+        arguments.put("version", "[version]");
+        arguments.put("run \"hello world\" last", "[run][hello world][last]");
+        arguments.put("-Dname=\"value\" -Dother=\"my value\" run", "[-Dname=value][-Dother=my value][run]");
+        arguments.put("-Ddir=\"C:\\tmp\\my dir\" run", "[-Ddir=C:\\tmp\\my dir][run]");
+        arguments.put("\"\" 'a b' \"\"", "[][a b][]");
+        arguments.put("\"C:\\\\my dir\\\\\" last", "[C:\\my dir\\][last]");
+        arguments.put("\"\\\\\\\\server\\\\my share\"", "[\\\\server\\my share]");
+        arguments.put("\"say \\\"hi\\\", it's\" last", "[say \"hi\", it's][last]");
+        arguments.put("\"\\$HOME \\`id\\` \\\\\\$HOME\" '$HOME'", "[$HOME `id` \\$HOME][$HOME]");
+        arguments.put("\"${UNKNOWN:-my} value\"", "[my value]");
+        arguments.put("'{\"key\": \"my value\"}' \"* ?\"", "[{\"key\": \"my value\"}][* ?]");
+        arguments.put("run C:\\\\tmp\\\\", "[run][C:\\tmp\\]");
+
+        for (String directory : List.of("tools", "my tools", "my 'tools' & $more")) {
+            String executable = createExecutable(directory, "jbang", "#!/bin/sh\nprintf '[%s]' \"$@\"\n")
+                    .toString().replace('\\', '/');
+            if (directory.equals("tools")) {
+                // the shell must not read special characters in the path of the temporary directory
+                executable = "\"" + executable + "\"";
+            }
+
+            for (Map.Entry<String, String> entry : arguments.entrySet()) {
+                Assertions.assertEquals(entry.getValue(),
+                        run(JBangSupport.getCommand(executable, entry.getKey(), true, false)), entry.getKey());
             }
         }
     }
@@ -186,6 +246,14 @@ public class JBangSupportTest {
     private Path createExecutable(String directory, String name, String content) throws IOException {
         Path bin = Files.createDirectories(tempDir.resolve(directory));
         return Files.writeString(bin.resolve(name), content);
+    }
+
+    private static boolean isShellAvailable() throws InterruptedException {
+        try {
+            return new ProcessBuilder("sh", "-c", "exit 0").start().waitFor() == 0;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static String run(List<String> command) throws IOException, InterruptedException {

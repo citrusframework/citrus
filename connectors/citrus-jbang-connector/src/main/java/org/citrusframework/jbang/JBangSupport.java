@@ -389,11 +389,30 @@ public class JBangSupport implements ProcessLauncher {
             // keep the quotes of the user, as the shell expands variables in double quotes
             command.add(jBangExecutable + " " + jBangArgs);
         } else {
-            // use single quotes, because Java does not escape double quotes when it starts a process on Windows
+            // use single quotes, so the shell takes the path literally
             command.add("'" + path.replace("'", "'\\''") + "' " + jBangArgs);
         }
 
+        if (windows && !command.contains("cmd.exe")) {
+            command.add(escapeForWindowsProcess(command.remove(command.size() - 1)));
+        }
+
         return command;
+    }
+
+    /**
+     * Escapes a shell command, so a shell on Windows (Git for Windows, MSYS2, Cygwin) receives it unchanged.
+     * By default, Java does not escape double quotes inside a process argument on Windows. The shell then removes them
+     * and splits the command at the spaces. These shells also read two backslashes inside an argument as one.
+     */
+    private static String escapeForWindowsProcess(String shellCommand) {
+        if ("false".equalsIgnoreCase(System.getProperty("jdk.lang.Process.allowAmbiguousCommands"))) {
+            // Java escapes double quotes in this mode
+            return shellCommand;
+        }
+
+        // Java always doubles the backslashes at the end of the argument
+        return shellCommand.replaceAll("\\\\(?!\\\\*\\z)", "\\\\\\\\").replace("\"", "\\\"");
     }
 
     /**
