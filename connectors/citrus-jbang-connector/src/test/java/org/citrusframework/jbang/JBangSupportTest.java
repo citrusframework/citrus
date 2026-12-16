@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -35,6 +36,14 @@ public class JBangSupportTest {
     private static final List<String> CMD = List.of("cmd.exe", "/c");
     private static final List<String> SH = List.of("sh", "-c");
     private static final List<String> BASH = List.of("/bin/bash", "-c");
+
+    private static final List<String> CMD_LINE_ARGS = List.of(
+            "",
+            "version",
+            "run \"hello world\"",
+            "\"hello world\" run",
+            "-Dname=\"value\" run",
+            "-Dname=\"my value\" --cp=foo.jar --cp=bar.jar run \"hello world\"");
 
     @TempDir
     private Path tempDir;
@@ -64,6 +73,80 @@ public class JBangSupportTest {
     public void shouldUseShellOnUnix() {
         Assertions.assertEquals(SH, JBangSupport.getShellCommand("jbang", false, false));
         Assertions.assertEquals(SH, JBangSupport.getShellCommand("/usr/bin/jbang", false, false));
+    }
+
+    @Test
+    public void shouldNotQuoteExecutableWithoutSpace() {
+        String args = "-Dname=\"value\" run \"hello world\"";
+        Assertions.assertEquals(List.of("cmd.exe", "/c", "C:\\tools\\jbang.cmd " + args),
+                JBangSupport.getCommand("C:\\tools\\jbang.cmd", args, true, false));
+        Assertions.assertEquals(List.of("sh", "-c", "/opt/tools/jbang " + args),
+                JBangSupport.getCommand("/opt/tools/jbang", args, false, false));
+        Assertions.assertEquals(List.of("sh", "-c", "$HOME/bin/jbang " + args),
+                JBangSupport.getCommand("$HOME/bin/jbang", args, false, false));
+    }
+
+    @Test
+    public void shouldQuoteExecutableWithSpaceForCmd() {
+        // cmd.exe removes the outer quotes
+        List<String> expected = List.of("cmd.exe", "/c", "\"\"C:\\my tools\\jbang.cmd\" run \"hello world\"\"");
+
+        for (String executable : List.of("C:\\my tools\\jbang.cmd", "\"C:\\my tools\\jbang.cmd\"", "'C:\\my tools\\jbang.cmd'")) {
+            Assertions.assertEquals(expected,
+                    JBangSupport.getCommand(executable, "run \"hello world\"", true, false), executable);
+        }
+    }
+
+    @Test
+    public void shouldQuoteExecutableWithSpaceForShell() {
+        Assertions.assertEquals(List.of("sh", "-c", "'/opt/my tools/jbang' version"),
+                JBangSupport.getCommand("/opt/my tools/jbang", "version", false, false));
+        Assertions.assertEquals(List.of("sh", "-c", "'/c/my tools/jbang' version"),
+                JBangSupport.getCommand("/c/my tools/jbang", "version", true, false));
+        Assertions.assertEquals(List.of("sh", "-c", "'/c/my tools/jbang' version"),
+                JBangSupport.getCommand("\"/c/my tools/jbang\"", "version", true, false));
+        Assertions.assertEquals(List.of("/bin/bash", "-c", "'/cygdrive/c/my tools/jbang' version"),
+                JBangSupport.getCommand("/cygdrive/c/my tools/jbang", "version", true, false));
+        Assertions.assertEquals(List.of("sh", "-c", "'/home/John O'\\''Brien/jbang' version"),
+                JBangSupport.getCommand("/home/John O'Brien/jbang", "version", false, false));
+    }
+
+    @Test
+    public void shouldNotQuoteExecutableTwiceForShell() {
+        for (String executable : List.of("\"$HOME/my tools/jbang\"", "'/opt/my tools/jbang'", "/opt/my\\ tools/jbang")) {
+            Assertions.assertEquals(List.of("sh", "-c", executable + " version"),
+                    JBangSupport.getCommand(executable, "version", false, false));
+        }
+    }
+
+    @Test
+    public void shouldRunExecutableWithCmd() throws IOException, InterruptedException {
+        Assumptions.assumeTrue(ProcessLauncher.IS_OS_WINDOWS && !ProcessLauncher.IS_OS_CYGWIN);
+
+        for (String directory : List.of("tools", "my tools", "my tools (x86) & more")) {
+            String executable = createExecutable(directory, "jbang.cmd", "@echo off\r\necho [%*]\r\n").toString();
+
+            for (String args : CMD_LINE_ARGS) {
+                Assertions.assertEquals("[" + args + "]", run(JBangSupport.getCommand(executable, args, true, false)));
+                Assertions.assertEquals("[" + args + "]", run(JBangSupport.getCommand("\"" + executable + "\"", args, true, false)));
+            }
+        }
+    }
+
+    @Test
+    public void shouldRunExecutableWithShell() throws IOException, InterruptedException {
+        Assumptions.assumeFalse(ProcessLauncher.IS_OS_WINDOWS);
+
+        for (String directory : List.of("tools", "my tools", "my 'tools' & $more")) {
+            Path executable = createExecutable(directory, "jbang", "#!/bin/sh\nprintf '[%s]' \"$@\"\n");
+            Files.setPosixFilePermissions(executable, PosixFilePermissions.fromString("rwx------"));
+
+            for (String args : CMD_LINE_ARGS) {
+                // each argument is printed in brackets, the spaces in "hello world" and "my value" do not separate arguments
+                String expected = "[" + args.replaceAll(" (?!world|value)", "][").replace("\"", "") + "]";
+                Assertions.assertEquals(expected, run(JBangSupport.getCommand(executable.toString(), args, false, false)));
+            }
+        }
     }
 
     @Test
@@ -98,6 +181,16 @@ public class JBangSupportTest {
         // repairs the incomplete installation
         JBangSupport.unzip(createJBangZip(), tempDir);
         Assertions.assertTrue(JBangSupport.isInstalled(home));
+    }
+
+    private Path createExecutable(String directory, String name, String content) throws IOException {
+        Path bin = Files.createDirectories(tempDir.resolve(directory));
+        return Files.writeString(bin.resolve(name), content);
+    }
+
+    private static String run(List<String> command) throws IOException, InterruptedException {
+        ProcessAndOutput result = new ProcessAndOutput(new ProcessBuilder(command).redirectErrorStream(true).start());
+        return result.waitFor().trim();
     }
 
     /**

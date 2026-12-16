@@ -366,12 +366,32 @@ public class JBangSupport implements ProcessLauncher {
      * @return JBang command with given arguments.
      */
     private static List<String> jBang(Map<String, String> systemProperties, List<String> classpathEntries, List<String> args) {
-        String jBangExecutable = getJBangExecutable();
-        List<String> command = new ArrayList<>(getShellCommand(jBangExecutable, IS_OS_WINDOWS, IS_OS_CYGWIN));
-
-        String jBangCommand = jBangExecutable + " " + getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
+        String jBangArgs = getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
                 + args.stream().map(JBangSupport::quoteArg).collect(Collectors.joining(" "));
-        command.add(jBangCommand);
+        return getCommand(getJBangExecutable(), jBangArgs, IS_OS_WINDOWS, IS_OS_CYGWIN);
+    }
+
+    /**
+     * Gets the shell command that runs the given JBang executable. Quotes the executable when its path contains
+     * whitespace, so the shell does not split the path. The arguments must be quoted already.
+     */
+    static List<String> getCommand(String jBangExecutable, String jBangArgs, boolean windows, boolean cygwin) {
+        boolean quoted = isFullyQuoted(jBangExecutable);
+        String path = quoted ? jBangExecutable.substring(1, jBangExecutable.length() - 1) : jBangExecutable;
+
+        List<String> command = new ArrayList<>(getShellCommand(path, windows, cygwin));
+        if (!quoted && path.chars().noneMatch(Character::isWhitespace)) {
+            command.add(jBangExecutable + " " + jBangArgs);
+        } else if (command.contains("cmd.exe")) {
+            // cmd.exe removes the first and the last quote of a command that starts with a quote, so add an extra pair
+            command.add("\"\"" + path + "\" " + jBangArgs + "\"");
+        } else if (!windows && (quoted || path.contains("\\ "))) {
+            // keep the quotes of the user, as the shell expands variables in double quotes
+            command.add(jBangExecutable + " " + jBangArgs);
+        } else {
+            // use single quotes, because Java does not escape double quotes when it starts a process on Windows
+            command.add("'" + path.replace("'", "'\\''") + "' " + jBangArgs);
+        }
 
         return command;
     }
@@ -414,9 +434,7 @@ public class JBangSupport implements ProcessLauncher {
             return "\"\"";
         }
 
-        boolean fullyQuoted = arg.length() >= 2
-                && ((arg.startsWith("\"") && arg.endsWith("\"")) || (arg.startsWith("'") && arg.endsWith("'")));
-        if (fullyQuoted) {
+        if (isFullyQuoted(arg)) {
             return arg;
         }
 
@@ -435,6 +453,11 @@ public class JBangSupport implements ProcessLauncher {
         }
 
         return "\"" + escaped.toString() + "\"";
+    }
+
+    private static boolean isFullyQuoted(String value) {
+        return value.length() >= 2
+                && ((value.startsWith("\"") && value.endsWith("\"")) || (value.startsWith("'") && value.endsWith("'")));
     }
 
     /**
