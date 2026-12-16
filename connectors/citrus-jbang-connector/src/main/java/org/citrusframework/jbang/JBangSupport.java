@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -36,6 +37,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -87,9 +89,15 @@ public class JBangSupport implements ProcessLauncher {
         JBangSupport jbang = new JBangSupport();
 
         if (!initialized.getAndSet(true)) {
-            detectJBang(jbang);
-            Arrays.stream(JBangSettings.getTrustUrls())
-                    .forEach(jbang::trust);
+            try {
+                detectJBang(jbang);
+                Arrays.stream(JBangSettings.getTrustUrls())
+                        .forEach(jbang::trust);
+            } catch (RuntimeException e) {
+                // report the same problem again on next usage instead of running with a broken JBang setup
+                initialized.set(false);
+                throw e;
+            }
         }
 
         return jbang;
@@ -275,6 +283,9 @@ public class JBangSupport implements ProcessLauncher {
             result = jbang.getVersion();
             if (result.getProcess().exitValue() == OK_EXIT_CODE) {
                 LOG.debug("Using JBang v{}", result.getOutput());
+            } else {
+                throw new CitrusRuntimeException("Failed to run JBang after download. Exit code: %d, output: %s"
+                        .formatted(result.getProcess().exitValue(), result.getOutput()));
             }
         } else {
             throw new CitrusRuntimeException("Missing JBang installation on host - make sure to install JBang");
@@ -286,7 +297,7 @@ public class JBangSupport implements ProcessLauncher {
 
         Path installPath = Paths.get(System.getProperty("user.home")).toAbsolutePath().resolve(".jbang").toAbsolutePath();
 
-        if (installPath.resolve(homePath).toFile().exists()) {
+        if (isInstalled(installPath.resolve(homePath))) {
             LOG.info("Using local JBang in {}", installPath);
             installDir = installPath.resolve(homePath);
             return;
@@ -322,6 +333,17 @@ public class JBangSupport implements ProcessLauncher {
         installDir = installPath.resolve(homePath);
     }
 
+    /**
+     * Checks that the given JBang home directory provides the JBang executable.
+     */
+    static boolean isInstalled(Path jBangHome) {
+        return Files.isRegularFile(getInstalledExecutable(jBangHome));
+    }
+
+    private static Path getInstalledExecutable(Path jBangHome) {
+        return jBangHome.resolve("bin").resolve(IS_OS_WINDOWS && !IS_OS_CYGWIN ? "jbang.cmd" : "jbang");
+    }
+
     private ProcessAndOutput getVersion() {
         return execute(jBang("version"), null, null, null);
     }
@@ -345,23 +367,36 @@ public class JBangSupport implements ProcessLauncher {
      */
     private static List<String> jBang(Map<String, String> systemProperties, List<String> classpathEntries, List<String> args) {
         String jBangExecutable = getJBangExecutable();
-        List<String> command = new ArrayList<>();
-        if (jBangExecutable.endsWith(".cmd")) {
-            command.add("cmd.exe");
-            command.add("/c");
-        } else if (jBangExecutable.contains("/cygdrive") || IS_OS_CYGWIN) {
-            command.add("/bin/bash");
-            command.add("-c");
-        } else {
-            command.add("sh");
-            command.add("-c");
-        }
+        List<String> command = new ArrayList<>(getShellCommand(jBangExecutable, IS_OS_WINDOWS, IS_OS_CYGWIN));
 
         String jBangCommand = jBangExecutable + " " + getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
                 + args.stream().map(JBangSupport::quoteArg).collect(Collectors.joining(" "));
         command.add(jBangCommand);
 
         return command;
+    }
+
+    /**
+     * Gets the shell that is able to run the given JBang executable.
+     */
+    static List<String> getShellCommand(String jBangExecutable, boolean windows, boolean cygwin) {
+        if (jBangExecutable.endsWith(".cmd")) {
+            return List.of("cmd.exe", "/c");
+        }
+
+        if (windows && !cygwin) {
+            // let cmd.exe resolve a plain command name, so it finds both jbang.exe and jbang.cmd on the PATH
+            boolean plainName = !jBangExecutable.contains("/") && !jBangExecutable.contains("\\");
+            if (plainName || jBangExecutable.toLowerCase(Locale.ENGLISH).matches(".*\\.(exe|cmd|bat)")) {
+                return List.of("cmd.exe", "/c");
+            }
+        }
+
+        if (jBangExecutable.contains("/cygdrive") || cygwin) {
+            return List.of("/bin/bash", "-c");
+        }
+
+        return List.of("sh", "-c");
     }
 
     /**
@@ -451,18 +486,17 @@ public class JBangSupport implements ProcessLauncher {
             return jBangExecutable;
         }
 
-        String jbangScript = IS_OS_CYGWIN || !IS_OS_WINDOWS ? "jbang" : "jbang.cmd";
         if (installDir != null) {
-            return installDir.resolve("bin/%s".formatted(jbangScript)).toString();
+            return getInstalledExecutable(installDir).toString();
         }
 
-        return  jbangScript;
+        return "jbang";
     }
 
     /**
      * Extract JBang download.zip to install directory.
      */
-    private static void unzip(Path downloadZip, Path installPath) throws IOException {
+    static void unzip(Path downloadZip, Path installPath) throws IOException {
         ZipInputStream zis = new ZipInputStream(new FileInputStream(downloadZip.toFile()));
         ZipEntry zipEntry = zis.getNextEntry();
         while (zipEntry != null) {
@@ -482,7 +516,9 @@ public class JBangSupport implements ProcessLauncher {
                 // write file content
                 Files.copy(zis, filePath, StandardCopyOption.REPLACE_EXISTING);
 
-                if ("jbang".equals(filePath.getFileName().toString())) {
+                // Windows file systems do not support Posix permissions
+                if ("jbang".equals(filePath.getFileName().toString())
+                        && Files.getFileAttributeView(filePath, PosixFileAttributeView.class) != null) {
                     Files.setPosixFilePermissions(filePath, PosixFilePermissions.fromString("rwxr--r--"));
                 }
             }
