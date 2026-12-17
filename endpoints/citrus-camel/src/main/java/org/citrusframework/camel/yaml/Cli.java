@@ -75,7 +75,7 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
     }
 
     @SchemaProperty(kind = ACTION, group = CAMEL_CLI_GROUP, description = "Runs a Camel integration. " +
-            "Sets test variables {integrationName}:pid and {integrationName}:process.")
+            "Sets test variables {integrationName}:pid, {integrationName}:process, {integrationName}.port and {integrationName}.url.")
     public void setRun(RunIntegration run) {
         this.builder = run.getBuilder();
     }
@@ -189,6 +189,10 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
                 builder.integration(integration.sourceCode);
             }
 
+            if (integration.port != null) {
+                builder.port(integration.port);
+            }
+
             if (integration.systemProperties != null) {
                 if (integration.systemProperties.getFile() != null) {
                     builder.withSystemProperties(Resources.create(
@@ -216,6 +220,7 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             private String name;
             private String file;
             private String sourceCode;
+            private Integer port;
 
             protected Environment environment;
 
@@ -246,6 +251,15 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
 
             public String getSource() {
                 return sourceCode;
+            }
+
+            public Integer getPort() {
+                return port;
+            }
+
+            @SchemaProperty(description = "The HTTP port for the Camel integration. Use 0 to let the OS pick a free port. The actual bound port is exposed as test variable {integrationName}.port.")
+            public void setPort(Integer port) {
+                this.port = port;
             }
 
             public Environment getEnvironment() {

@@ -66,6 +66,7 @@ public class CliTest extends AbstractXmlActionTest {
         CamelRunIntegrationAction action = (CamelRunIntegrationAction) result.getTestAction(actionIndex++);
         Assertions.assertEquals("hello-xml", action.getIntegrationName());
         Assertions.assertEquals(false, getField(action, "autoSetProperties"));
+        Assertions.assertEquals(0, getField(action, "port"));
 
         CamelVerifyIntegrationAction verifyAction = (CamelVerifyIntegrationAction) result.getTestAction(actionIndex);
         Assertions.assertEquals("hello-xml", verifyAction.getIntegrationName());

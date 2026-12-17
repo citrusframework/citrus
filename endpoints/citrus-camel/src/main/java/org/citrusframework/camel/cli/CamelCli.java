@@ -528,6 +528,42 @@ public class CamelCli {
         return app.runAsync("log", commandArgs.toArray(String[]::new));
     }
 
+    /**
+     * Get platform-http server URL for a running Camel integration.
+     * Returns the server base URL (e.g. "http://0.0.0.0:57381") or empty string if unavailable.
+     */
+    public String getPlatformHttpServer(String name) {
+        try {
+            ProcessAndOutput p = app.run("get", "platform-http", name, "--json");
+            String output = p.getOutput().trim();
+
+            if (output.isBlank() || !MessagePayloadUtils.isJson(output)) {
+                return "";
+            }
+
+            List<Map<String, String>> endpoints = new JsonMapper().readValue(output, new TypeReference<>() {});
+            if (endpoints.isEmpty()) {
+                return "";
+            }
+
+            String url = endpoints.get(0).getOrDefault("url", "");
+            if (url.isBlank()) {
+                return "";
+            }
+
+            // Extract server base URL (scheme + host + port) from the first endpoint URL
+            int schemeEnd = url.indexOf("://");
+            if (schemeEnd < 0) {
+                return "";
+            }
+            int pathStart = url.indexOf('/', schemeEnd + 3);
+            return pathStart > 0 ? url.substring(0, pathStart) : url;
+        } catch (Exception e) {
+            logger.debug("Failed to get platform-http server URL for integration '{}': {}", name, e.getMessage());
+            return "";
+        }
+    }
+
     public KubernetesPlugin kubernetes() {
         return new KubernetesPlugin(app);
     }

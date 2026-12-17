@@ -76,6 +76,8 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
     /** System properties set on the Camel CLI process */
     private final Map<String, String> systemProperties;
 
+    private final Integer port;
+
     private final boolean autoRemoveResources;
 
     private final boolean waitForRunningState;
@@ -99,6 +101,7 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
         this.args = builder.args;
         this.envVars = builder.envVars;
         this.systemProperties = builder.systemProperties;
+        this.port = builder.port;
         this.autoRemoveResources = builder.autoRemoveResources;
         this.waitForRunningState = builder.waitForRunningState;
         this.dumpIntegrationOutput = builder.dumpIntegrationOutput;
@@ -148,8 +151,17 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
             camelCli().withSystemProperties(resolvedSystemProperties);
             camelCli().workingDir(workingDir);
 
+            List<String> resolvedArgs = new ArrayList<>(context.resolveDynamicValuesInList(args));
+
+            Integer effectivePort = port;
+            if (port != null) {
+                resolvedArgs.add("--port=%d".formatted(port));
+            } else {
+                effectivePort = extractPortFromArgs(resolvedArgs);
+            }
+
             ProcessAndOutput pao = camelCli().run(name, integrationToRun.getFileName().toString(), resourceFiles, skipPlugins,
-                    context.resolveDynamicValuesInList(args).toArray(String[]::new));
+                    resolvedArgs.toArray(String[]::new));
 
             resource = new CamelIntegrationResource(name, pao);
 
@@ -179,6 +191,10 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
                         .execute(context);
             } else {
                 logger.info("Started Camel integration '%s' (%s) — not waiting for running state".formatted(name, pid));
+            }
+
+            if (effectivePort != null) {
+                resolveServerEndpoint(name, effectivePort, context);
             }
         } catch (IOException e) {
             throw new CitrusRuntimeException("Failed to create temporary file from Camel integration source", e);
@@ -243,6 +259,44 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
         });
     }
 
+    private void resolveServerEndpoint(String name, int effectivePort, TestContext context) {
+        if (effectivePort == 0) {
+            String serverUrl = camelCli().getPlatformHttpServer(name);
+            if (serverUrl.isBlank()) {
+                logger.debug("No platform-http server found for Camel integration '{}'", name);
+                return;
+            }
+
+            serverUrl = serverUrl.replace("0.0.0.0", "localhost");
+
+            int portSeparator = serverUrl.lastIndexOf(':');
+            if (portSeparator > 0) {
+                String portValue = serverUrl.substring(portSeparator + 1);
+                context.setVariable("%s%s%s".formatted(name, CamelRunTestVariables.PORT.separator(), CamelRunTestVariables.PORT.suffix()), portValue);
+                logger.info("Camel integration '{}' platform-http port: {}", name, portValue);
+            }
+
+            context.setVariable("%s%s%s".formatted(name, CamelRunTestVariables.URL.separator(), CamelRunTestVariables.URL.suffix()), serverUrl);
+            logger.info("Camel integration '{}' platform-http URL: {}", name, serverUrl);
+        } else {
+            String portValue = String.valueOf(effectivePort);
+            String serverUrl = "http://localhost:%d".formatted(effectivePort);
+            context.setVariable("%s%s%s".formatted(name, CamelRunTestVariables.PORT.separator(), CamelRunTestVariables.PORT.suffix()), portValue);
+            context.setVariable("%s%s%s".formatted(name, CamelRunTestVariables.URL.separator(), CamelRunTestVariables.URL.suffix()), serverUrl);
+            logger.info("Camel integration '{}' platform-http port: {}", name, portValue);
+            logger.info("Camel integration '{}' platform-http URL: {}", name, serverUrl);
+        }
+    }
+
+    static Integer extractPortFromArgs(List<String> args) {
+        return args.stream()
+                .filter(arg -> arg.startsWith("--port="))
+                .map(arg -> arg.substring("--port=".length()))
+                .map(Integer::parseInt)
+                .findFirst()
+                .orElse(null);
+    }
+
     private static void verifyProcessIsAlive(ProcessAndOutput pao, String name) {
         if (!pao.getProcess().isAlive()) {
             logger.info("Failed to start Camel integration '%s'".formatted(name));
@@ -277,6 +331,8 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
         private Resource envVarsFile;
         private final Map<String, String> systemProperties = new HashMap<>();
         private Resource systemPropertiesFile;
+
+        private Integer port;
 
         private String stub;
 
@@ -408,6 +464,12 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
         @Override
         public Builder skipPlugins(boolean enabled) {
             this.skipPlugins = enabled;
+            return this;
+        }
+
+        @Override
+        public Builder port(int port) {
+            this.port = port;
             return this;
         }
 
