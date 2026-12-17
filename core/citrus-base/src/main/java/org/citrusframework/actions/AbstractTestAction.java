@@ -16,6 +16,9 @@
 
 package org.citrusframework.actions;
 
+import jakarta.annotation.Nullable;
+import org.citrusframework.TestSourceLocation;
+
 import java.util.Optional;
 
 import org.citrusframework.AbstractTestActionBuilder;
@@ -40,6 +43,9 @@ public abstract class AbstractTestAction implements TestAction, Named, Described
     /** This actions explicit test actor */
     private TestActor actor;
 
+    /** Source location within the defining test file, if known */
+    private TestSourceLocation sourceLocation;
+
     protected AbstractTestAction() {
         super();
     }
@@ -48,6 +54,7 @@ public abstract class AbstractTestAction implements TestAction, Named, Described
         this.name = Optional.ofNullable(builder.getName()).orElse(name);
         this.description = builder.getDescription();
         this.actor = builder.getActor();
+        this.sourceLocation = builder.getSourceLocation();
     }
 
     /**
@@ -96,6 +103,15 @@ public abstract class AbstractTestAction implements TestAction, Named, Described
     }
 
     @Override
+    public @Nullable TestSourceLocation getSourceLocation() {
+        return sourceLocation;
+    }
+
+    @Override
+    public void setSourceLocation(@Nullable TestSourceLocation sourceLocation) {
+        this.sourceLocation = sourceLocation;
+    }
+
     public void setName(String name) {
         this.name = name;
     }

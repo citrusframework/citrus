@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.actions.AbstractTestAction;
 import org.citrusframework.api.container.ApplyTemplateBuilder;
 import org.citrusframework.api.container.TemplateLoader;
@@ -118,7 +119,7 @@ public class Template extends AbstractTestAction {
         }
 
         for (TestActionBuilder<?> action: actions) {
-            action.build().execute(innerContext);
+            TestActionSourceLocations.build(action).execute(innerContext);
         }
 
         logger.info("Template '{}' was executed successfully", getTemplateName());

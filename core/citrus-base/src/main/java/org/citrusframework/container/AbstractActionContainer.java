@@ -29,6 +29,7 @@ import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.Completable;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.actions.AbstractTestAction;
 import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.context.TestContext;
@@ -169,7 +170,7 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
 
     @Override
     public List<TestAction> getActions() {
-        return actions.stream().map(TestActionBuilder::build).collect(Collectors.toList());
+        return actions.stream().map(actionBuilder -> TestActionSourceLocations.build(actionBuilder)).collect(Collectors.toList());
     }
 
     @Override
@@ -234,6 +235,6 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
             return this.executedActions.get(index);
         }
 
-        return actions.get(index).build();
+        return TestActionSourceLocations.build(actions.get(index));
     }
 }

@@ -22,6 +22,7 @@ import java.util.List;
 import org.citrusframework.AbstractExceptionContainerBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.AssertContainerBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -77,7 +78,7 @@ public class Assert extends AbstractActionContainer {
         logger.debug("Assert container asserting exceptions of type {}", exception.getSimpleName());
 
         try {
-            executeAction(this.action.build(), context);
+            executeAction(TestActionSourceLocations.build(this.action), context);
         } catch (Exception e) {
             logger.trace("Validating caught exception: {}", e.getMessage());
 
@@ -111,7 +112,7 @@ public class Assert extends AbstractActionContainer {
      * @return the action
      */
     public TestAction getAction() {
-        return action.build();
+        return TestActionSourceLocations.build(action);
     }
 
     /**

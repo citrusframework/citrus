@@ -16,6 +16,7 @@
 
 package org.citrusframework.base;
 
+import jakarta.annotation.Nullable;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,12 +29,15 @@ import java.util.stream.Collectors;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.TestGroupAware;
 import org.citrusframework.TestParameterAware;
 import org.citrusframework.TestResult;
 import org.citrusframework.TestResultInstanceProvider;
+import org.citrusframework.TestSourceLocation;
+import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.bean.BeanDefinition;
 import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.container.AbstractActionContainer;
@@ -173,7 +177,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     private void executeTest(TestContext context) {
         context.getTestListeners().onTestExecutionStart(this);
         for (final TestActionBuilder<?> actionBuilder : actions) {
-            executeAction(actionBuilder.build(), context);
+            executeAction(TestActionSourceLocations.build(actionBuilder), context);
         }
     }
 
@@ -270,11 +274,39 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             }
         } catch (final Exception | Error e) {
             testResult = getTestResultInstanceProvider(context).createFailed(this, e);
+            TestSourceLocation sourceLocation = resolveSourceLocation(action);
+            if (sourceLocation != null) {
+                testResult.withSourceLocation(sourceLocation);
+            }
             context.getTestActionListeners().onTestActionFailed(this, action, e);
             throw new TestCaseFailedException(e);
         } finally {
             setExecutedAction(action);
         }
+    }
+
+    /**
+     * Resolves the source location of the failed action. Nested container actions delegate to the
+     * currently active nested action so the innermost action with a known location wins.
+     */
+    private static @Nullable TestSourceLocation resolveSourceLocation(final TestAction action) {
+        TestAction current = action;
+        TestSourceLocation location = null;
+        while (current != null) {
+            if (current.getSourceLocation() != null) {
+                location = current.getSourceLocation();
+            }
+            if (current instanceof TestActionContainer container) {
+                TestAction active = container.getActiveAction();
+                if (active == null || active == current) {
+                    break;
+                }
+                current = active;
+            } else {
+                break;
+            }
+        }
+        return location;
     }
 
     @Override
@@ -436,7 +468,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
         /* walk through the finally-chain and execute the actions in there */
         for (final TestActionBuilder<?> actionBuilder : finalActions) {
-            TestAction action = actionBuilder.build();
+            TestAction action = TestActionSourceLocations.build(actionBuilder);
             try {
                 if (!action.isDisabled(context)) {
                     context.getTestActionListeners().onTestActionStart(this, action);
@@ -453,7 +485,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
         /* test context may also have some actions to run finally */
         for (final TestActionBuilder<?> actionBuilder : context.getFinalActions()) {
-            TestAction action = actionBuilder.build();
+            TestAction action = TestActionSourceLocations.build(actionBuilder);
             try {
                 if (!action.isDisabled(context)) {
                     context.getTestActionListeners().onTestActionStart(this, action);
@@ -666,7 +698,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
         stringBuilder.append("[testActions:");
 
         for (final TestActionBuilder<?> actionBuilder : actions) {
-            TestAction action = actionBuilder.build();
+            TestAction action = TestActionSourceLocations.build(actionBuilder);
             stringBuilder.append(action.getClass().getName()).append(";");
         }
 

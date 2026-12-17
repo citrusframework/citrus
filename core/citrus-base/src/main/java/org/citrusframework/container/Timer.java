@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.StopTimer;
 import org.citrusframework.api.container.TimerContainerBuilder;
 import org.citrusframework.context.TestContext;
@@ -94,7 +95,7 @@ public class Timer extends AbstractActionContainer implements StopTimer {
                     logger.debug("Timer event fired #{} - executing nested actions", indexCount);
 
                     for (TestActionBuilder<?> actionBuilder : actions)  {
-                        executeAction(actionBuilder.build(), context);
+                        executeAction(TestActionSourceLocations.build(actionBuilder), context);
                     }
                     if (indexCount >= repeatCount) {
                         logger.debug("Timer complete: {} iterations reached", repeatCount);
