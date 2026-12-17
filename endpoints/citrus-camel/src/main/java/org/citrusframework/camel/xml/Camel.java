@@ -221,6 +221,10 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
             builder.autoSetProperties(cli.getRun().isAutoSetProperties());
             builder.skipPlugins(cli.getRun().isSkipPlugins());
 
+            if (cli.getRun().getIntegration().getPort() != null) {
+                builder.port(cli.getRun().getIntegration().getPort());
+            }
+
             if (cli.getRun().getArgLine() != null) {
                 builder.withArgs(cli.getRun().getArgLine().split(" "));
             }

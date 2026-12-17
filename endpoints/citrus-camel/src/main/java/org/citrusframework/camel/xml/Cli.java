@@ -409,6 +409,9 @@ public class Cli {
             @XmlAttribute
             protected String file;
 
+            @XmlAttribute
+            protected Integer port;
+
             @XmlElement
             protected String source;
 
@@ -432,6 +435,14 @@ public class Cli {
 
             public String getFile() {
                 return file;
+            }
+
+            public void setPort(Integer port) {
+                this.port = port;
+            }
+
+            public Integer getPort() {
+                return port;
             }
 
             public void setSource(String source) {

@@ -1000,7 +1000,7 @@
     "name": "camel:cli:run",
     "group": "camel:cli",
     "title": "Run",
-    "description": "Runs a Camel integration. Sets test variables {integrationName}:pid and {integrationName}:process.",
+    "description": "Runs a Camel integration. Sets test variables {integrationName}:pid, {integrationName}:process, {integrationName}.port and {integrationName}.url.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -1082,6 +1082,11 @@
               "type": "string",
               "title": "File",
               "description": "Camel integration source code loaded from a file resource."
+            },
+            "port": {
+              "type": "integer",
+              "title": "Port",
+              "description": "The HTTP port for the Camel integration. Use 0 to let the OS pick a free port. The actual bound port is exposed as test variable {integrationName}.port."
             },
             "name": {
               "type": "string",
@@ -1182,6 +1187,14 @@
       {
         "name": "{integrationName}:process",
         "description": "Process handle reference of the running Camel integration."
+      },
+      {
+        "name": "{integrationName}.port",
+        "description": "The HTTP port the Camel integration is listening on."
+      },
+      {
+        "name": "{integrationName}.url",
+        "description": "The base URL of the Camel integration HTTP server (http://localhost:<port>)."
       }
     ]
   },

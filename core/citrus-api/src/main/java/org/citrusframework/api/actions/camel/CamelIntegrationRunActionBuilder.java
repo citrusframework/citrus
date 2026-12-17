@@ -117,5 +117,12 @@ public interface CamelIntegrationRunActionBuilder<T extends TestAction, B extend
      */
     B skipPlugins(boolean enabled);
 
+    /**
+     * Sets the HTTP port for the Camel integration. Use 0 to let the OS pick a free port.
+     * The actual bound port is exposed as test variable {integrationName}.port and the
+     * base URL as {integrationName}.url after the integration reaches running state.
+     */
+    B port(int port);
+
     B stub(String... components);
 }
