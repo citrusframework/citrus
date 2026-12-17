@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
 
+import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.spi.Resources;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,7 +36,7 @@ public final class CitrusVersion {
 
     /* Load Citrus version */
     static {
-        try (final InputStream in = ClassLoaderHelper.getClassLoader(CitrusVersion.class).getResourceAsStream("META-INF/citrus.version")) {
+        try (final InputStream in = Resources.create(ClassLoaderHelper.getClassLoader(CitrusVersion.class).getResource("META-INF/citrus.version")).getInputStream()) {
             Properties versionProperties = new Properties();
             versionProperties.load(in);
             version = versionProperties.get("citrus.version").toString();
@@ -43,7 +45,7 @@ public final class CitrusVersion {
                 logger.warn("Citrus version has not been filtered with Maven project properties yet");
                 version = "";
             }
-        } catch (IOException e) {
+        } catch (IOException | CitrusRuntimeException e) {
             logger.warn("Unable to read Citrus version information", e);
             version = "";
         }
