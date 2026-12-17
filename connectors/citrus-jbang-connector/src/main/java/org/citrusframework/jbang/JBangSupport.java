@@ -251,6 +251,11 @@ public class JBangSupport implements ProcessLauncher {
         allArgs.addAll(JBangSettings.getArgs());
 
         if (app != null) {
+            List<String> repos = JBangSettings.getRepos();
+            if (!repos.isEmpty()) {
+                allArgs.add("--repos=" + String.join(",", repos));
+            }
+
             allArgs.add(app);
         }
 

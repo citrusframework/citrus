@@ -74,6 +74,10 @@ public final class JBangSettings {
     private static final String APP_ENV = JBANG_ENV_PREFIX + "APP";
     private static final String APP_DEFAULT = "citrus@citrusframework/citrus";
 
+    @CitrusConfigProperty(description = "Comma-separated list of Maven repositories for JBang dependency resolution (e.g. 'mavenlocal').")
+    private static final String REPOS_PROPERTY = JBANG_PROPERTY_PREFIX + "repos";
+    private static final String REPOS_ENV = JBANG_ENV_PREFIX + "REPOS";
+
     @CitrusConfigProperty(description = "JBang command arguments as comma-delimited key=value pairs.")
     private static final String ARGS_PROPERTY = JBANG_PROPERTY_PREFIX + "args";
     private static final String ARGS_ENV = JBANG_ENV_PREFIX + "ARGS";
@@ -180,12 +184,39 @@ public final class JBangSettings {
     }
 
     /**
+     * Additional Maven repositories for JBang dependency resolution.
+     * Values are specified as a comma-delimited list of repository identifiers or URLs.
+     * JBang built-in aliases such as {@code mavenlocal} are supported.
+     */
+    public static List<String> getRepos() {
+        return parseRepos(System.getProperty(REPOS_PROPERTY, System.getenv(REPOS_ENV)));
+    }
+
+    /**
      * JBang command arguments resolved from system property or environment variable.
      * Arguments are specified as comma-delimited key=value pairs. Repeated argument names
      * are merged into a single argument with comma-separated values.
      */
     public static List<String> getArgs() {
         return parseArgs(System.getProperty(ARGS_PROPERTY, System.getenv(ARGS_ENV)));
+    }
+
+    /**
+     * Parses a comma-delimited list of Maven repository identifiers or URLs.
+     */
+    static List<String> parseRepos(String reposValue) {
+        if (reposValue == null || reposValue.isBlank()) {
+            return Collections.emptyList();
+        }
+
+        List<String> repos = new ArrayList<>();
+        for (String part : reposValue.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                repos.add(trimmed);
+            }
+        }
+        return repos;
     }
 
     /**

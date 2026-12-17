@@ -17,7 +17,7 @@
  */
 
 //JAVA 21+
-//REPOS mavencentral
+//REPOS mavenlocal,mavencentral
 //DEPS org.citrusframework:citrus-bom:${citrus.jbang.version:5.3.0-SNAPSHOT}@pom
 //DEPS org.citrusframework:citrus-jbang:${citrus.jbang.version:5.3.0-SNAPSHOT}
 package main;
