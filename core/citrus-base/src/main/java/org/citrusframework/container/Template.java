@@ -146,7 +146,7 @@ public class Template extends AbstractTestAction {
      * @return the actions
      */
     public List<TestAction> getActions() {
-        return actions.stream().map(TestActionBuilder::build).collect(Collectors.toList());
+        return actions.stream().map(action -> TestActionSourceLocations.build(action)).collect(Collectors.toList());
     }
 
     /**

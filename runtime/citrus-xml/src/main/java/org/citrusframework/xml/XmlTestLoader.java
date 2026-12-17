@@ -32,12 +32,15 @@ import javax.xml.stream.XMLStreamReader;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBElement;
 import jakarta.xml.bind.JAXBException;
+import jakarta.xml.bind.Unmarshaller;
+import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestSource;
+import org.citrusframework.TestSourceLocation;
 import org.citrusframework.api.common.MultiTestLoader;
 import org.citrusframework.api.common.MultiTestRun;
 import org.citrusframework.api.common.TestLoader;
 import org.citrusframework.api.common.TestSourceAware;
-import org.citrusframework.api.xml.StringSource;
 import org.citrusframework.base.DefaultTestCaseRunner;
 import org.citrusframework.common.DefaultTestLoader;
 import org.citrusframework.common.MultiTestDefinition;
@@ -46,6 +49,20 @@ import org.citrusframework.spi.ReferenceResolverAware;
 import org.citrusframework.spi.Resource;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.util.FileUtils;
+import org.xml.sax.ContentHandler;
+import org.xml.sax.DTDHandler;
+import org.xml.sax.EntityResolver;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.InputSource;
+import org.xml.sax.Locator;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXNotRecognizedException;
+import org.xml.sax.SAXNotSupportedException;
+import org.xml.sax.XMLReader;
+
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.parsers.SAXParserFactory;
+import javax.xml.transform.sax.SAXSource;
 
 /**
  * Loads test case from given XML source.
@@ -148,10 +165,197 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
     private Object parse(String xmlSource) throws JAXBException {
         validateStructure(xmlSource);
 
-        Object result = jaxbContext.createUnmarshaller()
-                .unmarshal(new StringSource(applyNamespace(xmlSource)));
+        Object result = unmarshal(jaxbContext, applyNamespace(xmlSource), getSource().getFilePath());
 
         return result instanceof JAXBElement<?> element ? element.getValue() : result;
+    }
+
+    /**
+     * Unmarshals the given XML source while recording the source location of each test action builder.
+     */
+    static Object unmarshal(JAXBContext jaxbContext, String xmlSource, String filePath) throws JAXBException {
+        Unmarshaller unmarshaller = jaxbContext.createUnmarshaller();
+
+        SourceLocationHolder holder = new SourceLocationHolder();
+        unmarshaller.setListener(new Unmarshaller.Listener() {
+            @Override
+            public void beforeUnmarshal(Object target, Object parent) {
+                if (target instanceof TestActionBuilder<?> builder && holder.locator != null
+                        && holder.locator.getLineNumber() > 0) {
+                    TestActionSourceLocations.register(builder,
+                            new TestSourceLocation(filePath,
+                                    holder.locator.getLineNumber(), holder.locator.getColumnNumber()));
+                }
+            }
+        });
+
+        return unmarshaller.unmarshal(
+                new SAXSource(createReader(holder), new InputSource(new StringReader(xmlSource))));
+    }
+
+    private static XMLReader createReader(SourceLocationHolder holder) {
+        try {
+            SAXParserFactory factory = SAXParserFactory.newInstance();
+            factory.setNamespaceAware(true);
+            return new LocatorCapturingReader(factory.newSAXParser().getXMLReader(), holder);
+        } catch (ParserConfigurationException | SAXException e) {
+            throw new CitrusRuntimeException("Failed to create XML reader", e);
+        }
+    }
+
+    /** Mutable holder for the SAX document locator, which reports the current parse position. */
+    private static final class SourceLocationHolder {
+        private Locator locator;
+    }
+
+    /** Delegating XMLReader that wraps the content handler set by JAXB to capture the document locator. */
+    private static final class LocatorCapturingReader implements XMLReader {
+
+        private final XMLReader delegate;
+        private final SourceLocationHolder holder;
+
+        private LocatorCapturingReader(XMLReader delegate, SourceLocationHolder holder) {
+            this.delegate = delegate;
+            this.holder = holder;
+        }
+
+        @Override
+        public ContentHandler getContentHandler() {
+            return delegate.getContentHandler();
+        }
+
+        @Override
+        public void setContentHandler(ContentHandler handler) {
+            delegate.setContentHandler(new LocatorCapturingHandler(handler, holder));
+        }
+
+        @Override
+        public DTDHandler getDTDHandler() {
+            return delegate.getDTDHandler();
+        }
+
+        @Override
+        public void setDTDHandler(DTDHandler handler) {
+            delegate.setDTDHandler(handler);
+        }
+
+        @Override
+        public EntityResolver getEntityResolver() {
+            return delegate.getEntityResolver();
+        }
+
+        @Override
+        public void setEntityResolver(EntityResolver resolver) {
+            delegate.setEntityResolver(resolver);
+        }
+
+        @Override
+        public ErrorHandler getErrorHandler() {
+            return delegate.getErrorHandler();
+        }
+
+        @Override
+        public void setErrorHandler(ErrorHandler handler) {
+            delegate.setErrorHandler(handler);
+        }
+
+        @Override
+        public boolean getFeature(String name) throws SAXNotRecognizedException, SAXNotSupportedException {
+            return delegate.getFeature(name);
+        }
+
+        @Override
+        public void setFeature(String name, boolean value) throws SAXNotRecognizedException, SAXNotSupportedException {
+            delegate.setFeature(name, value);
+        }
+
+        @Override
+        public Object getProperty(String name) throws SAXNotRecognizedException, SAXNotSupportedException {
+            return delegate.getProperty(name);
+        }
+
+        @Override
+        public void setProperty(String name, Object value) throws SAXNotRecognizedException, SAXNotSupportedException {
+            delegate.setProperty(name, value);
+        }
+
+        @Override
+        public void parse(InputSource input) throws SAXException, IOException {
+            delegate.parse(input);
+        }
+
+        @Override
+        public void parse(String systemId) throws SAXException, IOException {
+            delegate.parse(systemId);
+        }
+    }
+
+    /** Delegating content handler that records the SAX locator position into the holder. */
+    private static final class LocatorCapturingHandler implements ContentHandler {
+
+        private final ContentHandler delegate;
+        private final SourceLocationHolder holder;
+
+        private LocatorCapturingHandler(ContentHandler delegate, SourceLocationHolder holder) {
+            this.delegate = delegate;
+            this.holder = holder;
+        }
+
+        @Override
+        public void setDocumentLocator(Locator locator) {
+            holder.locator = locator;
+            delegate.setDocumentLocator(locator);
+        }
+
+        @Override
+        public void startDocument() throws SAXException {
+            delegate.startDocument();
+        }
+
+        @Override
+        public void endDocument() throws SAXException {
+            delegate.endDocument();
+        }
+
+        @Override
+        public void startPrefixMapping(String prefix, String uri) throws SAXException {
+            delegate.startPrefixMapping(prefix, uri);
+        }
+
+        @Override
+        public void endPrefixMapping(String prefix) throws SAXException {
+            delegate.endPrefixMapping(prefix);
+        }
+
+        @Override
+        public void startElement(String uri, String localName, String qName, org.xml.sax.Attributes atts) throws SAXException {
+            delegate.startElement(uri, localName, qName, atts);
+        }
+
+        @Override
+        public void endElement(String uri, String localName, String qName) throws SAXException {
+            delegate.endElement(uri, localName, qName);
+        }
+
+        @Override
+        public void characters(char[] ch, int start, int length) throws SAXException {
+            delegate.characters(ch, start, length);
+        }
+
+        @Override
+        public void ignorableWhitespace(char[] ch, int start, int length) throws SAXException {
+            delegate.ignorableWhitespace(ch, start, length);
+        }
+
+        @Override
+        public void processingInstruction(String target, String data) throws SAXException {
+            delegate.processingInstruction(target, data);
+        }
+
+        @Override
+        public void skippedEntity(String name) throws SAXException {
+            delegate.skippedEntity(name);
+        }
     }
 
     @Override
