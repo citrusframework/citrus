@@ -33,6 +33,7 @@ import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBElement;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
+import javax.xml.XMLConstants;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestSource;
@@ -177,14 +178,14 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         Unmarshaller unmarshaller = jaxbContext.createUnmarshaller();
 
         SourceLocationHolder holder = new SourceLocationHolder();
+        holder.source = xmlSource;
         unmarshaller.setListener(new Unmarshaller.Listener() {
             @Override
             public void beforeUnmarshal(Object target, Object parent) {
                 if (target instanceof TestActionBuilder<?> builder && holder.locator != null
                         && holder.locator.getLineNumber() > 0) {
                     TestActionSourceLocations.register(builder,
-                            new TestSourceLocation(filePath,
-                                    holder.locator.getLineNumber(), holder.locator.getColumnNumber()));
+                            locateElementStart(filePath, holder.source, holder.locator));
                 }
             }
         });
@@ -197,15 +198,79 @@ public class XmlTestLoader extends DefaultTestLoader implements TestSourceAware,
         try {
             SAXParserFactory factory = SAXParserFactory.newInstance();
             factory.setNamespaceAware(true);
+            factory.setXIncludeAware(false);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
             return new LocatorCapturingReader(factory.newSAXParser().getXMLReader(), holder);
         } catch (ParserConfigurationException | SAXException e) {
             throw new CitrusRuntimeException("Failed to create XML reader", e);
         }
     }
 
+    /**
+     * Derives the start position of the element currently being unmarshalled from its source text.
+     * The SAX locator points right after the (possibly multi-line) start tag, so scan back to the
+     * opening '<' of the element. Falls back to the raw locator position when no element start is found.
+     */
+    private static TestSourceLocation locateElementStart(String filePath, String source, Locator locator) {
+        int fallbackLine = locator.getLineNumber();
+        int fallbackColumn = locator.getColumnNumber();
+        if (source == null || fallbackLine < 1 || fallbackColumn < 1) {
+            return new TestSourceLocation(filePath, fallbackLine, fallbackColumn);
+        }
+
+        int offset = 0;
+        int line = 1;
+        int column = 1;
+        while (offset < source.length() && (line < fallbackLine || (line == fallbackLine && column < fallbackColumn))) {
+            if (source.charAt(offset++) == '\n') {
+                line++;
+                column = 1;
+            } else {
+                column++;
+            }
+        }
+
+        int start = -1;
+        int i = offset - 1;
+        // Skip the closing '>' of the start tag the locator points to.
+        if (i >= 0 && source.charAt(i) == '>') {
+            i--;
+        }
+        for (; i >= 0; i--) {
+            char c = source.charAt(i);
+            if (c == '<') {
+                start = i;
+                break;
+            }
+            if (c == '>') {
+                break;
+            }
+        }
+        if (start < 0) {
+            return new TestSourceLocation(filePath, fallbackLine, fallbackColumn);
+        }
+
+        int startLine = 1;
+        int startColumn = 1;
+        for (int j = 0; j < start; j++) {
+            if (source.charAt(j) == '\n') {
+                startLine++;
+                startColumn = 1;
+            } else {
+                startColumn++;
+            }
+        }
+        return new TestSourceLocation(filePath, startLine, startColumn);
+    }
+
     /** Mutable holder for the SAX document locator, which reports the current parse position. */
     private static final class SourceLocationHolder {
         private Locator locator;
+        private String source;
     }
 
     /** Delegating XMLReader that wraps the content handler set by JAXB to capture the document locator. */

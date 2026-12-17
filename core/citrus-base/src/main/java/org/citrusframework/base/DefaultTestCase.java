@@ -20,9 +20,12 @@ import jakarta.annotation.Nullable;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -45,6 +48,7 @@ import org.citrusframework.api.container.AfterTest;
 import org.citrusframework.api.container.BeforeTest;
 import org.citrusframework.base.report.TestFlowReportLocation;
 import org.citrusframework.base.report.TestFlowReporter;
+import org.citrusframework.container.Template;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointBuilder;
@@ -129,6 +133,11 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
      * The result of this test case
      */
     private TestResult testResult;
+
+    /**
+     * Source location of the first failed finally action, if any
+     */
+    private TestSourceLocation failedFinalActionLocation;
 
     /**
      * Marks this test case as instance that grows in size step by step as test actions are executed
@@ -286,27 +295,44 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     }
 
     /**
-     * Resolves the source location of the failed action. Nested container actions delegate to the
-     * currently active nested action so the innermost action with a known location wins.
+     * Resolves the source location of the failed action. Descends only into nested actions that are
+     * known to have thrown, so the innermost failing action wins. If the innermost action has no
+     * location, outward actions are consulted as fallback.
      */
-    private static @Nullable TestSourceLocation resolveSourceLocation(final TestAction action) {
+    public static @Nullable TestSourceLocation resolveSourceLocation(final TestAction action) {
+        List<TestAction> chain = new ArrayList<>();
+        Set<TestAction> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         TestAction current = action;
-        TestSourceLocation location = null;
-        while (current != null) {
-            if (current.getSourceLocation() != null) {
-                location = current.getSourceLocation();
-            }
+        while (current != null && seen.add(current)) {
+            chain.add(current);
+            TestAction nested = null;
             if (current instanceof TestActionContainer container) {
-                TestAction active = container.getActiveAction();
-                if (active == null || active == current) {
-                    break;
-                }
-                current = active;
-            } else {
+                nested = container.getFailedAction();
+            } else if (current instanceof Template template) {
+                nested = template.getFailedAction();
+            }
+            if (nested == null || nested == current) {
                 break;
             }
+            current = nested;
         }
-        return location;
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            TestSourceLocation location = chain.get(i).getSourceLocation();
+            if (location != null) {
+                return location;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Attaches the location of the first failed finally action to the test result, unless the
+     * result already carries a location.
+     */
+    private void attachFailedFinalLocation() {
+        if (testResult != null && testResult.getSourceLocation() == null && failedFinalActionLocation != null) {
+            testResult.withSourceLocation(failedFinalActionLocation);
+        }
     }
 
     @Override
@@ -366,6 +392,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             testResult = getTestResultInstanceProvider(context).createFailed(this, e);
             throw new TestCaseFailedException(e);
         } finally {
+            attachFailedFinalLocation();
             context.getTestListeners().onTestExecutionEnd(this);
             doFinishTest(context);
         }
@@ -478,6 +505,9 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                     context.getTestActionListeners().onTestActionSkipped(this, action);
                 }
             } catch (final Exception | Error e) {
+                if (failedFinalActionLocation == null) {
+                    failedFinalActionLocation = resolveSourceLocation(action);
+                }
                 context.addException(new CitrusRuntimeException("Failed to execute final test actions", e));
                 context.getTestActionListeners().onTestActionFailed(this, action, e);
             }
@@ -495,6 +525,9 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                     context.getTestActionListeners().onTestActionSkipped(this, action);
                 }
             } catch (final Exception | Error e) {
+                if (failedFinalActionLocation == null) {
+                    failedFinalActionLocation = resolveSourceLocation(action);
+                }
                 context.addException(new CitrusRuntimeException("Failed to execute final test actions", e));
                 context.getTestActionListeners().onTestActionFailed(this, action, e);
             }

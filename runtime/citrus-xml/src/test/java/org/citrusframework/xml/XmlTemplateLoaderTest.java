@@ -67,4 +67,10 @@ public class XmlTemplateLoaderTest {
 
         Assertions.assertTrue(error.getMessage().contains("Expected a template root element"), error.getMessage());
     }
+
+    @Test
+    public void shouldRejectExternalEntityInTemplateSource() {
+        Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> new XmlTemplateLoader().load("classpath:org/citrusframework/xml/source-location/xxe-template.citrus.template.xml"));
+    }
 }

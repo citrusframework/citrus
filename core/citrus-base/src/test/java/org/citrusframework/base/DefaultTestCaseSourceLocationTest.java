@@ -21,7 +21,10 @@ import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestSourceLocation;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.actions.FailAction;
+import org.citrusframework.container.Assert;
+import org.citrusframework.container.Parallel;
 import org.citrusframework.container.Sequence;
+import org.citrusframework.container.Template;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.TestCaseFailedException;
@@ -111,9 +114,120 @@ public class DefaultTestCaseSourceLocationTest extends UnitTestSupport {
         assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(location);
     }
 
+    @Test
+    public void parallelFailureReportsFailingAction() {
+        TestSourceLocation failLocation = new TestSourceLocation("orders.citrus.it.yaml", 7, 5);
+        TestSourceLocation echoLocation = new TestSourceLocation("orders.citrus.it.yaml", 9, 5);
+        TestActionBuilder<?> slowEcho = () -> context -> {
+            try {
+                Thread.sleep(100L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        TestActionSourceLocations.register(slowEcho, echoLocation);
+        fixture.addTestAction(new Parallel.Builder().actions(
+                new FailAction.Builder().message("boom").sourceLocation(failLocation), slowEcho));
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(failLocation);
+    }
+
+    @Test
+    public void containerOwnFailureReportsContainerLocation() {
+        TestSourceLocation assertLocation = new TestSourceLocation("orders.citrus.it.yaml", 6, 3);
+        TestSourceLocation echoLocation = new TestSourceLocation("orders.citrus.it.yaml", 9, 5);
+        fixture.addTestAction(new Assert.Builder()
+                .sourceLocation(assertLocation)
+                .actions(new EchoAction.Builder().message("hi").sourceLocation(echoLocation)));
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(assertLocation);
+    }
+
+    @Test
+    public void assertMismatchReportsAssertLocation() {
+        TestSourceLocation assertLocation = new TestSourceLocation("orders.citrus.it.yaml", 6, 3);
+        TestSourceLocation failLocation = new TestSourceLocation("orders.citrus.it.yaml", 9, 5);
+        fixture.addTestAction(new Assert.Builder()
+                .sourceLocation(assertLocation)
+                .exception(CitrusRuntimeException.class)
+                .message("expected message")
+                .actions(new FailAction.Builder().message("other").sourceLocation(failLocation)));
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(assertLocation);
+    }
+
+    @Test
+    public void templateFailureReportsInnerActionLocation() {
+        TestSourceLocation applyLocation = new TestSourceLocation("orders.citrus.it.yaml", 12, 3);
+        TestSourceLocation innerLocation = new TestSourceLocation("template.citrus.template.yaml", 8, 7);
+        fixture.addTestAction(new Template.Builder()
+                .name("locTemplate")
+                .sourceLocation(applyLocation)
+                .actions(new FailAction.Builder().message("boom").sourceLocation(innerLocation)));
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(innerLocation);
+    }
+
+    @Test
+    public void finallyFailureLocationIsStoredOnTestResult() {
+        TestSourceLocation location = new TestSourceLocation("orders.citrus.it.yaml", 20, 5);
+        fixture.addTestAction(new EchoAction.Builder().message("first"));
+        fixture.addFinalAction(new FailAction.Builder().message("finally boom").sourceLocation(location));
+
+        fixture.doExecute(context);
+        assertThrows(TestCaseFailedException.class, () -> fixture.finish(context));
+
+        assertThat(fixture.getTestResult()).isNotNull();
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(location);
+    }
+
+    @Test
+    public void finallyFailureKeepsOriginalLocationWhenTestAlreadyFailed() {
+        TestSourceLocation location = new TestSourceLocation("orders.citrus.it.yaml", 5, 5);
+        TestSourceLocation finallyLocation = new TestSourceLocation("orders.citrus.it.yaml", 20, 5);
+        fixture.addTestAction(new FailAction.Builder().message("boom").sourceLocation(location));
+        fixture.addFinalAction(new FailAction.Builder().message("finally boom").sourceLocation(finallyLocation));
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+        fixture.finish(context);
+
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(location);
+    }
+
+    @Test
+    public void sharedActionLocationIsOverwrittenByCurrentBuilder() {
+        TestSourceLocation firstLocation = new TestSourceLocation("a.citrus.it.yaml", 5, 3);
+        TestSourceLocation secondLocation = new TestSourceLocation("b.citrus.it.yaml", 9, 3);
+        DirectTestAction shared = new DirectTestAction(false);
+        TestActionBuilder<DirectTestAction> first = () -> {
+            shared.fail = false;
+            return shared;
+        };
+        TestActionBuilder<DirectTestAction> second = () -> {
+            shared.fail = true;
+            return shared;
+        };
+        TestActionSourceLocations.register(first, firstLocation);
+        TestActionSourceLocations.register(second, secondLocation);
+        fixture.addTestAction(first);
+        fixture.addTestAction(second);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(secondLocation);
+    }
+
     /** Direct TestAction implementation, not based on AbstractTestAction. */
     private static final class DirectTestAction implements TestAction {
-        private final boolean fail;
+        private boolean fail;
 
         private DirectTestAction(boolean fail) {
             this.fail = fail;

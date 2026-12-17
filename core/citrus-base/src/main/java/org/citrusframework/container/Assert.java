@@ -83,6 +83,7 @@ public class Assert extends AbstractActionContainer {
             logger.trace("Validating caught exception: {}", e.getMessage());
 
             if (!exception.isAssignableFrom(e.getClass())) {
+                clearFailedAction();
                 throw new ValidationException("Validation failed for asserted exception type - expected: '" +
                         exception + "' but was: '" + e.getClass().getName() + "'", e);
             }
@@ -91,6 +92,7 @@ public class Assert extends AbstractActionContainer {
                 if (isValidationMatcherExpression(message)) {
                     resolveValidationMatcher("message", e.getLocalizedMessage(), message, context);
                 } else if (!context.replaceDynamicContentInString(message).equals(e.getLocalizedMessage())) {
+                    clearFailedAction();
                     throw new ValidationException("Validation failed for asserted exception message - expected: '" +
                             message + "' but was: '" + e.getLocalizedMessage() + "'", e);
                 }
@@ -100,6 +102,7 @@ public class Assert extends AbstractActionContainer {
 
             logger.debug("Assert exception validation successful: All values OK");
 
+            clearFailedAction();
             return;
         }
 

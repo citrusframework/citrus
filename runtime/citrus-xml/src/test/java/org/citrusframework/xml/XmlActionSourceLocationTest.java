@@ -47,8 +47,8 @@ public class XmlActionSourceLocationTest extends AbstractXmlActionTest {
         Assertions.assertNotNull(location);
         Assertions.assertTrue(location.getFilePath().contains("fail-second-action.citrus.it.xml"), location.toString());
         Assertions.assertEquals(5, location.getLine(), location.toString());
-        // The SAX locator reports the position right after the start tag of the failed element.
-        Assertions.assertEquals(27, location.getColumn(), location.toString());
+        // The location points at the start of the failed element.
+        Assertions.assertEquals(5, location.getColumn(), location.toString());
     }
 
     @Test
@@ -62,6 +62,20 @@ public class XmlActionSourceLocationTest extends AbstractXmlActionTest {
         Assertions.assertNotNull(location);
         Assertions.assertTrue(location.getFilePath().contains("fail-nested-action.citrus.it.xml"), location.toString());
         Assertions.assertEquals(7, location.getLine(), location.toString());
+    }
+
+    @Test
+    public void shouldReportMultiLineStartTagLineOnFailure() {
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/xml/source-location/fail-multiline-action.citrus.it.xml");
+
+        Assertions.assertThrows(TestCaseFailedException.class, testLoader::load);
+
+        TestCase testCase = testLoader.getTestCase();
+        TestSourceLocation location = ((DefaultTestCase) testCase).getTestResult().getSourceLocation();
+        Assertions.assertNotNull(location);
+        // The <fail element starts at line 5, its start tag spans lines 5-6.
+        Assertions.assertEquals(5, location.getLine(), location.toString());
+        Assertions.assertEquals(5, location.getColumn(), location.toString());
     }
 
     @Test

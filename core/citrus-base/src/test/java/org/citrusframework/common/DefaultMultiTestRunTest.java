@@ -37,7 +37,9 @@ import org.citrusframework.TestResult;
 import org.citrusframework.TestSourceLocation;
 import org.citrusframework.actions.AbstractAsyncTestAction;
 import org.citrusframework.actions.CreateEndpointAction;
+import org.citrusframework.actions.FailAction;
 import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.container.Sequence;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.direct.DirectEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -533,6 +535,43 @@ class DefaultMultiTestRunTest {
         TestCase afterAll = run.getTestCases().get(1);
         Assertions.assertEquals("orders.afterAll", afterAll.getName());
         Assertions.assertEquals(location, afterAll.getTestResult().getSourceLocation());
+    }
+
+    @Test
+    void shouldReportNestedBeforeAllActionLocation() {
+        TestSourceLocation innerLocation = new TestSourceLocation("orders.citrus.it.yaml", 9, 5);
+        TestSourceLocation outerLocation = new TestSourceLocation("orders.citrus.it.yaml", 4, 3);
+        TestActionBuilder<?> sequential = new Sequence.Builder()
+                .sourceLocation(outerLocation)
+                .actions(new FailAction.Builder().message("boom").sourceLocation(innerLocation));
+        DefaultMultiTestRun run = run(() -> file()
+                .beforeAll(List.of(sequential))
+                .test(test("a"))
+                .build());
+
+        Assertions.assertThrows(TestCaseFailedException.class, () -> run.runTest(0));
+
+        Assertions.assertEquals(innerLocation, run.getTestCases().get(0).getTestResult().getSourceLocation());
+    }
+
+    @Test
+    void shouldReportBeforeAllBuildFailureLocation() {
+        TestSourceLocation echoLocation = new TestSourceLocation("orders.citrus.it.yaml", 4, 5);
+        TestSourceLocation buildLocation = new TestSourceLocation("orders.citrus.it.yaml", 6, 5);
+        TestActionBuilder<?> echo = record("beforeAll");
+        TestActionBuilder<?> broken = () -> {
+            throw new CitrusRuntimeException("cannot build");
+        };
+        TestActionSourceLocations.register(echo, echoLocation);
+        TestActionSourceLocations.register(broken, buildLocation);
+        DefaultMultiTestRun run = run(() -> file()
+                .beforeAll(List.of(echo, broken))
+                .test(test("a"))
+                .build());
+
+        Assertions.assertThrows(TestCaseFailedException.class, () -> run.runTest(0));
+
+        Assertions.assertEquals(buildLocation, run.getTestCases().get(0).getTestResult().getSourceLocation());
     }
 
     private DefaultMultiTestRun concurrentRun(String name, TestActionBuilder<?> overlapBeforeAll,

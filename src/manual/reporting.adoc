@@ -110,6 +110,26 @@ Failed tests will be marked as failed in the result list. The framework will giv
 HelloService_Ok_3 : failed - Exception is Action timed out
 ----
 
+
+[[failed-action-source-location]]
+== Failed action source location
+
+When a YAML or XML test action fails, Citrus reports the source location of the failed action - the file path, line and column within the defining test file. Nested containers report the innermost failing action.
+
+The location appears in several places:
+
+* Console log output, appended to the failed action and test failure lines, e.g. "(orders.citrus.it.yaml:23:5)" in "TEST FAILED: ordersIT (orders.citrus.it.yaml:23:5)".
+* The test result object via TestResult.getSourceLocation(), for programmatic consumers.
+* The sourceLocation property in JSON and YAML test reports, e.g. "sourceLocation": "orders.citrus.it.yaml:23:5".
+
+No location is reported (the value stays null and is omitted from reports) in the following cases:
+
+* Actions created programmatically with the Java DSL, unless a location is set explicitly with sourceLocation(...) on the builder.
+* Custom XML actions loaded through the SPI second pass (actions unmarshalled from the DOM tree, such as the built-in HTTP, Camel, SQL or Kubernetes actions): the SAX based location capture does not see these builders, so their location stays null. If such an action fails inside a container (sequential, template, catch, assert and similar), the location of the container itself is reported as fallback.
+* Shared action instances referenced from several files: the location of the file the action was most recently built for wins.
+
+For XML elements whose start tag spans several lines, the reported position is the start of the element, i.e. the line and column of its opening '<'.
+
 [[junit-reports]]
 == JUnit reports
 

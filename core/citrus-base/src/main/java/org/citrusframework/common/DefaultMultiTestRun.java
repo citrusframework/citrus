@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.CitrusContext;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.Completable;
@@ -369,9 +370,12 @@ public class DefaultMultiTestRun implements MultiTestRun {
         List<Completable> completion = new ArrayList<>();
         Throwable failure = null;
         TestAction current = null;
+        TestSourceLocation builderLocation = null;
         failedActionLocation = null;
         try {
             for (TestActionBuilder<?> builder : builders) {
+                builderLocation = builderLocationOf(builder);
+                current = null;
                 TestAction action = TestActionSourceLocations.build(builder);
                 current = action;
                 if (!action.isDisabled(context)) {
@@ -382,7 +386,12 @@ public class DefaultMultiTestRun implements MultiTestRun {
                 }
             }
         } catch (RuntimeException | Error e) {
-            failedActionLocation = current != null ? current.getSourceLocation() : null;
+            if (current != null) {
+                TestSourceLocation resolved = DefaultTestCase.resolveSourceLocation(current);
+                failedActionLocation = resolved != null ? resolved : builderLocation;
+            } else {
+                failedActionLocation = builderLocation;
+            }
             failure = e;
             throw e;
         } finally {
@@ -401,6 +410,18 @@ public class DefaultMultiTestRun implements MultiTestRun {
             context.getExceptions().clear();
             throw error;
         }
+    }
+
+    /**
+     * Gets the source location registered for the given builder, if any. Read before the builder
+     * is built so that a failing build still reports the location of the builder being built.
+     */
+    private static TestSourceLocation builderLocationOf(TestActionBuilder<?> builder) {
+        TestSourceLocation location = TestActionSourceLocations.get(builder);
+        if (location == null && builder instanceof AbstractTestActionBuilder<?, ?> abstractBuilder) {
+            location = abstractBuilder.getSourceLocation();
+        }
+        return location;
     }
 
     private static void injectReferenceResolver(List<TestActionBuilder<?>> builders, ReferenceResolver referenceResolver) {

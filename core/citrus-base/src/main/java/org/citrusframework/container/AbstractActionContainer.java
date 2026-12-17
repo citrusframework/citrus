@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -58,6 +59,9 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
 
     /** Last executed action for error reporting reasons */
     private TestAction activeAction;
+
+    /** First nested action that failed during the current execution, if any */
+    private final AtomicReference<TestAction> failedAction = new AtomicReference<>();
 
     protected AbstractActionContainer(String name) {
         this(name, new Sequence.Builder());
@@ -99,6 +103,7 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
         try {
             action.execute(context);
         } catch (RuntimeException | Error e) {
+            failedAction.compareAndSet(null, action);
             notifyTestActionListeners(context, listeners -> listeners.onNestedActionFailed(this, action, context, e));
             throw e;
         }
@@ -205,6 +210,22 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
     @Override
     public TestAction getActiveAction() {
         return activeAction;
+    }
+
+    @Override
+    public void execute(TestContext context) {
+        failedAction.set(null);
+        super.execute(context);
+    }
+
+    @Override
+    public TestAction getFailedAction() {
+        return failedAction.get();
+    }
+
+    @Override
+    public void clearFailedAction() {
+        failedAction.set(null);
     }
 
     @Override

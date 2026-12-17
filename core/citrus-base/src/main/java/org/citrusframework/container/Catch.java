@@ -55,6 +55,7 @@ public class Catch extends AbstractActionContainer {
             } catch (Exception e) {
                 if (exception != null && exception.equals(e.getClass().getName())) {
                     logger.info("Caught exception {}: {}", e.getClass(), e.getLocalizedMessage());
+                    clearFailedAction();
                     continue;
                 }
                 throw new CitrusRuntimeException(e);

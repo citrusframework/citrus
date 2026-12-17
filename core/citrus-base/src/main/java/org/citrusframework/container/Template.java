@@ -73,6 +73,9 @@ public class Template extends AbstractTestAction {
     /** Should variables effect the global variables scope? */
     private final boolean globalContext;
 
+    /** First nested action that failed during the last execution, if any */
+    private TestAction failedAction;
+
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(Template.class);
 
@@ -93,6 +96,7 @@ public class Template extends AbstractTestAction {
 
     @Override
     public void doExecute(TestContext context) {
+        failedAction = null;
         logger.debug("Executing template '{}' with {} embedded actions", getTemplateName(), actions.size());
 
         TestContext innerContext;
@@ -119,7 +123,15 @@ public class Template extends AbstractTestAction {
         }
 
         for (TestActionBuilder<?> action: actions) {
-            TestActionSourceLocations.build(action).execute(innerContext);
+            TestAction testAction = TestActionSourceLocations.build(action);
+            try {
+                testAction.execute(innerContext);
+            } catch (RuntimeException | Error e) {
+                if (failedAction == null) {
+                    failedAction = testAction;
+                }
+                throw e;
+            }
         }
 
         logger.info("Template '{}' was executed successfully", getTemplateName());
@@ -159,6 +171,14 @@ public class Template extends AbstractTestAction {
 
     public String getTemplateName() {
         return templateName;
+    }
+
+    /**
+     * Gets the first nested action that failed during the last execution, if any.
+     * @return the failed nested action or null
+     */
+    public TestAction getFailedAction() {
+        return failedAction;
     }
 
     /**

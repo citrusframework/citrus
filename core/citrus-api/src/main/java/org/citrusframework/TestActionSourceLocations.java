@@ -84,12 +84,14 @@ public final class TestActionSourceLocations {
     }
 
     /**
-     * Attaches the location registered for the given builder to the action, unless the
-     * action already carries a location.
+     * Attaches the location registered for the given builder to the action. The location of the
+     * current builder always wins, so a shared action instance reused across test files reports
+     * the location of the file it is currently executed from. Concurrent execution of the same
+     * shared action instance from different files remains racy.
      */
     public static void attach(@Nullable TestActionBuilder<?> builder, @Nullable TestAction action) {
         TestSourceLocation location = get(builder);
-        if (location != null && action != null && action.getSourceLocation() == null) {
+        if (location != null && action != null) {
             action.setSourceLocation(location);
         }
     }
