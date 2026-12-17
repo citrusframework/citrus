@@ -1168,6 +1168,16 @@ export CITRUS_CAMEL_CLI_LAUNCHER_JAR_PATH=/path/to/camel-launcher.jar
 ----
 
 When configured, Citrus will execute Camel CLI commands as `java -jar <path-to-jar> <command> <args>` instead of using JBang.
+By default, Citrus uses the `java` executable of the running JVM (`<java.home>/bin/java`, `java.exe` on Windows, where `java.home` is the Java system property of the running JVM), falling back to `java` from the `PATH`.
+This makes sure the Camel CLI runs with the same Java version as the test itself, even when `java` is not on the `PATH`.
+To use a different Java executable, set the optional `citrus.camel.cli.launcher.java` system property (or the `CITRUS_CAMEL_CLI_LAUNCHER_JAVA` environment variable):
+
+[source,properties]
+----
+citrus.camel.cli.launcher.java=/path/to/java
+----
+
+A relative path is resolved against the current working directory when Citrus starts, so it stays valid when an integration runs in its own working directory. A bare command name without a directory part (for example `java`) is left unchanged and resolved from the `PATH`.
 
 === Run Camel integrations
 
@@ -2042,6 +2052,9 @@ Settings use the `citrus.camel.cli.*` prefix. The older `citrus.camel.jbang.*` p
 | citrus.camel.cli.launcher.jar.path
 | Path to the Camel Launcher jar file. Required when `citrus.camel.cli.type` is set to `launcher`. Falls back to the `camel.launcher.jar` system property.
 
+| citrus.camel.cli.launcher.java
+| Java executable used to run the Camel Launcher jar. Optional. Defaults to the java executable of the running JVM (`java.home`), falling back to `java` on the `PATH`. Environment variable: `CITRUS_CAMEL_CLI_LAUNCHER_JAVA`.
+
 | citrus.camel.cli.app
 | Camel JBang app name. (default="camel@apache/camel")
 
@@ -2098,6 +2111,9 @@ Settings use the `citrus.camel.cli.*` prefix. The older `citrus.camel.jbang.*` p
 
 | CITRUS_CAMEL_CLI_LAUNCHER_JAR_PATH
 | Path to the Camel Launcher jar file.
+
+| CITRUS_CAMEL_CLI_LAUNCHER_JAVA
+| Java executable used to run the Camel Launcher jar.
 
 | CITRUS_CAMEL_CLI_APP
 | Camel JBang app name.
