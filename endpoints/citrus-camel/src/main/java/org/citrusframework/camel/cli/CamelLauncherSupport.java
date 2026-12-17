@@ -56,9 +56,19 @@ public class CamelLauncherSupport implements ProcessLauncher {
      */
     public CamelLauncherSupport(String jarPath, String javaCommand) {
         this.jarPath = jarPath;
-        this.javaCommand = (javaCommand != null && !javaCommand.isBlank())
+        this.javaCommand = normalizeJavaCommand((javaCommand != null && !javaCommand.isBlank())
                 ? javaCommand.trim()
-                : resolveJavaCommand(System.getProperty("java.home"));
+                : resolveJavaCommand(System.getProperty("java.home")));
+    }
+
+    /**
+     * Makes a java command that contains a directory part absolute, so it stays valid when the
+     * process is started in a different working directory. Bare command names without a directory
+     * part (for example {@code java}) are left unchanged so they still resolve from the PATH.
+     */
+    private static String normalizeJavaCommand(String javaCommand) {
+        Path javaPath = Paths.get(javaCommand.trim());
+        return javaPath.getParent() != null ? javaPath.toAbsolutePath().toString() : javaPath.toString();
     }
 
     /**

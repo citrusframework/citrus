@@ -38,7 +38,7 @@ public class CamelLauncherSupportTest {
 
         Assertions.assertEquals(5, command.size());
         Assertions.assertEquals(expectedDefaultJava(), command.get(0));
-        Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s run route.yaml".formatted(CAMEL_CLI_JAR)));
+        Assertions.assertTrue(String.join(" ", command).endsWith("-jar %s run route.yaml".formatted(CAMEL_CLI_JAR)));
     }
 
     @Test
@@ -61,7 +61,7 @@ public class CamelLauncherSupportTest {
         List<String> command = launcher.buildCommand("run", List.of("--name", "myIntegration", "route.yaml"));
 
         Assertions.assertEquals(7, command.size());
-        Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s run --name myIntegration route.yaml".formatted(CAMEL_CLI_JAR)));
+        Assertions.assertTrue(String.join(" ", command).endsWith("-jar %s run --name myIntegration route.yaml".formatted(CAMEL_CLI_JAR)));
     }
 
     @Test
@@ -71,7 +71,7 @@ public class CamelLauncherSupportTest {
         List<String> command = launcher.buildCommand("--version", List.of());
 
         Assertions.assertEquals(4, command.size());
-        Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s --version".formatted(CAMEL_CLI_JAR)));
+        Assertions.assertTrue(String.join(" ", command).endsWith("-jar %s --version".formatted(CAMEL_CLI_JAR)));
     }
 
     @Test
@@ -81,7 +81,7 @@ public class CamelLauncherSupportTest {
         List<String> command = launcher.buildCommand("stop", List.of("12345"));
 
         Assertions.assertEquals(5, command.size());
-        Assertions.assertTrue(String.join(" ", command).endsWith("java -jar %s stop 12345".formatted(CAMEL_CLI_JAR)));
+        Assertions.assertTrue(String.join(" ", command).endsWith("-jar %s stop 12345".formatted(CAMEL_CLI_JAR)));
     }
 
     @Test
@@ -95,11 +95,27 @@ public class CamelLauncherSupportTest {
     }
 
     @Test
-    public void shouldUseConfiguredJavaExecutable() {
-        CamelLauncherSupport launcher = new CamelLauncherSupport(CAMEL_CLI_JAR, "/opt/custom/bin/java");
+    public void shouldUseConfiguredJavaExecutable(@TempDir Path javaHome) {
+        String customJava = javaHome.resolve("bin").resolve(javaExecutableName()).toString();
+        CamelLauncherSupport launcher = new CamelLauncherSupport(CAMEL_CLI_JAR, customJava);
 
-        Assertions.assertEquals("/opt/custom/bin/java", launcher.getJavaCommand());
-        Assertions.assertEquals("/opt/custom/bin/java", launcher.buildCommand("ps", List.of()).get(0));
+        Assertions.assertEquals(customJava, launcher.getJavaCommand());
+        Assertions.assertEquals(customJava, launcher.buildCommand("ps", List.of()).get(0));
+    }
+
+    @Test
+    public void shouldResolveRelativeJavaExecutableAgainstCurrentWorkingDir() {
+        CamelLauncherSupport launcher = new CamelLauncherSupport(CAMEL_CLI_JAR, "tools/jdk/bin/java");
+
+        String expected = Paths.get("tools/jdk/bin/java").toAbsolutePath().toString();
+        Assertions.assertEquals(expected, launcher.getJavaCommand());
+        Assertions.assertTrue(Paths.get(launcher.getJavaCommand()).isAbsolute());
+    }
+
+    @Test
+    public void shouldKeepBareJavaCommandOnPath() {
+        Assertions.assertEquals("java", new CamelLauncherSupport(CAMEL_CLI_JAR, "java").getJavaCommand());
+        Assertions.assertEquals("java", new CamelLauncherSupport(CAMEL_CLI_JAR, " java ").getJavaCommand());
     }
 
     @Test
