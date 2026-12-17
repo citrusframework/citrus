@@ -1,0 +1,11 @@
+name: BinaryResourceSendTest
+author: Christoph
+status: FINAL
+actions:
+  - send:
+      endpoint: binaryEndpoint
+      message:
+        type: "binary"
+        body:
+          resource:
+            file: "classpath:org/citrusframework/yaml/actions/response.bin"

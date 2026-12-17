@@ -1,0 +1,12 @@
+name: GzipResourceTest
+author: Christoph
+status: FINAL
+actions:
+  - receive:
+      endpoint: gzipEndpoint
+      timeout: 1000
+      message:
+        type: "gzip"
+        schemaValidation: false
+        body:
+          data: "Hello GZIP!"
