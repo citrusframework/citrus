@@ -47,11 +47,11 @@ public final class MessageSupport {
         if (message.type != null) {
             if (StringUtils.hasText(message.type)) {
                 if (message.type.equalsIgnoreCase(MessageType.GZIP.name())) {
-                    builder.process(new GzipMessageProcessor());
+                    builder.message().process(new GzipMessageProcessor());
                 }
 
                 if (message.type.equalsIgnoreCase(MessageType.BINARY.name())) {
-                    builder.process(new BinaryMessageProcessor());
+                    builder.message().process(new BinaryMessageProcessor());
                 }
             }
 

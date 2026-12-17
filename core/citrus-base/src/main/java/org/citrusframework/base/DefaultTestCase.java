@@ -513,9 +513,11 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             }
         }
 
-        /* test context may also have some actions to run finally */
-        for (final TestActionBuilder<?> actionBuilder : context.getFinalActions()) {
-            TestAction action = TestActionSourceLocations.build(actionBuilder);
+        /* test context may also have some actions to run finally: the last registered cleanup
+         * runs first, so a service stops while the things that depend on it are still up */
+        final List<TestActionBuilder<?>> contextFinalActions = context.getFinalActions();
+        for (int i = contextFinalActions.size() - 1; i >= 0; i--) {
+            TestAction action = TestActionSourceLocations.build(contextFinalActions.get(i));
             try {
                 if (!action.isDisabled(context)) {
                     context.getTestActionListeners().onTestActionStart(this, action);
