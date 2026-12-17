@@ -15,10 +15,8 @@
 # limitations under the License.
 # ---------------------------------------------------------------------------
 
-# Makes sure the JBang cache folder holds everything the CLI tests need, so the
-# tests do not depend on Maven Central (which rate-limits CI with HTTP 429).
-#
-# Usage: jbang-cache.sh camel|citrus
+# Makes sure the JBang cache folder holds everything the Camel CLI tests need, so
+# they do not depend on Maven Central (which rate-limits CI with HTTP 429).
 #
 # A cache that works offline and was built in the current epoch is left alone.
 # Otherwise it is rebuilt from scratch, which picks up the `latest` CLI release
@@ -35,7 +33,6 @@
 
 set -euo pipefail
 
-app=${1:?Usage: jbang-cache.sh camel|citrus}
 root=${JBANG_CACHE_ROOT:?}
 epoch=${JBANG_CACHE_EPOCH:?}
 retry_delay=${JBANG_CACHE_RETRY_DELAY:-30}
@@ -43,27 +40,15 @@ previous="${root}.previous"
 
 project=$(cd "$(dirname "$0")/../.." && pwd)
 camel_routes="$project/endpoints/citrus-camel/src/test/resources/org/citrusframework/camel/integration"
-citrus_tests="$project/connectors/citrus-jbang-connector/src/test/resources/org/citrusframework/jbang/sample"
 
-# Both CLIs leave a work folder in the current directory.
+# The CLI leaves a work folder in the current directory.
 cd "$(mktemp -d)"
 
 # Runs what the tests run. `--version` is not enough: `camel run` downloads the
 # components of a route itself, after JBang has resolved the CLI.
 run_app() {
-  case "$app" in
-    camel)
-      jbang "$@" -Dgreeting=Citrus camel@apache/camel run --max-seconds=3 --stub=kafka \
-        "$camel_routes/route.yaml" "$camel_routes/echo-events.yaml"
-      ;;
-    citrus)
-      jbang "$@" citrus@citrusframework/citrus run "$citrus_tests/hello.citrus.it.yaml"
-      ;;
-    *)
-      echo "Unknown app: $app" >&2
-      return 2
-      ;;
-  esac
+  jbang "$@" -Dgreeting=Citrus camel@apache/camel run --max-seconds=3 --stub=kafka \
+    "$camel_routes/route.yaml" "$camel_routes/echo-events.yaml"
 }
 
 # --offline only stops JBang itself. The hosts file stops the launched app: the
