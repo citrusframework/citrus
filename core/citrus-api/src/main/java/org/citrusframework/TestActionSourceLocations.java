@@ -36,6 +36,9 @@ public final class TestActionSourceLocations {
     private static final Map<TestActionBuilder<?>, TestSourceLocation> LOCATIONS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
+    private static final Map<TestAction, TestSourceLocation> ACTION_LOCATIONS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
     private TestActionSourceLocations() {
     }
 
@@ -50,6 +53,25 @@ public final class TestActionSourceLocations {
             return null;
         }
         return LOCATIONS.get(builder);
+    }
+
+    /**
+     * Registers the source location for an action that does not store the location itself.
+     */
+    public static void registerAction(@Nullable TestAction action, @Nullable TestSourceLocation location) {
+        if (action != null && location != null) {
+            ACTION_LOCATIONS.put(action, location);
+        }
+    }
+
+    /**
+     * Gets the source location registered for the given action, if any.
+     */
+    public static @Nullable TestSourceLocation getActionLocation(@Nullable TestAction action) {
+        if (action == null) {
+            return null;
+        }
+        return ACTION_LOCATIONS.get(action);
     }
 
     /**

@@ -29,10 +29,12 @@ import java.util.function.Supplier;
 import org.citrusframework.CitrusContext;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.TestParameterAware;
 import org.citrusframework.TestResult;
+import org.citrusframework.TestSourceLocation;
 import org.citrusframework.actions.AbstractAsyncTestAction;
 import org.citrusframework.actions.CreateEndpointAction;
 import org.citrusframework.base.DefaultTestCase;
@@ -498,6 +500,39 @@ class DefaultMultiTestRunTest {
 
         Assertions.assertEquals(List.of(), steps);
         Assertions.assertFalse(fileContext.getVariables().containsKey("user"));
+    }
+
+    @Test
+    void shouldReportBeforeAllActionLocation() {
+        TestSourceLocation location = new TestSourceLocation("orders.citrus.it.yaml", 12, 5);
+        TestActionBuilder<?> failing = failing("beforeAll");
+        TestActionSourceLocations.register(failing, location);
+        DefaultMultiTestRun run = run(() -> file()
+                .beforeAll(List.of(failing))
+                .test(test("a"))
+                .build());
+
+        Assertions.assertThrows(TestCaseFailedException.class, () -> run.runTest(0));
+
+        Assertions.assertEquals(location, run.getTestCases().get(0).getTestResult().getSourceLocation());
+    }
+
+    @Test
+    void shouldReportAfterAllActionLocation() {
+        TestSourceLocation location = new TestSourceLocation("orders.citrus.it.yaml", 20, 7);
+        TestActionBuilder<?> failing = failing("afterAll");
+        TestActionSourceLocations.register(failing, location);
+        DefaultMultiTestRun run = run(() -> file()
+                .afterAll(List.of(failing))
+                .test(test("a"))
+                .build());
+
+        run.runTest(0);
+        Assertions.assertThrows(CitrusRuntimeException.class, run::close);
+
+        TestCase afterAll = run.getTestCases().get(1);
+        Assertions.assertEquals("orders.afterAll", afterAll.getName());
+        Assertions.assertEquals(location, afterAll.getTestResult().getSourceLocation());
     }
 
     private DefaultMultiTestRun concurrentRun(String name, TestActionBuilder<?> overlapBeforeAll,

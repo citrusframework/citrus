@@ -55,8 +55,11 @@ public class XmlTemplateLoader implements TemplateLoader<org.citrusframework.con
             Resource xmlSource = FileUtils.getFileResource(filePath);
             Object result = XmlTestLoader.unmarshal(jaxbContext,
                     applyNamespace(FileUtils.readToString(xmlSource)), filePath);
-            Template template = result instanceof JAXBElement<?> element
-                    ? (Template) element.getValue() : (Template) result;
+            Object value = result instanceof JAXBElement<?> element ? element.getValue() : result;
+            if (!(value instanceof Template template)) {
+                throw new CitrusRuntimeException("Expected a template root element in XML template source '%s' but was '%s'"
+                        .formatted(filePath, value != null ? value.getClass().getSimpleName() : "null"));
+            }
             template.setReferenceResolver(referenceResolver);
             return template.build();
         } catch (JAXBException | IOException e) {

@@ -63,14 +63,16 @@ public interface TestAction {
      * @return the source location or null if not available
      */
     default @Nullable TestSourceLocation getSourceLocation() {
-        return null;
+        return TestActionSourceLocations.getActionLocation(this);
     }
 
     /**
      * Sets the source location of this action within its defining test file.
-     * Default implementation does nothing; actions based on AbstractTestAction store the location.
+     * Default implementation keeps the location in the shared registry; actions based on
+     * AbstractTestAction store the location on the action itself.
      * @param sourceLocation the source location to set
      */
     default void setSourceLocation(@Nullable TestSourceLocation sourceLocation) {
+        TestActionSourceLocations.registerAction(this, sourceLocation);
     }
 }

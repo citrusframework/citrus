@@ -38,6 +38,8 @@ public class YamlActionSourceLocationTest extends AbstractYamlActionTest {
         Assertions.assertNotNull(location);
         Assertions.assertTrue(location.getFilePath().contains("fail-second-action.citrus.it.yaml"), location.toString());
         Assertions.assertEquals(8, location.getLine(), location.toString());
+        // The SnakeYAML start mark points at the action key.
+        Assertions.assertEquals(5, location.getColumn(), location.toString());
     }
 
     @Test
@@ -51,6 +53,15 @@ public class YamlActionSourceLocationTest extends AbstractYamlActionTest {
         Assertions.assertNotNull(location);
         Assertions.assertTrue(location.getFilePath().contains("fail-nested-action.citrus.it.yaml"), location.toString());
         Assertions.assertEquals(10, location.getLine(), location.toString());
+    }
+
+    @Test
+    public void shouldAttachLocationToTemplateActions() {
+        org.citrusframework.container.Template template = new YamlTemplateLoader()
+                .load("classpath:org/citrusframework/yaml/source-location/echo-template.citrus.template.yaml");
+
+        Assertions.assertEquals(3, template.getActions().get(0).getSourceLocation().getLine());
+        Assertions.assertEquals(5, template.getActions().get(1).getSourceLocation().getLine());
     }
 
     @Test

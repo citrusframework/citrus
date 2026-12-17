@@ -15,11 +15,15 @@
 
 package org.citrusframework.base;
 
+import org.citrusframework.TestAction;
+import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestSourceLocation;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.actions.FailAction;
 import org.citrusframework.container.Sequence;
+import org.citrusframework.context.TestContext;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.TestCaseFailedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,5 +88,42 @@ public class DefaultTestCaseSourceLocationTest extends UnitTestSupport {
         assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
 
         assertThat(fixture.getTestResult().getSourceLocation()).isNull();
+    }
+
+    @Test
+    public void locationIsKeptForActionsNotBasedOnAbstractTestAction() {
+        TestSourceLocation location = new TestSourceLocation("orders.citrus.it.yaml", 42, 3);
+        TestAction action = new DirectTestAction(false);
+        action.setSourceLocation(location);
+
+        assertThat(action.getSourceLocation()).isEqualTo(location);
+    }
+
+    @Test
+    public void failureOfActionNotBasedOnAbstractTestActionKeepsLocation() {
+        TestSourceLocation location = new TestSourceLocation("orders.citrus.it.yaml", 42, 3);
+        TestActionBuilder<DirectTestAction> builder = () -> new DirectTestAction(true);
+        TestActionSourceLocations.register(builder, location);
+        fixture.addTestAction(builder);
+
+        assertThrows(TestCaseFailedException.class, () -> fixture.doExecute(context));
+
+        assertThat(fixture.getTestResult().getSourceLocation()).isEqualTo(location);
+    }
+
+    /** Direct TestAction implementation, not based on AbstractTestAction. */
+    private static final class DirectTestAction implements TestAction {
+        private final boolean fail;
+
+        private DirectTestAction(boolean fail) {
+            this.fail = fail;
+        }
+
+        @Override
+        public void execute(TestContext context) {
+            if (fail) {
+                throw new CitrusRuntimeException("boom");
+            }
+        }
     }
 }
