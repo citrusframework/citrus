@@ -324,7 +324,8 @@ public class CamelCli {
      * (stderr is merged into it), but it simply means that there are no integrations to list.
      */
     private String cleanPsOutput(String output) {
-        return output.replaceAll("(?m)^\\p{C}.*\\R?", "")
+        // line breaks and tabs are excluded from the character class so that a blank line does not swallow the following line
+        return output.replaceAll("(?m)^[\\p{C}&&[^\\r\\n\\t]].*\\R?", "")
                 .replaceAll("(?m)^[ \t]*No running Camel.*\\R?", "")
                 .trim();
     }
@@ -346,7 +347,11 @@ public class CamelCli {
                 return parseAll();
             }
 
-            if ("[]".equals(output)) {
+            boolean emptyJsonArray = output.lines().map(String::trim)
+                    .reduce((first, second) -> second)
+                    .orElse("")
+                    .equals("[]");
+            if (emptyJsonArray) {
                 // no integrations (yet) - e.g. while an integration is still starting up
                 logger.debug("No Camel integrations running");
                 return new ArrayList<>();
@@ -404,6 +409,10 @@ public class CamelCli {
 
             // Parse table rows and values
             while ((line = reader.readLine()) != null) {
+                if (line.isBlank()) {
+                    continue;
+                }
+
                 Map<String, String> properties = new HashMap<>();
                 List<String> values = new ArrayList<>(Arrays.asList(line.trim().split("\\s+")));
                 for (int i=0; i < names.size(); i++) {

@@ -18,6 +18,7 @@ package org.citrusframework.camel.cli;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -45,6 +46,8 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -215,6 +218,53 @@ public class CamelCliTest {
 
         Assertions.assertFalse(logs.stream().anyMatch(log -> log.startsWith("WARN")),
                 "Expected no warning for empty camel ps --json output, but got: " + logs);
+        verify(launcher, never()).run("ps");
+    }
+
+    @Test
+    public void shouldReturnEmptyWithoutWarningWhenJsonEmptyArrayFollowsOtherOutput() {
+        mockPsOutputs("Picked up JAVA_TOOL_OPTIONS: -Dfoo=bar\nNo running Camel integrations\n[]",
+                "Picked up JAVA_TOOL_OPTIONS: -Dfoo=bar\nNo running Camel integrations");
+
+        List<String> logs = captureCamelCliLogs(() ->
+                Assertions.assertTrue(new CamelCli(launcher).getAll().isEmpty()));
+
+        Assertions.assertFalse(logs.stream().anyMatch(log -> log.startsWith("WARN")),
+                "Expected no warning for empty camel ps --json output after other output, but got: " + logs);
+        verify(launcher, never()).run("ps");
+    }
+
+    @Test
+    public void shouldParseTableWithBlankLineBeforeHeader() {
+        mockPsOutputs("", "\nsome log\n\n PID NAME READY STATUS\n 12345 my-route 1/1 Running\n");
+
+        List<Map<String, String>> integrations = new CamelCli(launcher).getAll();
+
+        Assertions.assertEquals(1, integrations.size());
+        Assertions.assertEquals("my-route", integrations.get(0).get("name"));
+        Assertions.assertEquals("Running", integrations.get(0).get("status"));
+    }
+
+    @Test
+    public void shouldParseTableWithBlankLineBetweenRows() {
+        mockPsOutputs("", " PID NAME READY STATUS\n 11111 other-route 1/1 Running\n\n 12345 my-route 1/1 Running\n");
+
+        List<Map<String, String>> integrations = new CamelCli(launcher).getAll();
+
+        Assertions.assertEquals(2, integrations.size());
+        Assertions.assertTrue(integrations.stream().anyMatch(properties -> "my-route".equals(properties.get("name"))));
+        Assertions.assertTrue(integrations.stream().noneMatch(properties -> properties.get("name") == null || properties.get("name").isEmpty()));
+    }
+
+    @Test
+    public void shouldParseJsonWithBlankLineBeforeArray() {
+        mockPsOutputs("\n[{\"pid\":12345,\"name\":\"my-route\",\"ready\":\"1/1\",\"status\":\"Running\"}]", "");
+
+        List<Map<String, String>> integrations = new CamelCli(launcher).getAll();
+
+        Assertions.assertEquals(1, integrations.size());
+        Assertions.assertEquals("my-route", integrations.get(0).get("name"));
+        Assertions.assertEquals("Running", integrations.get(0).get("status"));
     }
 
     @Test
@@ -270,6 +320,7 @@ public class CamelCliTest {
 
     private static class TestAppender extends AbstractAppender {
 
+        private final long threadId = Thread.currentThread().threadId();
         private final List<String> messages = new ArrayList<>();
 
         TestAppender() {
@@ -278,7 +329,10 @@ public class CamelCliTest {
 
         @Override
         public void append(LogEvent event) {
-            messages.add(event.getLevel() + ": " + event.getMessage().getFormattedMessage());
+            // only record logs from the test thread - the CamelCli logger is shared with parallel test classes
+            if (event.getThreadId() == threadId) {
+                messages.add(event.getLevel() + ": " + event.getMessage().getFormattedMessage());
+            }
         }
     }
 
