@@ -249,7 +249,10 @@ jobs:
           JBANG_REPO: ${{ github.workspace }}/.jbang-cache/repo
           JBANG_CACHE_DIR: ${{ github.workspace }}/.jbang-cache/cache
         run: |
-          if jbang --offline "$JBANG_APP" --version >/dev/null 2>&1; then
+          # restore-keys would happily bring back an older month's entry, so
+          # the stamp inside the cache must match the current epoch too.
+          stamp=$(cat "${{ github.workspace }}/.jbang-cache/epoch" 2>/dev/null || true)
+          if [ "$stamp" = "$JBANG_CACHE_EPOCH" ] && jbang --offline "$JBANG_APP" --version >/dev/null 2>&1; then
             echo "usable=true" >> "$GITHUB_OUTPUT"
           else
             echo "usable=false" >> "$GITHUB_OUTPUT"
@@ -265,6 +268,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             if jbang "$JBANG_APP" --version; then
+              echo "$JBANG_CACHE_EPOCH" > "${{ github.workspace }}/.jbang-cache/epoch"
               exit 0
             fi
             [ "$attempt" = 3 ] && exit 1
