@@ -318,20 +318,41 @@ public class CamelCli {
     }
 
     /**
+     * Cleans {@code camel ps} output for parsing. Removes lines starting with unprintable characters
+     * (happens on Fedora) and the "No running Camel integrations" diagnostic, which the CLI prints
+     * when no integration is running yet. That diagnostic ends up in the captured process output
+     * (stderr is merged into it), but it simply means that there are no integrations to list.
+     */
+    private String cleanPsOutput(String output) {
+        return output.replaceAll("(?m)^\\p{C}.*\\R?", "")
+                .replaceAll("(?m)^[ \t]*No running Camel.*\\R?", "")
+                .trim();
+    }
+
+    /**
      * Get list of integrations previously run via CLI Camel app.
      */
     public List<Map<String, String>> getAll() {
         try {
-            String output = ps("--json");
-            // cleans lines starting with unprintable characters (happens on Fedora)
-            output = output.replaceAll("(?m)^\\p{C}.*\\R?","").trim();
+            String output = cleanPsOutput(ps("--json"));
 
             if (!output.startsWith("[{") && output.contains("[{")) {
                 // obviously some unexpected log output before the Json object - remove it
                 output = output.substring(output.indexOf("[{"));
             }
 
-            if (output.isBlank() || !MessagePayloadUtils.isJson(output)) {
+            if (output.isBlank()) {
+                // no Json output - fallback to extracting integration details from plaintext ascii table output
+                return parseAll();
+            }
+
+            if ("[]".equals(output)) {
+                // no integrations (yet) - e.g. while an integration is still starting up
+                logger.debug("No Camel integrations running");
+                return new ArrayList<>();
+            }
+
+            if (!MessagePayloadUtils.isJson(output)) {
                 // no proper Json output
                 // fallback to extracting integration details from plaintext ascii table output (used by older Camel versions)
                 return parseAll();
@@ -357,8 +378,10 @@ public class CamelCli {
     private List<Map<String, String>> parseAll() {
         List<Map<String, String>> integrations = new ArrayList<>();
 
-        String output = ps();
+        String output = cleanPsOutput(ps());
         if (output.isBlank()) {
+            // no integrations (yet) - e.g. while an integration is still starting up
+            logger.debug("No Camel integrations running");
             return integrations;
         }
 
