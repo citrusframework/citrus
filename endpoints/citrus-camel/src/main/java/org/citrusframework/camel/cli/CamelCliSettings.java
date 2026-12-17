@@ -150,6 +150,10 @@ public final class CamelCliSettings {
     private static final String LAUNCHER_JAR_PATH_ENV = CLI_ENV_PREFIX + "LAUNCHER_JAR_PATH";
     private static final String LAUNCHER_JAR_PATH_SYSTEM_PROPERTY_FALLBACK = "camel.launcher.jar";
 
+    @CitrusConfigProperty(description = "Java executable used to run the Camel Launcher jar. Defaults to the java executable of the running JVM (java.home), falling back to java on the PATH.")
+    private static final String LAUNCHER_JAVA_PROPERTY = CLI_PROPERTY_PREFIX + "launcher.java";
+    private static final String LAUNCHER_JAVA_ENV = CLI_ENV_PREFIX + "LAUNCHER_JAVA";
+
     private CamelCliSettings() {
         // prevent instantiation of utility class
     }
@@ -379,6 +383,14 @@ public final class CamelCliSettings {
     }
 
     /**
+     * Java executable used to run the Camel Launcher jar. Null when not configured, in which
+     * case the launcher uses the java executable of the running JVM.
+     */
+    public static String getLauncherJava() {
+        return resolve(LAUNCHER_JAVA_PROPERTY, LAUNCHER_JAVA_ENV);
+    }
+
+    /**
      * Creates a ProcessLauncher based on the configured CLI type.
      */
     public static ProcessLauncher createLauncher() {
@@ -392,7 +404,7 @@ public final class CamelCliSettings {
                         "Set '%s' system property, '%s' environment variable, or '%s' system property."
                                 .formatted(LAUNCHER_JAR_PATH_PROPERTY, LAUNCHER_JAR_PATH_ENV, LAUNCHER_JAR_PATH_SYSTEM_PROPERTY_FALLBACK));
             }
-            return new CamelLauncherSupport(jarPath);
+            return new CamelLauncherSupport(jarPath, getLauncherJava());
         }
 
         return JBangSupport.jbang().app(getCamelApp());

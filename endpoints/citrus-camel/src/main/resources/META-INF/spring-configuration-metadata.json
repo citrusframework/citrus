@@ -234,6 +234,12 @@
       "type": "java.lang.String",
       "description": "Path to the Camel Launcher jar file.",
       "sourceType": "org.citrusframework.camel.cli.CamelCliSettings"
+    },
+    {
+      "name": "citrus.camel.cli.launcher.java",
+      "type": "java.lang.String",
+      "description": "Java executable used to run the Camel Launcher jar. Defaults to the java executable of the running JVM (java.home), falling back to java on the PATH.",
+      "sourceType": "org.citrusframework.camel.cli.CamelCliSettings"
     }
   ],
   "hints": []
