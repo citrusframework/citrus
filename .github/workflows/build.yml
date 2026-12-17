@@ -165,17 +165,6 @@ jobs:
           distribution: 'temurin'
       - name: Checkout code
         uses: actions/checkout@v6
-      - name: Set JBang cache app and epoch
-        # Instead of hardcoding a Camel/Citrus CLI version, rotate the cache
-        # key monthly so a new `latest` release is picked up at rollover.
-        if: matrix.shard == 'camel' || matrix.shard == 'connectors'
-        run: |
-          echo "JBANG_CACHE_EPOCH=$(date -u +%Y-%m)" >> "$GITHUB_ENV"
-          if [ "${{ matrix.shard }}" = "camel" ]; then
-            echo "JBANG_APP=camel@apache/camel" >> "$GITHUB_ENV"
-          else
-            echo "JBANG_APP=citrus@citrusframework/citrus" >> "$GITHUB_ENV"
-          fi
       - name: Restore Maven cache
         uses: actions/cache/restore@v5
         with:
@@ -223,79 +212,60 @@ jobs:
 
           jbang --version
           jbang jdk install 21 "$JAVA_HOME_21_X64"
+      - name: Set up JBang cache
+        # The Camel CLI and Citrus JBang tests launch JBang, which downloads the
+        # CLI from Maven Central; `camel run` then downloads the components of a
+        # route. The compile job runs neither, so its Maven cache cannot contain
+        # them. Here all of it goes to one folder, which makes the cache complete.
+        # Only the shard that tests one of these modules needs it, and later
+        # steps check JBANG_CACHE_APP.
+        if: contains(matrix.modules, 'endpoints/citrus-camel') || contains(matrix.modules, 'connectors/citrus-jbang-connector')
+        env:
+          APP: ${{ contains(matrix.modules, 'endpoints/citrus-camel') && 'camel' || 'citrus' }}
+          CACHE_ROOT: ${{ github.workspace }}/.jbang-cache
+        run: |
+          # JBang only runs scripts from trusted URLs and cannot ask for it here.
+          jbang trust add https://github.com/apache/camel/
+          jbang trust add https://github.com/citrusframework/citrus/
+          # By default JBang looks for a new `latest` script after 12 hours. The
+          # tests would then download a new release on every run, uncached. Now
+          # only a rebuild of the cache picks it up, once a month.
+          jbang config set cache-evict never
+          {
+            echo "JBANG_CACHE_APP=$APP"
+            echo "JBANG_CACHE_ROOT=$CACHE_ROOT"
+            echo "JBANG_CACHE_EPOCH=$(date -u +%Y-%m)"
+            echo "JBANG_REPO=$CACHE_ROOT/repo"
+            echo "JBANG_CACHE_DIR=$CACHE_ROOT/cache"
+            echo "JBANG_APP_JAVA_OPTIONS=-Dmaven.repo.local=$CACHE_ROOT/m2"
+          } >> "$GITHUB_ENV"
       - name: Restore JBang cache
-        # Camel CLI (camel shard) and Citrus JBang (connectors shard) tests
-        # launch JBang, which downloads the CLI app and its transitive
-        # dependencies (for example io.netty:netty-bom) into JBANG_REPO on
-        # first use. The compile job never runs JBang, so its Maven cache
-        # cannot contain them. Keeping everything under one dedicated folder
-        # makes the cache complete; the rolling key (run id plus monthly
-        # epoch) never has to hardcode a CLI version, and restore-keys picks
-        # the newest entry for this shard.
-        if: matrix.shard == 'camel' || matrix.shard == 'connectors'
-        id: jbang-cache
+        # Saved caches never change, so each rebuild gets its own key (run id)
+        # and restore-keys picks the newest one.
+        if: env.JBANG_CACHE_APP != ''
         uses: actions/cache/restore@v5
         with:
-          path: ${{ github.workspace }}/.jbang-cache
-          key: jbang-${{ matrix.shard }}-${{ runner.os }}-${{ env.JBANG_CACHE_EPOCH }}-${{ github.run_id }}
+          path: ${{ env.JBANG_CACHE_ROOT }}
+          key: jbang-${{ env.JBANG_CACHE_APP }}-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
-            jbang-${{ matrix.shard }}-${{ runner.os }}-
-      - name: Probe JBang cache
-        # Runs on every run, hit or miss: --offline resolves from disk only,
-        # so this proves the restored entry is complete before tests use it.
-        if: matrix.shard == 'camel' || matrix.shard == 'connectors'
-        id: jbang-probe
-        env:
-          JBANG_REPO: ${{ github.workspace }}/.jbang-cache/repo
-          JBANG_CACHE_DIR: ${{ github.workspace }}/.jbang-cache/cache
-        run: |
-          # restore-keys would happily bring back an older month's entry, so
-          # the stamp inside the cache must match the current epoch too.
-          stamp=$(cat "${{ github.workspace }}/.jbang-cache/epoch" 2>/dev/null || true)
-          if [ "$stamp" = "$JBANG_CACHE_EPOCH" ] && jbang --offline "$JBANG_APP" --version >/dev/null 2>&1; then
-            echo "usable=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "usable=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Warm up JBang cache
-        # Retry here so a Central rate limit (HTTP 429) delays the run instead
-        # of making every CLI test retry for minutes until the shard timeout.
-        if: (matrix.shard == 'camel' || matrix.shard == 'connectors') && steps.jbang-probe.outputs.usable != 'true'
-        id: jbang-warmup
-        env:
-          JBANG_REPO: ${{ github.workspace }}/.jbang-cache/repo
-          JBANG_CACHE_DIR: ${{ github.workspace }}/.jbang-cache/cache
-        run: |
-          for attempt in 1 2 3; do
-            if jbang "$JBANG_APP" --version; then
-              echo "$JBANG_CACHE_EPOCH" > "${{ github.workspace }}/.jbang-cache/epoch"
-              exit 0
-            fi
-            [ "$attempt" = 3 ] && exit 1
-            sleep $((attempt * 20))
-          done
+            jbang-${{ env.JBANG_CACHE_APP }}-${{ runner.os }}-
+      - name: Prepare JBang cache
+        # Retries here, so a Central rate limit (HTTP 429) delays the run instead
+        # of making every CLI test retry for minutes until the shard timeout. A
+        # failure stops the camel shard, but not the other connectors' tests.
+        if: env.JBANG_CACHE_APP != ''
+        id: jbang-cache
+        continue-on-error: ${{ matrix.shard != 'camel' }}
+        timeout-minutes: 15
+        run: .github/scripts/jbang-cache.sh "$JBANG_CACHE_APP"
       - name: Save JBang cache
-        # Only a freshly rebuilt entry is saved: a healthy hit writes nothing,
-        # and a failed warmup never stores a half-filled entry.
-        if: (matrix.shard == 'camel' || matrix.shard == 'connectors') && steps.jbang-probe.outputs.usable != 'true' && steps.jbang-warmup.outcome == 'success'
+        # Only set after the rebuilt cache has been verified offline.
+        if: steps.jbang-cache.outputs.rebuilt == 'true'
         uses: actions/cache/save@v5
         with:
-          path: ${{ github.workspace }}/.jbang-cache
-          key: jbang-${{ matrix.shard }}-${{ runner.os }}-${{ env.JBANG_CACHE_EPOCH }}-${{ github.run_id }}
-      - name: Verify JBang cache
-        if: matrix.shard == 'camel' || matrix.shard == 'connectors'
-        env:
-          JBANG_REPO: ${{ github.workspace }}/.jbang-cache/repo
-          JBANG_CACHE_DIR: ${{ github.workspace }}/.jbang-cache/cache
-        run: |
-          if ! jbang --offline "$JBANG_APP" --version; then
-            echo "::error::JBang cache is incomplete after warmup."
-            exit 1
-          fi
+          path: ${{ env.JBANG_CACHE_ROOT }}
+          key: jbang-${{ env.JBANG_CACHE_APP }}-${{ runner.os }}-${{ github.run_id }}
       - name: Test ${{ matrix.shard }}
-        env:
-          JBANG_REPO: ${{ github.workspace }}/.jbang-cache/repo
-          JBANG_CACHE_DIR: ${{ github.workspace }}/.jbang-cache/cache
         # No --also-make: upstream modules come from the artifacts installed
         # by `compile`. --fail-at-end keeps testing the rest of the shard after
         # a failure so the report collects all of them. Javadoc and source
