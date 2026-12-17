@@ -16,7 +16,9 @@
 
 package org.citrusframework.camel.cli;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,6 +26,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.ProcessAndOutput;
 import org.citrusframework.jbang.ProcessLauncher;
@@ -35,6 +44,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -172,6 +185,155 @@ public class CamelCliTest {
         CitrusRuntimeException error = Assertions.assertThrows(CitrusRuntimeException.class,
                 () -> new CamelCli(launcher).stop());
         Assertions.assertTrue(error.getMessage().contains("did not stop within the timeout"));
+    }
+
+    @Test
+    public void shouldReturnEmptyWithoutWarningWhenPsOutputIsBlank() {
+        mockPsOutputs("", "");
+
+        List<String> logs = captureCamelCliLogs(() ->
+                Assertions.assertTrue(new CamelCli(launcher).getAll().isEmpty()));
+
+        Assertions.assertFalse(logs.stream().anyMatch(log -> log.startsWith("WARN")),
+                "Expected no warning for empty camel ps output, but got: " + logs);
+    }
+
+    @Test
+    public void shouldReturnEmptyWithoutWarningWhenPsOutputIsNoRunningIntegrations() {
+        mockPsOutputs("No running Camel integrations", "No running Camel integrations");
+
+        List<String> logs = captureCamelCliLogs(() ->
+                Assertions.assertTrue(new CamelCli(launcher).getAll().isEmpty()));
+
+        Assertions.assertFalse(logs.stream().anyMatch(log -> log.startsWith("WARN")),
+                "Expected no warning when no Camel integration is running, but got: " + logs);
+    }
+
+    @Test
+    public void shouldReturnEmptyWithoutWarningWhenJsonOutputIsEmptyArrayWithDiagnostic() {
+        mockPsOutputs("No running Camel integrations\n[]", "No running Camel integrations");
+
+        List<String> logs = captureCamelCliLogs(() ->
+                Assertions.assertTrue(new CamelCli(launcher).getAll().isEmpty()));
+
+        Assertions.assertFalse(logs.stream().anyMatch(log -> log.startsWith("WARN")),
+                "Expected no warning for empty camel ps --json output, but got: " + logs);
+        verify(launcher, never()).run("ps");
+    }
+
+    @Test
+    public void shouldReturnEmptyWithoutWarningWhenJsonEmptyArrayFollowsOtherOutput() {
+        mockPsOutputs("Picked up JAVA_TOOL_OPTIONS: -Dfoo=bar\nNo running Camel integrations\n[]",
+                "Picked up JAVA_TOOL_OPTIONS: -Dfoo=bar\nNo running Camel integrations");
+
+        List<String> logs = captureCamelCliLogs(() ->
+                Assertions.assertTrue(new CamelCli(launcher).getAll().isEmpty()));
+
+        Assertions.assertFalse(logs.stream().anyMatch(log -> log.startsWith("WARN")),
+                "Expected no warning for empty camel ps --json output after other output, but got: " + logs);
+        verify(launcher, never()).run("ps");
+    }
+
+    @Test
+    public void shouldParseTableWithBlankLineBeforeHeader() {
+        mockPsOutputs("", "\nsome log\n\n PID NAME READY STATUS\n 12345 my-route 1/1 Running\n");
+
+        List<Map<String, String>> integrations = new CamelCli(launcher).getAll();
+
+        Assertions.assertEquals(1, integrations.size());
+        Assertions.assertEquals("my-route", integrations.get(0).get("name"));
+        Assertions.assertEquals("Running", integrations.get(0).get("status"));
+    }
+
+    @Test
+    public void shouldParseTableWithBlankLineBetweenRows() {
+        mockPsOutputs("", " PID NAME READY STATUS\n 11111 other-route 1/1 Running\n\n 12345 my-route 1/1 Running\n");
+
+        List<Map<String, String>> integrations = new CamelCli(launcher).getAll();
+
+        Assertions.assertEquals(2, integrations.size());
+        Assertions.assertTrue(integrations.stream().anyMatch(properties -> "my-route".equals(properties.get("name"))));
+        Assertions.assertTrue(integrations.stream().noneMatch(properties -> properties.get("name") == null || properties.get("name").isEmpty()));
+    }
+
+    @Test
+    public void shouldParseJsonWithBlankLineBeforeArray() {
+        mockPsOutputs("\n[{\"pid\":12345,\"name\":\"my-route\",\"ready\":\"1/1\",\"status\":\"Running\"}]", "");
+
+        List<Map<String, String>> integrations = new CamelCli(launcher).getAll();
+
+        Assertions.assertEquals(1, integrations.size());
+        Assertions.assertEquals("my-route", integrations.get(0).get("name"));
+        Assertions.assertEquals("Running", integrations.get(0).get("status"));
+    }
+
+    @Test
+    public void shouldReturnEmptyWithoutWarningWhenPsOutputHasOnlyUnprintableCharacters() {
+        mockPsOutputs("\u0001", "\u0001");
+
+        List<String> logs = captureCamelCliLogs(() ->
+                Assertions.assertTrue(new CamelCli(launcher).getAll().isEmpty()));
+
+        Assertions.assertFalse(logs.stream().anyMatch(log -> log.startsWith("WARN")),
+                "Expected no warning for effectively empty camel ps output, but got: " + logs);
+    }
+
+    @Test
+    public void shouldWarnWhenPsOutputIsNotEmptyAndNotATable() {
+        mockPsOutputs("unexpected output", "unexpected output");
+
+        List<String> logs = captureCamelCliLogs(() ->
+                Assertions.assertTrue(new CamelCli(launcher).getAll().isEmpty()));
+
+        Assertions.assertTrue(logs.stream().anyMatch(log -> log.startsWith("WARN")
+                        && log.contains("no proper Ascii table command output")),
+                "Expected warning for non-table camel ps output, but got: " + logs);
+    }
+
+    private void mockPsOutputs(String jsonOutput, String plainOutput) {
+        ProcessAndOutput jsonPao = mock(ProcessAndOutput.class);
+        when(launcher.run("ps", "--json")).thenReturn(jsonPao);
+        when(jsonPao.getOutput()).thenReturn(jsonOutput);
+
+        ProcessAndOutput plainPao = mock(ProcessAndOutput.class);
+        lenient().when(launcher.run("ps")).thenReturn(plainPao);
+        lenient().when(plainPao.getOutput()).thenReturn(plainOutput);
+    }
+
+    private List<String> captureCamelCliLogs(Runnable action) {
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(CamelCli.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            action.run();
+            return appender.messages;
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    private static class TestAppender extends AbstractAppender {
+
+        private final long threadId = Thread.currentThread().threadId();
+        private final List<String> messages = new ArrayList<>();
+
+        TestAppender() {
+            super("camel-cli-test", null, PatternLayout.createDefaultLayout(), false, Property.EMPTY_ARRAY);
+        }
+
+        @Override
+        public void append(LogEvent event) {
+            // only record logs from the test thread - the CamelCli logger is shared with parallel test classes
+            if (event.getThreadId() == threadId) {
+                messages.add(event.getLevel() + ": " + event.getMessage().getFormattedMessage());
+            }
+        }
     }
 
     private void mockStopResult(int exitCode) {
