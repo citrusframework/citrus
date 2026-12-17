@@ -42,7 +42,6 @@ import org.citrusframework.yaml.actions.YamlTestActionBuilder;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.TypeDescription;
 import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.Constructor;
 import org.yaml.snakeyaml.error.YAMLException;
 import org.yaml.snakeyaml.introspector.BeanAccess;
 import org.yaml.snakeyaml.introspector.Property;
@@ -60,11 +59,14 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
 
     private final Yaml yaml;
 
+    private final CitrusYamlConstructor yamlConstructor;
+
     /**
      * Default constructor.
      */
     public YamlTestLoader() {
-        Constructor constructor = new CitrusYamlConstructor(YamlTestFile.class, new LoaderOptions());
+        CitrusYamlConstructor constructor = new CitrusYamlConstructor(YamlTestFile.class, new LoaderOptions());
+        this.yamlConstructor = constructor;
 
         constructor.setPropertyUtils(new PropertyUtils() {
             @Override
@@ -130,6 +132,7 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
         String yamlSource = readSource();
         YamlTestFile file;
         try {
+            yamlConstructor.setSourceFilePath(getSource().getFilePath());
             file = yaml.load(yamlSource);
         } catch (YAMLException e) {
             throw YamlErrorTranslator.translate(e);
@@ -152,6 +155,7 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
 
         return createMultiTestRun(definition, () -> {
             try {
+                yamlConstructor.setSourceFilePath(getSource().getFilePath());
                 return yaml.<YamlTestFile>load(yamlSource).toDefinition(testName);
             } catch (YAMLException e) {
                 throw YamlErrorTranslator.translate(e);
@@ -176,6 +180,7 @@ public class YamlTestLoader extends DefaultTestLoader implements TestSourceAware
             if (tc == null) {
                 Resource yamlSource = getSource().getSourceFile();
                 String yamlText = FileUtils.readToString(yamlSource);
+                yamlConstructor.setSourceFilePath(getSource().getFilePath());
                 tc = yaml.load(yamlText);
                 tc.validateRoot(testName);
 

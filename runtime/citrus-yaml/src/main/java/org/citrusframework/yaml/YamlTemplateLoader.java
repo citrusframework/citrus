@@ -27,12 +27,13 @@ import org.citrusframework.util.FileUtils;
 import org.citrusframework.yaml.container.Template;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.Constructor;
 import org.yaml.snakeyaml.error.YAMLException;
 
 public class YamlTemplateLoader implements TemplateLoader<org.citrusframework.container.Template>, ReferenceResolverAware {
 
     private final Yaml yaml;
+
+    private final CitrusYamlConstructor yamlConstructor;
 
     private ReferenceResolver referenceResolver;
 
@@ -40,13 +41,15 @@ public class YamlTemplateLoader implements TemplateLoader<org.citrusframework.co
      * Default constructor.
      */
     public YamlTemplateLoader() {
-        yaml = new Yaml(new CitrusYamlConstructor(Template.class, new LoaderOptions()));
+        yamlConstructor = new CitrusYamlConstructor(Template.class, new LoaderOptions());
+        yaml = new Yaml(yamlConstructor);
     }
 
     @Override
     public org.citrusframework.container.Template load(String filePath) {
         try {
             Resource yamlSource = FileUtils.getFileResource(filePath);
+            yamlConstructor.setSourceFilePath(filePath);
             Template template = yaml.load(FileUtils.readToString(yamlSource));
             template.setReferenceResolver(referenceResolver);
             return template.build();
