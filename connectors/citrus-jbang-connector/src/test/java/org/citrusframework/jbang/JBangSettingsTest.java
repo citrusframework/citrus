@@ -91,4 +91,32 @@ public class JBangSettingsTest {
         List<String> result = JBangSettings.parseArgs(" deps = org.foo:bar:1.0 , fresh = ");
         Assertions.assertEquals(List.of("--deps=org.foo:bar:1.0", "--fresh"), result);
     }
+
+    @Test
+    public void shouldReturnEmptyReposForNull() {
+        Assertions.assertTrue(JBangSettings.parseRepos(null).isEmpty());
+    }
+
+    @Test
+    public void shouldReturnEmptyReposForBlank() {
+        Assertions.assertTrue(JBangSettings.parseRepos("   ").isEmpty());
+    }
+
+    @Test
+    public void shouldParseSingleRepo() {
+        List<String> result = JBangSettings.parseRepos("mavenlocal");
+        Assertions.assertEquals(List.of("mavenlocal"), result);
+    }
+
+    @Test
+    public void shouldParseMultipleRepos() {
+        List<String> result = JBangSettings.parseRepos("mavenlocal,https://repo.example.com/maven2");
+        Assertions.assertEquals(List.of("mavenlocal", "https://repo.example.com/maven2"), result);
+    }
+
+    @Test
+    public void shouldTrimRepoWhitespace() {
+        List<String> result = JBangSettings.parseRepos(" mavenlocal , https://repo.example.com/maven2 ");
+        Assertions.assertEquals(List.of("mavenlocal", "https://repo.example.com/maven2"), result);
+    }
 }

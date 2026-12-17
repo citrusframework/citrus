@@ -52,6 +52,9 @@ public class CitrusJBang {
         this.app = JBangSupport.jbang().app(
                 Optional.ofNullable(app).orElseGet(JBangSettings::getApp));
 
+        Optional.ofNullable(System.getProperty("citrus.jbang.version"))
+                .ifPresent(v -> this.app.withSystemProperty("citrus.jbang.version", v));
+
         String version = version();
         if (logger.isDebugEnabled()) {
             logger.debug("Citrus JBang version: {}", version);

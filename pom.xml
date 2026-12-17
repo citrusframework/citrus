@@ -1706,6 +1706,10 @@
             <failIfNoTests>false</failIfNoTests>
             <skipTests>${skip.unit.tests}</skipTests>
             <workingDirectory>${project.build.directory}</workingDirectory>
+            <systemPropertyVariables>
+              <citrus.jbang.app>${maven.multiModuleProjectDirectory}/tools/jbang/dist/CitrusJBang.java</citrus.jbang.app>
+              <citrus.jbang.version>${project.version}</citrus.jbang.version>
+            </systemPropertyVariables>
           </configuration>
           <dependencies>
             <dependency>

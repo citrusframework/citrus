@@ -16,8 +16,8 @@
  * limitations under the License.
  */
 
-//JAVA 17+
-//REPOS mavencentral
+//JAVA 21+
+//REPOS mavenlocal,mavencentral
 //DEPS org.citrusframework:citrus-bom:${citrus.jbang.version:5.2.1}@pom
 //DEPS org.citrusframework:citrus-jbang:${citrus.jbang.version:5.2.1}
 package main;
