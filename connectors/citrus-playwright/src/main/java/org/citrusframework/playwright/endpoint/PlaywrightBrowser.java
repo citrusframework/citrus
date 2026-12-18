@@ -187,15 +187,25 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
             return failure;
         }
         PlaywrightBrowserConfiguration config = getEndpointConfiguration();
-        String[] endpoints = {config.getConnectWsEndpoint(), config.getConnectOverCdpEndpoint()};
-        boolean remote = StringUtils.hasText(endpoints[0]) || StringUtils.hasText(endpoints[1]);
         Proxy proxy = config.getProxy();
-        boolean hasProxyCredentials = proxy != null
-                && (StringUtils.hasText(proxy.username) || StringUtils.hasText(proxy.password));
-        if (!remote && !hasProxyCredentials) {
+        String[] endpoints = {
+                config.getConnectWsEndpoint(),
+                config.getConnectOverCdpEndpoint(),
+                proxy == null ? null : proxy.server};
+        boolean remote = StringUtils.hasText(endpoints[0]) || StringUtils.hasText(endpoints[1]);
+        if (!remote && proxy == null) {
             return failure;
         }
-        SecretPatternRedactor redactor = createRedactor();
+        List<String> proxyLiterals = new ArrayList<>();
+        if (proxy != null) {
+            if (StringUtils.hasText(proxy.username)) {
+                proxyLiterals.add(proxy.username);
+            }
+            if (StringUtils.hasText(proxy.password)) {
+                proxyLiterals.add(proxy.password);
+            }
+        }
+        SecretPatternRedactor redactor = new SecretPatternRedactor(config.getSecretPatterns(), proxyLiterals);
         String sanitized = redactor.sanitizeText(message);
         for (String endpoint : endpoints) {
             if (StringUtils.hasText(endpoint)) {
@@ -388,18 +398,7 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
      * @return configured redactor
      */
     public SecretPatternRedactor createRedactor() {
-        PlaywrightBrowserConfiguration config = getEndpointConfiguration();
-        List<String> patterns = new ArrayList<>(config.getSecretPatterns());
-        Proxy proxy = config.getProxy();
-        if (proxy != null) {
-            if (StringUtils.hasText(proxy.username)) {
-                patterns.add(proxy.username);
-            }
-            if (StringUtils.hasText(proxy.password)) {
-                patterns.add(proxy.password);
-            }
-        }
-        return new SecretPatternRedactor(patterns);
+        return new SecretPatternRedactor(getEndpointConfiguration().getSecretPatterns());
     }
 
     /**
@@ -789,7 +788,7 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
                     ? copyOptions(connectOptions.launchOptions, ConnectLaunchOptions::new)
                     : config.getConnectLaunchOptions() != null
                             ? copyOptions(config.getConnectLaunchOptions(), ConnectLaunchOptions::new)
-                            : config.getProxy() != null ? new ConnectLaunchOptions() : null;
+                            : null;
             if (launchOptions != null) {
                 if (config.getProxy() != null && launchOptions.proxy == null) {
                     launchOptions.setProxy(config.getProxy());
@@ -915,8 +914,9 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
         if (!config.getHttpCredentials().isEmpty() && options.httpCredentials == null) {
             options.setHttpCredentials(config.getHttpCredentials());
         }
-        if (StringUtils.hasText(config.getConnectOverCdpEndpoint())
-                && config.getProxy() != null && options.proxy == null) {
+        boolean remoteConnection = StringUtils.hasText(config.getConnectOverCdpEndpoint())
+                || StringUtils.hasText(config.getConnectWsEndpoint());
+        if (remoteConnection && config.getProxy() != null && options.proxy == null) {
             options.setProxy(config.getProxy());
         }
         return options;

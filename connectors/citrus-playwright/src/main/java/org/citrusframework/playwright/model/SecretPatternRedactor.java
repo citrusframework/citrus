@@ -68,6 +68,19 @@ public class SecretPatternRedactor {
      * @param additionalPatterns extra case-insensitive name fragments
      */
     public SecretPatternRedactor(Collection<String> additionalPatterns) {
+        this(additionalPatterns, List.of());
+    }
+
+    /**
+     * Creates a redactor with the configured mask keywords, additional name patterns,
+     * and literal secrets that are only masked as values in free text. Literal secrets
+     * never become secret-name patterns, so they cannot mask unrelated header, query,
+     * or storage names.
+     *
+     * @param additionalPatterns extra case-insensitive name fragments
+     * @param literalSecrets literal values to mask in text only
+     */
+    public SecretPatternRedactor(Collection<String> additionalPatterns, Collection<String> literalSecrets) {
         List<String> values = new ArrayList<>(defaultPatterns());
         List<String> literals = new ArrayList<>();
         if (additionalPatterns != null) {
@@ -78,6 +91,12 @@ public class SecretPatternRedactor {
                         values.add(pattern);
                         literals.add(pattern);
                     });
+        }
+        if (literalSecrets != null) {
+            literalSecrets.stream()
+                    .filter(pattern -> pattern != null && !pattern.isBlank())
+                    .map(pattern -> pattern.toLowerCase(Locale.ROOT))
+                    .forEach(literals::add);
         }
         this.patterns = List.copyOf(values);
         this.assignmentPatterns = values.stream()

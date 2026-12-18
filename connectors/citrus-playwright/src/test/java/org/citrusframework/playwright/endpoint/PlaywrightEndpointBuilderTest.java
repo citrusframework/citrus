@@ -21,11 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.file.Path;
 import java.util.Map;
 
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.endpoint.EndpointBuilder;
 import org.citrusframework.endpoint.EndpointComponent;
 import org.citrusframework.playwright.actions.PlaywrightActionBuilder;
@@ -134,6 +136,31 @@ class PlaywrightEndpointBuilderTest {
                 .build();
 
         assertEquals("http://proxy.example.test:8080", browser.getEndpointConfiguration().getProxy().server);
+    }
+
+    @Test
+    void shouldRejectCredentialsInProxyServerString() {
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class,
+                () -> new PlaywrightEndpointBuilder().proxy("http://alice:s3cret@proxy.example.test:8080"));
+
+        assertTrue(error.getMessage().contains("setUsername"));
+    }
+
+    @Test
+    void shouldApplyConfiguredProxyToWebSocketContextOptionsWithoutMutatingExplicitOptions() {
+        Proxy proxy = new Proxy("http://proxy.example.test:8080");
+        PlaywrightBrowser browser = new PlaywrightEndpointBuilder()
+                .connectWsEndpoint("ws://localhost:1234/ws")
+                .proxy(proxy)
+                .build();
+        Browser.NewContextOptions explicit = new Browser.NewContextOptions().setLocale("fr-FR");
+
+        Browser.NewContextOptions resolved = browser.resolveContextOptions(
+                browser.getEndpointConfiguration(), explicit);
+
+        assertSame(proxy, resolved.proxy);
+        assertEquals("fr-FR", resolved.locale);
+        assertNull(explicit.proxy);
     }
 
     @Test
