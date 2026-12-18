@@ -453,6 +453,13 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      * Applies the configured page load and script timeouts to the started web driver.
      */
     void applyTimeouts() {
+        if (getEndpointConfiguration().getImplicitWait() != null
+                && getEndpointConfiguration().getImplicitWait() >= 0L) {
+            Duration implicitWait = Duration.ofMillis(getEndpointConfiguration().getImplicitWait());
+            logger.debug("Set browser implicit wait timeout to {}", implicitWait);
+            webDriver.manage().timeouts().implicitlyWait(implicitWait);
+        }
+
         if (getEndpointConfiguration().getPageLoadTimeout() != null
                 && getEndpointConfiguration().getPageLoadTimeout() >= 0L) {
             Duration pageLoadTimeout = Duration.ofMillis(getEndpointConfiguration().getPageLoadTimeout());
