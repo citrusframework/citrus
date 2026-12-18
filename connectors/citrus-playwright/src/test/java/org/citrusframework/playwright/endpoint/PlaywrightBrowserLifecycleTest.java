@@ -36,6 +36,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Tracing;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
 
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
@@ -143,6 +144,80 @@ class PlaywrightBrowserLifecycleTest {
         RuntimeException thrown = assertThrows(PlaywrightException.class, browser::start);
 
         assertSame(browser.connectFailure, thrown);
+    }
+
+    @Test
+    void shouldApplyConfiguredProxyToLocalLaunchWithoutMutatingOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080");
+        BrowserType.LaunchOptions configured = new BrowserType.LaunchOptions().setArgs(List.of("--headless=new"));
+        browser.getEndpointConfiguration().setLaunchOptions(configured);
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        browser.start();
+
+        assertSame(proxy, browser.lastLaunchOptions.proxy);
+        assertEquals(List.of("--headless=new"), browser.lastLaunchOptions.args);
+        assertNull(configured.proxy);
+        browser.stop();
+    }
+
+    @Test
+    void shouldApplyConnectLaunchOptionsToWebSocketConnectWithoutMutatingOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080");
+        ConnectLaunchOptions configured = new ConnectLaunchOptions().setHeadless(false);
+        browser.getEndpointConfiguration().setConnectWsEndpoint("ws://localhost:1234/ws");
+        browser.getEndpointConfiguration().setConnectLaunchOptions(configured);
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        browser.start();
+
+        assertSame(proxy, browser.lastConnectOptions.launchOptions.proxy);
+        assertEquals(false, browser.lastConnectOptions.launchOptions.headless);
+        assertNull(configured.proxy);
+        browser.stop();
+    }
+
+    @Test
+    void shouldKeepExplicitConnectLaunchOptionsOverConfiguredOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        ConnectLaunchOptions explicit = new ConnectLaunchOptions().setHeadless(true);
+        browser.getEndpointConfiguration().setConnectWsEndpoint("ws://localhost:1234/ws");
+        browser.getEndpointConfiguration().setConnectOptions(new BrowserType.ConnectOptions().setLaunchOptions(explicit));
+        browser.getEndpointConfiguration().setConnectLaunchOptions(new ConnectLaunchOptions().setHeadless(false));
+
+        browser.start();
+
+        assertTrue(browser.lastConnectOptions.launchOptions.headless);
+        browser.stop();
+    }
+
+    @Test
+    void shouldRejectConnectLaunchOptionsForCdpEndpoint() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.getEndpointConfiguration().setConnectOverCdpEndpoint("http://localhost:9222");
+        browser.getEndpointConfiguration().setConnectLaunchOptions(new ConnectLaunchOptions().setHeadless(false));
+
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertTrue(error.getMessage().contains("connectLaunchOptions"));
+        assertEquals(0, browser.cdpConnects.get());
+    }
+
+    @Test
+    void shouldMaskProxyCredentialsInFailedLocalStart() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080").setUsername("proxy-user").setPassword("proxy-pass");
+        browser.getEndpointConfiguration().setProxy(proxy);
+        browser.connectFailure = new PlaywrightException("proxy authentication failed for proxy-user with proxy-pass");
+
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertFalse(error.getMessage().contains("proxy-user"));
+        assertFalse(error.getMessage().contains("proxy-pass"));
+        assertTrue(error.getMessage().contains("****"));
+        assertNull(error.getCause());
     }
 
     @Test
@@ -638,6 +713,8 @@ class PlaywrightBrowserLifecycleTest {
         String connectionMode;
         String connectionEndpoint;
         RuntimeException connectFailure;
+        BrowserType.LaunchOptions lastLaunchOptions;
+        BrowserType.ConnectOptions lastConnectOptions;
 
         @Override
         protected Playwright createPlaywright(PlaywrightBrowserConfiguration config) {
@@ -646,6 +723,7 @@ class PlaywrightBrowserLifecycleTest {
                     connects.incrementAndGet();
                     connectionMode = "connect";
                     connectionEndpoint = String.valueOf(args[0]);
+                    lastConnectOptions = (BrowserType.ConnectOptions) args[1];
                     if (connectFailure != null) {
                         throw connectFailure;
                     }
@@ -663,6 +741,7 @@ class PlaywrightBrowserLifecycleTest {
                 if ("launch".equals(method)) {
                     launches.incrementAndGet();
                     connectionMode = "launch";
+                    lastLaunchOptions = (BrowserType.LaunchOptions) args[0];
                     if (connectFailure != null) {
                         throw connectFailure;
                     }

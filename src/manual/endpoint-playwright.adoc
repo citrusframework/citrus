@@ -49,7 +49,7 @@ public PlaywrightBrowser playwrightBrowser() {
 }
 ----
 
-Redaction is configured entirely through the Citrus-wide log masking settings: name patterns come from `citrus.logger.mask.keywords` (default `password,secret,secretKey` - add browser-relevant entries such as `authorization`, `token`, or `cookie` when relying on defaults) and the mask value follows `citrus.logger.mask.value`. Endpoint-specific `secretPatterns(...)` extend the defaults per browser and additionally scrub their literal occurrences from free text.
+Redaction is configured entirely through the Citrus-wide log masking settings: name patterns come from `citrus.logger.mask.keywords` (default `password,secret,secretKey` - add browser-relevant entries such as `authorization`, `token`, or `cookie` when relying on defaults) and the mask value follows `citrus.logger.mask.value`. Endpoint-specific `secretPatterns(...)` extend the defaults per browser and additionally scrub their literal occurrences from free text. Proxy credentials configured through the endpoint `proxy(...)` setting are also treated as secrets and masked in failure diagnostics.
 
 === Remote browsers
 
@@ -59,6 +59,10 @@ Two builder methods select the connection type:
 * `connectOverCdpEndpoint(...)` takes the HTTP DevTools URL of a Chromium browser started with `--remote-debugging-port`.
   Remote CDP connections are supported for Chromium only.
 * `connectWsEndpoint(...)` takes the Playwright WebSocket URL that `BrowserType.launchServer()` returns.
+  For a server-launched browser, pass Playwright 1.66 connection launch options with
+  `connectLaunchOptions(...)`. An explicit `connectOptions.launchOptions` wins over the endpoint setting.
+  CDP connections have no launch options; setting `connectLaunchOptions(...)` with `connectOverCdpEndpoint(...)`
+  fails fast.
 
 `connectOverCdpEndpoint(...)` also accepts `extension://chrome`, `extension://chrome/Profile 1` and `remote-debugging://msedge`, with an optional URL-encoded `userDataDir` query parameter.
 
@@ -111,8 +115,9 @@ The endpoint owns only its own context and page:
 
 Settings differ between local and remote connections:
 
-* Ignored for remote connections: `headless`, `channel`, `slowMo`, `downloadsPath` and `launchOptions`, because no browser is launched.
-* Still applied: `connectOptions(...)`, `connectOverCdpOptions(...)`, `baseUrl`, `httpCredentials`, `contextOptions`, `defaultTimeout`, `defaultNavigationTimeout`, `tracingEnabled` and `startPageUrl`.
+* Ignored for remote connections: `headless`, `channel`, `slowMo`, `downloadsPath` and local `launchOptions`, because the browser is not launched locally.
+  Use `connectLaunchOptions(...)` for a browser launched by a WebSocket server; CDP connections reject it.
+* Still applied: `connectOptions(...)`, `connectLaunchOptions(...)` (WebSocket only), `connectOverCdpOptions(...)`, `baseUrl`, `httpCredentials`, `contextOptions`, `proxy(...)`, `defaultTimeout`, `defaultNavigationTimeout`, `tracingEnabled` and `startPageUrl`.
 
 Remote connections are configured on the Java endpoint builder, on the `PlaywrightBrowserConfiguration` setters, or as parameters of a `playwright:` endpoint URI.
 The `@PlaywrightBrowserConfig` annotation, the `playwright().start()` action and the YAML and XML DSL start a local browser only.
@@ -579,6 +584,33 @@ NOTE: Proxy credentials configured via `Proxy.setUsername(...)` / `setPassword(.
 launch or context options only answer proxy authentication challenges (`407`) and are never sent
 to origin websites. Always configure `httpCredentials` when the target website itself requires
 HTTP authentication (`401`).
+
+[[playwright-proxy]]
+=== Proxy configuration
+
+Configure one endpoint-wide proxy with `proxy(Proxy)` (including bypass rules and credentials) or
+`proxy(String server)` for a server-only proxy:
+
+[source,java]
+----
+@BindToRegistry
+public PlaywrightBrowser browser() {
+    return PlaywrightEndpoints.playwright()
+            .browser()
+            .browserType("chromium")
+            .proxy(new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080")
+                    .setUsername(System.getenv("PROXY_USER"))
+                    .setPassword(System.getenv("PROXY_PASSWORD")))
+            .build();
+}
+----
+
+The proxy is applied to local browser launches (`launchOptions.proxy`), to WebSocket server
+launches (`connectLaunchOptions.proxy`), and to the default and named browser contexts for CDP
+connections. A proxy explicitly set on `launchOptions`, `connectOptions.launchOptions` or
+`contextOptions` wins over the endpoint setting. Proxy username and password are masked in
+failure diagnostics and are never logged. They only answer proxy authentication challenges
+(`407`); use `httpCredentials` for target website authentication (`401`).
 
 Each credential can control when it is sent with `send`: `always` or `unauthorized`. Unset
 means the driver default. Use `unauthorized` against servers that require an unauthenticated

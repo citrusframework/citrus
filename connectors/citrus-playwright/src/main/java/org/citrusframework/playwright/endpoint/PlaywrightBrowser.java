@@ -22,7 +22,10 @@ import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Tracing;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
+import com.microsoft.playwright.options.Proxy;
 
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -32,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.context.TestContext;
@@ -185,7 +189,10 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
         PlaywrightBrowserConfiguration config = getEndpointConfiguration();
         String[] endpoints = {config.getConnectWsEndpoint(), config.getConnectOverCdpEndpoint()};
         boolean remote = StringUtils.hasText(endpoints[0]) || StringUtils.hasText(endpoints[1]);
-        if (!remote) {
+        Proxy proxy = config.getProxy();
+        boolean hasProxyCredentials = proxy != null
+                && (StringUtils.hasText(proxy.username) || StringUtils.hasText(proxy.password));
+        if (!remote && !hasProxyCredentials) {
             return failure;
         }
         SecretPatternRedactor redactor = createRedactor();
@@ -381,7 +388,18 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
      * @return configured redactor
      */
     public SecretPatternRedactor createRedactor() {
-        return new SecretPatternRedactor(getEndpointConfiguration().getSecretPatterns());
+        PlaywrightBrowserConfiguration config = getEndpointConfiguration();
+        List<String> patterns = new ArrayList<>(config.getSecretPatterns());
+        Proxy proxy = config.getProxy();
+        if (proxy != null) {
+            if (StringUtils.hasText(proxy.username)) {
+                patterns.add(proxy.username);
+            }
+            if (StringUtils.hasText(proxy.password)) {
+                patterns.add(proxy.password);
+            }
+        }
+        return new SecretPatternRedactor(patterns);
     }
 
     /**
@@ -764,14 +782,31 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
 
         BrowserType browserType = resolveBrowserType(config.getBrowserType()).apply(playwright);
         if (hasWsEndpoint) {
-            return browserType.connect(config.getConnectWsEndpoint(),
-                    config.getConnectOptions() == null ? new BrowserType.ConnectOptions() : config.getConnectOptions());
+            BrowserType.ConnectOptions connectOptions = config.getConnectOptions() == null
+                    ? new BrowserType.ConnectOptions()
+                    : copyOptions(config.getConnectOptions(), BrowserType.ConnectOptions::new);
+            ConnectLaunchOptions launchOptions = connectOptions.launchOptions != null
+                    ? copyOptions(connectOptions.launchOptions, ConnectLaunchOptions::new)
+                    : config.getConnectLaunchOptions() != null
+                            ? copyOptions(config.getConnectLaunchOptions(), ConnectLaunchOptions::new)
+                            : config.getProxy() != null ? new ConnectLaunchOptions() : null;
+            if (launchOptions != null) {
+                if (config.getProxy() != null && launchOptions.proxy == null) {
+                    launchOptions.setProxy(config.getProxy());
+                }
+                connectOptions.setLaunchOptions(launchOptions);
+            }
+            return browserType.connect(config.getConnectWsEndpoint(), connectOptions);
         }
         if (hasCdpEndpoint) {
+            if (config.getConnectLaunchOptions() != null) {
+                throw new CitrusRuntimeException(
+                        "Playwright connectLaunchOptions are not supported for CDP connections - connectOverCDP has no launch options");
+            }
             return browserType.connectOverCDP(config.getConnectOverCdpEndpoint(),
                     config.getConnectOverCdpOptions() == null
                             ? new BrowserType.ConnectOverCDPOptions()
-                            : config.getConnectOverCdpOptions());
+                            : copyOptions(config.getConnectOverCdpOptions(), BrowserType.ConnectOverCDPOptions::new));
         }
         return browserType.launch(resolveLaunchOptions(config));
     }
@@ -842,7 +877,7 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
 
     private BrowserType.LaunchOptions resolveLaunchOptions(PlaywrightBrowserConfiguration config) {
         BrowserType.LaunchOptions options = config.getLaunchOptions() != null
-                ? config.getLaunchOptions()
+                ? copyOptions(config.getLaunchOptions(), BrowserType.LaunchOptions::new)
                 : new BrowserType.LaunchOptions();
 
         if (config.getHeadless() != null && options.headless == null) {
@@ -857,6 +892,9 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
         if (config.getDownloadsPath() != null && options.downloadsPath == null) {
             options.setDownloadsPath(config.getDownloadsPath());
         }
+        if (config.getProxy() != null && options.proxy == null) {
+            options.setProxy(config.getProxy());
+        }
 
         return options;
     }
@@ -866,19 +904,37 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
     }
 
     protected Browser.NewContextOptions resolveContextOptions(PlaywrightBrowserConfiguration config, Browser.NewContextOptions overrides) {
-        Browser.NewContextOptions options = config.getContextOptions() != null
-                ? config.getContextOptions()
-                : new Browser.NewContextOptions();
-        if (overrides != null) {
-            options = overrides;
-        }
+        Browser.NewContextOptions options = overrides != null
+                ? copyOptions(overrides, Browser.NewContextOptions::new)
+                : config.getContextOptions() != null
+                        ? copyOptions(config.getContextOptions(), Browser.NewContextOptions::new)
+                        : new Browser.NewContextOptions();
         if (StringUtils.hasText(config.getBaseUrl()) && options.baseURL == null) {
             options.setBaseURL(config.getBaseUrl());
         }
         if (!config.getHttpCredentials().isEmpty() && options.httpCredentials == null) {
             options.setHttpCredentials(config.getHttpCredentials());
         }
+        if (StringUtils.hasText(config.getConnectOverCdpEndpoint())
+                && config.getProxy() != null && options.proxy == null) {
+            options.setProxy(config.getProxy());
+        }
         return options;
+    }
+
+    private static <T> T copyOptions(T source, Supplier<T> factory) {
+        if (source == null) {
+            return null;
+        }
+        T copy = factory.get();
+        try {
+            for (Field field : source.getClass().getFields()) {
+                field.set(copy, field.get(source));
+            }
+        } catch (IllegalAccessException e) {
+            throw new CitrusRuntimeException("Unable to copy Playwright options: " + source.getClass().getName(), e);
+        }
+        return copy;
     }
 
     private void applyTimeouts(PlaywrightBrowserConfiguration config, Page page) {
