@@ -60,6 +60,8 @@ Two builder methods select the connection type:
   Remote CDP connections are supported for Chromium only.
 * `connectWsEndpoint(...)` takes the Playwright WebSocket URL that `BrowserType.launchServer()` returns.
 
+`connectOverCdpEndpoint(...)` also accepts `extension://chrome`, `extension://chrome/Profile 1` and `remote-debugging://msedge`, with an optional URL-encoded `userDataDir` query parameter.
+
 Configure one of the two.
 Setting both fails with `Configure either Playwright WebSocket connection or CDP connection, not both`.
 
@@ -116,6 +118,7 @@ Remote connections are configured on the Java endpoint builder, on the `Playwrig
 The `@PlaywrightBrowserConfig` annotation, the `playwright().start()` action and the YAML and XML DSL start a local browser only.
 
 When the connection fails, `start()` raises a `CitrusRuntimeException` whose message keeps the scheme, host and port of the endpoint but masks user info, path, query and fragment, for example `http://browser.example.test:9222/****`.
+Failed-connection redaction covers the `extension://` and `remote-debugging://` schemes too, keeping the scheme and host while masking path, query and fragment. An unparseable endpoint, such as `extension://chrome/Profile 1` with a space, is returned unchanged.
 Pass the secret parts again with `secretPatterns(...)` to scrub them from the rest of the message.
 An endpoint that consists of a scheme, host and port only, such as `http://localhost:9222`, holds no secret and is not masked.
 Other URLs with the same host and port stay readable then, for example the DevTools WebSocket address that Playwright prints for a local Chromium.
@@ -242,6 +245,8 @@ Waiting can also be driven by a predicate evaluated against the matched element:
 $(playwright().waitFor().locator("#grid").function("el => el.children.length > 10"));
 ----
 
+The expression may return a promise. Playwright awaits it, so a resolved `false` keeps waiting until the predicate resolves `true`, and a rejected promise fails the action.
+
 [[playwright-frames]]
 == Frames
 
@@ -298,7 +303,8 @@ $(playwright().verify().locator("#panel").ariaSnapshotMatches("- heading \"Title
 
 Unrendered DOM text — such as light-DOM text not assigned to any `<slot>` in a shadow root, or
 text placed directly inside a closed `<details>` element — is excluded from ARIA snapshots and
-accessible-name calculations (`LocatorSpec.role(...).name(...)`).
+accessible-name calculations (`LocatorSpec.role(...).name(...)`). Snapshots mark required controls
+with `[required]`, and option and optgroup accessible names use their `label` attribute.
 
 Extract values into test variables:
 
@@ -329,9 +335,10 @@ Cookie `read` and `verify` actions inspect all cookies in the current browser co
 Pass `url(...)` (or `url` in XML/YAML) to filter cookies for a specific request URL using strict
 RFC 6265 rules: host-only cookies do not match subdomains, `Path=/api` does not match `/apiv2`,
 and `Path=/foo/` does not match `/foo`. Nameless cookies (`Set-Cookie: token`) are stored and
-queried with an empty cookie name (`""`). Cookie `clear` removes every cookie in the context by
-default, or selectively clears matching cookies when narrowed by `name(...)`, `domain(...)`,
-and/or `path(...)`:
+queried with an empty cookie name (`""`). Cookies added with a `url` use the RFC 6265 default
+path (`/api`, not `/api/`). Cookie `clear` removes every cookie in the context by default, or
+selectively clears matching cookies when narrowed by `name(...)`, `domain(...)`, and/or
+`path(...)`:
 
 [source,java]
 ----
