@@ -34,9 +34,10 @@ public class SubstringBeforeFunction implements ParameterizedFunction<SubstringB
     @Override
     public String execute(Parameters param, TestContext context) {
         String resultString = param.getValue();
+        String searchString = param.getSearchString();
 
-        if (StringUtils.hasText(param.getSearchString())) {
-            String searchString = param.getSearchString();
+        if (StringUtils.hasText(searchString)
+                || (StringUtils.isNotEmpty(searchString) && resultString.contains(searchString))) {
             resultString = resultString.substring(0, resultString.indexOf(searchString));
         }
 
