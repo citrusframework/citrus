@@ -29,12 +29,15 @@ import org.citrusframework.http.client.HttpClient;
 import org.citrusframework.http.client.HttpClientBuilder;
 import org.citrusframework.http.config.annotation.HttpServerConfig;
 import org.citrusframework.http.server.HttpServer;
-import org.citrusframework.junit.jupiter.CitrusSupport;
+import org.citrusframework.junit.jupiter.spring.CitrusSpringSupport;
+import org.citrusframework.spring.config.CitrusSpringConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.ContextConfiguration;
 
-@CitrusSupport
+@CitrusSpringSupport
+@ContextConfiguration(classes = CitrusSpringConfig.class)
 @Isolated("fixed HTTP port")
 public class ShopActorIT implements TestActionSupport {
 
