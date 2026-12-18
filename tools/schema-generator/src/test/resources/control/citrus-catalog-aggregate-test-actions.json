@@ -1083,15 +1083,15 @@
               "title": "File",
               "description": "Camel integration source code loaded from a file resource."
             },
-            "port": {
-              "type": "integer",
-              "title": "Port",
-              "description": "The HTTP port for the Camel integration. Use 0 to let the OS pick a free port. The actual bound port is exposed as test variable {integrationName}.port."
-            },
             "name": {
               "type": "string",
               "title": "Name",
               "description": "The Camel integration name."
+            },
+            "port": {
+              "type": "integer",
+              "title": "Port",
+              "description": "The HTTP port for the Camel integration. Use 0 to let the OS pick a free port. The actual bound port is exposed as test variable {integrationName}.port."
             },
             "source": {
               "type": "string",
@@ -7807,6 +7807,11 @@
                           "description": "When enabled the browser runs without a visible window.",
                           "default": false
                         },
+                        "implicitWait": {
+                          "type": "integer",
+                          "title": "ImplicitWait",
+                          "description": "The implicit wait timeout in milliseconds."
+                        },
                         "javaScript": {
                           "type": "boolean",
                           "title": "JavaScript",
@@ -7816,6 +7821,12 @@
                           "type": "string",
                           "title": "Name",
                           "description": "The name of the endpoint."
+                        },
+                        "options": {
+                          "type": "string",
+                          "title": "Options",
+                          "description": "Sets browser specific options as a bean reference.",
+                          "$comment": "group:advanced"
                         },
                         "pageLoadTimeout": {
                           "type": "integer",
@@ -29104,6 +29115,11 @@
           "title": "Dismiss",
           "description": "Dismisses the alert when true; accepts it when false."
         },
+        "input": {
+          "type": "string",
+          "title": "Input",
+          "description": "Input text sent to an alert prompt before accepting or dismissing."
+        },
         "text": {
           "type": "string",
           "title": "Text",
@@ -29123,14 +29139,8 @@
     "description": "Checks or unchecks a checkbox input element.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "checked": {
-          "type": "boolean",
-          "title": "Checked",
-          "description": "Checks the checkbox when true; unchecks it when false."
-        },
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -29143,6 +29153,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -29152,6 +29167,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -29179,6 +29199,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -29191,8 +29233,26 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Checkbox input element to check or uncheck."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "checked": {
+          "type": "boolean",
+          "title": "Checked",
+          "description": "Checks the checkbox when true; unchecks it when false."
+        },
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Checkbox input element to check or uncheck."
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -29222,9 +29282,8 @@
     "description": "Clicks an element on the current page.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -29237,6 +29296,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -29246,6 +29310,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -29273,6 +29342,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -29285,8 +29376,21 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Element to click."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Element to click."
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -29399,9 +29503,8 @@
     "description": "Double-clicks an element on the current page.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -29414,6 +29517,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -29423,6 +29531,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -29450,6 +29563,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -29462,8 +29597,21 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Element to double-click."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Element to double-click."
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -29479,135 +29627,126 @@
     "description": "Drags a source element and drops it onto a target element.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "SeleniumElement": {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": "string",
+              "title": "ClassName",
+              "description": "HTML class name selector."
+            },
+            "cssSelector": {
+              "type": "string",
+              "title": "CssSelector",
+              "description": "CSS selector for the target element."
+            },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
+            "id": {
+              "type": "string",
+              "title": "Id",
+              "description": "HTML element ID selector."
+            },
+            "linkText": {
+              "type": "string",
+              "title": "LinkText",
+              "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "HTML element name attribute selector."
+            },
+            "partialLinkText": {
+              "type": "string",
+              "title": "PartialLinkText",
+              "description": "Partial link text selector."
+            },
+            "property": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "title": "Name"
+                },
+                "value": {
+                  "type": "string",
+                  "title": "Value"
+                }
+              },
+              "additionalProperties": false,
+              "title": "Property",
+              "description": "Custom element property locator with name/value pair."
+            },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
+            "tagName": {
+              "type": "string",
+              "title": "TagName",
+              "description": "HTML tag name selector."
+            },
+            "xpath": {
+              "type": "string",
+              "title": "Xpath",
+              "description": "XPath selector for the target element."
+            }
+          },
+          "additionalProperties": false,
+          "description": "Selenium element locator specification."
+        }
+      },
       "type": "object",
       "properties": {
         "element": {
-          "type": "object",
-          "properties": {
-            "className": {
-              "type": "string",
-              "title": "ClassName",
-              "description": "HTML class name selector."
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
             },
-            "cssSelector": {
-              "type": "string",
-              "title": "CssSelector",
-              "description": "CSS selector for the target element."
-            },
-            "id": {
-              "type": "string",
-              "title": "Id",
-              "description": "HTML element ID selector."
-            },
-            "linkText": {
-              "type": "string",
-              "title": "LinkText",
-              "description": "Link text selector."
-            },
-            "name": {
-              "type": "string",
-              "title": "Name",
-              "description": "HTML element name attribute selector."
-            },
-            "partialLinkText": {
-              "type": "string",
-              "title": "PartialLinkText",
-              "description": "Partial link text selector."
-            },
-            "property": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "title": "Name"
-                },
-                "value": {
-                  "type": "string",
-                  "title": "Value"
-                }
-              },
-              "additionalProperties": false,
-              "title": "Property",
-              "description": "Custom element property locator with name/value pair."
-            },
-            "tagName": {
-              "type": "string",
-              "title": "TagName",
-              "description": "HTML tag name selector."
-            },
-            "xpath": {
-              "type": "string",
-              "title": "Xpath",
-              "description": "XPath selector for the target element."
+            {
+              "title": "Element",
+              "description": "Source element to drag."
             }
-          },
-          "additionalProperties": false,
-          "title": "Element",
-          "description": "Source element to drag."
+          ]
         },
         "target": {
-          "type": "object",
-          "properties": {
-            "className": {
-              "type": "string",
-              "title": "ClassName",
-              "description": "HTML class name selector."
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
             },
-            "cssSelector": {
-              "type": "string",
-              "title": "CssSelector",
-              "description": "CSS selector for the target element."
-            },
-            "id": {
-              "type": "string",
-              "title": "Id",
-              "description": "HTML element ID selector."
-            },
-            "linkText": {
-              "type": "string",
-              "title": "LinkText",
-              "description": "Link text selector."
-            },
-            "name": {
-              "type": "string",
-              "title": "Name",
-              "description": "HTML element name attribute selector."
-            },
-            "partialLinkText": {
-              "type": "string",
-              "title": "PartialLinkText",
-              "description": "Partial link text selector."
-            },
-            "property": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "title": "Name"
-                },
-                "value": {
-                  "type": "string",
-                  "title": "Value"
-                }
-              },
-              "additionalProperties": false,
-              "title": "Property",
-              "description": "Custom element property locator with name/value pair."
-            },
-            "tagName": {
-              "type": "string",
-              "title": "TagName",
-              "description": "HTML tag name selector."
-            },
-            "xpath": {
-              "type": "string",
-              "title": "Xpath",
-              "description": "XPath selector for the target element."
+            {
+              "title": "Target",
+              "description": "Target element onto which the source element is dropped."
             }
-          },
-          "additionalProperties": false,
-          "title": "Target",
-          "description": "Target element onto which the source element is dropped."
+          ]
         }
       },
       "additionalProperties": false
@@ -29623,6 +29762,103 @@
     "description": "Selects or deselects options in a dropdown element.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "SeleniumElement": {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": "string",
+              "title": "ClassName",
+              "description": "HTML class name selector."
+            },
+            "cssSelector": {
+              "type": "string",
+              "title": "CssSelector",
+              "description": "CSS selector for the target element."
+            },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
+            "id": {
+              "type": "string",
+              "title": "Id",
+              "description": "HTML element ID selector."
+            },
+            "linkText": {
+              "type": "string",
+              "title": "LinkText",
+              "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "HTML element name attribute selector."
+            },
+            "partialLinkText": {
+              "type": "string",
+              "title": "PartialLinkText",
+              "description": "Partial link text selector."
+            },
+            "property": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "title": "Name"
+                },
+                "value": {
+                  "type": "string",
+                  "title": "Value"
+                }
+              },
+              "additionalProperties": false,
+              "title": "Property",
+              "description": "Custom element property locator with name/value pair."
+            },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
+            "tagName": {
+              "type": "string",
+              "title": "TagName",
+              "description": "HTML tag name selector."
+            },
+            "xpath": {
+              "type": "string",
+              "title": "Xpath",
+              "description": "XPath selector for the target element."
+            }
+          },
+          "additionalProperties": false,
+          "description": "Selenium element locator specification."
+        }
+      },
       "type": "object",
       "properties": {
         "by": {
@@ -29644,68 +29880,15 @@
           }
         },
         "element": {
-          "type": "object",
-          "properties": {
-            "className": {
-              "type": "string",
-              "title": "ClassName",
-              "description": "HTML class name selector."
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
             },
-            "cssSelector": {
-              "type": "string",
-              "title": "CssSelector",
-              "description": "CSS selector for the target element."
-            },
-            "id": {
-              "type": "string",
-              "title": "Id",
-              "description": "HTML element ID selector."
-            },
-            "linkText": {
-              "type": "string",
-              "title": "LinkText",
-              "description": "Link text selector."
-            },
-            "name": {
-              "type": "string",
-              "title": "Name",
-              "description": "HTML element name attribute selector."
-            },
-            "partialLinkText": {
-              "type": "string",
-              "title": "PartialLinkText",
-              "description": "Partial link text selector."
-            },
-            "property": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "title": "Name"
-                },
-                "value": {
-                  "type": "string",
-                  "title": "Value"
-                }
-              },
-              "additionalProperties": false,
-              "title": "Property",
-              "description": "Custom element property locator with name/value pair."
-            },
-            "tagName": {
-              "type": "string",
-              "title": "TagName",
-              "description": "HTML tag name selector."
-            },
-            "xpath": {
-              "type": "string",
-              "title": "Xpath",
-              "description": "XPath selector for the target element."
+            {
+              "title": "Element",
+              "description": "Dropdown element whose options are changed."
             }
-          },
-          "additionalProperties": false,
-          "title": "Element",
-          "description": "Dropdown element whose options are changed."
+          ]
         },
         "option": {
           "type": "string",
@@ -29734,19 +29917,8 @@
     "description": "Extracts a page or element value into a test variable.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "attribute": {
-          "type": "string",
-          "title": "Attribute",
-          "description": "Element attribute to extract when value is attribute."
-        },
-        "cssProperty": {
-          "type": "string",
-          "title": "CssProperty",
-          "description": "CSS property to extract when value is css-value."
-        },
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -29759,6 +29931,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -29768,6 +29945,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -29795,6 +29977,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -29807,8 +30011,31 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Element from which the value is extracted."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "attribute": {
+          "type": "string",
+          "title": "Attribute",
+          "description": "Element attribute to extract when value is attribute."
+        },
+        "cssProperty": {
+          "type": "string",
+          "title": "CssProperty",
+          "description": "CSS property to extract when value is css-value."
+        },
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Element from which the value is extracted."
+            }
+          ]
         },
         "value": {
           "type": "string",
@@ -29879,9 +30106,8 @@
     "description": "Finds an element on the current page and validates its expected properties.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -29894,6 +30120,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -29903,6 +30134,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -29930,6 +30166,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -29942,8 +30200,21 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Element selector used to locate the element on the current page."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Element selector used to locate the element on the current page."
+            }
+          ]
         },
         "validate": {
           "type": "object",
@@ -30045,14 +30316,8 @@
     "description": "Switches browser focus to a frame, parent frame, or default content.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "default": {
-          "type": "boolean",
-          "title": "Default",
-          "description": "Switches focus to the top-level page content when true."
-        },
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -30065,6 +30330,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -30074,6 +30344,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -30101,6 +30376,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -30113,8 +30410,26 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Frame element to switch to."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "boolean",
+          "title": "Default",
+          "description": "Switches focus to the top-level page content when true."
+        },
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Frame element to switch to."
+            }
+          ]
         },
         "index": {
           "type": "integer",
@@ -30166,9 +30481,8 @@
     "description": "Moves the mouse pointer over an element.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -30181,6 +30495,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -30190,6 +30509,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -30217,6 +30541,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -30229,8 +30575,21 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Element over which the mouse pointer is moved."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Element over which the mouse pointer is moved."
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -30326,6 +30685,11 @@
           "title": "Name",
           "description": "Name to assign to the newly opened browser window."
         },
+        "type": {
+          "type": "string",
+          "title": "Type",
+          "description": "Type of browsing context to open: tab or window."
+        },
         "window": {
           "type": "string",
           "title": "Window",
@@ -30399,9 +30763,8 @@
     "description": "Presses a key or key combination on an element or the focused element.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -30414,6 +30777,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -30423,6 +30791,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -30450,6 +30823,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -30462,8 +30857,21 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Optional target element that receives the key press. Defaults to the focused element."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Optional target element that receives the key press. Defaults to the focused element."
+            }
+          ]
         },
         "keys": {
           "type": "string",
@@ -30484,9 +30892,8 @@
     "description": "Performs a right-click on an element to open its context menu.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -30499,6 +30906,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -30508,6 +30920,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -30535,6 +30952,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -30547,8 +30986,21 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Target element to right-click, identified by selector or property."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Target element to right-click, identified by selector or property."
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -30585,9 +31037,8 @@
     "description": "Sets the value of an input element.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -30600,6 +31051,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -30609,6 +31065,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -30636,6 +31097,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -30648,8 +31131,21 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Target input element, identified by selector or property."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Target input element, identified by selector or property."
+            }
+          ]
         },
         "value": {
           "type": "string",
@@ -30764,24 +31260,8 @@
     "description": "Verifies the current page URL, title, or element state and values.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "attribute": {
-          "type": "string",
-          "title": "Attribute",
-          "description": "Name of the element attribute to verify."
-        },
-        "check": {
-          "type": "string",
-          "title": "Check",
-          "description": "Value or condition to verify, such as displayed, enabled, selected, or the expected text."
-        },
-        "cssProperty": {
-          "type": "string",
-          "title": "CssProperty",
-          "description": "Name of the CSS property to verify."
-        },
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -30794,6 +31274,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -30803,6 +31288,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -30830,6 +31320,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -30842,8 +31354,36 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Target element to verify, identified by selector or property."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "attribute": {
+          "type": "string",
+          "title": "Attribute",
+          "description": "Name of the element attribute to verify."
+        },
+        "check": {
+          "type": "string",
+          "title": "Check",
+          "description": "Value or condition to verify, such as displayed, enabled, selected, or the expected text."
+        },
+        "cssProperty": {
+          "type": "string",
+          "title": "CssProperty",
+          "description": "Name of the CSS property to verify."
+        },
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Target element to verify, identified by selector or property."
+            }
+          ]
         },
         "expected": {
           "type": "string",
@@ -30864,14 +31404,8 @@
     "description": "Waits until an element or page satisfies the specified condition.",
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "type": "object",
-      "properties": {
-        "condition": {
-          "type": "string",
-          "title": "Condition",
-          "description": "Condition to wait for, such as visible, hidden, or a custom page condition."
-        },
-        "element": {
+      "definitions": {
+        "SeleniumElement": {
           "type": "object",
           "properties": {
             "className": {
@@ -30884,6 +31418,11 @@
               "title": "CssSelector",
               "description": "CSS selector for the target element."
             },
+            "direction": {
+              "type": "string",
+              "title": "Direction",
+              "description": "Relative position to the relative-to anchor element: above, below, left, right or near."
+            },
             "id": {
               "type": "string",
               "title": "Id",
@@ -30893,6 +31432,11 @@
               "type": "string",
               "title": "LinkText",
               "description": "Link text selector."
+            },
+            "locator": {
+              "type": "string",
+              "title": "Locator",
+              "description": "Custom Selenium By bean reference."
             },
             "name": {
               "type": "string",
@@ -30920,6 +31464,28 @@
               "title": "Property",
               "description": "Custom element property locator with name/value pair."
             },
+            "relativeTo": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "RelativeTo",
+                  "description": "Anchor element selector for relative lookups."
+                }
+              ]
+            },
+            "shadowRoot": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SeleniumElement"
+                },
+                {
+                  "title": "ShadowRoot",
+                  "description": "Shadow root host element selector."
+                }
+              ]
+            },
             "tagName": {
               "type": "string",
               "title": "TagName",
@@ -30932,8 +31498,26 @@
             }
           },
           "additionalProperties": false,
-          "title": "Element",
-          "description": "Target element to wait for, identified by selector or property."
+          "description": "Selenium element locator specification."
+        }
+      },
+      "type": "object",
+      "properties": {
+        "condition": {
+          "type": "string",
+          "title": "Condition",
+          "description": "Condition to wait for, such as visible, hidden, or a custom page condition."
+        },
+        "element": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeleniumElement"
+            },
+            {
+              "title": "Element",
+              "description": "Target element to wait for, identified by selector or property."
+            }
+          ]
         },
         "expected": {
           "type": "string",
