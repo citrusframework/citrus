@@ -360,6 +360,18 @@ public class WaitUntilActionTest extends AbstractUnitTest {
     }
 
     @Test
+    public void testMissingWaitCondition() {
+        var e = Assertions.assertThrows(CitrusRuntimeException.class, () -> {
+            WaitUntilAction action = new WaitUntilAction.Builder()
+                    .browser(seleniumBrowser)
+                    .element("class-name", "clickable")
+                    .build();
+            action.execute(context);
+        });
+        Assertions.assertEquals("Missing wait condition - use one of visible, hidden, present, absent, clickable, text, url, title", e.getMessage());
+    }
+
+    @Test
     public void testUnsupportedWaitCondition() {
         var e = Assertions.assertThrows(CitrusRuntimeException.class, () -> {
         WaitUntilAction action =  new WaitUntilAction.Builder()

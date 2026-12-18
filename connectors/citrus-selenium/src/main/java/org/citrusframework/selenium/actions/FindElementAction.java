@@ -26,7 +26,6 @@ import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
-import org.citrusframework.selenium.model.ElementAttributes;
 import org.citrusframework.selenium.model.ElementLocator;
 import org.citrusframework.util.StringUtils;
 import org.openqa.selenium.By;
@@ -147,7 +146,7 @@ public class FindElementAction extends AbstractSeleniumAction {
         }
 
         for (Map.Entry<String, String> attributeEntry : attributes.entrySet()) {
-            ValueAssertions.assertValue(String.format("attribute '%s'", attributeEntry.getKey()), attributeEntry.getValue(), ElementAttributes.getAttribute(element, attributeEntry.getKey()), context);
+            ValueAssertions.assertValue(String.format("attribute '%s'", attributeEntry.getKey()), attributeEntry.getValue(), element.getAttribute(attributeEntry.getKey()), context);
         }
 
         for (Map.Entry<String, String> styleEntry : styles.entrySet()) {

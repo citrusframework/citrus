@@ -140,16 +140,16 @@ public class FindElementActionTest extends AbstractUnitTest {
     }
 
     @Test
-    public void testExecuteFindByValidationPrefersDomAttribute() {
-        when(element.getDomAttribute("data-state")).thenReturn("ready");
-        when(element.getAttribute("data-state")).thenReturn("legacy");
+    public void testExecuteFindByValidationUsesLegacyLiveAttributeValue() {
+        when(element.getDomAttribute("href")).thenReturn("/docs");
+        when(element.getAttribute("href")).thenReturn("http://localhost:8080/docs");
 
         when(webDriver.findElement(any(By.class))).thenReturn(element);
 
         FindElementAction action = new FindElementAction.Builder()
                 .browser(seleniumBrowser)
-                .element("id", "status")
-                .attribute("data-state", "ready")
+                .element("id", "docs")
+                .attribute("href", "http://localhost:8080/docs")
                 .build();
         action.execute(context);
 
