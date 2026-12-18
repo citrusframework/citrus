@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openqa.selenium.By;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -523,6 +524,39 @@ public class VerifyActionTest extends AbstractUnitTest {
                 .execute(context);
 
         verify(shadowRoot).findElements(By.cssSelector(".item"));
+    }
+
+    @Test
+    public void shouldVerifyAbsentElementWhenShadowRootHostIsMissing() {
+        when(webDriver.findElement(By.id("host"))).thenThrow(new NoSuchElementException("missing"));
+        ElementLocator locator = ElementLocator.of("css-selector", ".banner")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+
+        new VerifyAction.Builder()
+                .browser(seleniumBrowser)
+                .absent()
+                .element(locator)
+                .build()
+                .execute(context);
+
+        verify(webDriver).findElement(By.id("host"));
+    }
+
+    @Test
+    public void shouldVerifyAbsentElementWhenRelativeAnchorIsMissing() {
+        when(webDriver.findElement(By.cssSelector(".toolbar")))
+                .thenThrow(new NoSuchElementException("missing"));
+        ElementLocator locator = ElementLocator.of("css-selector", ".banner")
+                .withRelativeTo(ElementLocator.of("css-selector", ".toolbar"), ElementLocator.Direction.BELOW);
+
+        new VerifyAction.Builder()
+                .browser(seleniumBrowser)
+                .absent()
+                .element(locator)
+                .build()
+                .execute(context);
+
+        verify(webDriver).findElement(By.cssSelector(".toolbar"));
     }
 
     @Test

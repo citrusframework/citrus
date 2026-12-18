@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openqa.selenium.By;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -297,6 +298,24 @@ public class ExtractActionTest extends AbstractUnitTest {
         action.execute(context);
     });
         Assertions.assertTrue(e.getMessage().matches("Failed to find element 'By\\.id: order-id' on page"), e.getMessage());
+    }
+
+    @Test
+    public void shouldExtractCountZeroWhenShadowRootHostIsMissing() {
+        when(webDriver.findElement(By.id("host"))).thenThrow(new NoSuchElementException("missing"));
+        ElementLocator locator = ElementLocator.of("css-selector", ".order-id")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+
+        ExtractAction action = new ExtractAction.Builder()
+                .browser(seleniumBrowser)
+                .element(locator)
+                .count()
+                .variable("orderCount")
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals("0", context.getVariable("orderCount"));
+        verify(webDriver).findElement(By.id("host"));
     }
 
     @Test

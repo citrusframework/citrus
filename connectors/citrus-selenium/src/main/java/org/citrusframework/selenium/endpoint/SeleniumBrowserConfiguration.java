@@ -300,6 +300,14 @@ public class SeleniumBrowserConfiguration extends AbstractEndpointConfiguration 
     }
 
     /**
+     * Checks whether a Firefox profile has been explicitly configured.
+     * @return true when a profile was configured
+     */
+    boolean hasFirefoxProfile() {
+        return firefoxProfile != null;
+    }
+
+    /**
      * Gets the browser options.
      * @return
      */

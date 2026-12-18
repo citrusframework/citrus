@@ -283,21 +283,22 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
 
     private WebDriver createLocalWebDriver(String browserType) {
         if (Browser.FIREFOX.is(browserType)) {
-            FirefoxProfile firefoxProfile = getEndpointConfiguration().getFirefoxProfile();
+            FirefoxOptions options = firefoxOptions();
+            FirefoxProfile firefoxProfile = options.getProfile();
 
             /* set custom download folder */
             firefoxProfile.setPreference("browser.download.dir", temporaryStorage.toFile().getAbsolutePath());
-
-            // NB: firefoxOptions() reuses the same FirefoxProfile instance from the configuration,
-            // so the download directory preference set above is preserved.
-            return new FirefoxDriver(firefoxOptions());
+            options.setProfile(firefoxProfile);
+            return new FirefoxDriver(options);
         } else if (Browser.IE.is(browserType)) {
             if (getEndpointConfiguration().getOptions() != null) {
                 return new InternetExplorerDriver(ieOptions());
             }
             return new InternetExplorerDriver();
         } else if (isEdge(browserType)) {
-            return new EdgeDriver(edgeOptions());
+            EdgeOptions options = edgeOptions();
+            applyChromiumDownloadDefaults(options, EdgeOptions.CAPABILITY);
+            return new EdgeDriver(options);
         } else if (Browser.SAFARI.is(browserType)) {
             warnOnUnsupportedBrowserOptions(browserType);
             if (getEndpointConfiguration().getOptions() != null) {
@@ -305,7 +306,9 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
             }
             return new SafariDriver();
         } else if (isChrome(browserType)) {
-            return new ChromeDriver(chromeOptions());
+            ChromeOptions options = chromeOptions();
+            applyChromiumDownloadDefaults(options, ChromeOptions.CAPABILITY);
+            return new ChromeDriver(options);
         } else if (Browser.HTMLUNIT.is(browserType)) {
             return getHtmlUnitDriver();
         }
@@ -324,7 +327,6 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
             options.addArguments("--headless=new");
         }
         options.addArguments(getEndpointConfiguration().getArguments());
-        applyChromiumDownloadDefaults(options, ChromeOptions.CAPABILITY);
         return options;
     }
 
@@ -339,7 +341,6 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
             options.addArguments("--headless=new");
         }
         options.addArguments(getEndpointConfiguration().getArguments());
-        applyChromiumDownloadDefaults(options, EdgeOptions.CAPABILITY);
         return options;
     }
 
@@ -349,8 +350,10 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      * @return
      */
     FirefoxOptions firefoxOptions() {
-        FirefoxOptions options = mergeConfiguredOptions(new FirefoxOptions())
-                .setProfile(getEndpointConfiguration().getFirefoxProfile());
+        FirefoxOptions options = mergeConfiguredOptions(new FirefoxOptions());
+        if (getEndpointConfiguration().hasFirefoxProfile() || !hasFirefoxOptionsProfile(options)) {
+            options.setProfile(getEndpointConfiguration().getFirefoxProfile());
+        }
         if (getEndpointConfiguration().isHeadless()) {
             options.addArguments("-headless");
         }
@@ -373,6 +376,11 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      */
     SafariOptions safariOptions() {
         return mergeConfiguredOptions(new SafariOptions());
+    }
+
+    private boolean hasFirefoxOptionsProfile(FirefoxOptions options) {
+        Object firefoxOptions = options.getCapability(FirefoxOptions.FIREFOX_OPTIONS);
+        return firefoxOptions instanceof Map<?, ?> map && map.get("profile") != null;
     }
 
     @SuppressWarnings("unchecked")

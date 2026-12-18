@@ -38,9 +38,13 @@ import org.junit.jupiter.api.parallel.Isolated;
 import org.mockito.Mockito;
 import org.openqa.selenium.MutableCapabilities;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.edge.EdgeDriver;
 import org.openqa.selenium.edge.EdgeOptions;
+import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
+import org.openqa.selenium.firefox.FirefoxProfile;
 import org.openqa.selenium.ie.InternetExplorerDriver;
 import org.openqa.selenium.ie.InternetExplorerOptions;
 import org.openqa.selenium.remote.CapabilityType;
@@ -167,25 +171,54 @@ public class SeleniumBrowserOptionsTest {
     }
 
     @Test
-    public void shouldApplyTemporaryDownloadDefaultsToChrome() {
+    public void shouldApplyTemporaryDownloadDefaultsToLocalChrome() {
         SeleniumBrowser browser = new SeleniumBrowserBuilder().type("chrome").build();
+        List<List<?>> constructorArgs = new ArrayList<>();
+        try (var mocked = Mockito.mockConstruction(ChromeDriver.class,
+                (mock, context) -> constructorArgs.add(context.arguments()))) {
+            try {
+                browser.start();
+                ChromeOptions options = (ChromeOptions) constructorArgs.get(0).get(0);
+                Map<String, Object> prefs = chromiumPrefs(options, ChromeOptions.CAPABILITY);
 
-        Map<String, Object> prefs = chromiumPrefs(browser.chromeOptions(), ChromeOptions.CAPABILITY);
-
-        Assertions.assertFalse((Boolean) prefs.get("download.prompt_for_download"));
-        Path directory = Path.of((String) prefs.get("download.default_directory"));
-        Assertions.assertTrue(Files.isDirectory(directory));
+                Assertions.assertFalse((Boolean) prefs.get("download.prompt_for_download"));
+                Path directory = Path.of((String) prefs.get("download.default_directory"));
+                Assertions.assertTrue(Files.isDirectory(directory));
+            } finally {
+                browser.stop();
+            }
+        }
     }
 
     @Test
-    public void shouldApplyTemporaryDownloadDefaultsToEdge() {
+    public void shouldApplyTemporaryDownloadDefaultsToLocalEdge() {
         SeleniumBrowser browser = new SeleniumBrowserBuilder().type("edge").build();
+        List<List<?>> constructorArgs = new ArrayList<>();
+        try (var mocked = Mockito.mockConstruction(EdgeDriver.class,
+                (mock, context) -> constructorArgs.add(context.arguments()))) {
+            try {
+                browser.start();
+                EdgeOptions options = (EdgeOptions) constructorArgs.get(0).get(0);
+                Map<String, Object> prefs = chromiumPrefs(options, EdgeOptions.CAPABILITY);
 
-        Map<String, Object> prefs = chromiumPrefs(browser.edgeOptions(), EdgeOptions.CAPABILITY);
+                Assertions.assertFalse((Boolean) prefs.get("download.prompt_for_download"));
+                Path directory = Path.of((String) prefs.get("download.default_directory"));
+                Assertions.assertTrue(Files.isDirectory(directory));
+            } finally {
+                browser.stop();
+            }
+        }
+    }
 
-        Assertions.assertFalse((Boolean) prefs.get("download.prompt_for_download"));
-        Path directory = Path.of((String) prefs.get("download.default_directory"));
-        Assertions.assertTrue(Files.isDirectory(directory));
+    @Test
+    public void shouldNotApplyLocalDownloadDefaultsToRemoteChromeOrEdge() {
+        Map<String, Object> chromePrefs = chromiumPrefs(remoteOptions("chrome"), ChromeOptions.CAPABILITY);
+        Map<String, Object> edgePrefs = chromiumPrefs(remoteOptions("edge"), EdgeOptions.CAPABILITY);
+
+        Assertions.assertFalse(chromePrefs.containsKey("download.default_directory"));
+        Assertions.assertFalse(chromePrefs.containsKey("download.prompt_for_download"));
+        Assertions.assertFalse(edgePrefs.containsKey("download.default_directory"));
+        Assertions.assertFalse(edgePrefs.containsKey("download.prompt_for_download"));
     }
 
     @Test
@@ -206,8 +239,7 @@ public class SeleniumBrowserOptionsTest {
         Assertions.assertTrue(chromeArgs(effective).containsAll(List.of("--user-arg", "--headless=new", "--citrus-arg")));
         Assertions.assertFalse(chromeArgs(configured).contains("--headless=new"));
         Assertions.assertFalse(chromeArgs(configured).contains("--citrus-arg"));
-        Assertions.assertTrue(chromiumPrefs(effective, ChromeOptions.CAPABILITY).keySet()
-                .containsAll(List.of("download.default_directory", "download.prompt_for_download", "profile.default_content_setting_values.notifications")));
+        Assertions.assertTrue(chromiumPrefs(effective, ChromeOptions.CAPABILITY).containsKey("profile.default_content_setting_values.notifications"));
         Assertions.assertFalse(chromiumPrefs(configured, ChromeOptions.CAPABILITY).containsKey("download.default_directory"));
     }
 
@@ -223,11 +255,21 @@ public class SeleniumBrowserOptionsTest {
                 .options(configured)
                 .build();
 
-        Map<String, Object> prefs = chromiumPrefs(browser.chromeOptions(), ChromeOptions.CAPABILITY);
+        List<List<?>> constructorArgs = new ArrayList<>();
+        try (var mocked = Mockito.mockConstruction(ChromeDriver.class,
+                (mock, context) -> constructorArgs.add(context.arguments()))) {
+            try {
+                browser.start();
+                ChromeOptions effective = (ChromeOptions) constructorArgs.get(0).get(0);
+                Map<String, Object> prefs = chromiumPrefs(effective, ChromeOptions.CAPABILITY);
 
-        Assertions.assertEquals("/custom/downloads", prefs.get("download.default_directory"));
-        Assertions.assertEquals(true, prefs.get("download.prompt_for_download"));
-        Assertions.assertEquals("kept", prefs.get("custom.setting"));
+                Assertions.assertEquals("/custom/downloads", prefs.get("download.default_directory"));
+                Assertions.assertEquals(true, prefs.get("download.prompt_for_download"));
+                Assertions.assertEquals("kept", prefs.get("custom.setting"));
+            } finally {
+                browser.stop();
+            }
+        }
     }
 
     @Test
@@ -238,11 +280,44 @@ public class SeleniumBrowserOptionsTest {
                 .type("edge")
                 .options(configured)
                 .build();
+        List<List<?>> constructorArgs = new ArrayList<>();
+        try (var mocked = Mockito.mockConstruction(EdgeDriver.class,
+                (mock, context) -> constructorArgs.add(context.arguments()))) {
+            try {
+                browser.start();
+                EdgeOptions effective = (EdgeOptions) constructorArgs.get(0).get(0);
+                Map<String, Object> prefs = chromiumPrefs(effective, EdgeOptions.CAPABILITY);
 
-        Map<String, Object> prefs = chromiumPrefs(browser.edgeOptions(), EdgeOptions.CAPABILITY);
+                Assertions.assertEquals(true, prefs.get("download.prompt_for_download"));
+                Assertions.assertTrue(Files.isDirectory(Path.of((String) prefs.get("download.default_directory"))));
+            } finally {
+                browser.stop();
+            }
+        }
+    }
 
-        Assertions.assertEquals(true, prefs.get("download.prompt_for_download"));
-        Assertions.assertTrue(Files.isDirectory(Path.of((String) prefs.get("download.default_directory"))));
+    @Test
+    public void shouldPreserveConfiguredFirefoxOptionsProfileAndApplyLocalDownloadDirectory() {
+        FirefoxProfile configuredProfile = new FirefoxProfile();
+        configuredProfile.setPreference("custom.preference", "configured");
+        FirefoxOptions configured = new FirefoxOptions().setProfile(configuredProfile);
+        SeleniumBrowser browser = new SeleniumBrowserBuilder().type("firefox").options(configured).build();
+        List<List<?>> constructorArgs = new ArrayList<>();
+        try (var mocked = Mockito.mockConstruction(FirefoxDriver.class,
+                (mock, context) -> constructorArgs.add(context.arguments()))) {
+            try {
+                browser.start();
+                FirefoxOptions effective = (FirefoxOptions) constructorArgs.get(0).get(0);
+                FirefoxProfile profile = effective.getProfile();
+                Assertions.assertNotNull(profile);
+                Assertions.assertEquals("configured", profile.getStringPreference("custom.preference", null));
+                Assertions.assertEquals(-1, profile.getIntegerPreference("browser.download.folderList", -1));
+                Path directory = Path.of(profile.getStringPreference("browser.download.dir", null));
+                Assertions.assertTrue(Files.isDirectory(directory));
+            } finally {
+                browser.stop();
+            }
+        }
     }
 
     @Test

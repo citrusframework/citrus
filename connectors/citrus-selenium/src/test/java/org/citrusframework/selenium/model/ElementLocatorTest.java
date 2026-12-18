@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.openqa.selenium.By;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -154,6 +155,28 @@ public class ElementLocatorTest extends AbstractUnitTest {
 
         assertEquals(List.of(target), locator.findElements(driver, context));
         verify(shadowRoot).findElements(By.className("item"));
+    }
+
+    @Test
+    public void testFindElementsReturnsEmptyWhenShadowRootHostIsMissing() {
+        WebDriver driver = mock(WebDriver.class);
+        when(driver.findElement(By.id("host"))).thenThrow(new NoSuchElementException("missing"));
+        ElementLocator locator = ElementLocator.of("css-selector", ".item")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+
+        assertEquals(List.of(), locator.findElements(driver, context));
+        verify(driver).findElement(By.id("host"));
+    }
+
+    @Test
+    public void testFindElementsReturnsEmptyWhenRelativeAnchorIsMissing() {
+        WebDriver driver = mock(WebDriver.class);
+        when(driver.findElement(By.cssSelector(".toolbar"))).thenThrow(new NoSuchElementException("missing"));
+        ElementLocator locator = ElementLocator.of("css-selector", ".save")
+                .withRelativeTo(ElementLocator.of("css-selector", ".toolbar"), ElementLocator.Direction.BELOW);
+
+        assertEquals(List.of(), locator.findElements(driver, context));
+        verify(driver).findElement(By.cssSelector(".toolbar"));
     }
 
     @Test

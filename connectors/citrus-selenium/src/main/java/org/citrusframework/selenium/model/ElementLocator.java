@@ -22,6 +22,7 @@ import java.util.Locale;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.openqa.selenium.By;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -193,10 +194,21 @@ public class ElementLocator {
     }
 
     private List<WebElement> findElementsInScope(SearchContext scope, TestContext context) {
-        SearchContext effectiveScope = effectiveScope(scope, context);
+        SearchContext effectiveScope;
+        try {
+            effectiveScope = effectiveScope(scope, context);
+        } catch (NoSuchElementException e) {
+            return List.of();
+        }
+
         By leafBy = resolveLeaf(context);
         if (relativeTo != null) {
-            WebElement anchor = relativeTo.findElementInScope(effectiveScope, context);
+            WebElement anchor;
+            try {
+                anchor = relativeTo.findElementInScope(effectiveScope, context);
+            } catch (NoSuchElementException e) {
+                return List.of();
+            }
             return effectiveScope.findElements(applyDirection(leafBy, anchor, direction));
         }
         return effectiveScope.findElements(leafBy);

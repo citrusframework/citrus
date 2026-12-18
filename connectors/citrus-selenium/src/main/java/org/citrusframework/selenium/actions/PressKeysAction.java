@@ -46,7 +46,7 @@ public class PressKeysAction extends FindElementAction {
 
     @Override
     protected boolean requiresElementBeforeExecute() {
-        return getBy() != null || getProperty() != null;
+        return getElementLocator() != null;
     }
 
     @Override
