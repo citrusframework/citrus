@@ -24,6 +24,7 @@ import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.citrusframework.CitrusVersion;
+import org.citrusframework.catalog.DocInfo;
 
 /**
  * MCP Tools for querying the Citrus documentation using Quarkus MCP Server.
@@ -66,7 +67,7 @@ public class DocsTools {
     @Tool(description = "Get documentation AsciiDoc for a given component kind and search key. " +
             "The kind is the Citrus component type such as action, container, endpoint, function, validationMatcher. " +
             "The search key may be the name of a Citrus test component.")
-    public DocsData.DocInfo citrus_docs_page(
+    public DocInfo citrus_docs_page(
             @ToolArg(description = "Test component type (e.g. action, endpoint, function)") String kind,
             @ToolArg(description = "Search key (e.g., name of a test action or endpoint)") String searchKey,
             @ToolArg(required = false, description = "Citrus version to query. If not specified, uses the default catalog version.") String version) {
@@ -87,7 +88,7 @@ public class DocsTools {
         }
 
         try {
-            DocsData.DocInfo info = docsData.getDocsPage(kind, searchKey, citrusVersion);
+            DocInfo info = docsData.getDocsPage(kind, searchKey, citrusVersion);
             if (info == null) {
                 throw new ToolCallException("No matching documentation found for kind: %s and search key: %s".formatted(kind, searchKey));
             }
