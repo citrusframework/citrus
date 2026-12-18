@@ -239,4 +239,3 @@ class SecretPatternRedactorTest {
                 redactor.sanitizeEndpoint("failed extension://chrome:1234?token=SECRET", "extension://chrome?token=SECRET"));
     }
 }
-
