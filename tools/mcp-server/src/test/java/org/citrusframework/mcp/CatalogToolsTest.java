@@ -24,9 +24,11 @@ class CatalogToolsTest {
 
     private CatalogTools createTools() {
         CatalogService catalogService = new CatalogService();
+        DocsData docsData = new DocsData();
 
         CatalogTools tools = new CatalogTools();
         tools.catalogService = catalogService;
+        tools.docsData = docsData;
         return tools;
     }
 
@@ -180,6 +182,43 @@ class CatalogToolsTest {
 
         assertThat(result).isNotNull();
         assertThat(result.count()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldGetCatalogSample() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.SampleResult result = tools.citrus_catalog_sample("action", "send", null);
+
+        assertThat(result).isNotNull();
+        assertThat(result.kind()).isEqualTo("action");
+        assertThat(result.name()).isEqualTo("send");
+        assertThat(result.count()).isGreaterThan(0);
+        assertThat(result.samples()).isNotEmpty();
+        assertThat(result.samples().get(0).yaml()).isNotBlank();
+        assertThat(result.samples().get(0).source()).contains("send");
+        assertThat(result.samples().get(0).generated()).isFalse();
+    }
+
+    @Test
+    void shouldGetCatalogSampleWithLimit() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.SampleResult result = tools.citrus_catalog_sample("action", "send", 1);
+
+        assertThat(result).isNotNull();
+        assertThat(result.samples()).hasSize(1);
+    }
+
+    @Test
+    void shouldReturnEmptySamplesForUnknownComponent() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.SampleResult result = tools.citrus_catalog_sample("action", "nonexistent-xyz", null);
+
+        assertThat(result).isNotNull();
+        assertThat(result.count()).isEqualTo(0);
+        assertThat(result.samples()).isEmpty();
     }
 
 }
