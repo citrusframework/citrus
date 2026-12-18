@@ -22,6 +22,7 @@ import org.citrusframework.api.actions.selenium.SeleniumExtractActionBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementAttributes;
 import org.citrusframework.selenium.model.ElementLocator;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -100,10 +101,7 @@ public class ExtractAction extends AbstractSeleniumAction {
             }
             case ATTRIBUTE -> {
                 WebElement found = requireElement(elementToExtract, by);
-                String actual = found.getDomAttribute(property);
-                if (actual == null) {
-                    actual = found.getAttribute(property);
-                }
+                String actual = ElementAttributes.getAttribute(found, property);
                 if (actual == null) {
                     throw new CitrusRuntimeException(String.format("Failed to extract attribute '%s' from element '%s'", property, by));
                 }

@@ -180,6 +180,23 @@ public class ExtractActionTest extends AbstractUnitTest {
     }
 
     @Test
+    public void shouldExtractDomAttributeOverLegacyAttribute() {
+        when(element.getDomAttribute("href")).thenReturn("https://citrusframework.org/dom");
+        when(element.getAttribute("href")).thenReturn("https://citrusframework.org/legacy");
+
+        ExtractAction action = new ExtractAction.Builder()
+                .browser(seleniumBrowser)
+                .element("id", "docs")
+                .attribute("href")
+                .variable("href")
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals(context.getVariable("href"), "https://citrusframework.org/dom");
+        verify(element).getDomAttribute("href");
+    }
+
+    @Test
     public void shouldExtractCssValue() {
         when(element.getCssValue("color")).thenReturn("#000000");
 
