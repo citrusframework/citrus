@@ -245,6 +245,8 @@ Waiting can also be driven by a predicate evaluated against the matched element:
 $(playwright().waitFor().locator("#grid").function("el => el.children.length > 10"));
 ----
 
+The expression may return a promise. Playwright awaits it, so a resolved `false` keeps waiting until the predicate resolves `true`, and a rejected promise fails the action.
+
 [[playwright-frames]]
 == Frames
 
@@ -301,7 +303,8 @@ $(playwright().verify().locator("#panel").ariaSnapshotMatches("- heading \"Title
 
 Unrendered DOM text — such as light-DOM text not assigned to any `<slot>` in a shadow root, or
 text placed directly inside a closed `<details>` element — is excluded from ARIA snapshots and
-accessible-name calculations (`LocatorSpec.role(...).name(...)`).
+accessible-name calculations (`LocatorSpec.role(...).name(...)`). Snapshots mark required controls
+with `[required]`, and option and optgroup accessible names use their `label` attribute.
 
 Extract values into test variables:
 
@@ -332,9 +335,10 @@ Cookie `read` and `verify` actions inspect all cookies in the current browser co
 Pass `url(...)` (or `url` in XML/YAML) to filter cookies for a specific request URL using strict
 RFC 6265 rules: host-only cookies do not match subdomains, `Path=/api` does not match `/apiv2`,
 and `Path=/foo/` does not match `/foo`. Nameless cookies (`Set-Cookie: token`) are stored and
-queried with an empty cookie name (`""`). Cookie `clear` removes every cookie in the context by
-default, or selectively clears matching cookies when narrowed by `name(...)`, `domain(...)`,
-and/or `path(...)`:
+queried with an empty cookie name (`""`). Cookies added with a `url` use the RFC 6265 default
+path (`/api`, not `/api/`). Cookie `clear` removes every cookie in the context by default, or
+selectively clears matching cookies when narrowed by `name(...)`, `domain(...)`, and/or
+`path(...)`:
 
 [source,java]
 ----
