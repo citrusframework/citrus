@@ -21,6 +21,7 @@ import org.citrusframework.selenium.actions.*;
 import org.citrusframework.selenium.model.ElementLocator;
 import org.citrusframework.selenium.pages.UserFormPage;
 import org.openqa.selenium.By;
+import org.openqa.selenium.WindowType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -209,7 +210,7 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertNull(openWindowAction.getBrowser());
         Assertions.assertEquals(openWindowAction.getName(), "selenium:open-window");
         Assertions.assertEquals(openWindowAction.getWindowName(), "newWindow");
-        Assertions.assertEquals(openWindowAction.getWindowType(), org.openqa.selenium.WindowType.WINDOW);
+        Assertions.assertEquals(openWindowAction.getWindowType(), WindowType.WINDOW);
 
         SwitchWindowAction switchWindowAction = (SwitchWindowAction) getNextTestActionFromTest();
         Assertions.assertNull(switchWindowAction.getBrowser());

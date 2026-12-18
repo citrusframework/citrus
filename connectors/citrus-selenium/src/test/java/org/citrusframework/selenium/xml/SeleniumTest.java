@@ -40,6 +40,7 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.WindowType;
 import org.openqa.selenium.htmlunit.HtmlUnitDriver;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -122,8 +123,8 @@ public class SeleniumTest extends AbstractXmlActionTest {
         lenient().when(webDriver.getWindowHandles()).thenReturn(Set.of("switchWindow", "closeWindow")).thenReturn(Set.of("newWindow", "switchWindow", "closeWindow"));
         lenient().when(webDriver.getWindowHandle()).thenReturn("newWindow", "switchWindow", "closeWindow");
         lenient().when(targetLocator.window(any(String.class))).thenReturn(webDriver);
-        lenient().when(targetLocator.newWindow(org.openqa.selenium.WindowType.WINDOW)).thenReturn(webDriver);
-        lenient().when(targetLocator.newWindow(org.openqa.selenium.WindowType.TAB)).thenReturn(webDriver);
+        lenient().when(targetLocator.newWindow(WindowType.WINDOW)).thenReturn(webDriver);
+        lenient().when(targetLocator.newWindow(WindowType.TAB)).thenReturn(webDriver);
         lenient().when(browser.getStoredFile(any(String.class))).thenReturn("file.txt");
         lenient().when(webDriver.manage()).thenReturn(options);
         lenient().when(options.getCookieNamed("session")).thenReturn(new org.openqa.selenium.Cookie("session", "abc123"));
@@ -386,7 +387,7 @@ public class SeleniumTest extends AbstractXmlActionTest {
         Assertions.assertNull(openWindowAction.getBrowser());
         Assertions.assertEquals(openWindowAction.getName(), "selenium:open-window");
         Assertions.assertEquals(openWindowAction.getWindowName(), "newWindow");
-        Assertions.assertEquals(openWindowAction.getWindowType(), org.openqa.selenium.WindowType.WINDOW);
+        Assertions.assertEquals(openWindowAction.getWindowType(), WindowType.WINDOW);
 
         SwitchWindowAction switchWindowAction = (SwitchWindowAction) result.getTestAction(actionIndex++);
         Assertions.assertNull(switchWindowAction.getBrowser());
