@@ -163,6 +163,56 @@
           </compilerArgs>
         </configuration>
       </plugin>
+      <!-- Copy user manual .adoc files into the JAR for runtime search -->
+      <plugin>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-user-manual</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/generated-resources/manual</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/../../src/manual</directory>
+                  <filtering>false</filtering>
+                  <includes>
+                    <include>*.adoc</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Generate index.txt listing all copied user manual filenames -->
+      <plugin>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>generate-user-manual-index</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <fileset id="doc-files" dir="${project.build.directory}/generated-resources/manual">
+                  <include name="*.adoc"/>
+                </fileset>
+                <pathconvert property="doc-list" refid="doc-files" pathsep="${line.separator}">
+                  <flattenmapper/>
+                </pathconvert>
+                <echo file="${project.build.outputDirectory}/manual/index.txt"
+                      message="${doc-list}"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
