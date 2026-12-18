@@ -171,6 +171,7 @@ public class SeleniumTest extends AbstractYamlActionTest {
         Assertions.assertNull(alertAction.getBrowser());
         Assertions.assertEquals(alertAction.getName(), "selenium:alert");
         Assertions.assertEquals(alertAction.getText(), "This is a warning message!");
+        Assertions.assertEquals(alertAction.getInput(), "confirmed");
         Assertions.assertFalse(alertAction.isAccept());
 
         FindElementAction findElementAction = (FindElementAction) result.getTestAction(actionIndex++);

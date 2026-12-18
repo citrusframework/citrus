@@ -30,6 +30,7 @@
     <selenium>
       <alert accept="false">
         <text>This is a warning message!</text>
+        <alert-input>confirmed</alert-input>
       </alert>
     </selenium>
 

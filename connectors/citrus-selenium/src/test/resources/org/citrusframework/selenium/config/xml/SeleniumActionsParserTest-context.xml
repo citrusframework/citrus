@@ -17,6 +17,12 @@
                 <selenium:alert-text>This is a warning message!</selenium:alert-text>
             </selenium:alert>
 
+            <selenium:alert accept="true" input="myInput"/>
+
+            <selenium:alert accept="false">
+                <selenium:alert-input>childInput</selenium:alert-input>
+            </selenium:alert>
+
             <selenium:find>
                 <selenium:element class-name="clickable" validate-tag-name="button" text="Ok" displayed="true" enabled="false">
                     <selenium:attributes>

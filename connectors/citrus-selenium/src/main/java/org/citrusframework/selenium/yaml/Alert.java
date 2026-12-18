@@ -35,6 +35,14 @@ public class Alert extends AbstractSeleniumAction.Builder<AlertAction, Alert> {
     }
 
     /**
+     * Send input text to an alert prompt.
+     */
+    @SchemaProperty(description = "Input text sent to an alert prompt before accepting or dismissing.")
+    public void setInput(String input) {
+        this.delegate.input(input);
+    }
+
+    /**
      * Accept alert dialog.
      */
     @SchemaProperty(description = "Accepts the alert when true; dismisses it when false.")

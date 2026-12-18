@@ -32,7 +32,7 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
 
     @Test
     public void testActionParser() {
-        assertActionCount(29);
+        assertActionCount(31);
 
         StartBrowserAction startAction = (StartBrowserAction) getNextTestActionFromTest();
         Assertions.assertNotNull(startAction.getBrowser());
@@ -48,6 +48,16 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertNull(alertAction.getBrowser());
         Assertions.assertEquals(alertAction.getName(), "selenium:alert");
         Assertions.assertEquals(alertAction.getText(), "This is a warning message!");
+        Assertions.assertFalse(alertAction.isAccept());
+
+        alertAction = (AlertAction) getNextTestActionFromTest();
+        Assertions.assertEquals(alertAction.getName(), "selenium:alert");
+        Assertions.assertEquals(alertAction.getInput(), "myInput");
+        Assertions.assertTrue(alertAction.isAccept());
+
+        alertAction = (AlertAction) getNextTestActionFromTest();
+        Assertions.assertEquals(alertAction.getName(), "selenium:alert");
+        Assertions.assertEquals(alertAction.getInput(), "childInput");
         Assertions.assertFalse(alertAction.isAccept());
 
         FindElementAction findElementAction = (FindElementAction) getNextTestActionFromTest();
@@ -228,6 +238,16 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         StopBrowserAction stopAction = (StopBrowserAction) getNextTestActionFromTest();
         Assertions.assertNotNull(stopAction.getBrowser());
         Assertions.assertEquals(stopAction.getName(), "selenium:stop");
+    }
+
+    @Test
+    public void testConflictingAlertInputs() {
+        Exception exception = Assertions.assertThrows(Exception.class, () -> createApplicationContext("alert-conflict"));
+        Throwable cause = exception;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        Assertions.assertEquals("Conflicting alert input attributes 'input' and 'alert-input' - use only one of them", cause.getMessage());
     }
 
     @Test
