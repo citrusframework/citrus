@@ -78,6 +78,14 @@
                 <selenium:element id="dialog"/>
             </selenium:wait>
 
+            <selenium:wait until="text" expected="Hello" timeout="10000">
+                <selenium:element id="greeting"/>
+            </selenium:wait>
+
+            <selenium:wait condition="visible">
+                <selenium:element class-name="ready"/>
+            </selenium:wait>
+
             <selenium:javascript>
                 <selenium:script>alert('This is awesome!')</selenium:script>
                 <selenium:errors>

@@ -1879,6 +1879,10 @@ actions:
 The example waits for the element _info-dialog_ to disappear. The time to wait is 5000 milliseconds by default. You can set the timeout on the action. Due
 to Selenium limitations the minimum wait time is 1000 milliseconds.
 
+In XML the wait condition can be set with the `until` attribute or its alias `condition`. Use only one of them, or provide the same value in both;
+conflicting values fail during test parsing. The optional `timeout` attribute sets the wait time in milliseconds and `expected` provides the value used by
+conditions such as _text_, _url_ and _title_.
+
 The wait action supports the following conditions:
 
 [horizontal]
