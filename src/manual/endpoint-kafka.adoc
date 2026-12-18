@@ -72,6 +72,16 @@ public KafkaEndpoint helloKafkaEndpoint() {
           server="localhost:9092"/>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+endpoints:
+  - kafka:
+      name: "helloKafkaEndpoint"
+      topic: "hello"
+      server: "localhost:9092"
+----
+
 The endpoint component receives a unique id as well as a Kafka topic name. The bootstrap server url that points to the Kafka
 message brokers completes our first Kafka endpoint component definition. With this configuration you will be able to send and
 receive records on the given topic.
@@ -105,6 +115,18 @@ public KafkaEndpoint helloKafkaEndpoint() {
           server="localhost:9092"
           partition="1"
           consumer-group="citrus_group"/>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+endpoints:
+  - kafka:
+      name: "helloKafkaEndpoint"
+      topic: "hello"
+      server: "localhost:9092"
+      partition: 1
+      consumerGroup: "citrus_group"
 ----
 
 The endpoint is now ready to be used inside a test case.
@@ -344,6 +366,23 @@ send(helloKafkaEndpoint)
 </header>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaMessageHeadersTest
+actions:
+  - send:
+      endpoint: "helloKafkaEndpoint"
+      message:
+        headers:
+          - name: "citrus_kafka_topic"
+            value: "my.very.special.topic"
+          - name: "citrus_kafka_messageKey"
+            value: "myKey"
+          - name: "citrus_kafka_partition"
+            value: "1"
+----
+
 The header entries above are used in a send operation in order to overwrite the topic destination, to set the record key
 and to specify the target partition of the producer record. These settings do only apply for the very specific send operation.
 Default values on the Kafka endpoint are overwritten respectively.
@@ -367,6 +406,20 @@ send(helloKafkaEndpoint)
 <header>
     <element name="citrus_kafka_messageKey" value="1" type="integer"/>
 </header>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaMessageKeyTest
+actions:
+  - send:
+      endpoint: "helloKafkaEndpoint"
+      message:
+        headers:
+          - name: "citrus_kafka_messageKey"
+            value: "1"
+            type: "integer"
 ----
 
 In case of a receiving operation message headers are valuable validation objects that can be used to verify the message content with
@@ -394,6 +447,27 @@ receive(helloKafkaEndpoint)
     <element name="citrus_kafka_partition" value="1"/>
     <element name="citrus_kafka_offset" value="@assertThat(greaterThanOrEqualTo(0))@"/>
 </header>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaMessageHeadersTest
+actions:
+  - receive:
+      endpoint: "helloKafkaEndpoint"
+      message:
+        headers:
+          - name: "citrus_kafka_timestamp"
+            value: "@assertThat(greaterThan(0))@"
+          - name: "citrus_kafka_topic"
+            value: "my.expected.topic"
+          - name: "citrus_kafka_messageKey"
+            value: "myKey"
+          - name: "citrus_kafka_partition"
+            value: "1"
+          - name: "citrus_kafka_offset"
+            value: "@assertThat(greaterThanOrEqualTo(0))@"
 ----
 
 These are the available Kafka message headers in Citrus:
@@ -498,6 +572,24 @@ then(
       <element name="event-lookback-window" value="PT1S"/>
     </selector>
 </receive>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaSelectorTest
+actions:
+  - receive:
+      endpoint: "helloKafkaEndpoint"
+      description: "Receive selective Kafka message"
+      selector:
+        element:
+          - name: "header-filter-key"
+            value: "key"
+          - name: "header-filter-value"
+            value: "value"
+          - name: "event-lookback-window"
+            value: "PT1S"
 ----
 
 [[kafka-message-selector-configuration]]
@@ -636,6 +728,22 @@ then(
 </receive>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaSelectorTest
+actions:
+  - receive:
+      endpoint: "helloKafkaEndpoint"
+      description: "Receive Kafka message by record key"
+      selector:
+        element:
+          - name: "key-filter-value"
+            value: "order-42"
+          - name: "event-lookback-window"
+            value: "PT1S"
+----
+
 `citrus_kafka_messageKey` is accepted as a shorthand for `key-filter-value` and defaults to `EQUALS` matching:
 
 .XML
@@ -647,6 +755,21 @@ then(
       <element name="event-lookback-window" value="PT1S"/>
     </selector>
 </receive>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaSelectorTest
+actions:
+  - receive:
+      endpoint: "helloKafkaEndpoint"
+      selector:
+        element:
+          - name: "citrus_kafka_messageKey"
+            value: "order-42"
+          - name: "event-lookback-window"
+            value: "PT1S"
 ----
 
 [cols="2,2,2"]
@@ -770,6 +893,21 @@ send("kafka:hello")
 </send>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaDynamicEndpointTest
+actions:
+  - send:
+      endpoint: "kafka:hello"
+      message:
+        body:
+          data: "foo"
+        headers:
+          - name: "citrus_kafka_messageKey"
+            value: "1"
+----
+
 This action above will create a dynamic Kafka endpoint and publish the message to the `hello` topic. The dynamic endpoint
 url uses the `kafka:` scheme and gives the topic name as resource path. In addition to that the dynamic endpoint url is able
 to set multiple parameters such as `server`. Let's have a look at this in a small example.
@@ -789,6 +927,18 @@ send("kafka:hello?server=localhost:9091")
         ...
     </message>
 </send>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: KafkaDynamicEndpointTest
+actions:
+  - send:
+      endpoint: "kafka:hello?server=localhost:9091"
+      message:
+        body:
+          data: "foo"
 ----
 
 You can add multiple parameters to the endpoint url in order to set properties on the dynamic endpoint. You can read more
