@@ -115,4 +115,16 @@ public @interface SeleniumBrowserConfig {
      */
     long scriptTimeout() default -1L;
 
+    /**
+     * Browser specific options bean reference.
+     * @return
+     */
+    String options() default "";
+
+    /**
+     * Implicit wait timeout in milliseconds. Values below zero keep the driver default.
+     * @return
+     */
+    long implicitWait() default -1L;
+
 }

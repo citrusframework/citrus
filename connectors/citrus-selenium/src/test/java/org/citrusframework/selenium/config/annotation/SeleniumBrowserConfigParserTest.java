@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openqa.selenium.MutableCapabilities;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.firefox.FirefoxProfile;
 import org.openqa.selenium.remote.Browser;
@@ -80,7 +81,9 @@ public class SeleniumBrowserConfigParserTest extends AbstractUnitTest {
             arguments={"--lang=de", "--no-sandbox"},
             windowSize="1280x800",
             pageLoadTimeout=10000L,
-            scriptTimeout=5000L)
+            scriptTimeout=5000L,
+            options="browserOptions",
+            implicitWait=1500L)
     private SeleniumBrowser browser5;
 
     @Mock
@@ -91,11 +94,14 @@ public class SeleniumBrowserConfigParserTest extends AbstractUnitTest {
     private WebDriver webDriver;
     @Mock
     private FirefoxProfile firefoxProfile;
+    @Mock
+    private MutableCapabilities browserOptions;
 
     @BeforeEach
     public void setup() {
         lenient().when(referenceResolver.resolve("webDriver", WebDriver.class)).thenReturn(webDriver);
         lenient().when(referenceResolver.resolve("firefoxProfile", FirefoxProfile.class)).thenReturn(firefoxProfile);
+        lenient().when(referenceResolver.resolve("browserOptions", MutableCapabilities.class)).thenReturn(browserOptions);
         lenient().when(referenceResolver.resolve("eventListener", WebDriverListener.class)).thenReturn(eventListener);
         lenient().when(referenceResolver.resolve(new String[] { "eventListener" }, WebDriverListener.class)).thenReturn(Collections.singletonList(eventListener));
     }
@@ -123,6 +129,8 @@ public class SeleniumBrowserConfigParserTest extends AbstractUnitTest {
         Assertions.assertNull(browser1.getEndpointConfiguration().getWindowSize());
         Assertions.assertNull(browser1.getEndpointConfiguration().getPageLoadTimeout());
         Assertions.assertNull(browser1.getEndpointConfiguration().getScriptTimeout());
+        Assertions.assertNull(browser1.getEndpointConfiguration().getOptions());
+        Assertions.assertNull(browser1.getEndpointConfiguration().getImplicitWait());
     }
 
     @Test
@@ -169,6 +177,8 @@ public class SeleniumBrowserConfigParserTest extends AbstractUnitTest {
         Assertions.assertEquals(browser5.getEndpointConfiguration().getWindowSize(), "1280x800");
         Assertions.assertEquals(browser5.getEndpointConfiguration().getPageLoadTimeout(), Long.valueOf(10000L));
         Assertions.assertEquals(browser5.getEndpointConfiguration().getScriptTimeout(), Long.valueOf(5000L));
+        Assertions.assertEquals(browser5.getEndpointConfiguration().getOptions(), browserOptions);
+        Assertions.assertEquals(browser5.getEndpointConfiguration().getImplicitWait(), Long.valueOf(1500L));
     }
 
     @Test

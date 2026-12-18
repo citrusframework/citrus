@@ -56,6 +56,8 @@ public class SeleniumBrowserParserTest extends AbstractBeanDefinitionParserTest 
         Assertions.assertNull(browser.getEndpointConfiguration().getWindowSize());
         Assertions.assertNull(browser.getEndpointConfiguration().getPageLoadTimeout());
         Assertions.assertNull(browser.getEndpointConfiguration().getScriptTimeout());
+        Assertions.assertNull(browser.getEndpointConfiguration().getOptions());
+        Assertions.assertNull(browser.getEndpointConfiguration().getImplicitWait());
     }
 
     @Test
@@ -102,5 +104,7 @@ public class SeleniumBrowserParserTest extends AbstractBeanDefinitionParserTest 
         Assertions.assertEquals(browser.getEndpointConfiguration().getWindowSize(), "1280x800");
         Assertions.assertEquals(browser.getEndpointConfiguration().getPageLoadTimeout(), Long.valueOf(10000L));
         Assertions.assertEquals(browser.getEndpointConfiguration().getScriptTimeout(), Long.valueOf(5000L));
+        Assertions.assertEquals(browser.getEndpointConfiguration().getOptions(), beanDefinitionContext.getBean("browserOptions"));
+        Assertions.assertEquals(browser.getEndpointConfiguration().getImplicitWait(), Long.valueOf(2000L));
     }
 }

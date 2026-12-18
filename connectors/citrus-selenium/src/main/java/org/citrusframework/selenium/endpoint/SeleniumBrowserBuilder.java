@@ -27,6 +27,7 @@ import org.citrusframework.base.endpoint.AbstractEndpointBuilder;
 import org.citrusframework.util.StringUtils;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
+import org.openqa.selenium.MutableCapabilities;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.firefox.FirefoxProfile;
 import org.openqa.selenium.support.events.WebDriverListener;
@@ -43,6 +44,7 @@ public class SeleniumBrowserBuilder extends AbstractEndpointBuilder<SeleniumBrow
 
     private String firefoxProfile;
     private String webDriver;
+    private String options;
     private final List<String> eventListeners = new ArrayList<>();
 
     @Override
@@ -54,6 +56,10 @@ public class SeleniumBrowserBuilder extends AbstractEndpointBuilder<SeleniumBrow
 
             if (StringUtils.hasText(webDriver)) {
                 webDriver(referenceResolver.resolve(webDriver, WebDriver.class));
+            }
+
+            if (StringUtils.hasText(options)) {
+                options(referenceResolver.resolve(options, MutableCapabilities.class));
             }
 
             if (!eventListeners.isEmpty()) {
@@ -128,6 +134,34 @@ public class SeleniumBrowserBuilder extends AbstractEndpointBuilder<SeleniumBrow
     @XmlAttribute(name = "remote-server")
     public void setRemoteServerUrl(String url) {
         remoteServer(url);
+    }
+
+    /**
+     * Sets the browser specific options.
+     */
+    public SeleniumBrowserBuilder options(MutableCapabilities options) {
+        endpoint.getEndpointConfiguration().setOptions(options);
+        return this;
+    }
+
+    @SchemaProperty(advanced = true, description = "Sets browser specific options as a bean reference.")
+    @XmlAttribute(name = "options")
+    public void setOptions(String options) {
+        this.options = options;
+    }
+
+    /**
+     * Sets the browser implicit wait timeout.
+     */
+    public SeleniumBrowserBuilder implicitWait(Long implicitWait) {
+        endpoint.getEndpointConfiguration().setImplicitWait(implicitWait);
+        return this;
+    }
+
+    @SchemaProperty(description = "The implicit wait timeout in milliseconds.")
+    @XmlAttribute(name = "implicit-wait")
+    public void setImplicitWait(long implicitWait) {
+        implicitWait(Long.valueOf(implicitWait));
     }
 
     /**
