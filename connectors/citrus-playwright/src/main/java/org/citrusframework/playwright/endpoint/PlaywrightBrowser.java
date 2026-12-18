@@ -535,8 +535,24 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
      * @return created page
      */
     public synchronized Page createPage(String alias) {
+        return createPage(alias, false);
+    }
+
+    /**
+     * Creates a new page in the current context. A background page is registered
+     * under the alias without becoming the current page or changing the current
+     * context.
+     *
+     * @param alias page alias
+     * @param background whether to create the page without switching to it
+     * @return created page
+     */
+    public synchronized Page createPage(String alias, boolean background) {
         ensureStarted();
-        return registerPage(alias, createPage(currentContext));
+        if (!background) {
+            return registerPage(alias, createPage(currentContext));
+        }
+        return registerPage(alias, createPage(currentContext, true), currentContext, false);
     }
 
     /**
@@ -547,8 +563,30 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
      * @return created page
      */
     public synchronized Page createPage(String alias, String contextAlias) {
-        BrowserContext context = switchContext(contextAlias);
-        return registerPage(alias, createPage(context));
+        return createPage(alias, contextAlias, false);
+    }
+
+    /**
+     * Creates a new page in the named context. A background page is registered
+     * under the alias without becoming the current page or changing the current
+     * context.
+     *
+     * @param alias page alias
+     * @param contextAlias context alias
+     * @param background whether to create the page without switching to it
+     * @return created page
+     */
+    public synchronized Page createPage(String alias, String contextAlias, boolean background) {
+        if (!background) {
+            BrowserContext context = switchContext(contextAlias);
+            return registerPage(alias, createPage(context));
+        }
+        ensureStarted();
+        BrowserContext context = contexts.get(contextAlias);
+        if (context == null) {
+            throw new CitrusRuntimeException("No Playwright context registered with alias: " + contextAlias);
+        }
+        return registerPage(alias, createPage(context, true), context, false);
     }
 
     /**
@@ -560,6 +598,10 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
      * @return registered page
      */
     public synchronized Page registerPage(String alias, Page page) {
+        return registerPage(alias, page, currentContext, true);
+    }
+
+    private Page registerPage(String alias, Page page, BrowserContext context, boolean switchTo) {
         requireAlias(alias, "page");
         if (page == null) {
             throw new CitrusRuntimeException("Cannot register null Playwright page for alias: " + alias);
@@ -571,8 +613,10 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
             removeCaptureBuffers(previous);
             closePageQuietly(previous);
         }
-        pageContexts.put(page, currentContext);
-        currentPage = page;
+        pageContexts.put(page, context);
+        if (switchTo) {
+            currentPage = page;
+        }
         return page;
     }
 
@@ -737,6 +781,12 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
 
     protected Page createPage(BrowserContext context) {
         return context.newPage();
+    }
+
+    protected Page createPage(BrowserContext context, boolean background) {
+        return background
+                ? context.newPage(new BrowserContext.NewPageOptions().setBackground(true))
+                : createPage(context);
     }
 
     private Page switchPageBy(java.util.function.Predicate<Page> predicate, String selector, String value) {
