@@ -19,6 +19,7 @@ package org.citrusframework.playwright.actions;
 import static org.citrusframework.playwright.actions.PlaywrightActionBuilder.playwright;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.citrusframework.container.Assert.Builder.assertException;
@@ -970,6 +971,22 @@ class PlaywrightBrowserIT {
             assertThrows(PlaywrightException.class,
                     () -> playwright().browser(browser).waitFor().locator("body")
                             .function("() => Promise.reject(new Error('boom'))").build().execute(context));
+        } finally {
+            browser.stop();
+        }
+    }
+
+    @Test
+    void shouldCreateBackgroundPageWithoutChangingCurrentPage() {
+        PlaywrightBrowser browser = PlaywrightEndpoints.playwright()
+                .browser().browserType("chromium").headless(true).defaultTimeout(5000).build();
+        TestContext context = new TestContext();
+        try {
+            playwright().browser(browser).start().build().execute(context);
+            Page current = browser.getCurrentPage();
+            Page popup = browser.createPage("popup", true);
+            assertSame(current, browser.getCurrentPage());
+            assertSame(popup, browser.switchPage("popup"));
         } finally {
             browser.stop();
         }

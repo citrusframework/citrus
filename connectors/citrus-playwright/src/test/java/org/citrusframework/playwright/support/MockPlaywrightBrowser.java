@@ -115,6 +115,11 @@ public class MockPlaywrightBrowser extends PlaywrightBrowser {
         return page;
     }
 
+    @Override
+    protected Page createPage(BrowserContext context, boolean background) {
+        return createPage(context);
+    }
+
     /**
      * Creates a fresh page mock and registers it under the supplied alias,
      * switching to it. Individual page mocks allow title/URL-based routing to be
