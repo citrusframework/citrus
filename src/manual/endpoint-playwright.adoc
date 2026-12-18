@@ -118,7 +118,7 @@ Remote connections are configured on the Java endpoint builder, on the `Playwrig
 The `@PlaywrightBrowserConfig` annotation, the `playwright().start()` action and the YAML and XML DSL start a local browser only.
 
 When the connection fails, `start()` raises a `CitrusRuntimeException` whose message keeps the scheme, host and port of the endpoint but masks user info, path, query and fragment, for example `http://browser.example.test:9222/****`.
-Failed-connection redaction covers the `extension://` and `remote-debugging://` schemes too, keeping the scheme and host while masking path, query and fragment.
+Failed-connection redaction covers the `extension://` and `remote-debugging://` schemes too, keeping the scheme and host while masking path, query and fragment. An unparseable endpoint, such as `extension://chrome/Profile 1` with a space, is returned unchanged.
 Pass the secret parts again with `secretPatterns(...)` to scrub them from the rest of the message.
 An endpoint that consists of a scheme, host and port only, such as `http://localhost:9222`, holds no secret and is not masked.
 Other URLs with the same host and port stay readable then, for example the DevTools WebSocket address that Playwright prints for a local Chromium.

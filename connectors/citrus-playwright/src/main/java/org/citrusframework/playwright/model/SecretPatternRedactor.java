@@ -147,9 +147,10 @@ public class SecretPatternRedactor {
     /**
      * Masks user info, path, query and fragment of every URL in a diagnostic message that
      * has the host and port of the given connection endpoint. Scheme, host and port stay
-     * readable, so the failing endpoint can still be told apart from other URLs. The
-     * {@code http} and {@code ws} schemes of the same host and port are treated as the same
-     * endpoint.
+     * readable, so the failing endpoint can still be told apart from other URLs. URLs with
+     * any supported scheme ({@code http}, {@code https}, {@code ws}, {@code wss},
+     * {@code extension}, {@code remote-debugging}) and the same host and port are treated as
+     * the same endpoint.
      *
      * @param message diagnostic message
      * @param endpoint configured connection endpoint

@@ -25,6 +25,7 @@ import static org.citrusframework.container.Assert.Builder.assertException;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.TimeoutError;
 
 import java.io.IOException;
@@ -936,7 +937,6 @@ class PlaywrightBrowserIT {
         }
     }
 
-
     @Test
     void shouldKeepWaitingWhenAsyncWaitForFunctionResolvesFalse() {
         PlaywrightBrowser browser = PlaywrightEndpoints.playwright()
@@ -967,7 +967,7 @@ class PlaywrightBrowserIT {
         try {
             playwright().browser(browser).start().build().execute(context);
             playwright().browser(browser).open().url("about:blank").build().execute(context);
-            assertThrows(com.microsoft.playwright.PlaywrightException.class,
+            assertThrows(PlaywrightException.class,
                     () -> playwright().browser(browser).waitFor().locator("body")
                             .function("() => Promise.reject(new Error('boom'))").build().execute(context));
         } finally {

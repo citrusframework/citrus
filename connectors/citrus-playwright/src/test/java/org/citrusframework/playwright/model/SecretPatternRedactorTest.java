@@ -222,5 +222,21 @@ class SecretPatternRedactorTest {
         assertEquals("failed extension://chrome/Profile 1",
                 redactor.sanitizeEndpoint("failed extension://chrome/Profile 1", "extension://chrome/Profile 1"));
     }
+
+    @Test
+    void shouldMaskExtensionEndpointWithExplicitPort() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        String sanitized = redactor.sanitizeEndpoint(
+                "failed extension://chrome:1234?token=SECRET", "extension://chrome:1234?token=SECRET");
+        assertEquals("failed extension://chrome:1234/" + SecretPatternRedactor.MASK, sanitized);
+        assertFalse(sanitized.contains("SECRET"));
+    }
+
+    @Test
+    void shouldLeaveExtensionEndpointWithDifferentPortAlone() {
+        SecretPatternRedactor redactor = new SecretPatternRedactor();
+        assertEquals("failed extension://chrome:1234?token=SECRET",
+                redactor.sanitizeEndpoint("failed extension://chrome:1234?token=SECRET", "extension://chrome?token=SECRET"));
+    }
 }
 
