@@ -221,7 +221,7 @@ class PlaywrightBrowserLifecycleTest {
         browser.start();
         BrowserContext defaultContext = browser.getCurrentContext();
         Page defaultPage = browser.getCurrentPage();
-        browser.createContext("admin");
+        BrowserContext adminContext = browser.createContext("admin");
         browser.switchContext("default");
 
         Page background = browser.createPage("popup", "admin", true);
@@ -230,6 +230,7 @@ class PlaywrightBrowserLifecycleTest {
         assertSame(defaultPage, browser.getCurrentPage());
         assertSame(defaultContext, browser.currentContextIfAvailable().orElseThrow());
         assertSame(background, browser.switchPage("popup"));
+        assertSame(adminContext, browser.currentContextIfAvailable().orElseThrow());
     }
 
     @Test

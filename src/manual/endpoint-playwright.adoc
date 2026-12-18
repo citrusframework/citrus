@@ -159,6 +159,8 @@ $(playwright().extract().pageCount().variable("pageCount"));
 $(playwright().stop());                                     // unbinds and closes
 ----
 
+A page created with `background(true)` is registered under its alias and can be selected later with `switch`. It leaves the current page and, with `inContext(...)`, the current context unchanged.
+
 The browser for an action resolves in this order; the first match wins and an ambiguous or missing browser fails fast with a report of all attempted strategies:
 
 1. explicit `.browser(...)` binding on the action
@@ -1138,7 +1140,9 @@ accept `_` in place of `-`. The attribute or key names are the same in XML and Y
 |===
 
 For `page` with `command="create"`, `background="true"` (or `background: true` in YAML)
-opens the page without switching to it, in the current context or the named `context`.
+opens the page without switching to it, in the current context or the named `context`. The page
+is registered under its `alias` and can be selected later with `command="switch"`; the current
+page and, even with `context` or `inContext(...)`, the current context stay unchanged.
 `page` with `command="switch"` takes exactly one of `alias`, `index`, `title` or `url-contains`. For `tracing`, `path` is the trace archive written on `stop` and the HAR file
 written on `start-har`. On `network`, `status` is the fulfilled response status for
 `route-fulfill` and the expected response status for `wait-for-response`.

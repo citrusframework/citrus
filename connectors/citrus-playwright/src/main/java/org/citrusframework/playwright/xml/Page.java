@@ -42,7 +42,6 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
     private Integer index;
     private String title;
     private String urlContains;
-    private Boolean background;
 
     @XmlAttribute
     public void setCommand(String command) {
@@ -61,7 +60,6 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
 
     @XmlAttribute
     public void setBackground(Boolean background) {
-        this.background = background;
         if (background != null) {
             delegate.background(background);
         }
@@ -103,12 +101,7 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
     @Override
     public PageAction build() {
         switch (DslCommands.normalize(command)) {
-            case "create" -> {
-                delegate.newPage(alias);
-                if (Boolean.TRUE.equals(background)) {
-                    delegate.background(true);
-                }
-            }
+            case "create" -> delegate.newPage(alias);
             case "switch" -> {
                 long selectors = Stream.of(alias, index, title, urlContains).filter(Objects::nonNull).count();
                 if (selectors == 0) {

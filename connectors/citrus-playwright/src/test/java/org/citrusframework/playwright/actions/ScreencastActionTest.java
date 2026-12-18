@@ -19,9 +19,11 @@ package org.citrusframework.playwright.actions;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -345,15 +347,17 @@ class ScreencastActionTest {
 
     @Test
     void shouldRejectQualityForUpperMp4PathAtBuild() {
-        assertThrows(CitrusRuntimeException.class,
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class,
                 () -> new ScreencastAction.Builder().start("target/playwright/RUN.MP4").quality(60).build());
+        assertEquals("Playwright screencast quality is not supported for the mp4 format - use webm", error.getMessage());
     }
 
     @Test
     void shouldRejectQualityForResolvedMp4PathAtExecute() {
         context.setVariable("video", "target/playwright/run.MP4");
         ScreencastAction action = new ScreencastAction.Builder().start("${video}").quality(60).build();
-        assertThrows(CitrusRuntimeException.class, () -> action.execute(context));
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, () -> action.execute(context));
+        assertEquals("Playwright screencast quality is not supported for the mp4 format - use webm", error.getMessage());
         verify(screencast, org.mockito.Mockito.never()).start(any(Screencast.StartOptions.class));
     }
 
@@ -361,5 +365,12 @@ class ScreencastActionTest {
     void shouldStartMp4WithoutQualityAndKeepQualityForWebm() {
         new ScreencastAction.Builder().start("target/playwright/run.mp4").build().execute(context);
         new ScreencastAction.Builder().start("target/playwright/run.webm").quality(60).build().execute(context);
+
+        ArgumentCaptor<Screencast.StartOptions> captor = ArgumentCaptor.forClass(Screencast.StartOptions.class);
+        verify(screencast, times(2)).start(captor.capture());
+        assertEquals(Path.of("target/playwright/run.mp4"), captor.getAllValues().get(0).path);
+        assertNull(captor.getAllValues().get(0).quality);
+        assertEquals(Path.of("target/playwright/run.webm"), captor.getAllValues().get(1).path);
+        assertEquals(Integer.valueOf(60), captor.getAllValues().get(1).quality);
     }
 }
