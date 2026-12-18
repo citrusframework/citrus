@@ -26067,6 +26067,11 @@
           "title": "Alias",
           "description": "Alias for the browser page."
         },
+        "background": {
+          "type": "boolean",
+          "title": "Background",
+          "description": "Open the page without switching to it."
+        },
         "command": {
           "type": "string",
           "title": "Command",

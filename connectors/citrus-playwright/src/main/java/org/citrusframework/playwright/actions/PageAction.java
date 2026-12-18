@@ -41,6 +41,7 @@ public class PageAction extends AbstractPlaywrightAction {
     private final Command command;
     private final String alias;
     private final String contextAlias;
+    private final boolean background;
     private final Integer index;
 
     public PageAction(Builder builder) {
@@ -48,6 +49,7 @@ public class PageAction extends AbstractPlaywrightAction {
         this.command = builder.command;
         this.alias = builder.alias;
         this.contextAlias = builder.contextAlias;
+        this.background = builder.background;
         this.index = builder.index;
     }
 
@@ -56,9 +58,13 @@ public class PageAction extends AbstractPlaywrightAction {
         switch (command) {
             case CREATE -> {
                 if (contextAlias == null) {
-                    browser.createPage(LocatorResolver.resolve(alias, context));
+                    if (background) {
+                        browser.createPage(LocatorResolver.resolve(alias, context), true);
+                    } else {
+                        browser.createPage(LocatorResolver.resolve(alias, context));
+                    }
                 } else {
-                    browser.createPage(LocatorResolver.resolve(alias, context), LocatorResolver.resolve(contextAlias, context));
+                    browser.createPage(LocatorResolver.resolve(alias, context), LocatorResolver.resolve(contextAlias, context), background);
                 }
             }
             case SWITCH_ALIAS -> browser.switchPage(LocatorResolver.resolve(alias, context));
@@ -85,6 +91,10 @@ public class PageAction extends AbstractPlaywrightAction {
         return index;
     }
 
+    public boolean isBackground() {
+        return background;
+    }
+
     /**
      * Fluent builder for page create, switch, and close commands.
      */
@@ -92,6 +102,7 @@ public class PageAction extends AbstractPlaywrightAction {
         private Command command;
         private String alias;
         private String contextAlias;
+        private boolean background;
         private Integer index;
 
         /**
@@ -114,6 +125,17 @@ public class PageAction extends AbstractPlaywrightAction {
          */
         public Builder inContext(String contextAlias) {
             this.contextAlias = contextAlias;
+            return this;
+        }
+
+        /**
+         * Creates the page without switching to it or changing the current context.
+         *
+         * @param background whether the page opens in the background
+         * @return this builder
+         */
+        public Builder background(boolean background) {
+            this.background = background;
             return this;
         }
 

@@ -216,6 +216,65 @@ class PlaywrightBrowserLifecycleTest {
     }
 
     @Test
+    void shouldCreateBackgroundPageWithoutSwitchingContextOrPage() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        BrowserContext defaultContext = browser.getCurrentContext();
+        Page defaultPage = browser.getCurrentPage();
+        BrowserContext adminContext = browser.createContext("admin");
+        browser.switchContext("default");
+
+        Page background = browser.createPage("popup", "admin", true);
+
+        assertTrue(browser.lastBackgroundFlag);
+        assertSame(defaultPage, browser.getCurrentPage());
+        assertSame(defaultContext, browser.currentContextIfAvailable().orElseThrow());
+        assertSame(background, browser.switchPage("popup"));
+        assertSame(adminContext, browser.currentContextIfAvailable().orElseThrow());
+    }
+
+    @Test
+    void shouldClosePreviousPageWhenBackgroundAliasIsReused() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        Page previous = browser.createPage("popup", true);
+        Page replacement = browser.createPage("popup", true);
+
+        assertTrue(browser.isClosed(previous));
+        assertSame(replacement, browser.switchPage("popup"));
+        assertFalse(browser.isClosed(replacement));
+    }
+
+    @Test
+    void shouldNotLeaveClosedCurrentPageWhenBackgroundAliasReusesCurrentAlias() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        Page defaultPage = browser.getCurrentPage();
+        Page current = browser.createPage("other");
+        assertSame(current, browser.getCurrentPage());
+
+        Page replacement = browser.createPage("other", true);
+
+        assertTrue(browser.isClosed(current));
+        assertSame(defaultPage, browser.getCurrentPage());
+        assertFalse(browser.isClosed(browser.getCurrentPage()));
+        assertSame(replacement, browser.switchPage("other"));
+    }
+
+    @Test
+    void shouldUseBackgroundReplacementPageWhenCurrentAliasIsReused() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        Page current = browser.getCurrentPage();
+
+        Page replacement = browser.createPage("default", true);
+
+        assertTrue(browser.isClosed(current));
+        assertFalse(browser.isClosed(replacement));
+        assertSame(replacement, browser.getCurrentPage());
+    }
+
+    @Test
     void shouldReleaseCaptureRegistryEntriesWhenPageCloses() {
         TestLifecycleBrowser browser = new TestLifecycleBrowser();
 
@@ -446,8 +505,10 @@ class PlaywrightBrowserLifecycleTest {
         final AtomicInteger pageClosed = new AtomicInteger();
 
         final List<Page> pages = new ArrayList<>();
+        final List<Page> closedPages = new ArrayList<>();
 
         boolean failContextCreation;
+        boolean lastBackgroundFlag;
 
         @Override
         protected Playwright createPlaywright(PlaywrightBrowserConfiguration config) {
@@ -496,12 +557,16 @@ class PlaywrightBrowserLifecycleTest {
             pageCreated.incrementAndGet();
             sleep();
             int pageIndex = pageCreated.get();
+            AtomicReference<Page> pageRef = new AtomicReference<>();
             Page page = proxy(Page.class, (method, args) -> {
                 if ("isClosed".equals(method)) {
-                    return false;
+                    return isClosed(pageRef.get());
                 }
                 if ("close".equals(method)) {
-                    pageClosed.incrementAndGet();
+                    if (!isClosed(pageRef.get())) {
+                        closedPages.add(pageRef.get());
+                        pageClosed.incrementAndGet();
+                    }
                 }
                 if ("title".equals(method)) {
                     return pageIndex == 1 ? "Default" : "Admin Dashboard";
@@ -511,8 +576,19 @@ class PlaywrightBrowserLifecycleTest {
                 }
                 return null;
             });
+            pageRef.set(page);
             pages.add(page);
             return page;
+        }
+
+        @Override
+        protected Page createPage(BrowserContext context, boolean background) {
+            lastBackgroundFlag = background;
+            return createPage(context);
+        }
+
+        boolean isClosed(Page page) {
+            return closedPages.stream().anyMatch(closed -> closed == page);
         }
 
         private void sleep() {

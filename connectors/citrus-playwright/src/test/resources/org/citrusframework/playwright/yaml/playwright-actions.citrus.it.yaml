@@ -94,6 +94,7 @@ actions:
         command: "create"
         alias: "popup"
         context: "admin"
+        background: true
 
   - playwright:
       page:
