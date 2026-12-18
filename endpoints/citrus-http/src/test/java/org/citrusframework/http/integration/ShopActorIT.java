@@ -32,23 +32,21 @@ import org.citrusframework.http.server.HttpServer;
 import org.citrusframework.junit.jupiter.spring.CitrusSpringSupport;
 import org.citrusframework.spring.config.CitrusSpringConfig;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ContextConfiguration;
 
 @CitrusSpringSupport
 @ContextConfiguration(classes = CitrusSpringConfig.class)
-@Isolated("fixed HTTP port")
 public class ShopActorIT implements TestActionSupport {
 
     @CitrusEndpoint
-    @HttpServerConfig(port = 18080, autoStart = true)
+    @HttpServerConfig(port = 0, autoStart = true)
     private HttpServer shopServer;
 
     @Test
     @CitrusTest
     public void shopperPlacesAnOrder(@CitrusResource GherkinTestActionRunner runner) {
-        CanCallShop shop = CanCallShop.at("http://localhost:18080");
+        CanCallShop shop = CanCallShop.at("http://localhost:" + shopServer.getPort());
         Shopper alice = new Shopper("alice", shop);
 
         runner.given(doFinally().actions(stop(shopServer)));
