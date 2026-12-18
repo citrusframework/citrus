@@ -20,6 +20,8 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.options.HttpCredentials;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
+import com.microsoft.playwright.options.Proxy;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -59,9 +61,11 @@ public class PlaywrightBrowserConfiguration extends AbstractEndpointConfiguratio
     private BrowserType.LaunchOptions launchOptions;
     private String connectWsEndpoint;
     private BrowserType.ConnectOptions connectOptions;
+    private ConnectLaunchOptions connectLaunchOptions;
     private String connectOverCdpEndpoint;
     private BrowserType.ConnectOverCDPOptions connectOverCdpOptions;
     private Browser.NewContextOptions contextOptions;
+    private Proxy proxy;
     private List<String> secretPatterns = List.of();
     private List<HttpCredentials> httpCredentials = List.of();
 
@@ -480,6 +484,24 @@ public class PlaywrightBrowserConfiguration extends AbstractEndpointConfiguratio
     }
 
     /**
+     * Returns launch options for a browser launched by a WebSocket server per connection.
+     *
+     * @return connect launch options
+     */
+    public ConnectLaunchOptions getConnectLaunchOptions() {
+        return connectLaunchOptions;
+    }
+
+    /**
+     * Sets launch options for a browser launched by a WebSocket server per connection.
+     *
+     * @param connectLaunchOptions connect launch options
+     */
+    public void setConnectLaunchOptions(ConnectLaunchOptions connectLaunchOptions) {
+        this.connectLaunchOptions = connectLaunchOptions;
+    }
+
+    /**
      * Returns the remote Chrome DevTools Protocol endpoint.
      *
      * @return CDP endpoint
@@ -531,6 +553,24 @@ public class PlaywrightBrowserConfiguration extends AbstractEndpointConfiguratio
      */
     public void setContextOptions(Browser.NewContextOptions contextOptions) {
         this.contextOptions = contextOptions;
+    }
+
+    /**
+     * Returns the network proxy used by browser launches and contexts.
+     *
+     * @return proxy configuration
+     */
+    public Proxy getProxy() {
+        return proxy;
+    }
+
+    /**
+     * Sets the network proxy used by browser launches and contexts.
+     *
+     * @param proxy proxy configuration
+     */
+    public void setProxy(Proxy proxy) {
+        this.proxy = proxy;
     }
 
     /**
