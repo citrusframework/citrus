@@ -620,7 +620,7 @@ public class PlaywrightBrowser extends AbstractEndpoint implements Producer, Shu
             currentPage = pages.values().stream()
                     .filter(candidate -> candidate != page && pageContexts.get(candidate) == currentContext)
                     .findFirst()
-                    .orElse(null);
+                    .orElse(context == currentContext ? page : null);
         }
         return page;
     }

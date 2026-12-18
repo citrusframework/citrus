@@ -262,6 +262,19 @@ class PlaywrightBrowserLifecycleTest {
     }
 
     @Test
+    void shouldUseBackgroundReplacementPageWhenCurrentAliasIsReused() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        Page current = browser.getCurrentPage();
+
+        Page replacement = browser.createPage("default", true);
+
+        assertTrue(browser.isClosed(current));
+        assertFalse(browser.isClosed(replacement));
+        assertSame(replacement, browser.getCurrentPage());
+    }
+
+    @Test
     void shouldReleaseCaptureRegistryEntriesWhenPageCloses() {
         TestLifecycleBrowser browser = new TestLifecycleBrowser();
 
