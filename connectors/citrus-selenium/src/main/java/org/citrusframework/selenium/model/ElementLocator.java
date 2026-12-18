@@ -185,6 +185,27 @@ public class ElementLocator {
         return shadowRoot;
     }
 
+    /**
+     * Creates a readable description of this locator for error messages.
+     * @param context the test context used to resolve dynamic content
+     * @return locator description
+     */
+    public String describe(TestContext context) {
+        if (shadowRootHost == null && relativeTo == null) {
+            return resolveLeaf(context).toString();
+        }
+
+        StringBuilder description = new StringBuilder();
+        if (shadowRootHost != null) {
+            description.append("shadow-root ").append(shadowRootHost.describe(context)).append(" -> ");
+        }
+        description.append("target ").append(resolveLeaf(context));
+        if (relativeTo != null) {
+            description.append(" ").append(direction.name().toLowerCase()).append(" ").append(relativeTo.describe(context));
+        }
+        return description.toString();
+    }
+
     private By resolveLeaf(TestContext context) {
         if (by != null) {
             return by;

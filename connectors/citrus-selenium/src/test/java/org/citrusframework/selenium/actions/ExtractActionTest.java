@@ -22,11 +22,13 @@ import java.util.Collections;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openqa.selenium.By;
+import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 
@@ -194,6 +196,30 @@ public class ExtractActionTest extends AbstractUnitTest {
 
         Assertions.assertEquals(context.getVariable("href"), "https://citrusframework.org/dom");
         verify(element).getDomAttribute("href");
+    }
+
+    @Test
+    public void shouldExtractTextFromShadowRootLocator() {
+        WebElement host = Mockito.mock(WebElement.class);
+        SearchContext shadowRoot = Mockito.mock(SearchContext.class);
+        when(webDriver.findElement(By.id("host"))).thenReturn(host);
+        when(host.getShadowRoot()).thenReturn(shadowRoot);
+        when(shadowRoot.findElements(By.cssSelector(".order-id"))).thenReturn(Collections.singletonList(element));
+        when(element.getText()).thenReturn("A-17");
+
+        ElementLocator locator = ElementLocator.of("css-selector", ".order-id")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+
+        ExtractAction action = new ExtractAction.Builder()
+                .browser(seleniumBrowser)
+                .element(locator)
+                .text()
+                .variable("orderId")
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals(context.getVariable("orderId"), "A-17");
+        verify(shadowRoot).findElements(By.cssSelector(".order-id"));
     }
 
     @Test
