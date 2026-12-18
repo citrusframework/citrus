@@ -32,6 +32,10 @@
                 <selenium:element tag-name="span"/>
             </selenium:find>
 
+            <selenium:find>
+                <selenium:element partial-link-text="Sign in"/>
+            </selenium:find>
+
             <selenium:page name="userForm" action="setUserName">
                 <selenium:arguments>
                     <selenium:argument>${username}</selenium:argument>
@@ -72,6 +76,14 @@
 
             <selenium:wait until="hidden">
                 <selenium:element id="dialog"/>
+            </selenium:wait>
+
+            <selenium:wait until="text" expected="Hello" timeout="10000">
+                <selenium:element id="greeting"/>
+            </selenium:wait>
+
+            <selenium:wait condition="visible">
+                <selenium:element class-name="ready"/>
             </selenium:wait>
 
             <selenium:javascript>

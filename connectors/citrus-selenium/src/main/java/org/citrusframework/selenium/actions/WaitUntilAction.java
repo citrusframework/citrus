@@ -64,11 +64,15 @@ public class WaitUntilAction extends FindElementAction {
 
     @Override
     protected void executeWithoutElement(By by, SeleniumBrowser browser, TestContext context) {
+        if (!StringUtils.hasText(condition)) {
+            throw new CitrusRuntimeException("Missing wait condition - use one of visible, hidden, present, absent, clickable, text, url, title");
+        }
+
         WebDriverWait wait = new WebDriverWait(browser.getWebDriver(), Duration.ofMillis(timeout));
 
         String resolvedExpected = context.replaceDynamicContentInString(expected);
 
-        switch (condition != null ? condition : "") {
+        switch (condition) {
             case "visible" -> wait.until(ExpectedConditions.visibilityOfElementLocated(requireElement(by, condition)));
             case "hidden" -> wait.until(ExpectedConditions.invisibilityOfElementLocated(requireElement(by, condition)));
             case "present" -> wait.until(ExpectedConditions.presenceOfElementLocated(requireElement(by, condition)));

@@ -367,6 +367,22 @@ public class VerifyActionTest extends AbstractUnitTest {
     }
 
     @Test
+    public void shouldPreferDomAttributeOverLegacyAttribute() {
+        when(webDriver.findElements(any(By.class))).thenReturn(Collections.singletonList(element));
+        when(element.getDomAttribute("href")).thenReturn("https://citrusframework.org/dom");
+        when(element.getAttribute("href")).thenReturn("https://citrusframework.org/legacy");
+
+        new VerifyAction.Builder()
+                .browser(seleniumBrowser)
+                .attribute("href", "https://citrusframework.org/dom")
+                .element("id", "docs")
+                .build()
+                .execute(context);
+
+        verify(element).getDomAttribute("href");
+    }
+
+    @Test
     public void shouldVerifyCssValue() {
         when(webDriver.findElements(any(By.class))).thenReturn(Collections.singletonList(element));
         when(element.getCssValue("color")).thenReturn("#000000");

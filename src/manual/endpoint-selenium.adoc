@@ -412,7 +412,8 @@ id:: finds element based on the _id_ attribute
 name:: finds element based on the _name_ attribute
 tag-name:: finds element based on the _tag name_
 class-name:: finds element based on the css _class name_
-link-text:: finds link element based on the _link-text_
+link-text:: finds link element based on the full _link-text_
+partial-link-text:: finds link element based on a _partial link-text_
 xpath:: finds element based on XPath evaluation in the DOM
 
 Based on that we can execute several Selenium commands in a test case and validate the results such as web elements.
@@ -537,13 +538,14 @@ id:: finds element based on the _id_ attribute
 name:: finds element based on the _name_ attribute
 tag-name:: finds element based on the _tag name_
 class-name:: finds element based on the css _class name_
-link-text:: finds link element based on the _link-text_
+link-text:: finds link element based on the full _link-text_
+partial-link-text:: finds link element based on a _partial link-text_
 xpath:: finds element based on XPath evaluation in the DOM
 
 The find element action will automatically fail in case there is no such element on the current page. In case the element is found you can add additional attributes and properties
 for further element validation:
 
-The element selector and the expected tag name are independent settings. The selector (one of _id_, _name_, _tag-name_, _class-name_, _link-text_ or _xpath_) decides which element
+The element selector and the expected tag name are independent settings. The selector (one of _id_, _name_, _tag-name_, _class-name_, _link-text_, _partial-link-text_ or _xpath_) decides which element
 is looked up on the page, while the _tagName_ / _validate-tag-name_ setting asserts the tag name of the element that has been found. In Java you use the `tagName` method on the
 find builder, in the Spring XML configuration you set the `validate-tag-name` attribute on the `selenium:element` (for example `<selenium:element id="ok-button" validate-tag-name="button"/>`).
 
@@ -595,6 +597,12 @@ public void seleniumTest() {
               <attribute name="type" value="submit"/>
             </attributes>
           </validate>
+        </find>
+      </selenium>
+
+      <selenium>
+        <find>
+          <element partial-link-text="ok-button"/>
         </find>
       </selenium>
     </actions>
@@ -1870,6 +1878,10 @@ actions:
 
 The example waits for the element _info-dialog_ to disappear. The time to wait is 5000 milliseconds by default. You can set the timeout on the action. Due
 to Selenium limitations the minimum wait time is 1000 milliseconds.
+
+In XML the wait condition can be set with the `until` attribute or its alias `condition`. Use only one of them, or provide the same value in both;
+conflicting values fail during test parsing. The optional `timeout` attribute sets the wait time in milliseconds and `expected` provides the value used by
+conditions such as _text_, _url_ and _title_.
 
 The wait action supports the following conditions:
 

@@ -139,6 +139,40 @@ public class FindElementActionTest extends AbstractUnitTest {
         Assertions.assertEquals(context.getVariableObject("button"), element);
     }
 
+    @Test
+    public void testExecuteFindByValidationUsesLegacyLiveAttributeValue() {
+        when(element.getDomAttribute("href")).thenReturn("/docs");
+        when(element.getAttribute("href")).thenReturn("http://localhost:8080/docs");
+
+        when(webDriver.findElement(any(By.class))).thenReturn(element);
+
+        FindElementAction action = new FindElementAction.Builder()
+                .browser(seleniumBrowser)
+                .element("id", "docs")
+                .attribute("href", "http://localhost:8080/docs")
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals(context.getVariableObject("button"), element);
+    }
+
+    @Test
+    public void testExecuteFindByValidationFallsBackToLegacyAttribute() {
+        when(element.getDomAttribute("data-state")).thenReturn(null);
+        when(element.getAttribute("data-state")).thenReturn("legacy");
+
+        when(webDriver.findElement(any(By.class))).thenReturn(element);
+
+        FindElementAction action = new FindElementAction.Builder()
+                .browser(seleniumBrowser)
+                .element("id", "status")
+                .attribute("data-state", "legacy")
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals(context.getVariableObject("button"), element);
+    }
+
     @ParameterizedTest(name = "validationErrorProvider={0}")
     @MethodSource("validationErrorProvider")
     public void testExecuteFindByValidationFailed(String tagName, String text, String attribute, String cssStyle, boolean displayed, boolean enabled, String errorMsg) {

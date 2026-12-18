@@ -22,6 +22,7 @@ import org.citrusframework.api.actions.selenium.SeleniumVerifyActionBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementAttributes;
 import org.citrusframework.selenium.model.ElementLocator;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -93,10 +94,7 @@ public class VerifyAction extends AbstractSeleniumAction {
             case VALUE -> ValueAssertions.assertValue("value", expected, requireElement(elementToCheck, by).getDomProperty("value"), context);
             case ATTRIBUTE -> {
                 WebElement found = requireElement(elementToCheck, by);
-                String actual = found.getDomAttribute(property);
-                if (actual == null) {
-                    actual = found.getAttribute(property);
-                }
+                String actual = ElementAttributes.getAttribute(found, property);
                 ValueAssertions.assertValue(String.format("attribute '%s'", property), expected, actual, context);
             }
             case CSS_VALUE -> ValueAssertions.assertValue(String.format("css style '%s'", property), expected, requireElement(elementToCheck, by).getCssValue(property), context);

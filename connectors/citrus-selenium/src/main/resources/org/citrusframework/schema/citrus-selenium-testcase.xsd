@@ -46,6 +46,7 @@
     <xs:attribute name="class-name" type="xs:string"/>
     <xs:attribute name="css-selector" type="xs:string"/>
     <xs:attribute name="link-text" type="xs:string"/>
+    <xs:attribute name="partial-link-text" type="xs:string"/>
     <xs:attribute name="xpath" type="xs:string"/>
   </xs:complexType>
 
@@ -170,7 +171,10 @@
     <xs:complexType>
       <xs:complexContent>
         <xs:extension base="ElementActionType">
-          <xs:attribute name="until" type="xs:string" use="required"/>
+          <xs:attribute name="until" type="xs:string"/>
+          <xs:attribute name="condition" type="xs:string"/>
+          <xs:attribute name="expected" type="xs:string"/>
+          <xs:attribute name="timeout" type="xs:string"/>
         </xs:extension>
       </xs:complexContent>
     </xs:complexType>
