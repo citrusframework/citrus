@@ -18,6 +18,7 @@ package org.citrusframework;
 
 import java.io.File;
 import java.io.InputStream;
+import java.net.URL;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -26,6 +27,7 @@ import java.util.stream.Stream;
 import org.citrusframework.api.common.TestLoader;
 import org.citrusframework.config.CitrusConfigProperties;
 import org.citrusframework.config.CitrusConfigProperty;
+import org.citrusframework.spi.Resources;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.citrusframework.validation.CustomValidatorStrategy;
 import org.slf4j.Logger;
@@ -86,7 +88,7 @@ public final class CitrusSettings {
             applicationPropertiesFile = applicationPropertiesFile.substring("classpath:".length());
         }
 
-        try (final InputStream in = ClassLoaderHelper.getClassLoader(CitrusSettings.class).getResourceAsStream(applicationPropertiesFile)) {
+        try (final InputStream in = Resources.create(ClassLoaderHelper.getClassLoader(CitrusSettings.class).getResource(applicationPropertiesFile)).getInputStream()) {
             Properties applicationProperties = new Properties();
             applicationProperties.load(in);
 
@@ -106,9 +108,12 @@ public final class CitrusSettings {
             }
         }
 
-        try (InputStream is = ClassLoaderHelper.getClassLoader(CitrusSettings.class).getResourceAsStream("logging.properties")) {
-            if (is != null) {
-                getLogManager().readConfiguration(is);
+        try {
+            URL loggingProperties = ClassLoaderHelper.getClassLoader(CitrusSettings.class).getResource("logging.properties");
+            if (loggingProperties != null) {
+                try (InputStream is = Resources.create(loggingProperties).getInputStream()) {
+                    getLogManager().readConfiguration(is);
+                }
             }
         } catch (Exception e) {
             if (logger.isTraceEnabled()) {

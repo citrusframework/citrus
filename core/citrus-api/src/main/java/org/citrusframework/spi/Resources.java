@@ -153,7 +153,18 @@ public class Resources {
 
             @Override
             public InputStream getInputStream() {
-                return ClassLoaderHelper.getClassLoader().getResourceAsStream(location);
+                ClassLoader loader = ClassLoaderHelper.getClassLoader();
+                URL url = loader.getResource(location);
+                if (url != null && "jar".equals(url.getProtocol())) {
+                    // Bypass the shared JarFile cache, another URLClassLoader may close a cached JarFile at any time.
+                    // Read the entry into memory, so the jar is released even if callers do not close the stream.
+                    try (InputStream in = new UrlResource(url).getInputStream()) {
+                        return new ByteArrayInputStream(in.readAllBytes());
+                    } catch (IOException e) {
+                        throw new CitrusRuntimeException(format("Failed to read classpath resource '%s'", location), e);
+                    }
+                }
+                return loader.getResourceAsStream(location);
             }
 
             @Override
