@@ -167,7 +167,7 @@ public class SecretPatternRedactor {
             return message;
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-        if (!List.of("http", "https", "ws", "wss").contains(scheme)) {
+        if (!List.of("http", "https", "ws", "wss", "extension", "remote-debugging").contains(scheme)) {
             return message;
         }
         String host = uri.getHost();
@@ -195,12 +195,14 @@ public class SecretPatternRedactor {
             return message;
         }
         // the default port of the scheme may be written in the endpoint or in the message only
-        boolean secure = "https".equals(scheme) || "wss".equals(scheme);
-        int defaultPort = secure ? 443 : 80;
-        String portPattern = port < 0 || port == defaultPort ? "(?::" + defaultPort + ")?" : ":" + port;
+        int defaultPort = "https".equals(scheme) || "wss".equals(scheme) ? 443
+                : "http".equals(scheme) || "ws".equals(scheme) ? 80 : -1;
+        String portPattern = defaultPort < 0
+                ? (port < 0 ? "" : ":" + port)
+                : (port < 0 || port == defaultPort ? "(?::" + defaultPort + ")?" : ":" + port);
         String authority = host + (portPattern.startsWith("(?:") ? "" : portPattern);
         Pattern endpointUrl = Pattern.compile(
-                "(https?|wss?)://((?:[^\\s/@]*@)?" + Pattern.quote(host) + portPattern + ")"
+                "(https?|wss?|extension|remote-debugging)://((?:[^\\s/@]*@)?" + Pattern.quote(host) + portPattern + ")"
                         + "(?![\\w.\\-:\\]])[^\\s.,;)\\]}\"']*",
                 Pattern.CASE_INSENSITIVE);
         Matcher matcher = endpointUrl.matcher(message);
