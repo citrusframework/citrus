@@ -91,6 +91,8 @@ public final class TestResult {
      */
     private @Nullable String failedActionPath;
 
+    private @Nullable TestSourceLocation sourceLocation;
+
     /**
      * Execution duration
      */
@@ -231,6 +233,23 @@ public final class TestResult {
         return this;
     }
 
+    public TestResult withFailedAction(String name, String path, TestSourceLocation sourceLocation) {
+        this.failedActionName = name;
+        this.failedActionPath = path;
+        this.sourceLocation = sourceLocation;
+        return this;
+    }
+
+    @Nullable
+    public TestSourceLocation getSourceLocation() {
+        return sourceLocation;
+    }
+
+    public TestResult withSourceLocation(TestSourceLocation sourceLocation) {
+        this.sourceLocation = sourceLocation;
+        return this;
+    }
+
     /**
      * Creates an independent copy of this result, including its failure details and parameters.
      * Mutable metadata such as duration and the failed action are copied to the new instance.
@@ -247,6 +266,7 @@ public final class TestResult {
         copy.failureType = failureType;
         copy.failedActionName = failedActionName;
         copy.failedActionPath = failedActionPath;
+        copy.sourceLocation = sourceLocation;
         copy.duration = duration;
         return copy;
     }
@@ -329,6 +349,10 @@ public final class TestResult {
             builder.append(", failureType=").append(failureType);
         }
 
+        if (sourceLocation != null) {
+            builder.append(", sourceLocation=").append(sourceLocation);
+        }
+
         if (nonNull(duration)) {
             builder.append(", duration=").append(duration.toMillis()).append("ms");
         }
@@ -377,6 +401,10 @@ public final class TestResult {
                     .closeObject();
         }
 
+        if (sourceLocation != null) {
+            builder.withProperty("sourceLocation", sourceLocation.toString());
+        }
+
         if (nonNull(duration)) {
             builder.withProperty("duration", duration.toMillis());
         }
@@ -419,6 +447,10 @@ public final class TestResult {
                     .withProperty("name", failedActionName)
                     .withProperty("path", failedActionPath)
                     .closeObject();
+        }
+
+        if (sourceLocation != null) {
+            builder.withProperty("sourceLocation", sourceLocation.toString());
         }
 
         if (nonNull(duration)) {

@@ -25,6 +25,7 @@ import java.util.stream.Stream;
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.actions.AbstractAsyncTestAction;
 import org.citrusframework.api.container.AsyncContainerBuilder;
 import org.citrusframework.context.TestContext;
@@ -57,7 +58,7 @@ public class Async extends AbstractActionContainer {
             @Override
             public void doExecuteAsync(TestContext context) {
                 for (TestActionBuilder<?> actionBuilder : actions) {
-                    executeAction(actionBuilder.build(), context);
+                    executeAction(TestActionSourceLocations.build(actionBuilder), context);
                 }
             }
 
@@ -65,7 +66,7 @@ public class Async extends AbstractActionContainer {
             public void onError(TestContext context, Throwable error) {
                 logger.debug("Apply error actions after async container ...");
                 for (TestActionBuilder<?> actionBuilder : errorActions) {
-                    TestAction action = actionBuilder.build();
+                    TestAction action = TestActionSourceLocations.build(actionBuilder);
                     action.execute(context);
                 }
             }
@@ -74,7 +75,7 @@ public class Async extends AbstractActionContainer {
             public void onSuccess(TestContext context) {
                 logger.debug("Apply success actions after async container ...");
                 for (TestActionBuilder<?> actionBuilder : successActions) {
-                    TestAction action = actionBuilder.build();
+                    TestAction action = TestActionSourceLocations.build(actionBuilder);
                     action.execute(context);
                 }
             }

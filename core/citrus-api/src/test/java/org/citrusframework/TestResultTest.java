@@ -164,4 +164,27 @@ public class TestResultTest {
         assertThat(copy.getParameters().get("map")).isEqualTo(Map.of("key", "value"));
         assertThat((String[]) copy.getParameters().get("array")).containsExactly("a");
     }
+
+    @Test
+    public void sourceLocationIsWrittenToJsonAndYaml() {
+        TestResult result = TestResult.failed("broken", "BrokenTest", "boom")
+                .withSourceLocation(new TestSourceLocation("orders.citrus.it.yaml", 23, 5));
+
+        assertThat(result.getSourceLocation()).isEqualTo(new TestSourceLocation("orders.citrus.it.yaml", 23, 5));
+        assertThat(result.toJson()).contains("\"sourceLocation\": \"orders.citrus.it.yaml:23:5\"");
+        assertThat(result.toYaml()).contains("sourceLocation: \"orders.citrus.it.yaml:23:5\"");
+        assertThat(result.toString()).contains("sourceLocation=orders.citrus.it.yaml:23:5");
+    }
+
+    @Test
+    public void sourceLocationIsOmittedWhenNotSetAndCopied() {
+        TestResult result = TestResult.failed("broken", "BrokenTest", "boom");
+        assertThat(result.getSourceLocation()).isNull();
+        assertThat(result.toJson()).doesNotContain("sourceLocation");
+        assertThat(result.toYaml()).doesNotContain("sourceLocation");
+
+        var location = new TestSourceLocation("orders.citrus.it.yaml", 23);
+        result.withSourceLocation(location);
+        assertThat(result.copy().getSourceLocation()).isEqualTo(location);
+    }
 }

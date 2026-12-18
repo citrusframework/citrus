@@ -1,0 +1,9 @@
+name: EchoActionsTest
+author: Test
+status: FINAL
+description: Two echo actions
+actions:
+  - echo:
+      message: "first"
+  - echo:
+      message: "second"

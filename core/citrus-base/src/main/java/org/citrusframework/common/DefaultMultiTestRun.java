@@ -24,13 +24,16 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.CitrusContext;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.Completable;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
+import org.citrusframework.TestSourceLocation;
 import org.citrusframework.api.common.MultiTestRun;
 import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.base.endpoint.DefaultEndpointFactory;
@@ -79,6 +82,8 @@ public class DefaultMultiTestRun implements MultiTestRun {
     private boolean started;
     private boolean closed;
     private Throwable beforeAllError;
+    private TestSourceLocation beforeAllLocation;
+    private TestSourceLocation failedActionLocation;
     private Map<String, Object> fileVariables;
 
     /**
@@ -215,17 +220,22 @@ public class DefaultMultiTestRun implements MultiTestRun {
         logger.info("Running afterAll of '{}'", name);
 
         List<Throwable> errors = new ArrayList<>();
+        TestSourceLocation failureLocation = null;
         try {
             injectReferenceResolver(definition.getAfterAll(), fileContext.getReferenceResolver());
             executeActions(definition.getAfterAll(), fileContext);
         } catch (Exception | Error e) {
             errors.add(e);
+            failureLocation = failedActionLocation;
         }
 
         for (TestActionBuilder<?> cleanup : fileContext.getFinalActions()) {
             try {
                 executeActions(List.of(cleanup), fileContext);
             } catch (Exception | Error e) {
+                if (errors.isEmpty()) {
+                    failureLocation = failedActionLocation;
+                }
                 errors.add(e);
             }
         }
@@ -258,7 +268,7 @@ public class DefaultMultiTestRun implements MultiTestRun {
         DefaultTestCase afterAllResult = new DefaultTestCase();
         afterAllResult.setName(name + ".afterAll");
         identify(afterAllResult);
-        reportFailed(afterAllResult, failure, fileContext.getTestListeners());
+        reportFailed(afterAllResult, failure, fileContext.getTestListeners(), failureLocation);
 
         throw failure;
     }
@@ -289,6 +299,7 @@ public class DefaultMultiTestRun implements MultiTestRun {
             logger.info("Finished beforeAll of '{}'", name);
         } catch (Exception | Error e) {
             beforeAllError = e;
+            beforeAllLocation = failedActionLocation;
             logger.error("beforeAll of '{}' failed", name, e);
         }
     }
@@ -310,17 +321,21 @@ public class DefaultMultiTestRun implements MultiTestRun {
         prepare(test);
 
         CitrusRuntimeException error = new CitrusRuntimeException("beforeAll of '%s' failed".formatted(name), beforeAllError);
-        reportFailed(test, error, fileContext.getTestListeners());
+        reportFailed(test, error, fileContext.getTestListeners(), beforeAllLocation);
         return new TestCaseFailedException(error);
     }
 
     /**
      * Fires the test listener events of a failed test case that did not run any action.
      */
-    private void reportFailed(DefaultTestCase test, Throwable error, TestListeners listeners) {
+    private void reportFailed(DefaultTestCase test, Throwable error, TestListeners listeners,
+                              TestSourceLocation sourceLocation) {
         testCases.add(test);
         listeners.onTestStart(test);
         test.fail(error);
+        if (sourceLocation != null) {
+            test.getTestResult().withSourceLocation(sourceLocation);
+        }
         listeners.onTestExecutionEnd(test);
         listeners.onTestFailure(test, error);
         listeners.onTestFinalization(test);
@@ -351,12 +366,18 @@ public class DefaultMultiTestRun implements MultiTestRun {
     /**
      * Builds and executes the given actions in order. Errors the actions only add to the context fail as well.
      */
-    private static void executeActions(List<TestActionBuilder<?>> builders, TestContext context) {
+    private void executeActions(List<TestActionBuilder<?>> builders, TestContext context) {
         List<Completable> completion = new ArrayList<>();
         Throwable failure = null;
+        TestAction current = null;
+        TestSourceLocation builderLocation = null;
+        failedActionLocation = null;
         try {
             for (TestActionBuilder<?> builder : builders) {
-                TestAction action = builder.build();
+                builderLocation = builderLocationOf(builder);
+                current = null;
+                TestAction action = TestActionSourceLocations.build(builder);
+                current = action;
                 if (!action.isDisabled(context)) {
                     if (action instanceof Completable completable) {
                         completion.add(completable);
@@ -365,6 +386,12 @@ public class DefaultMultiTestRun implements MultiTestRun {
                 }
             }
         } catch (RuntimeException | Error e) {
+            if (current != null) {
+                TestSourceLocation resolved = DefaultTestCase.resolveSourceLocation(current);
+                failedActionLocation = resolved != null ? resolved : builderLocation;
+            } else {
+                failedActionLocation = builderLocation;
+            }
             failure = e;
             throw e;
         } finally {
@@ -383,6 +410,18 @@ public class DefaultMultiTestRun implements MultiTestRun {
             context.getExceptions().clear();
             throw error;
         }
+    }
+
+    /**
+     * Gets the source location registered for the given builder, if any. Read before the builder
+     * is built so that a failing build still reports the location of the builder being built.
+     */
+    private static TestSourceLocation builderLocationOf(TestActionBuilder<?> builder) {
+        TestSourceLocation location = TestActionSourceLocations.get(builder);
+        if (location == null && builder instanceof AbstractTestActionBuilder<?, ?> abstractBuilder) {
+            location = abstractBuilder.getSourceLocation();
+        }
+        return location;
     }
 
     private static void injectReferenceResolver(List<TestActionBuilder<?>> builders, ReferenceResolver referenceResolver) {

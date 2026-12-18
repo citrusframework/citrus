@@ -18,6 +18,7 @@ package org.citrusframework.container;
 
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.ConditionExpression;
 import org.citrusframework.api.container.ConditionalContainerBuilder;
 import org.citrusframework.context.TestContext;
@@ -59,7 +60,7 @@ public class Conditional extends AbstractActionContainer {
             logger.debug("Condition [ {} ] evaluates to true, executing nested actions", condition);
 
             for (TestActionBuilder<?> actionBuilder : actions) {
-                executeAction(actionBuilder.build(), context);
+                executeAction(TestActionSourceLocations.build(actionBuilder), context);
             }
         } else {
             logger.debug("Condition [ {} ] evaluates to false, not executing nested actions", condition);

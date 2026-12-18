@@ -16,6 +16,7 @@
 
 package org.citrusframework;
 
+import jakarta.annotation.Nullable;
 import org.citrusframework.context.TestContext;
 
 /**
@@ -54,5 +55,24 @@ public interface TestAction {
      */
     default TestActor getActor() {
         return null;
+    }
+
+    /**
+     * Gets the source location of this action within its defining test file,
+     * if known (e.g. for actions loaded from a YAML or XML test definition).
+     * @return the source location or null if not available
+     */
+    default @Nullable TestSourceLocation getSourceLocation() {
+        return TestActionSourceLocations.getActionLocation(this);
+    }
+
+    /**
+     * Sets the source location of this action within its defining test file.
+     * Default implementation keeps the location in the shared registry; actions based on
+     * AbstractTestAction store the location on the action itself.
+     * @param sourceLocation the source location to set
+     */
+    default void setSourceLocation(@Nullable TestSourceLocation sourceLocation) {
+        TestActionSourceLocations.registerAction(this, sourceLocation);
     }
 }

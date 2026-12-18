@@ -22,6 +22,7 @@ import java.util.concurrent.TimeoutException;
 
 import org.citrusframework.AbstractIteratingContainerBuilder;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.api.container.IteratingConditionExpression;
 import org.citrusframework.context.TestContext;
@@ -188,7 +189,7 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
         notifyTestActionListeners(context, listeners -> listeners.onIterationStart(this, iterationIndex, context));
         try {
             for (TestActionBuilder<?> actionBuilder : actions) {
-                executeAction(actionBuilder.build(), context);
+                executeAction(TestActionSourceLocations.build(actionBuilder), context);
             }
         } catch (RuntimeException | Error e) {
             onIterationFailed(iterationIndex, context, e);

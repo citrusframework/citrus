@@ -18,6 +18,7 @@ package org.citrusframework.container;
 
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.SequentialContainerBuilder;
 import org.citrusframework.context.TestContext;
 import org.slf4j.Logger;
@@ -43,7 +44,7 @@ public class Sequence extends AbstractActionContainer {
     @Override
     public void doExecute(TestContext context) {
         for (TestActionBuilder<?> actionBuilder: actions) {
-            executeAction(actionBuilder.build(), context);
+            executeAction(TestActionSourceLocations.build(actionBuilder), context);
         }
 
         logger.trace("Action sequence finished successfully");

@@ -87,4 +87,19 @@ public interface TestActionContainer extends TestAction {
      * Get the test action with given index in list.
      */
     TestAction getTestAction(int index);
+
+    /**
+     * Gets the nested action that failed during the last execution of this container, if any.
+     * Containers that handle the nested failure themselves (e.g. assert/catch) clear this state.
+     * @return the failed nested action or null
+     */
+    default TestAction getFailedAction() {
+        return null;
+    }
+
+    /**
+     * Clears the failed nested action state.
+     */
+    default void clearFailedAction() {
+    }
 }
