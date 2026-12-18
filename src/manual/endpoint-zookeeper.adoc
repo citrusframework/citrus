@@ -177,6 +177,24 @@ public void testZookeeper() {
 </spring:beans>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: ReadZookeeperNode
+actions:
+  - zookeeper:
+      client: zookeeperClient
+      get:
+        path: /citrus-yaml-example
+      validate:
+        - path: $.responseData.data
+          value: "foo"
+----
+
+The YAML test above uses the registered `zookeeperClient` from <<zookeeper-client>>.
+It reads an existing test znode at `/citrus-yaml-example` and checks that the node contains the text `foo`.
+Create that node with the expected value on your test instance before running the example.
+
 NOTE: We added the Zookeeper specific namespace with prefix *zookeeper:* in the Spring XML application context,
 so now we can start to add special Zookeeper related test actions to the test case.
 
