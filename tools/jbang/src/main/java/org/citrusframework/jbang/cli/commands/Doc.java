@@ -76,6 +76,14 @@ public class Doc extends CitrusCommand {
             description = "Filter properties by name or description")
     String filter;
 
+    @Option(name = "example", hasValue = false,
+            description = "Print YAML DSL examples from the documentation")
+    boolean example;
+
+    @Option(name = "limit", defaultValue = "3",
+            description = "Maximum number of examples to show (default 3, max 10)")
+    int limit;
+
     @Option(name = "json", hasValue = false,
             description = "Output in JSON format")
     boolean json;
@@ -127,7 +135,9 @@ public class Doc extends CitrusCommand {
             return 1;
         }
 
-        if (json) {
+        if (example) {
+            return renderExamples(match);
+        } else if (json) {
             renderJson(match);
         } else if (url || openUrl) {
             handleUrl(match);
@@ -266,6 +276,66 @@ public class Doc extends CitrusCommand {
         } catch (Exception e) {
             // Docs may not be available on the classpath
         }
+    }
+
+    private int renderExamples(ComponentMatch match) throws Exception {
+        int effectiveLimit = Math.max(1, Math.min(limit, 10));
+
+        List<Sample> samples;
+        try {
+            CitrusCatalogDocs docs = new CitrusCatalogDocs();
+            CatalogSamples catalogSamples = new CatalogSamples(docs);
+            samples = catalogSamples.samples(match.kind(), match.key(), effectiveLimit);
+        } catch (Exception e) {
+            samples = List.of();
+        }
+
+        if (samples.isEmpty()) {
+            printer().printErr("No YAML examples found for: " + match.key());
+            return 1;
+        }
+
+        if (json) {
+            renderExamplesJson(match, samples);
+        } else {
+            renderExamplesTerminal(match, samples);
+        }
+
+        return 0;
+    }
+
+    private void renderExamplesTerminal(ComponentMatch match, List<Sample> samples) {
+        printer().printf("# Examples of the %s %s%n", match.key(), match.displayKind().toLowerCase());
+        for (int i = 0; i < samples.size(); i++) {
+            Sample sample = samples.get(i);
+            if (i > 0) {
+                printer().println();
+                printer().println("---");
+            }
+            printer().println();
+            if (sample.source() != null) {
+                String sourceInfo = "# Source: " + sample.source();
+                if (sample.context() != null) {
+                    sourceInfo += ", section \"%s\"".formatted(sample.context());
+                }
+                printer().println(sourceInfo);
+            }
+            if (sample.generated()) {
+                printer().println("# (auto-generated from schema)");
+            }
+            printer().println();
+            printer().println(sample.yaml());
+        }
+    }
+
+    private void renderExamplesJson(ComponentMatch match, List<Sample> samples) throws Exception {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("name", match.key());
+        result.put("kind", match.kind());
+        result.put("count", samples.size());
+        result.put("samples", samples);
+
+        printer().println(JsonSupport.json().writerWithDefaultPrettyPrinter().writeValueAsString(result));
     }
 
     private void renderJson(ComponentMatch match) throws Exception {
