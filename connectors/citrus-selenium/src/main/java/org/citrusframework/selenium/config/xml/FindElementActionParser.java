@@ -96,6 +96,9 @@ public class FindElementActionParser extends AbstractBrowserActionParser {
             } else if (webElement.hasAttribute("link-text")) {
                 property = "link-text";
                 propertyValue = webElement.getAttribute("link-text");
+            } else if (webElement.hasAttribute("partial-link-text")) {
+                property = "partial-link-text";
+                propertyValue = webElement.getAttribute("partial-link-text");
             } else if (webElement.hasAttribute("xpath")) {
                 property = "xpath";
                 propertyValue = webElement.getAttribute("xpath");

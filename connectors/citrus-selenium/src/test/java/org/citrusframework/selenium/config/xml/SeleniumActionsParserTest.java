@@ -30,7 +30,7 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
 
     @Test
     public void testActionParser() {
-        assertActionCount(24);
+        assertActionCount(25);
 
         StartBrowserAction startAction = (StartBrowserAction) getNextTestActionFromTest();
         Assertions.assertNotNull(startAction.getBrowser());
@@ -68,6 +68,12 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertEquals(findElementAction.getProperty(), "tag-name");
         Assertions.assertEquals(findElementAction.getPropertyValue(), "span");
         Assertions.assertNull(findElementAction.getTagName());
+
+        findElementAction = (FindElementAction) getNextTestActionFromTest();
+        Assertions.assertNull(findElementAction.getBrowser());
+        Assertions.assertEquals(findElementAction.getName(), "selenium:find");
+        Assertions.assertEquals(findElementAction.getProperty(), "partial-link-text");
+        Assertions.assertEquals(findElementAction.getPropertyValue(), "Sign in");
 
         PageAction pageAction = (PageAction) getNextTestActionFromTest();
         Assertions.assertNull(pageAction.getBrowser());

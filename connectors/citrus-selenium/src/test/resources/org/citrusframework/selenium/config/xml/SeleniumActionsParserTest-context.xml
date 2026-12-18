@@ -32,6 +32,10 @@
                 <selenium:element tag-name="span"/>
             </selenium:find>
 
+            <selenium:find>
+                <selenium:element partial-link-text="Sign in"/>
+            </selenium:find>
+
             <selenium:page name="userForm" action="setUserName">
                 <selenium:arguments>
                     <selenium:argument>${username}</selenium:argument>
