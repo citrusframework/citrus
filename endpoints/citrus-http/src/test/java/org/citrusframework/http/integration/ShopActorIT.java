@@ -39,34 +39,54 @@ import org.springframework.test.context.ContextConfiguration;
 @ContextConfiguration(classes = CitrusSpringConfig.class)
 public class ShopActorIT implements TestActionSupport {
 
-    @CitrusEndpoint
+    @CitrusEndpoint(name = "aliceShopServer")
     @HttpServerConfig(port = 0, autoStart = true)
-    private HttpServer shopServer;
+    private HttpServer aliceShopServer;
+
+    @CitrusEndpoint(name = "bobShopServer")
+    @HttpServerConfig(port = 0, autoStart = true)
+    private HttpServer bobShopServer;
 
     @Test
     @CitrusTest
-    public void shopperPlacesAnOrder(@CitrusResource GherkinTestActionRunner runner) {
-        CanCallShop shop = CanCallShop.at("http://localhost:" + shopServer.getPort());
-        Shopper alice = new Shopper("alice", shop);
+    public void shoppersPlaceOrdersInParallel(@CitrusResource GherkinTestActionRunner runner) {
+        Shopper alice = new Shopper("alice", CanCallShop.at("alice", "http://localhost:" + aliceShopServer.getPort()));
+        Shopper bob = new Shopper("bob", CanCallShop.at("bob", "http://localhost:" + bobShopServer.getPort()));
 
-        runner.given(doFinally().actions(stop(shopServer)));
+        runner.given(doFinally().actions(
+                stop(aliceShopServer),
+                stop(bobShopServer)));
 
         runner.when(parallel().actions(
                 apply(alice.placesAnOrder("SKU-1", 2)),
+                apply(bob.placesAnOrder("SKU-2", 1)),
                 sequential().actions(
-                        http().server(shopServer)
+                        http().server(aliceShopServer)
                                 .receive()
-                                .post("/orders")
+                                .post("/orders/alice")
                                 .message()
                                 .body("SKU-1 x 2"),
-                        http().server(shopServer)
+                        http().server(aliceShopServer)
+                                .send()
+                                .response(HttpStatus.CREATED.value())
+                                .message()
+                                .contentType("text/plain")
+                                .body("accepted"),
+                        http().server(bobShopServer)
+                                .receive()
+                                .post("/orders/bob")
+                                .message()
+                                .body("SKU-2 x 1"),
+                        http().server(bobShopServer)
                                 .send()
                                 .response(HttpStatus.CREATED.value())
                                 .message()
                                 .contentType("text/plain")
                                 .body("accepted"))));
 
-        runner.then(apply(alice.seesOrderAccepted()));
+        runner.then(parallel().actions(
+                apply(alice.seesOrderAccepted()),
+                apply(bob.seesOrderAccepted())));
     }
 
     record Shopper(String name, CanCallShop shop) {
@@ -91,7 +111,7 @@ public class ShopActorIT implements TestActionSupport {
         public void apply(TestActionRunner runner) {
             runner.run(shop.shop()
                     .send()
-                    .post("/orders")
+                    .post("/orders/" + actor)
                     .message()
                     .contentType("text/plain")
                     .body("%s x %d".formatted(sku, qty)));
@@ -123,8 +143,10 @@ public class ShopActorIT implements TestActionSupport {
             this.client = client;
         }
 
-        static CanCallShop at(String baseUrl) {
-            return new CanCallShop(new HttpClientBuilder()
+        static CanCallShop at(String actor, String baseUrl) {
+            HttpClientBuilder builder = new HttpClientBuilder();
+            builder.name(actor + "Client");
+            return new CanCallShop(builder
                     .requestUrl(baseUrl)
                     .build());
         }
