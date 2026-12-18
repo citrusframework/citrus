@@ -295,7 +295,7 @@
     <quarkus.mcp-server.version>2.0.4</quarkus.mcp-server.version>
     <quarkus.vertx.version>4.5.35</quarkus.vertx.version>
     <saaj.version>3.0.6</saaj.version>
-    <selenium.version>4.54.0</selenium.version>
+    <selenium.version>4.55.0</selenium.version>
     <playwright.version>1.66.0</playwright.version>
     <slf4j.version>2.0.20</slf4j.version>
     <snappy.version>1.1.10.12</snappy.version>
