@@ -268,6 +268,34 @@ Both timeouts are given in milliseconds.
 
 NOTE: Safari does not support headless mode or custom browser arguments. When these options are set on a Safari browser Citrus logs a warning and ignores the options. The window size and timeout settings work with Safari as usual.
 
+Use `options` in the browser configuration (a bean reference in XML/annotations, `.options(MutableCapabilities)` in Java) to supply browser-specific
+Selenium options such as `ChromeOptions`, `EdgeOptions`, `FirefoxOptions`, `SafariOptions`, or `InternetExplorerOptions`. Configured options must match
+the configured browser type; subclasses of the matching options type are accepted. Plain `MutableCapabilities`, mismatched option types and options on
+Html unit fail configuration validation. When a custom `webDriver` is configured, browser options are ignored with a warning and are not validated.
+
+Configured options are merged into a fresh typed options instance without mutating the supplied bean; existing headless, argument and Firefox profile settings still apply.
+The legacy `acceptInsecureCerts=true` default is applied only when the capability is not explicitly configured, and only for local Firefox and remote
+Firefox/Chrome/Edge/IE (not for local Chrome/Edge or remote Safari). Safari works remotely and local Safari/Internet Explorer receive validated configured options.
+Local Chrome and Edge use Citrus' temporary download directory by default unless configured preference values override it.
+
+Use `.implicitWait(milliseconds)` or the XML `implicit-wait` attribute to configure the Selenium implicit wait. It is applied together with
+`page-load-timeout` and `script-timeout`; values below zero or unset leave the driver default. Avoid mixing implicit waits with explicit wait actions unless
+your test design accounts for both.
+
+[source,xml,indent=0,role="secondary"]
+----
+<citrus-selenium:browser id="chromeBrowser"
+              type="chrome"
+              options="chromeOptions"
+              implicit-wait="2000"
+              page-load-timeout="10000"/>
+
+<bean id="chromeOptions" class="org.openqa.selenium.chrome.ChromeOptions"/>
+----
+
+NOTE: Modern Selenium BiDi/CDP APIs, web extensions, authentication handlers, action-chain/scroll/wheel/touch DSL, PDF/print support, additional screenshot modes,
+Grid download workflows, Electron, remote Html unit and Internet Explorer removal are not part of this Selenium connector integration.
+
 [[selenium-actions]]
 == Selenium actions
 
@@ -681,8 +709,8 @@ Element selectors can be composed recursively. Use `shadow-root` / `shadowRoot` 
 `relative-to` / `relativeTo` with a `direction` (`above`, `below`, `left`, `right` or `near`) to locate an element relative to an anchor element.
 `near` uses Selenium's default proximity radius. A `direction` requires a `relative-to` selector, and a `relative-to` selector requires a direction.
 
-For custom Selenium `By` implementations use `locator` / `locatorReference` as a bean reference resolved through the Citrus reference resolver
-(or the Spring bean reference in Spring XML configuration). A `locator` bean reference cannot be combined with flat selector attributes.
+For custom Selenium `By` implementations use `locator` as a bean reference resolved through the Citrus reference resolver
+(or the Spring bean reference in Spring XML configuration), or `ElementLocator.ofReference("myCustomBy")` in Java. A `locator` bean reference cannot be combined with flat selector attributes.
 
 .Java
 [source,java,indent=0,role="primary"]
@@ -1951,8 +1979,9 @@ _text_:: element text contains the expected value (requires the _expected_ setti
 _url_:: current page url contains the expected value (requires the _expected_ setting)
 _title_:: current page title contains the expected value (requires the _expected_ setting)
 
-The element is looked up while waiting, so elements that appear later on the page are found as well. The _url_ and _title_ conditions do not require an element
-at all. An unknown condition raises an error that lists the supported conditions.
+The element is looked up while waiting, so elements that appear later on the page are found as well. Each poll resolves the complete locator descriptor,
+including shadow-root, relative-to and custom locator compositions; missing elements and stale element references are retried until the condition matches or the timeout
+expires. The _url_ and _title_ conditions do not require an element at all. An unknown condition raises an error that lists the supported conditions.
 
 .Java
 [source,java,indent=0,role="primary"]
@@ -2162,7 +2191,9 @@ actions:
 
 When a new window is opened Selenium creates a window handle for us. This window handle is saved as test variable using a given window name. So after opening the window you can access the
 window by its name in further actions. All upcoming Selenium actions will take place in this new active window. Of course the test actions will fail as soon as the window with that given
-name is missing. Citrus uses default window names that are automatically used as test variables:
+name is missing. By default the action opens a new browser tab using the W3C WebDriver new window command. Set `type`/`windowType` to `tab` (default) or `window`
+(for example `.type("window")`, `<open-window name="my_window" type="window"/>` or `type: "window"` in YAML) to open a separate window instead.
+Citrus uses default window names that are automatically used as test variables:
 
 [horizontal]
 selenium_active_window:: the active window handle
@@ -2318,6 +2349,10 @@ actions:
 ----
 
 The alert dialog text is validated when expected text is given on the test action. The user can decide to accept or dismiss the dialog. After that the dialog should be closed.
+Use the optional prompt input to send text to the alert before accepting or dismissing it: `.input("Hello!")` in Java, the `input` attribute or
+`<alert-input>` child in XML, and `input` in YAML. Dynamic content in the input is resolved with the test context, and `alert.sendKeys(...)` is called before
+accept or dismiss. The `text` setting remains validation-only. Providing different values in the XML `input` attribute and `<alert-input>` child fails with a
+configuration error.
 In case the test action fails to find an open alert dialog the test action raises runtime errors and the test will fail.
 
 [[selenium-actions-screenshot]]
