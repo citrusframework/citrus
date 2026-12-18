@@ -44,6 +44,7 @@ public class CommandParityTest extends CommandTest {
         main.execute("inspect", "--help");
         main.execute("run", "--help");
         main.execute("ls", "--help");
+        main.execute("doc", "--help");
         main.execute("agent", "--help");
         main.execute("agent", "start", "--help");
         main.execute("agent", "run", "--help");
