@@ -112,4 +112,44 @@ public class DocTest extends CommandTest {
 
         Assertions.assertTrue(printer.getOutput().contains("Did you mean"));
     }
+
+    @Test
+    public void shouldShowExamples() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--example", "action:send");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("# Examples of the send"),
+                "Expected examples header, got: " + output);
+    }
+
+    @Test
+    public void shouldShowExamplesInJsonFormat() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--example", "--json", "action:send");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("\"name\""), "Expected JSON name field, got: " + output);
+        Assertions.assertTrue(output.contains("\"kind\""), "Expected JSON kind field, got: " + output);
+        Assertions.assertTrue(output.contains("\"count\""), "Expected JSON count field, got: " + output);
+        Assertions.assertTrue(output.contains("\"samples\""), "Expected JSON samples field, got: " + output);
+    }
+
+    @Test
+    public void shouldShowExamplesWithLimit() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--example", "--limit", "1", "action:send");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("# Examples of the send"),
+                "Expected examples header, got: " + output);
+        Assertions.assertFalse(output.contains("---"),
+                "Expected at most 1 example (no separator), got: " + output);
+    }
+
+    @Test
+    public void shouldFailExampleForUnknownComponent() {
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("doc", "--example", "nonexistent-xyz-component");
+    }
 }
