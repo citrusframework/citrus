@@ -335,4 +335,31 @@ class ScreencastActionTest {
 
         verify(screencast, org.mockito.Mockito.never()).start(any(Screencast.StartOptions.class));
     }
+
+    @Test
+    void shouldRejectQualityForMp4PathAtBuild() {
+        ScreencastAction.Builder builder = new ScreencastAction.Builder().start("target/playwright/run.mp4").quality(60);
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, builder::build);
+        assertEquals("Playwright screencast quality is not supported for the mp4 format - use webm", error.getMessage());
+    }
+
+    @Test
+    void shouldRejectQualityForUpperMp4PathAtBuild() {
+        assertThrows(CitrusRuntimeException.class,
+                () -> new ScreencastAction.Builder().start("target/playwright/RUN.MP4").quality(60).build());
+    }
+
+    @Test
+    void shouldRejectQualityForResolvedMp4PathAtExecute() {
+        context.setVariable("video", "target/playwright/run.MP4");
+        ScreencastAction action = new ScreencastAction.Builder().start("${video}").quality(60).build();
+        assertThrows(CitrusRuntimeException.class, () -> action.execute(context));
+        verify(screencast, org.mockito.Mockito.never()).start(any(Screencast.StartOptions.class));
+    }
+
+    @Test
+    void shouldStartMp4WithoutQualityAndKeepQualityForWebm() {
+        new ScreencastAction.Builder().start("target/playwright/run.mp4").build().execute(context);
+        new ScreencastAction.Builder().start("target/playwright/run.webm").quality(60).build().execute(context);
+    }
 }
