@@ -26,6 +26,8 @@ import io.quarkiverse.mcp.server.ToolCallException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.citrusframework.CitrusVersion;
+import org.citrusframework.catalog.CatalogSamples;
+import org.citrusframework.catalog.Sample;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -36,6 +38,9 @@ public class CatalogTools {
 
     @Inject
     CatalogService catalogService;
+
+    @Inject
+    DocsData docsData;
 
     /**
      * Tool to list available Citrus test actions. This includes test actions and containers.
@@ -248,6 +253,35 @@ public class CatalogTools {
         }
     }
 
+    @Tool(description = "Get YAML DSL code examples for a Citrus component extracted from the documentation. " +
+            "The kind is the Citrus component type such as action, endpoint, container, function, validationMatcher. " +
+            "The name is the component name such as send, receive, http, kafka.")
+    public SampleResult citrus_catalog_sample(
+            @ToolArg(description = "Component kind (e.g. action, endpoint, container)") String kind,
+            @ToolArg(description = "Component name (e.g. send, receive, http, kafka)") String name,
+            @ToolArg(required = false, description = "Maximum number of samples to return (default 3)") Integer maxSamples) {
+
+        if (kind == null || kind.isBlank()) {
+            throw new ToolCallException("Component kind is required", null);
+        }
+
+        if (name == null || name.isBlank()) {
+            throw new ToolCallException("Component name is required", null);
+        }
+
+        try {
+            CatalogSamples catalogSamples = new CatalogSamples(docsData.getDocs());
+            int limit = maxSamples != null && maxSamples > 0 ? maxSamples : CatalogSamples.DEFAULT_MAX_SAMPLES;
+            List<Sample> samples = catalogSamples.samples(kind, name, limit);
+
+            return new SampleResult(kind, name, samples.size(), samples);
+        } catch (ToolCallException e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new ToolCallException("Failed to get samples for %s/%s: %s".formatted(kind, name, e.getMessage()), e);
+        }
+    }
+
     private ComponentDetailResult toComponentDetailResult(CatalogService.ComponentDefinition definition) {
         List<PropertyInfo> properties = new ArrayList<>();
         if (definition.propertiesSchema() != null) {
@@ -290,6 +324,9 @@ public class CatalogTools {
 
     public record PropertyInfo(String name, String description, String type, boolean required,
                              String defaultValue) {
+    }
+
+    public record SampleResult(String kind, String name, int count, List<Sample> samples) {
     }
 
     // Helper methods

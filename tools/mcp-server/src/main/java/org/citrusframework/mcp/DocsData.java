@@ -31,6 +31,10 @@ public class DocsData {
 
     private final CitrusCatalogDocs docs = new CitrusCatalogDocs();
 
+    public CitrusCatalogDocs getDocs() {
+        return docs;
+    }
+
     public List<String> getDocsIndex(String version) throws IOException {
         return docs.getDocsIndex(version);
     }
