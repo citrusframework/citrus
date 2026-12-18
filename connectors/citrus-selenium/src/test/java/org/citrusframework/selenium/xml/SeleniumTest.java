@@ -27,6 +27,7 @@ import org.citrusframework.api.actions.selenium.WebPage;
 import org.citrusframework.selenium.actions.*;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
 import org.citrusframework.selenium.endpoint.SeleniumBrowserConfiguration;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.citrusframework.selenium.pages.UserFormPage;
 import org.citrusframework.xml.XmlTestLoader;
 import org.citrusframework.xml.actions.XmlTestActionBuilder;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
+import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.htmlunit.HtmlUnitDriver;
@@ -61,6 +63,9 @@ public class SeleniumTest extends AbstractXmlActionTest {
 
     @Mock
     private WebElement webElement;
+
+    @Mock
+    private SearchContext shadowRoot;
 
     @Mock
     private WebElement option;
@@ -125,6 +130,8 @@ public class SeleniumTest extends AbstractXmlActionTest {
         lenient().when(webDriver.findElements(By.id("missing"))).thenReturn(Collections.emptyList());
         lenient().when(webDriver.findElements(By.className("order"))).thenReturn(List.of(webElement, webElement));
         lenient().when(webElement.getDomAttribute("href")).thenReturn("https://citrusframework.org");
+        lenient().when(webElement.getShadowRoot()).thenReturn(shadowRoot);
+        lenient().when(shadowRoot.findElement(any(By.class))).thenReturn(webElement);
     }
 
     @Test
@@ -144,7 +151,7 @@ public class SeleniumTest extends AbstractXmlActionTest {
         Assertions.assertEquals(result.getName(), "SeleniumTest");
         Assertions.assertEquals(result.getMetaInfo().getAuthor(), "Christoph");
         Assertions.assertEquals(result.getMetaInfo().getStatus(), TestCaseMetaInfo.Status.FINAL);
-        Assertions.assertEquals(result.getActionCount(), 59L);
+        Assertions.assertEquals(result.getActionCount(), 60L);
 
         int actionIndex = 0;
 
@@ -547,6 +554,18 @@ public class SeleniumTest extends AbstractXmlActionTest {
         Assertions.assertEquals(cookieVerifyAction.getCommand(), "verify");
         Assertions.assertEquals(cookieVerifyAction.getCookieName(), "session");
         Assertions.assertEquals(cookieVerifyAction.getExpected(), "abc123");
+
+        FindElementAction nestedFindAction = (FindElementAction) result.getTestAction(actionIndex++);
+        Assertions.assertNull(nestedFindAction.getBrowser());
+        Assertions.assertEquals(nestedFindAction.getName(), "selenium:find");
+        ElementLocator nestedLocator = nestedFindAction.getElementLocator();
+        Assertions.assertEquals(nestedLocator.getProperty(), "css-selector");
+        Assertions.assertEquals(nestedLocator.getPropertyValue(), ".save");
+        Assertions.assertEquals(nestedLocator.getDirection(), ElementLocator.Direction.BELOW);
+        Assertions.assertEquals(nestedLocator.getShadowRootHost().getProperty(), "id");
+        Assertions.assertEquals(nestedLocator.getShadowRootHost().getPropertyValue(), "host");
+        Assertions.assertEquals(nestedLocator.getRelativeTo().getProperty(), "css-selector");
+        Assertions.assertEquals(nestedLocator.getRelativeTo().getPropertyValue(), ".toolbar");
 
         StopBrowserAction stopAction = (StopBrowserAction) result.getTestAction(actionIndex);
         Assertions.assertNotNull(stopAction.getBrowser());

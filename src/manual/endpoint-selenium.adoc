@@ -674,6 +674,62 @@ The example above finds the *h1* element by its tag name and validates the text 
 enabled, displayed, text, style and attribute values. The elements must be present on the current page and all expected element properties have to match. Otherwise the test action and the test case
 is failing with validation errors.
 
+[[selenium-actions-find-composed]]
+=== Shadow root, relative and custom locators
+
+Element selectors can be composed recursively. Use `shadow-root` / `shadowRoot` to search inside the shadow DOM of a host element, and
+`relative-to` / `relativeTo` with a `direction` (`above`, `below`, `left`, `right` or `near`) to locate an element relative to an anchor element.
+`near` uses Selenium's default proximity radius. A `direction` requires a `relative-to` selector, and a `relative-to` selector requires a direction.
+
+For custom Selenium `By` implementations use `locator` / `locatorReference` as a bean reference resolved through the Citrus reference resolver
+(or the Spring bean reference in Spring XML configuration). A `locator` bean reference cannot be combined with flat selector attributes.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+ElementLocator locator = ElementLocator.of("css-selector", ".save")
+        .withShadowRoot(ElementLocator.of("id", "host"))
+        .withRelativeTo(ElementLocator.of("css-selector", ".toolbar"), ElementLocator.Direction.BELOW);
+selenium().click().element(locator);
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<selenium>
+  <find>
+    <element css-selector=".save" direction="below">
+      <shadow-root id="host"/>
+      <relative-to css-selector=".toolbar"/>
+    </element>
+  </find>
+</selenium>
+
+<selenium>
+  <find>
+    <element locator="myCustomBy"/>
+  </find>
+</selenium>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+- selenium:
+    find:
+      element:
+        css-selector: ".save"
+        direction: "below"
+        shadow-root:
+          id: "host"
+        relative-to:
+          css-selector: ".toolbar"
+- selenium:
+    find:
+      element:
+        locator: "myCustomBy"
+----
+
 [[selenium-actions-verify]]
 == Verify
 

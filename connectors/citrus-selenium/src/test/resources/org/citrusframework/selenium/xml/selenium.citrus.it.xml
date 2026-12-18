@@ -360,6 +360,15 @@
     </selenium>
 
     <selenium>
+      <find>
+        <element css-selector=".save" direction="below">
+          <shadow-root id="host"/>
+          <relative-to css-selector=".toolbar"/>
+        </element>
+      </find>
+    </selenium>
+
+    <selenium>
       <stop browser="seleniumBrowser"/>
     </selenium>
   </actions>

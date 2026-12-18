@@ -81,6 +81,11 @@ public class DragAndDropAction extends FindElementAction {
 
         private ElementLocator target;
 
+        public Builder target(ElementLocator target) {
+            this.target = target;
+            return this;
+        }
+
         @Override
         public Builder target(Object target) {
             if (target instanceof ElementLocator locator) {

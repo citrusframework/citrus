@@ -345,5 +345,15 @@ actions:
         expected: "abc123"
 
   - selenium:
+      find:
+        element:
+          css-selector: ".save"
+          direction: "below"
+          shadow-root:
+            id: "host"
+          relative-to:
+            css-selector: ".toolbar"
+
+  - selenium:
       stop:
         browser: "seleniumBrowser"

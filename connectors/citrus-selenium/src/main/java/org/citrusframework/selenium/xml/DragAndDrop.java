@@ -23,6 +23,7 @@ import org.citrusframework.api.actions.selenium.SeleniumElementActionBuilderBase
 import org.citrusframework.selenium.actions.AbstractSeleniumAction;
 import org.citrusframework.selenium.actions.DragAndDropAction;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 
 @XmlRootElement(name = "drag-and-drop")
 public class DragAndDrop extends AbstractSeleniumAction.Builder<DragAndDropAction, DragAndDrop> implements ElementAware {
@@ -37,7 +38,10 @@ public class DragAndDrop extends AbstractSeleniumAction.Builder<DragAndDropActio
 
     @XmlElement
     public void setTarget(Element target) {
-        ElementAware.setElement(target, delegate::target);
+        ElementLocator locator = ElementAware.toElementLocator(target);
+        if (locator != null) {
+            delegate.target(locator);
+        }
     }
 
     @Override

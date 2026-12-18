@@ -40,6 +40,10 @@
   </xs:complexType>
 
   <xs:complexType name="ElementType">
+    <xs:sequence>
+      <xs:element name="shadow-root" type="ElementType" minOccurs="0"/>
+      <xs:element name="relative-to" type="ElementType" minOccurs="0"/>
+    </xs:sequence>
     <xs:attribute name="id" type="xs:string"/>
     <xs:attribute name="name" type="xs:string"/>
     <xs:attribute name="tag-name" type="xs:string"/>
@@ -48,6 +52,8 @@
     <xs:attribute name="link-text" type="xs:string"/>
     <xs:attribute name="partial-link-text" type="xs:string"/>
     <xs:attribute name="xpath" type="xs:string"/>
+    <xs:attribute name="direction" type="xs:string"/>
+    <xs:attribute name="locator" type="xs:string"/>
   </xs:complexType>
 
   <xs:element name="start" type="BrowserActionType"/>

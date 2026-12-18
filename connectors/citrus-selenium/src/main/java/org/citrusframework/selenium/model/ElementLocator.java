@@ -17,6 +17,7 @@
 package org.citrusframework.selenium.model;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -43,25 +44,41 @@ public class ElementLocator {
      * Relative position of the target element with respect to the configured anchor element.
      */
     public enum Direction {
-        ABOVE, BELOW, LEFT, RIGHT, NEAR
+        ABOVE, BELOW, LEFT, RIGHT, NEAR;
+
+        /**
+         * Parses a direction name case-insensitively.
+         * @param value the direction name
+         * @return the matching direction
+         */
+        public static Direction fromString(String value) {
+            try {
+                return valueOf(value.trim().toUpperCase(Locale.ROOT));
+            } catch (RuntimeException e) {
+                throw new CitrusRuntimeException(String.format(
+                        "Invalid locator direction '%s' - use one of above, below, left, right, near", value), e);
+            }
+        }
     }
 
     private final By by;
     private final String property;
     private final String propertyValue;
+    private final String locatorReference;
     private final ElementLocator shadowRootHost;
     private final ElementLocator relativeTo;
     private final Direction direction;
 
     private ElementLocator(By by, String property, String propertyValue) {
-        this(by, property, propertyValue, null, null, null);
+        this(by, property, propertyValue, null, null, null, null);
     }
 
-    private ElementLocator(By by, String property, String propertyValue,
+    private ElementLocator(By by, String property, String propertyValue, String locatorReference,
             ElementLocator shadowRootHost, ElementLocator relativeTo, Direction direction) {
         this.by = by;
         this.property = property;
         this.propertyValue = propertyValue;
+        this.locatorReference = locatorReference;
         this.shadowRootHost = shadowRootHost;
         this.relativeTo = relativeTo;
         this.direction = direction;
@@ -87,6 +104,19 @@ public class ElementLocator {
     }
 
     /**
+     * Creates a locator from a custom {@link By} bean reference resolved through the test context
+     * reference resolver during execution.
+     * @param locatorReference the bean reference name
+     * @return
+     */
+    public static ElementLocator ofReference(String locatorReference) {
+        if (locatorReference == null || locatorReference.isBlank()) {
+            throw new CitrusRuntimeException("Locator reference must not be blank");
+        }
+        return new ElementLocator(null, null, null, locatorReference, null, null, null);
+    }
+
+    /**
      * Returns a locator that searches this locator inside the shadow root of the given host locator.
      * @param host the locator identifying the shadow host element
      * @return a composed locator
@@ -95,7 +125,7 @@ public class ElementLocator {
         if (host == null) {
             throw new CitrusRuntimeException("Shadow root locator requires a shadow-root host");
         }
-        return new ElementLocator(by, property, propertyValue, host, relativeTo, direction);
+        return new ElementLocator(by, property, propertyValue, locatorReference, host, relativeTo, direction);
     }
 
     /**
@@ -111,7 +141,7 @@ public class ElementLocator {
         if (direction == null) {
             throw new CitrusRuntimeException("Relative locator requires a direction");
         }
-        return new ElementLocator(by, property, propertyValue, shadowRootHost, anchor, direction);
+        return new ElementLocator(by, property, propertyValue, locatorReference, shadowRootHost, anchor, direction);
     }
 
     /**
@@ -211,6 +241,14 @@ public class ElementLocator {
             return by;
         }
 
+        if (locatorReference != null) {
+            By resolved = context.getReferenceResolver().resolve(locatorReference, By.class);
+            if (resolved == null) {
+                throw new CitrusRuntimeException("Failed to resolve locator reference '" + locatorReference + "'");
+            }
+            return resolved;
+        }
+
         String value = context.replaceDynamicContentInString(propertyValue);
 
         return switch (property) {
@@ -279,6 +317,13 @@ public class ElementLocator {
      */
     public String getPropertyValue() {
         return propertyValue;
+    }
+
+    /**
+     * Gets the custom locator bean reference.
+     */
+    public String getLocatorReference() {
+        return locatorReference;
     }
 
     /**

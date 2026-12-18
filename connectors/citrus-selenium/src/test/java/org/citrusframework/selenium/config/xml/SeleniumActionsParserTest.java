@@ -18,7 +18,9 @@ package org.citrusframework.selenium.config.xml;
 
 import org.citrusframework.junit.jupiter.AbstractActionParserTest;
 import org.citrusframework.selenium.actions.*;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.citrusframework.selenium.pages.UserFormPage;
+import org.openqa.selenium.By;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +32,7 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
 
     @Test
     public void testActionParser() {
-        assertActionCount(27);
+        assertActionCount(29);
 
         StartBrowserAction startAction = (StartBrowserAction) getNextTestActionFromTest();
         Assertions.assertNotNull(startAction.getBrowser());
@@ -74,6 +76,19 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertEquals(findElementAction.getName(), "selenium:find");
         Assertions.assertEquals(findElementAction.getProperty(), "partial-link-text");
         Assertions.assertEquals(findElementAction.getPropertyValue(), "Sign in");
+
+        findElementAction = (FindElementAction) getNextTestActionFromTest();
+        Assertions.assertEquals(findElementAction.getProperty(), "css-selector");
+        Assertions.assertEquals(findElementAction.getPropertyValue(), ".save");
+        ElementLocator locator = findElementAction.getElementLocator();
+        Assertions.assertEquals(locator.getDirection(), ElementLocator.Direction.BELOW);
+        Assertions.assertEquals(locator.getShadowRootHost().getProperty(), "id");
+        Assertions.assertEquals(locator.getShadowRootHost().getPropertyValue(), "host");
+        Assertions.assertEquals(locator.getRelativeTo().getProperty(), "css-selector");
+        Assertions.assertEquals(locator.getRelativeTo().getPropertyValue(), ".toolbar");
+
+        findElementAction = (FindElementAction) getNextTestActionFromTest();
+        Assertions.assertEquals(findElementAction.getBy(), beanDefinitionContext.getBean("myCustomBy", By.class));
 
         PageAction pageAction = (PageAction) getNextTestActionFromTest();
         Assertions.assertNull(pageAction.getBrowser());
