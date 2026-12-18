@@ -42,6 +42,7 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -52,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.playwright.model.SecretPatternRedactor;
 import org.citrusframework.playwright.support.FailureEvidenceWriter;
 import org.citrusframework.playwright.support.MockPlaywrightBrowser;
 import org.citrusframework.playwright.support.StubStartedBrowser;
@@ -217,6 +219,53 @@ class PlaywrightBrowserLifecycleTest {
         assertFalse(error.getMessage().contains("proxy-user"));
         assertFalse(error.getMessage().contains("proxy-pass"));
         assertTrue(error.getMessage().contains("****"));
+        assertNull(error.getCause());
+    }
+
+    @Test
+    void shouldNotApplyProxyCredentialsAsGeneralDiagnosticsPatterns() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080")
+                .setUsername("proxy-user").setPassword("proxy-pass");
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        SecretPatternRedactor redactor = browser.createRedactor();
+
+        assertEquals("User-Agent: proxy-user", redactor.sanitizeText("User-Agent: proxy-user"));
+        assertEquals("username=proxy-user", redactor.sanitizeText("username=proxy-user"));
+        assertEquals("proxy-user", redactor.sanitizeNamedValue("account", "proxy-user"));
+        assertEquals("proxy-user", redactor.sanitizeHeaders(Map.of("User-Agent", "proxy-user")).get("User-Agent"));
+        assertFalse(redactor.isSecretName("proxy-user"));
+    }
+
+    @Test
+    void shouldRouteWebSocketProxyThroughContextWithoutAddingConnectLaunchOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080");
+        browser.getEndpointConfiguration().setConnectWsEndpoint("ws://localhost:1234/ws");
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        browser.start();
+
+        assertNull(browser.lastConnectOptions.launchOptions);
+        assertSame(proxy, browser.resolveContextOptions(browser.getEndpointConfiguration()).proxy);
+        browser.stop();
+    }
+
+    @Test
+    void shouldMaskProxyServerUserInfoInFailedLocalStart() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy =
+                new com.microsoft.playwright.options.Proxy("http://alice:s3cret@proxy.example.test:8080");
+        browser.getEndpointConfiguration().setProxy(proxy);
+        browser.connectFailure = new PlaywrightException(
+                "launch failed via http://alice:s3cret@proxy.example.test:8080");
+
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertFalse(error.getMessage().contains("alice"));
+        assertFalse(error.getMessage().contains("s3cret"));
+        assertTrue(error.getMessage().contains("proxy.example.test:8080"));
         assertNull(error.getCause());
     }
 
