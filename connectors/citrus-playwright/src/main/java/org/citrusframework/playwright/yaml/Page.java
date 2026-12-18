@@ -39,6 +39,7 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
     private Integer index;
     private String title;
     private String urlContains;
+    private Boolean background;
 
     @SchemaProperty(description = "Page command to execute.")
     public void setCommand(String command) {
@@ -53,6 +54,14 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
     @SchemaProperty(description = "Browser context alias that owns the page.")
     public void setContext(String contextAlias) {
         delegate.inContext(contextAlias);
+    }
+
+    @SchemaProperty(description = "Open the page without switching to it.")
+    public void setBackground(Boolean background) {
+        this.background = background;
+        if (background != null) {
+            delegate.background(background);
+        }
     }
 
     @SchemaProperty(description = "Page index to select.")
@@ -91,7 +100,12 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
     @Override
     public PageAction build() {
         switch (DslCommands.normalize(command)) {
-            case "create" -> delegate.newPage(alias);
+            case "create" -> {
+                delegate.newPage(alias);
+                if (Boolean.TRUE.equals(background)) {
+                    delegate.background(true);
+                }
+            }
             case "switch" -> {
                 long selectors = Stream.of(alias, index, title, urlContains).filter(Objects::nonNull).count();
                 if (selectors == 0) {

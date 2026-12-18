@@ -16,6 +16,7 @@
 
 package org.citrusframework.playwright.actions;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,6 +64,17 @@ class PageActionTest {
         new PageAction.Builder().newPage("dashboard").inContext("tenant").build().execute(context);
 
         assertTrue(browser.getPageAliases().contains("dashboard"));
+    }
+
+    @Test
+    void shouldCreateBackgroundPageWithoutSwitchingCurrentPage() {
+        browser.registerNewPage("first");
+        String before = browser.getCurrentPageAlias().orElseThrow();
+
+        new PageAction.Builder().newPage("background").background(true).build().execute(context);
+
+        assertTrue(browser.getPageAliases().contains("background"));
+        assertEquals(before, browser.getCurrentPageAlias().orElseThrow());
     }
 
     @Test
