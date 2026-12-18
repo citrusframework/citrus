@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WindowType;
 import org.openqa.selenium.chrome.ChromeDriver;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -64,7 +65,7 @@ public class OpenWindowActionTest extends AbstractUnitTest {
         when(webDriver.getWindowHandles()).thenReturn(Collections.singleton("active_window")).thenReturn(windows);
         when(webDriver.getWindowHandle()).thenReturn("active_window");
 
-        when(webDriver.executeScript(eq("window.open();"))).thenReturn(Collections.emptyList());
+        when(locator.newWindow(WindowType.TAB)).thenReturn(webDriver);
 
         OpenWindowAction action = new OpenWindowAction.Builder()
                 .browser(seleniumBrowser)
@@ -76,7 +77,48 @@ public class OpenWindowActionTest extends AbstractUnitTest {
         Assertions.assertEquals(context.getVariable(SeleniumHeaders.SELENIUM_ACTIVE_WINDOW), "new_window");
         Assertions.assertEquals(context.getVariable("myNewWindow"), "new_window");
 
+        verify(locator).newWindow(WindowType.TAB);
         verify(locator).window("new_window");
+    }
+
+    @Test
+    public void testOpenWindowWithWindowType() {
+        when(webDriver.getWindowHandles()).thenReturn(Collections.singleton("active_window"))
+                .thenReturn(Set.of("active_window", "new_window"));
+        when(webDriver.getWindowHandle()).thenReturn("active_window");
+        when(locator.newWindow(WindowType.WINDOW)).thenReturn(webDriver);
+
+        OpenWindowAction action = new OpenWindowAction.Builder()
+                .browser(seleniumBrowser)
+                .type("window")
+                .build();
+        action.execute(context);
+
+        verify(locator).newWindow(WindowType.WINDOW);
+        Assertions.assertEquals(context.getVariable(SeleniumHeaders.SELENIUM_ACTIVE_WINDOW), "new_window");
+    }
+
+    @Test
+    public void testOpenWindowWithWindowTypeMethod() {
+        when(webDriver.getWindowHandles()).thenReturn(Collections.singleton("active_window"))
+                .thenReturn(Set.of("active_window", "new_window"));
+        when(webDriver.getWindowHandle()).thenReturn("active_window");
+        when(locator.newWindow(WindowType.WINDOW)).thenReturn(webDriver);
+
+        OpenWindowAction action = new OpenWindowAction.Builder()
+                .browser(seleniumBrowser)
+                .windowType(WindowType.WINDOW)
+                .build();
+        action.execute(context);
+
+        verify(locator).newWindow(WindowType.WINDOW);
+    }
+
+    @Test
+    public void testInvalidWindowType() {
+        var e = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> new OpenWindowAction.Builder().type("dialog"));
+        Assertions.assertEquals("Invalid window type 'dialog' - use one of tab, window", e.getMessage());
     }
 
     @Test
@@ -85,7 +127,7 @@ public class OpenWindowActionTest extends AbstractUnitTest {
         when(webDriver.getWindowHandles()).thenReturn(Collections.singleton("active_window"));
         when(webDriver.getWindowHandle()).thenReturn("active_window");
 
-        when(webDriver.executeScript(eq("window.open();"))).thenReturn(Collections.emptyList());
+        when(locator.newWindow(WindowType.TAB)).thenReturn(webDriver);
 
         OpenWindowAction action = new OpenWindowAction.Builder()
                 .browser(seleniumBrowser)

@@ -199,6 +199,7 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertNull(openWindowAction.getBrowser());
         Assertions.assertEquals(openWindowAction.getName(), "selenium:open-window");
         Assertions.assertEquals(openWindowAction.getWindowName(), "newWindow");
+        Assertions.assertEquals(openWindowAction.getWindowType(), org.openqa.selenium.WindowType.WINDOW);
 
         SwitchWindowAction switchWindowAction = (SwitchWindowAction) getNextTestActionFromTest();
         Assertions.assertNull(switchWindowAction.getBrowser());

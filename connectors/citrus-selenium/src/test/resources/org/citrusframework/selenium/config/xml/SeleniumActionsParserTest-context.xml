@@ -108,7 +108,7 @@
 
             <selenium:navigate page="back"/>
 
-            <selenium:open-window name="newWindow"/>
+            <selenium:open-window name="newWindow" type="window"/>
             <selenium:switch-window name="switchWindow"/>
             <selenium:close-window name="closeWindow"/>
 

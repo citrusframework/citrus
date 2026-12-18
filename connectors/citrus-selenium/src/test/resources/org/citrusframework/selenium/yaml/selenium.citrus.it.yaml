@@ -203,6 +203,7 @@ actions:
   - selenium:
       open-window:
         name: "newWindow"
+        type: "window"
   - selenium:
       switch-window:
         name: "switchWindow"

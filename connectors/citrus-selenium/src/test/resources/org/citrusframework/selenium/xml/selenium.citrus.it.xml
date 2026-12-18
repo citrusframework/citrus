@@ -230,7 +230,7 @@
     </selenium>
 
     <selenium>
-      <open-window name="newWindow"/>
+      <open-window name="newWindow" type="window"/>
     </selenium>
 
     <selenium>
