@@ -1143,6 +1143,7 @@ For `page` with `command="create"`, `background="true"` (or `background: true` i
 opens the page without switching to it, in the current context or the named `context`. The page
 is registered under its `alias` and can be selected later with `command="switch"`; the current
 page and, even with `context` or `inContext(...)`, the current context stay unchanged.
+
 `page` with `command="switch"` takes exactly one of `alias`, `index`, `title` or `url-contains`. For `tracing`, `path` is the trace archive written on `stop` and the HAR file
 written on `start-har`. On `network`, `status` is the fulfilled response status for
 `route-fulfill` and the expected response status for `wait-for-response`.
