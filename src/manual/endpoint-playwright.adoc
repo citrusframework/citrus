@@ -153,6 +153,7 @@ $(playwright().start().browserType("chromium"));            // starts and binds
 $(playwright().start().browserType(PlaywrightBrowserType.FIREFOX)); // or via enum
 
 $(playwright().open().url("http://localhost:8080"));
+$(playwright().page().newPage("popup").background(true));   // opens a page without switching to it
 $(playwright().extract().pageCount().variable("pageCount"));
 
 $(playwright().stop());                                     // unbinds and closes
@@ -440,6 +441,9 @@ $(playwright().screencast().stop());
 
 NOTE: The chapter text is set with `chapterDescription(...)`, not `description(...)`. The latter
 is the standard Citrus action description shared by every action builder.
+
+`start("run.mp4")` records AV1 in MP4 on Chromium without FFmpeg. `quality(...)` is not
+supported for MP4 and fails fast; use `.webm` (VP9, any browser) when you need quality control.
 
 A recording can carry custom HTML overlays, for example to narrate a walkthrough, and the
 recording size can be chosen up front. Overlay content is test-supplied HTML rendered into the
@@ -1124,7 +1128,7 @@ accept `_` in place of `-`. The attribute or key names are the same in XML and Y
 |`enter` |— |Alias of `fill`
 |`frame` |`fill`, `click`, `verify-text` |`selector`, `element`, `value`
 |`network` |`capture`, `clear`, `report`, `verify-url-contains`, `route-abort`, `route-fulfill`, `route-continue-header`, `unroute`, `wait-for-response` |`pattern`, `text`, `body`, `content-type`, `status`, `header` (XML) / `headers` (YAML), `header-name`, `header-value`, `url`, `url-contains`, `url-matches`, `timeout`, `element`, `trigger-script`, `include-body`, `variable`
-|`page` |`create`, `switch`, `close` |`alias`, `context`, `index`, `title`, `url-contains`
+|`page` |`create`, `switch`, `close` |`alias`, `context`, `background`, `index`, `title`, `url-contains`
 |`page-object` |— |`type`, `method`, `arguments`, `validator`
 |`pdf` |— |`path`, `print-background`, `variable`
 |`permissions` |`grant`, `clear` |`permissions`
@@ -1133,6 +1137,8 @@ accept `_` in place of `-`. The attribute or key names are the same in XML and Y
 |`tracing` |`start`, `stop`, `start-har`, `stop-har` |`path`, `screenshots`, `snapshots`, `sources`, `aria-snapshots`, `screen-snapshots`, `har-content`, `har-mode`, `har-url-filter`, `variable`
 |===
 
+For `page` with `command="create"`, `background="true"` (or `background: true` in YAML)
+opens the page without switching to it, in the current context or the named `context`.
 `page` with `command="switch"` takes exactly one of `alias`, `index`, `title` or `url-contains`. For `tracing`, `path` is the trace archive written on `stop` and the HAR file
 written on `start-har`. On `network`, `status` is the fulfilled response status for
 `route-fulfill` and the expected response status for `wait-for-response`.
