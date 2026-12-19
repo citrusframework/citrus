@@ -17,6 +17,7 @@
 package org.citrusframework.jbang.cli.commands;
 
 import org.citrusframework.jbang.cli.CitrusJBangMain;
+import org.citrusframework.jbang.cli.JsonSupport;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -151,5 +152,84 @@ public class DocTest extends CommandTest {
     public void shouldFailExampleForUnknownComponent() {
         CitrusJBangMain main = createCitrusJBangMain(1);
         main.execute("doc", "--example", "nonexistent-xyz-component");
+    }
+
+    @Test
+    public void shouldListAllKinds() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--list");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("Test Action"));
+        Assertions.assertTrue(output.contains("Endpoint"));
+        Assertions.assertTrue(output.contains("send"));
+        Assertions.assertTrue(output.contains("http-client"));
+    }
+
+    @Test
+    public void shouldListKindFilter() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--list", "--filter", "action");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("Test Action"));
+        Assertions.assertTrue(output.contains("send"));
+        Assertions.assertFalse(output.contains("http-client"));
+    }
+
+    @Test
+    public void shouldListJson() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--list", "--json");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("\"actions\""));
+        Assertions.assertTrue(output.contains("\"endpoints\""));
+        Assertions.assertTrue(output.contains("\"send\""));
+        Assertions.assertTrue(output.contains("\"http-client\""));
+        Assertions.assertDoesNotThrow(() -> JsonSupport.json().readTree(output));
+    }
+
+    @Test
+    public void shouldListKindFilterIgnoreCaseAndPlural() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--list", "--filter", "ACTIONS");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("Test Action"));
+        Assertions.assertTrue(output.contains("send"));
+        Assertions.assertFalse(output.contains("http-client"));
+    }
+
+    @Test
+    public void shouldListFilteredJson() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--list", "--json", "--filter", "endpoint");
+
+        String output = printer.getOutput();
+        Assertions.assertTrue(output.contains("\"endpoints\""));
+        Assertions.assertFalse(output.contains("\"actions\""));
+    }
+
+    @Test
+    public void shouldFailListWithUnknownKindFilter() {
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("doc", "--list", "--filter", "bogus");
+        Assertions.assertTrue(printer.getOutput().contains("Unknown kind"));
+    }
+
+    @Test
+    public void shouldFailListWithConflictingOptions() {
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("doc", "--list", "--example");
+
+        CitrusJBangMain urlMain = createCitrusJBangMain(1);
+        urlMain.execute("doc", "--list", "--url");
+    }
+
+    @Test
+    public void shouldFailWithoutNameOrList() {
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("doc");
     }
 }
