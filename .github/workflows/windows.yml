@@ -84,9 +84,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$HOME/.m2/wrapper"
-          mkdir -p "$RUNNER_TEMP/windows-maven-repo/.mvn/wrapper"
+          mkdir -p "$RUNNER_TEMP/windows-maven-repo"
           tar -C "$HOME/.m2" -cf "$RUNNER_TEMP/windows-maven-repo/citrus-m2.tar" repository wrapper
-          cp .mvn/wrapper/maven-wrapper.jar "$RUNNER_TEMP/windows-maven-repo/.mvn/wrapper/maven-wrapper.jar"
+          # Plain artifact path: upload-artifact omits hidden files by default.
+          cp .mvn/wrapper/maven-wrapper.jar "$RUNNER_TEMP/windows-maven-repo/maven-wrapper.jar"
           ls -lh "$RUNNER_TEMP/windows-maven-repo/citrus-m2.tar"
       - name: Upload Maven repository
         uses: actions/upload-artifact@v6
@@ -125,7 +126,7 @@ jobs:
         run: |
           mkdir -p "$HOME/.m2" .mvn/wrapper
           tar -C "$HOME/.m2" -xf "$RUNNER_TEMP/windows-repo/citrus-m2.tar"
-          cp "$RUNNER_TEMP/windows-repo/.mvn/wrapper/maven-wrapper.jar" .mvn/wrapper/maven-wrapper.jar
+          cp "$RUNNER_TEMP/windows-repo/maven-wrapper.jar" .mvn/wrapper/maven-wrapper.jar
       - name: Test ${{ matrix.shard }}
         shell: cmd
         env:
@@ -184,11 +185,12 @@ jobs:
 
   tracking-issue:
     name: tracking issue
-    needs: [compile, test]
-    if: always() && github.event_name == 'schedule' && github.repository == 'citrusframework/citrus' && (needs.compile.result != 'success' || needs.test.result == 'failure')
+    needs: [shards, compile, test]
+    if: always() && github.event_name == 'schedule' && github.repository == 'citrusframework/citrus' && (needs.shards.result == 'failure' || needs.compile.result == 'failure' || needs.test.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       issues: write
     steps:
       - name: Open or update tracking issue
@@ -196,10 +198,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RESULTS: compile=${{ needs.compile.result }} test=${{ needs.test.result }}
+          RESULTS: shards=${{ needs.shards.result }} compile=${{ needs.compile.result }} test=${{ needs.test.result }}
         run: |
           gh label create windows-nightly --repo "$GITHUB_REPOSITORY" \
             --description "Windows nightly CI failures" --color FBCA04 || true
+          FAILED_JOBS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --paginate --slurp \
+            --jq '[.[].jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name] | unique | join(", ")')
+          RESULTS=$(printf '%s\nFailed jobs: %s' "$RESULTS" "${FAILED_JOBS:-unknown}")
           NUMBER=$(gh issue list --repo "$GITHUB_REPOSITORY" --label windows-nightly \
             --state open --limit 1 --json number --jq '.[0].number // empty')
           BODY=$(printf '%s\n\n%s\n' "$RUN_URL" "$RESULTS")
