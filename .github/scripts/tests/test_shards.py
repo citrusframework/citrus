@@ -18,7 +18,7 @@ def load_module():
 
 
 def run_script(*args, env=None):
-    merged = dict(os.environ)
+    merged = {k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"}
     if env:
         merged.update(env)
     return subprocess.run(
@@ -59,11 +59,7 @@ class WindowsShardsTest(unittest.TestCase):
         self.assertEqual(camel["modules"], "endpoints/citrus-camel")
 
     def test_windows_without_summary_file(self):
-        env = {k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"}
-        result = subprocess.run(
-            [sys.executable, "-I", SCRIPT, "--windows"],
-            cwd=ROOT, capture_output=True, text=True, env=env,
-        )
+        result = run_script("--windows")
         self.assertEqual(result.returncode, 0, result.stderr)
         json.loads(result.stdout)
 
