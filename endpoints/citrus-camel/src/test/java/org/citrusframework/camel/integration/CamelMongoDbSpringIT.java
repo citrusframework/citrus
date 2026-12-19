@@ -25,7 +25,9 @@ import org.citrusframework.annotations.CitrusTest;
 import org.citrusframework.junit.jupiter.spring.CitrusSpringSupport;
 import org.citrusframework.spring.config.CitrusSpringConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -40,6 +42,8 @@ import static org.citrusframework.json.dsl.JsonPathSupport.jsonPath;
 @CitrusSpringSupport
 @ContextConfiguration(classes = { CitrusSpringConfig.class, CamelMongoDbSpringIT.MongoDbSpringConfig.class })
 @Isolated("Uses shared Testcontainers MongoDB instance")
+// Windows: MongoDB ITs need Linux containers via Testcontainers (tracked in #2323).
+@DisabledOnOs(OS.WINDOWS)
 @EnabledIf("org.citrusframework.camel.integration.MongoDbTestSupport#isDockerAvailable")
 public class CamelMongoDbSpringIT {
 

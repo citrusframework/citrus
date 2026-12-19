@@ -85,7 +85,7 @@ jobs:
         run: |
           mkdir -p "$HOME/.m2/wrapper"
           mkdir -p "$RUNNER_TEMP/windows-maven-repo"
-          tar -C "$HOME/.m2" -cf "$RUNNER_TEMP/windows-maven-repo/citrus-m2.tar" repository wrapper
+          tar -C "$HOME/.m2" -cf - repository wrapper > "$RUNNER_TEMP/windows-maven-repo/citrus-m2.tar"
           # Plain artifact path: upload-artifact omits hidden files by default.
           cp .mvn/wrapper/maven-wrapper.jar "$RUNNER_TEMP/windows-maven-repo/maven-wrapper.jar"
           ls -lh "$RUNNER_TEMP/windows-maven-repo/citrus-m2.tar"
@@ -125,7 +125,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$HOME/.m2" .mvn/wrapper
-          tar -C "$HOME/.m2" -xf "$RUNNER_TEMP/windows-repo/citrus-m2.tar"
+          tar -C "$HOME/.m2" -xf - < "$RUNNER_TEMP/windows-repo/citrus-m2.tar"
           cp "$RUNNER_TEMP/windows-repo/maven-wrapper.jar" .mvn/wrapper/maven-wrapper.jar
       - name: Test ${{ matrix.shard }}
         shell: cmd
@@ -161,7 +161,6 @@ jobs:
       contents: read
       checks: write
       actions: read
-      pull-requests: write
     steps:
       - name: Checkout code
         # The test reporter lists the tracked files to link failures to sources.
@@ -203,8 +202,9 @@ jobs:
           gh label create windows-nightly --repo "$GITHUB_REPOSITORY" \
             --description "Windows nightly CI failures" --color FBCA04 || true
           FAILED_JOBS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
-            --paginate --slurp \
-            --jq '[.[].jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name] | unique | join(", ")')
+            --paginate \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name' \
+            | sort -u | paste -sd ',' - | sed 's/,/, /g')
           RESULTS=$(printf '%s\nFailed jobs: %s' "$RESULTS" "${FAILED_JOBS:-unknown}")
           NUMBER=$(gh issue list --repo "$GITHUB_REPOSITORY" --label windows-nightly \
             --state open --limit 1 --json number --jq '.[0].number // empty')
