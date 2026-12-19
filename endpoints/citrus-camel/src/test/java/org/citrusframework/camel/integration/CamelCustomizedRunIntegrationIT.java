@@ -25,10 +25,14 @@ import org.citrusframework.spi.Resources;
 import org.citrusframework.util.TestUtils;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Isolated;
 
 @Isolated("Fresh Spring context per run registers duplicate camelContext JMX MBean under parallel classes")
 @CitrusSupport
+// Windows: CLI ITs need the JBang connector fixes tracked in #2300, #2303 and #2305.
+@DisabledOnOs(OS.WINDOWS)
 public class CamelCustomizedRunIntegrationIT implements TestActionSupport {
 
     @Test
