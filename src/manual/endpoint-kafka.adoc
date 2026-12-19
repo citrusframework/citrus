@@ -747,7 +747,7 @@ actions:
 `citrus_kafka_messageKey` is accepted as a shorthand for `key-filter-value` and defaults to `EQUALS` matching:
 
 .XML
-[source,xml,indent=0,role="secondary"]
+[source,xml,indent=0,role="primary"]
 ----
 <receive endpoint="helloKafkaEndpoint">
     <selector>
