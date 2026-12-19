@@ -146,8 +146,11 @@ public class Doc extends CitrusCommand {
         String searchName = name;
         int colonIdx = name.indexOf(':');
         if (colonIdx > 0) {
-            kind = name.substring(0, colonIdx);
-            searchName = name.substring(colonIdx + 1);
+            KindSpec prefixKind = resolveKind(name.substring(0, colonIdx));
+            if (prefixKind != null) {
+                kind = prefixKind.key();
+                searchName = name.substring(colonIdx + 1);
+            }
         }
 
         CodeAnalyzer analyzer = new DelegatingCodeAnalyzer();

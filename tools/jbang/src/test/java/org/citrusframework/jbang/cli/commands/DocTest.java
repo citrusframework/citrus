@@ -21,8 +21,10 @@ import java.lang.reflect.Field;
 import org.aesh.command.option.Option;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.JsonSupport;
+import org.citrusframework.jbang.cli.StringPrinter;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 public class DocTest extends CommandTest {
 
@@ -252,5 +254,24 @@ public class DocTest extends CommandTest {
         Option option = filterField.getAnnotation(Option.class);
 
         Assertions.assertTrue(option.description().contains("kind when used with --list"), option.description());
+    }
+
+    @Test
+    public void shouldResolveGroupedActionNameFromList() throws Exception {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--list", "--json", "--filter", "action");
+
+        JsonNode actions = JsonSupport.json().readTree(printer.getOutput()).get("actions");
+        String groupedName = actions.asArray().valueStream()
+                .map(JsonNode::stringValue)
+                .filter(action -> action.contains(":"))
+                .findFirst()
+                .orElseThrow();
+
+        printer = new StringPrinter();
+        main.execute("doc", groupedName);
+
+        Assertions.assertTrue(printer.getOutput().contains("Test Action"), printer.getOutput());
+        Assertions.assertTrue(printer.getOutput().contains(groupedName), printer.getOutput());
     }
 }
