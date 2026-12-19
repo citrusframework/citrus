@@ -16,6 +16,9 @@
 
 package org.citrusframework.jbang.cli.commands;
 
+import java.lang.reflect.Field;
+
+import org.aesh.command.option.Option;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.JsonSupport;
 import org.junit.jupiter.api.Assertions;
@@ -164,6 +167,8 @@ public class DocTest extends CommandTest {
         Assertions.assertTrue(output.contains("Endpoint"));
         Assertions.assertTrue(output.contains("send"));
         Assertions.assertTrue(output.contains("http-client"));
+        Assertions.assertTrue(output.matches("(?s).*Test Action \\(\\d+\\):.*"), output);
+        Assertions.assertTrue(output.matches("(?s).*Endpoint \\(\\d+\\):.*"), output);
     }
 
     @Test
@@ -209,6 +214,8 @@ public class DocTest extends CommandTest {
         String output = printer.getOutput();
         Assertions.assertTrue(output.contains("\"endpoints\""));
         Assertions.assertFalse(output.contains("\"actions\""));
+        Assertions.assertDoesNotThrow(() -> JsonSupport.json().readTree(output));
+        Assertions.assertEquals(1, JsonSupport.json().readTree(output).properties().size());
     }
 
     @Test
@@ -231,5 +238,19 @@ public class DocTest extends CommandTest {
     public void shouldFailWithoutNameOrList() {
         CitrusJBangMain main = createCitrusJBangMain(1);
         main.execute("doc");
+    }
+
+    @Test
+    public void shouldFailListWithNameArgument() {
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("doc", "send", "--list");
+    }
+
+    @Test
+    public void shouldDescribeKindFilterInHelp() throws Exception {
+        Field filterField = Doc.class.getDeclaredField("filter");
+        Option option = filterField.getAnnotation(Option.class);
+
+        Assertions.assertTrue(option.description().contains("kind when used with --list"), option.description());
     }
 }
