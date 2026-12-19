@@ -225,11 +225,6 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
     }
 
     /**
-     * Creates local web driver.
-     * @param browserType
-     * @return
-     */
-    /**
      * Validates configured browser options against the configured browser type.
      * @param browserType the configured browser type
      */
