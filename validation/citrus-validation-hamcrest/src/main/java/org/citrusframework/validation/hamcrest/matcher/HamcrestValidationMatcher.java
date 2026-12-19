@@ -190,13 +190,12 @@ public class HamcrestValidationMatcher implements ParameterizedValidationMatcher
 
                     if (matcherExpression.contains("(") && matcherExpression.contains(")")) {
                         String nestedMatcherName = matcherExpression.trim().substring(0, matcherExpression.trim().indexOf("("));
-                        String[] nestedMatcherParameter = matcherExpression.trim()
+                        String[] nestedMatcherParameter = determineNestedMatcherParameters(matcherExpression.trim()
                             .substring(
                                 nestedMatcherName.length() + 1,
-                                matcherExpression.trim().length() - 1)
-                            .split(",");
+                                matcherExpression.trim().length() - 1));
 
-                        return (Matcher<?>) matcherMethod.invoke(null, getMatcher(nestedMatcherName, nestedMatcherParameter,context));
+                        return (Matcher<?>) matcherMethod.invoke(null, getMatcher(nestedMatcherName, nestedMatcherParameter, context));
                     }
                 }
             }
