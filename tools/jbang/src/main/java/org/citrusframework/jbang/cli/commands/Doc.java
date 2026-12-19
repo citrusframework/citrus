@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,17 +53,23 @@ public class Doc extends CitrusCommand {
 
     private static final String DOCS_BASE_URL = "https://citrusframework.org/citrus/reference/html/";
 
-    private static final String[][] SEARCH_ORDER = {
-            {"action", "Test Action"},
-            {"endpoint", "Endpoint"},
-            {"container", "Container"},
-            {"function", "Function"},
-            {"validationMatcher", "Validation Matcher"}
+    private static final KindSpec[] KINDS = {
+            new KindSpec("action", "Test Action", "actions"),
+            new KindSpec("endpoint", "Endpoint", "endpoints"),
+            new KindSpec("container", "Container", "containers"),
+            new KindSpec("function", "Function", "functions"),
+            new KindSpec("validationMatcher", "Validation Matcher", "validationMatchers")
     };
 
+    private static final int WRAP_WIDTH = 80;
+
     @Argument(description = "Component name. Supports kind prefix: action:, endpoint:, container:, function:, validationMatcher:",
-            paramLabel = "<name>", required = true)
+            paramLabel = "<name>", required = false)
     String name;
+
+    @Option(name = "list", hasValue = false,
+            description = "List available catalog entries")
+    boolean list;
 
     @Option(name = "url", hasValue = false,
             description = "Print the link to the online documentation")
@@ -73,7 +80,7 @@ public class Doc extends CitrusCommand {
     boolean openUrl;
 
     @Option(name = "filter",
-            description = "Filter properties by name or description")
+            description = "Filter properties by name or description, or kind when used with --list")
     String filter;
 
     @Option(name = "example", hasValue = false,
@@ -118,12 +125,32 @@ public class Doc extends CitrusCommand {
     }
 
     int call() throws Exception {
+        if (list) {
+            if (example || url || openUrl) {
+                printer().printErr("--list cannot be combined with --example, --url, or --open-url");
+                return 1;
+            }
+            if (name != null && !name.isBlank()) {
+                printer().printErr("--list does not accept a component name: %s".formatted(name));
+                return 1;
+            }
+            return listEntries();
+        }
+
+        if (name == null || name.isBlank()) {
+            printer().printErr("Component name is required unless --list is used");
+            return 1;
+        }
+
         String kind = null;
         String searchName = name;
         int colonIdx = name.indexOf(':');
         if (colonIdx > 0) {
-            kind = name.substring(0, colonIdx);
-            searchName = name.substring(colonIdx + 1);
+            KindSpec prefixKind = resolveKind(name.substring(0, colonIdx));
+            if (prefixKind != null) {
+                kind = prefixKind.key();
+                searchName = name.substring(colonIdx + 1);
+            }
         }
 
         CodeAnalyzer analyzer = new DelegatingCodeAnalyzer();
@@ -148,6 +175,87 @@ public class Doc extends CitrusCommand {
         return 0;
     }
 
+    private int listEntries() throws Exception {
+        KindSpec filterKind = null;
+        if (filter != null && !filter.isBlank()) {
+            filterKind = resolveKind(filter);
+            if (filterKind == null) {
+                printer().printErr("Unknown kind: %s. Valid kinds: action, endpoint, container, function, validationMatcher"
+                        .formatted(filter));
+                return 1;
+            }
+        }
+
+        CodeAnalyzer analyzer = new DelegatingCodeAnalyzer();
+        Map<String, List<String>> entries = new LinkedHashMap<>();
+        for (KindSpec spec : KINDS) {
+            if (filterKind != null && !filterKind.key().equals(spec.key())) {
+                continue;
+            }
+            Map<String, CodeAnalyzer.ComponentDefinition> components = getComponentsForKind(analyzer, spec.key());
+            List<String> names = new ArrayList<>();
+            if (components != null) {
+                names.addAll(components.keySet());
+                Collections.sort(names);
+            }
+            entries.put(spec.jsonKey(), names);
+        }
+
+        if (json) {
+            printer().println(JsonSupport.json().writerWithDefaultPrettyPrinter().writeValueAsString(entries));
+        } else {
+            renderListTerminal(entries);
+        }
+
+        return 0;
+    }
+
+    private void renderListTerminal(Map<String, List<String>> entries) {
+        boolean firstKind = true;
+        for (KindSpec spec : KINDS) {
+            List<String> names = entries.get(spec.jsonKey());
+            if (names == null) {
+                continue;
+            }
+            if (!firstKind) {
+                printer().println();
+            }
+            firstKind = false;
+            printer().printf("%s (%d):%n", spec.label(), names.size());
+            printWrappedNames(names);
+        }
+    }
+
+    private void printWrappedNames(List<String> names) {
+        if (names.isEmpty()) {
+            return;
+        }
+        StringBuilder line = new StringBuilder("  ");
+        for (int i = 0; i < names.size(); i++) {
+            String token = names.get(i) + (i < names.size() - 1 ? "," : "");
+            if (line.length() > 2 && line.length() + 1 + token.length() > WRAP_WIDTH) {
+                printer().println(line.toString());
+                line = new StringBuilder("  ");
+            } else if (line.length() > 2) {
+                line.append(' ');
+            }
+            line.append(token);
+        }
+        printer().println(line.toString());
+    }
+
+    private KindSpec resolveKind(String filterValue) {
+        String normalized = filterValue.trim();
+        for (KindSpec spec : KINDS) {
+            if (spec.key().equalsIgnoreCase(normalized)
+                    || spec.jsonKey().equalsIgnoreCase(normalized)
+                    || spec.label().equalsIgnoreCase(normalized)) {
+                return spec;
+            }
+        }
+        return null;
+    }
+
     private ComponentMatch findComponent(CodeAnalyzer analyzer, String kind, String searchName) {
         if (kind != null) {
             Map<String, CodeAnalyzer.ComponentDefinition> components = getComponentsForKind(analyzer, kind);
@@ -160,12 +268,12 @@ public class Doc extends CitrusCommand {
             return null;
         }
 
-        for (String[] entry : SEARCH_ORDER) {
-            Map<String, CodeAnalyzer.ComponentDefinition> components = getComponentsForKind(analyzer, entry[0]);
+        for (KindSpec entry : KINDS) {
+            Map<String, CodeAnalyzer.ComponentDefinition> components = getComponentsForKind(analyzer, entry.key());
             if (components != null) {
                 CodeAnalyzer.ComponentDefinition def = components.get(searchName);
                 if (def != null) {
-                    return new ComponentMatch(entry[0], entry[1], searchName, def);
+                    return new ComponentMatch(entry.key(), entry.label(), searchName, def);
                 }
             }
         }
@@ -184,9 +292,9 @@ public class Doc extends CitrusCommand {
     }
 
     private String displayKindLabel(String kind) {
-        for (String[] entry : SEARCH_ORDER) {
-            if (entry[0].equals(kind)) {
-                return entry[1];
+        for (KindSpec entry : KINDS) {
+            if (entry.key().equals(kind)) {
+                return entry.label();
             }
         }
         return kind;
@@ -393,13 +501,13 @@ public class Doc extends CitrusCommand {
         String lowerSearch = searchName.toLowerCase();
         List<String> suggestions = new ArrayList<>();
 
-        for (String[] entry : SEARCH_ORDER) {
-            Map<String, CodeAnalyzer.ComponentDefinition> components = getComponentsForKind(analyzer, entry[0]);
+        for (KindSpec entry : KINDS) {
+            Map<String, CodeAnalyzer.ComponentDefinition> components = getComponentsForKind(analyzer, entry.key());
             if (components != null) {
                 for (Map.Entry<String, CodeAnalyzer.ComponentDefinition> comp : components.entrySet()) {
                     if (comp.getKey().toLowerCase().contains(lowerSearch) ||
                             (comp.getValue().title() != null && comp.getValue().title().toLowerCase().contains(lowerSearch))) {
-                        suggestions.add("%s:%s".formatted(entry[0], comp.getKey()));
+                        suggestions.add("%s:%s".formatted(entry.key(), comp.getKey()));
                     }
                 }
             }
@@ -453,6 +561,9 @@ public class Doc extends CitrusCommand {
             return name.substring(group.length() + 1);
         }
         return name;
+    }
+
+    private record KindSpec(String key, String label, String jsonKey) {
     }
 
     private record ComponentMatch(String kind, String displayKind, String key,
