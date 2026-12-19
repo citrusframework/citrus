@@ -345,6 +345,30 @@ public class StringUtilsTest {
     }
 
     @Test
+    public void testExtractMapFromJsonWithCommaInQuotedValue() {
+        Map<String, Object> result = extractMap("{\"text\": \"hello, world\", \"count\": 42}");
+        assertEquals(2, result.size());
+        assertEquals("hello, world", result.get("text"));
+        assertEquals("42", result.get("count"));
+    }
+
+    @Test
+    public void testExtractMapFromKeyValuePairsWithCommaInQuotedValue() {
+        Map<String, Object> result = extractMap("name=\"citrus, framework\",type=tool");
+        assertEquals(2, result.size());
+        assertEquals("citrus, framework", result.get("name"));
+        assertEquals("tool", result.get("type"));
+    }
+
+    @Test
+    public void testExtractMapFromJsonWithEscapedQuoteAndCommaInValue() {
+        Map<String, Object> result = extractMap("{\"text\": \"x, \\\"y\\\"\", \"count\": 2}");
+        assertEquals(2, result.size());
+        assertEquals("x, \\\"y\\\"", result.get("text"));
+        assertEquals("2", result.get("count"));
+    }
+
+    @Test
     public void testStripQuotesWithQuotes() {
         assertEquals("hello", stripQuotes("\"hello\""));
     }
