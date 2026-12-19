@@ -31,11 +31,20 @@ def write_fake_gh(bin_dir):
     gh.write_text(
         "#!/usr/bin/env bash\n"
         "printf '%s\\n' \"$@\" >> \"$GH_LOG\"\n"
+        "slurp= jq=\n"
+        "for arg in \"$@\"; do\n"
+        "  [ \"$arg\" = --slurp ] && slurp=1\n"
+        "  [ \"$arg\" = --jq ] && jq=1\n"
+        "done\n"
+        "if [ -n \"$slurp\" ] && [ -n \"$jq\" ]; then\n"
+        "  echo 'the `--slurp` option is not supported with `--jq` or `--template`' >&2\n"
+        "  exit 1\n"
+        "fi\n"
         "case \"$1 $2\" in\n"
         "  \"label create\") exit 0 ;;\n"
         "  \"issue list\") printf '%s' \"${FAKE_ISSUE_NUMBER:-}\" ;;\n"
         "  \"issue comment\"|\"issue create\") exit 0 ;;\n"
-        "  \"api \"*) printf 'shards, test · core\\n' ;;\n"
+        "  \"api \"*) printf 'shards\\ntest · core\\n' ;;\n"
         "  *) exit 1 ;;\n"
         "esac\n",
         encoding="utf-8",
@@ -62,6 +71,10 @@ class WindowsWorkflowTest(unittest.TestCase):
             env = dict(os.environ, HOME=str(home), RUNNER_TEMP=str(runner_temp))
 
             package = extract_step_run(self.text, "Package Maven repository")
+            self.assertIn(
+                'tar -C "$HOME/.m2" -cf - repository wrapper > "$RUNNER_TEMP/windows-maven-repo/citrus-m2.tar"',
+                package,
+            )
             result = subprocess.run(["bash", "-ec", package], cwd=workspace, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -79,10 +92,28 @@ class WindowsWorkflowTest(unittest.TestCase):
             unpack_workspace = root / "unpack"
             (unpack_workspace / ".mvn" / "wrapper").mkdir(parents=True)
             unpack = extract_step_run(self.text, "Unpack Maven repository")
+            self.assertIn(
+                'tar -C "$HOME/.m2" -xf - < "$RUNNER_TEMP/windows-repo/citrus-m2.tar"',
+                unpack,
+            )
             result = subprocess.run(["bash", "-ec", unpack], cwd=unpack_workspace, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((unpack_workspace / ".mvn" / "wrapper" / "maven-wrapper.jar").read_text(), "wrapper")
             self.assertTrue((home / ".m2" / "repository" / "org" / "example" / "a.jar").is_file())
+
+    def test_report_job_uses_only_needed_permissions(self):
+        report = self.text[self.text.index("  report:"):self.text.index("  tracking-issue:")]
+        self.assertIn("checks: write", report)
+        self.assertIn("actions: read", report)
+        self.assertNotIn("pull-requests: write", report)
+
+    def test_camel_mongodb_its_disabled_on_windows(self):
+        for name in ("CamelMongoDbIT", "CamelMongoDbDslIT", "CamelMongoDbSpringIT"):
+            source = (WORKFLOW.parents[2] / "endpoints" / "citrus-camel" / "src" / "test" / "java"
+                      / "org" / "citrusframework" / "camel" / "integration" / f"{name}.java").read_text(encoding="utf-8")
+            self.assertIn("import org.junit.jupiter.api.condition.DisabledOnOs;", source)
+            self.assertIn("import org.junit.jupiter.api.condition.OS;", source)
+            self.assertRegex(source, r"(?m)^@DisabledOnOs\(OS\.WINDOWS\)$")
 
     def test_tracking_issue_runs_for_shards_failure_and_lists_failed_jobs(self):
         tracking = self.text[self.text.index("  tracking-issue:"):]
