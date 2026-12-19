@@ -24,6 +24,9 @@ import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlType;
 import org.citrusframework.api.actions.selenium.SeleniumElementActionBuilderBase;
+import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.selenium.model.ElementLocator;
+import org.citrusframework.util.StringUtils;
 
 public interface ElementAware {
 
@@ -39,7 +42,97 @@ public interface ElementAware {
      * @param element
      */
     default void setElement(Element element) {
-        setElement(element, (name, value) -> getElementBuilder().element(name, value));
+        ElementLocator locator = toElementLocator(element);
+        if (locator != null) {
+            getElementBuilder().element(locator);
+        }
+    }
+
+    /**
+     * Converts an XML element model into a recursive locator descriptor.
+     * @param element the XML element model
+     * @return the locator descriptor or {@code null} when no selector is configured
+     */
+    static ElementLocator toElementLocator(Element element) {
+        if (element == null) {
+            return null;
+        }
+
+        String property = null;
+        String propertyValue = null;
+        boolean hasSelector = false;
+        if (element.getId() != null) {
+            property = "id";
+            propertyValue = element.getId();
+            hasSelector = true;
+        } else if (element.getName() != null) {
+            property = "name";
+            propertyValue = element.getName();
+            hasSelector = true;
+        } else if (element.getLinkText() != null) {
+            property = "link-text";
+            propertyValue = element.getLinkText();
+            hasSelector = true;
+        } else if (element.getPartialLinkText() != null) {
+            property = "partial-link-text";
+            propertyValue = element.getPartialLinkText();
+            hasSelector = true;
+        } else if (element.getXpath() != null) {
+            property = "xpath";
+            propertyValue = element.getXpath();
+            hasSelector = true;
+        } else if (element.getCssSelector() != null) {
+            property = "css-selector";
+            propertyValue = element.getCssSelector();
+            hasSelector = true;
+        } else if (element.getProperty() != null) {
+            property = element.getProperty().getName();
+            propertyValue = element.getProperty().getValue();
+            hasSelector = true;
+        } else if (element.getClassName() != null) {
+            property = "class-name";
+            propertyValue = element.getClassName();
+            hasSelector = true;
+        } else if (element.getTagName() != null) {
+            property = "tag-name";
+            propertyValue = element.getTagName();
+            hasSelector = true;
+        }
+
+        ElementLocator locator;
+        if (StringUtils.hasText(element.getLocator())) {
+            if (hasSelector) {
+                throw new CitrusRuntimeException("Element locator reference must not be combined with selector attributes");
+            }
+            locator = ElementLocator.ofReference(element.getLocator());
+        } else if (hasSelector) {
+            locator = ElementLocator.of(property, propertyValue);
+        } else {
+            locator = null;
+        }
+
+        ElementLocator shadowRoot = toElementLocator(element.getShadowRoot());
+        if (shadowRoot != null) {
+            if (locator == null) {
+                throw new CitrusRuntimeException("Shadow-root locator requires an element selector");
+            }
+            locator = locator.withShadowRoot(shadowRoot);
+        }
+
+        ElementLocator relativeTo = toElementLocator(element.getRelativeTo());
+        if (StringUtils.hasText(element.getDirection())) {
+            if (relativeTo == null) {
+                throw new CitrusRuntimeException("Locator direction requires a relative-to selector");
+            }
+            if (locator == null) {
+                throw new CitrusRuntimeException("Relative locator requires an element selector");
+            }
+            locator = locator.withRelativeTo(relativeTo, ElementLocator.Direction.fromString(element.getDirection()));
+        } else if (relativeTo != null) {
+            throw new CitrusRuntimeException("Relative-to selector requires a direction");
+        }
+
+        return locator;
     }
 
     /**
@@ -92,6 +185,14 @@ public interface ElementAware {
         private String xpath;
         @XmlAttribute(name = "css-selector")
         private String cssSelector;
+        @XmlAttribute
+        private String direction;
+        @XmlAttribute
+        private String locator;
+        @XmlElement(name = "shadow-root")
+        private Element shadowRoot;
+        @XmlElement(name = "relative-to")
+        private Element relativeTo;
 
         public void setId(String id) {
             this.id = id;
@@ -163,6 +264,38 @@ public interface ElementAware {
 
         public Property getProperty() {
             return property;
+        }
+
+        public void setDirection(String direction) {
+            this.direction = direction;
+        }
+
+        public String getDirection() {
+            return direction;
+        }
+
+        public void setLocator(String locator) {
+            this.locator = locator;
+        }
+
+        public String getLocator() {
+            return locator;
+        }
+
+        public void setShadowRoot(Element shadowRoot) {
+            this.shadowRoot = shadowRoot;
+        }
+
+        public Element getShadowRoot() {
+            return shadowRoot;
+        }
+
+        public void setRelativeTo(Element relativeTo) {
+            this.relativeTo = relativeTo;
+        }
+
+        public Element getRelativeTo() {
+            return relativeTo;
         }
 
         @XmlAccessorType(XmlAccessType.FIELD)

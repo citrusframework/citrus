@@ -63,6 +63,37 @@ public class SeleniumBrowserWindowTimeoutsTest {
     }
 
     @Test
+    public void shouldApplyImplicitWait() {
+        SeleniumBrowser browser = new SeleniumBrowserBuilder()
+                .implicitWait(2000L)
+                .build();
+
+        RecordingWebDriver webDriver = new RecordingWebDriver();
+        browser.setWebDriver(webDriver);
+        browser.applyTimeouts();
+
+        Assertions.assertEquals(webDriver.implicitWaitTimeout, Duration.ofMillis(2000L));
+    }
+
+    @Test
+    public void shouldSkipNullAndNegativeImplicitWait() {
+        RecordingWebDriver webDriver = new RecordingWebDriver();
+        SeleniumBrowser browser = new SeleniumBrowserBuilder()
+                .implicitWait(null)
+                .build();
+        browser.setWebDriver(webDriver);
+        browser.applyTimeouts();
+        Assertions.assertFalse(webDriver.manageCalled);
+
+        browser = new SeleniumBrowserBuilder()
+                .implicitWait(-1L)
+                .build();
+        browser.setWebDriver(webDriver);
+        browser.applyTimeouts();
+        Assertions.assertFalse(webDriver.manageCalled);
+    }
+
+    @Test
     public void shouldSkipWindowAndTimeoutsByDefault() {
         SeleniumBrowser browser = new SeleniumBrowserBuilder().build();
 
@@ -103,6 +134,7 @@ public class SeleniumBrowserWindowTimeoutsTest {
 
         private boolean manageCalled;
         private Dimension windowSize;
+        private Duration implicitWaitTimeout;
         private Duration pageLoadTimeout;
         private Duration scriptTimeout;
 
@@ -138,6 +170,7 @@ public class SeleniumBrowserWindowTimeoutsTest {
                 return new Timeouts() {
                     @Override
                     public Timeouts implicitlyWait(Duration duration) {
+                        implicitWaitTimeout = duration;
                         return this;
                     }
 

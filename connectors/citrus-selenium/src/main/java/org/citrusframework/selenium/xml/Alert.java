@@ -22,12 +22,16 @@ import jakarta.xml.bind.annotation.XmlRootElement;
 import org.citrusframework.TestActor;
 import org.citrusframework.selenium.actions.AbstractSeleniumAction;
 import org.citrusframework.selenium.actions.AlertAction;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.util.StringUtils;
 
 @XmlRootElement(name = "alert")
 public class Alert extends AbstractSeleniumAction.Builder<AlertAction, Alert> {
 
     private final AlertAction.Builder delegate = new AlertAction.Builder();
+    private String input;
+    private String alertInput;
 
     /**
      * Add alert text validation.
@@ -36,6 +40,24 @@ public class Alert extends AbstractSeleniumAction.Builder<AlertAction, Alert> {
     @XmlElement
     public void setText(String text) {
         this.delegate.text(text);
+    }
+
+    /**
+     * Send input text to an alert prompt.
+     * @param input
+     */
+    @XmlAttribute
+    public void setInput(String input) {
+        this.input = input;
+    }
+
+    /**
+     * Send input text to an alert prompt using child element.
+     * @param input
+     */
+    @XmlElement(name = "alert-input")
+    public void setAlertInput(String input) {
+        this.alertInput = input;
     }
 
     /**
@@ -82,6 +104,13 @@ public class Alert extends AbstractSeleniumAction.Builder<AlertAction, Alert> {
 
     @Override
     public AlertAction build() {
+        if (StringUtils.hasText(input) && StringUtils.hasText(alertInput) && !input.equals(alertInput)) {
+            throw new CitrusRuntimeException("Conflicting alert input attributes 'input' and 'alert-input' - use only one of them");
+        }
+        String effectiveInput = StringUtils.hasText(input) ? input : alertInput;
+        if (StringUtils.hasText(effectiveInput)) {
+            delegate.input(effectiveInput);
+        }
         return delegate.build();
     }
 }

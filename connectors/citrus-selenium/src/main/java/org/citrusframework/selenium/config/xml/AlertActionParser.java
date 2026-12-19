@@ -16,8 +16,10 @@
 
 package org.citrusframework.selenium.config.xml;
 
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spring.config.util.BeanDefinitionParserUtils;
 import org.citrusframework.selenium.actions.AlertAction;
+import org.citrusframework.util.StringUtils;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.xml.ParserContext;
 import org.springframework.util.xml.DomUtils;
@@ -40,6 +42,19 @@ public class AlertActionParser extends AbstractBrowserActionParser {
         if (textElement != null) {
             BeanDefinitionParserUtils.setPropertyValue(beanDefinition, DomUtils.getTextValue(textElement), "text");
         }
+
+        String input = element.getAttribute("input");
+        Element inputElement = DomUtils.getChildElementByTagName(element, "alert-input");
+        if (inputElement != null) {
+            String childInput = DomUtils.getTextValue(inputElement);
+            if (StringUtils.hasText(input) && StringUtils.hasText(childInput) && !input.equals(childInput)) {
+                throw new CitrusRuntimeException("Conflicting alert input attributes 'input' and 'alert-input' - use only one of them");
+            }
+            if (!StringUtils.hasText(input)) {
+                input = childInput;
+            }
+        }
+        BeanDefinitionParserUtils.setPropertyValue(beanDefinition, input, "input");
     }
 
     @Override
@@ -74,6 +89,14 @@ public class AlertActionParser extends AbstractBrowserActionParser {
          */
         public void setText(String text) {
             builder.text(text);
+        }
+
+        /**
+         * Sets the prompt input.
+         * @param input
+         */
+        public void setInput(String input) {
+            builder.input(input);
         }
 
         @Override

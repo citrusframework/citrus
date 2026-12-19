@@ -33,6 +33,7 @@ public class OpenWindowActionParser extends AbstractBrowserActionParser {
     @Override
     protected void parseAction(BeanDefinitionBuilder beanDefinition, Element element, ParserContext parserContext) {
         BeanDefinitionParserUtils.setPropertyValue(beanDefinition, element.getAttribute("name"), "windowName");
+        BeanDefinitionParserUtils.setPropertyValue(beanDefinition, element.getAttribute("type"), "type");
     }
 
     @Override
@@ -53,6 +54,14 @@ public class OpenWindowActionParser extends AbstractBrowserActionParser {
          */
         public void setWindowName(String windowName) {
             builder.window(windowName);
+        }
+
+        /**
+         * Sets the window type.
+         * @param type
+         */
+        public void setType(String type) {
+            builder.type(type);
         }
 
         @Override

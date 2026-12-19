@@ -19,12 +19,15 @@ package org.citrusframework.selenium.actions;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openqa.selenium.By;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.SearchContext;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.interactions.Coordinates;
 import org.openqa.selenium.remote.RemoteWebElement;
@@ -101,6 +104,28 @@ public class DragAndDropActionTest extends AbstractUnitTest {
         action.execute(context);
     });
         Assertions.assertTrue(e.getMessage().matches("Failed to find element 'By\\.id: target' on page"), e.getMessage());
+    }
+
+    @Test
+    public void testExecuteWithShadowRootTargetLocator() {
+        WebElement host = Mockito.mock(WebElement.class);
+        SearchContext shadowRoot = Mockito.mock(SearchContext.class);
+        when(webDriver.findElement(By.id("source"))).thenReturn(source);
+        when(webDriver.findElement(By.id("host"))).thenReturn(host);
+        when(host.getShadowRoot()).thenReturn(shadowRoot);
+        when(shadowRoot.findElement(By.cssSelector(".drop-zone"))).thenReturn(target);
+
+        ElementLocator targetLocator = ElementLocator.of("css-selector", ".drop-zone")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+
+        DragAndDropAction action = new DragAndDropAction.Builder()
+                .browser(seleniumBrowser)
+                .element("id", "source")
+                .target(targetLocator)
+                .build();
+        action.execute(context);
+
+        Mockito.verify(shadowRoot).findElement(By.cssSelector(".drop-zone"));
     }
 
     @Test
