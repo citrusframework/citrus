@@ -36,8 +36,7 @@ public class SubstringAfterFunction implements ParameterizedFunction<SubstringAf
         String resultString = param.getValue();
         String searchString = param.getSearchString();
 
-        if (StringUtils.hasText(searchString)
-                || (StringUtils.isNotEmpty(searchString) && resultString.contains(searchString))) {
+        if (StringUtils.isNotEmpty(searchString) && resultString.contains(searchString)) {
             resultString = resultString.substring(resultString.indexOf(searchString) + searchString.length());
         }
 
