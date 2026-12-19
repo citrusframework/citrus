@@ -55,6 +55,12 @@ public class SubstringBeforeFunctionTest extends UnitTestSupport {
     }
 
     @Test
+    public void testSearchStringNotFound() {
+        Assertions.assertEquals("Test/Framework", function.execute(List.of("Test/Framework", "x"), context));
+        Assertions.assertEquals("Test/Framework", function.execute(List.of("Test/Framework", "::"), context));
+    }
+
+    @Test
     public void testNoParameters() {
         assertThrows(InvalidFunctionUsageException.class, () -> function.execute(emptyList(), context));
     }
