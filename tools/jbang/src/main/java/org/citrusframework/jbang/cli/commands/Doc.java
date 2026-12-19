@@ -80,7 +80,7 @@ public class Doc extends CitrusCommand {
     boolean openUrl;
 
     @Option(name = "filter",
-            description = "Filter properties by name or description")
+            description = "Filter properties by name or description, or kind when used with --list")
     String filter;
 
     @Option(name = "example", hasValue = false,
@@ -130,6 +130,10 @@ public class Doc extends CitrusCommand {
                 printer().printErr("--list cannot be combined with --example, --url, or --open-url");
                 return 1;
             }
+            if (name != null && !name.isBlank()) {
+                printer().printErr("--list does not accept a component name: %s".formatted(name));
+                return 1;
+            }
             return listEntries();
         }
 
@@ -169,7 +173,6 @@ public class Doc extends CitrusCommand {
     }
 
     private int listEntries() throws Exception {
-        CodeAnalyzer analyzer = new DelegatingCodeAnalyzer();
         KindSpec filterKind = null;
         if (filter != null && !filter.isBlank()) {
             filterKind = resolveKind(filter);
@@ -180,6 +183,7 @@ public class Doc extends CitrusCommand {
             }
         }
 
+        CodeAnalyzer analyzer = new DelegatingCodeAnalyzer();
         Map<String, List<String>> entries = new LinkedHashMap<>();
         for (KindSpec spec : KINDS) {
             if (filterKind != null && !filterKind.key().equals(spec.key())) {
