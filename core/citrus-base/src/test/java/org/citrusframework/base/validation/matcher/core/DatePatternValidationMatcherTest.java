@@ -39,6 +39,9 @@ public class DatePatternValidationMatcherTest extends UnitTestSupport {
     @Test
     public void testValidateError() {
     	assertException("field", "201110-10", singletonList("yy-MM-dd"));
+        assertException("field", "2011-02-30", singletonList("yyyy-MM-dd"));
+        assertException("field", "2011-13-01", singletonList("yyyy-MM-dd"));
+        assertException("field", "2011-10-10garbage", singletonList("yyyy-MM-dd"));
     }
 
     @Test

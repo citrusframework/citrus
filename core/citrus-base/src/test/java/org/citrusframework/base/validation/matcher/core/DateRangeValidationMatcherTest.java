@@ -62,6 +62,9 @@ public class DateRangeValidationMatcherTest {
                 {"2015-01-01", Arrays.asList("2015-01-01", "2015-01-01"), noErrorExpected},
                 {"2015-01-01", Arrays.asList("2015-01-02", "2015-01-03"), "not in range"},
                 {"aa-bb-cccc", Arrays.asList("2015-01-02", "2015-01-03"), "Error parsing date"},
+                {"2015-02-30", Arrays.asList("2015-01-01", "2015-12-31"), "Error parsing date"},
+                {"2015-13-01", Arrays.asList("2015-01-01", "2016-12-31"), "Error parsing date"},
+                {"2015-12-01garbage", Arrays.asList("2015-01-01", "2015-12-31"), "Error parsing date"},
         };
     }
 

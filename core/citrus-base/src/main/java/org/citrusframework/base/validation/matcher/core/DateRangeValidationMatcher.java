@@ -16,8 +16,9 @@
 
 package org.citrusframework.base.validation.matcher.core;
 
-import java.text.ParseException;
+import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Calendar;
 import java.util.List;
 
@@ -92,12 +93,16 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
      */
     protected Calendar toCalender(String date, String datePattern) {
         SimpleDateFormat dateFormat = new SimpleDateFormat(datePattern);
-        Calendar cal = Calendar.getInstance();
-        try {
-            cal.setTime(dateFormat.parse(date));
-        } catch (ParseException e) {
-            throw new CitrusRuntimeException(String.format("Error parsing date '%s' using pattern '%s'", date, datePattern), e);
+        // Reject impossible dates (e.g. February 30) instead of rolling them
+        // over into the next month, and require the whole value to match.
+        dateFormat.setLenient(false);
+        ParsePosition position = new ParsePosition(0);
+        Date parsed = dateFormat.parse(date, position);
+        if (parsed == null || position.getIndex() != date.length()) {
+            throw new CitrusRuntimeException(String.format("Error parsing date '%s' using pattern '%s'", date, datePattern));
         }
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(parsed);
         return cal;
     }
 
