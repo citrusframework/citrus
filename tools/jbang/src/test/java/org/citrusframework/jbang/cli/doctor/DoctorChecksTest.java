@@ -19,6 +19,7 @@ package org.citrusframework.jbang.cli.doctor;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -102,6 +103,119 @@ public class DoctorChecksTest {
 
         DoctorChecks missing = checks(env(21, "21.0.2"));
         Assertions.assertEquals(CheckStatus.WARN, missing.checkMaven().status());
+    }
+
+    @Test
+    public void shouldPreferDockerWhenAvailable() {
+        CommandRunner runner = commands(Map.of(
+                "docker info", new CommandExecution(true, 0, false, "Server Version: 27.3.1"),
+                "podman info", new CommandExecution(true, 0, false, "version: 5.0.0")));
+        DoctorChecks checks = checks(env(21, "21.0.2"), runner, true, 2L * 1024 * 1024 * 1024, null);
+
+        ContainerRuntime runtime = checks.detectContainerRuntime();
+        CheckResult result = checks.checkDocker(runtime);
+
+        Assertions.assertEquals("Docker", runtime.name());
+        Assertions.assertTrue(runtime.available());
+        Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("Docker available"));
+        Assertions.assertTrue(result.details().contains("27.3.1"));
+    }
+
+    @Test
+    public void shouldFallBackToPodman() {
+        CommandRunner runner = commands(Map.of(
+                "docker info", new CommandExecution(false, -1, false, "docker not found"),
+                "podman info", new CommandExecution(true, 0, false, "version: 5.0.0")));
+        DoctorChecks checks = checks(env(21, "21.0.2"), runner, true, 2L * 1024 * 1024 * 1024, null);
+
+        ContainerRuntime runtime = checks.detectContainerRuntime();
+        CheckResult result = checks.checkDocker(runtime);
+
+        Assertions.assertEquals("Podman", runtime.name());
+        Assertions.assertTrue(runtime.available());
+        Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("Podman available"));
+    }
+
+    @Test
+    public void shouldWarnWhenNoContainerRuntimeAvailable() {
+        CommandRunner runner = commands(Map.of(
+                "docker info", new CommandExecution(false, -1, false, "docker not found"),
+                "podman info", new CommandExecution(false, -1, false, "podman not found")));
+        DoctorChecks checks = checks(env(21, "21.0.2"), runner, true, 2L * 1024 * 1024 * 1024, null);
+
+        CheckResult result = checks.checkDocker(checks.detectContainerRuntime());
+
+        Assertions.assertEquals(CheckStatus.WARN, result.status());
+        Assertions.assertTrue(result.details().contains("Neither Docker nor Podman"));
+    }
+
+    @Test
+    public void shouldWarnWhenContainerRuntimeCheckTimesOut() {
+        CommandRunner runner = commands(Map.of(
+                "docker info", new CommandExecution(true, -1, true, ""),
+                "podman info", new CommandExecution(false, -1, false, "podman not found")));
+        DoctorChecks checks = checks(env(21, "21.0.2"), runner, true, 2L * 1024 * 1024 * 1024, null);
+
+        CheckResult result = checks.checkDocker(checks.detectContainerRuntime());
+
+        Assertions.assertEquals(CheckStatus.WARN, result.status());
+        Assertions.assertTrue(result.details().contains("timed out"));
+    }
+
+    @Test
+    public void shouldUseTestcontainersSocketOverrideAndReportEnv() {
+        Map<String, String> variables = Map.of(
+                "DOCKER_HOST", "unix:///var/run/docker.sock",
+                "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "unix:///custom/docker.sock",
+                "TESTCONTAINERS_RYUK_DISABLED", "true");
+        AtomicReference<String> probedHost = new AtomicReference<>();
+        DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", variables), silentRunner(), (gav, snapshots) -> true,
+                host -> {
+                    probedHost.set(host);
+                    return true;
+                }, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals("unix:///custom/docker.sock", probedHost.get());
+        Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=unix:///custom/docker.sock"));
+        Assertions.assertTrue(result.details().contains("DOCKER_HOST=unix:///var/run/docker.sock"));
+        Assertions.assertTrue(result.details().contains("TESTCONTAINERS_RYUK_DISABLED=true"));
+    }
+
+    @Test
+    public void shouldWarnWhenDockerSocketUnreachable() {
+        DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(), (gav, snapshots) -> true,
+                host -> false, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals(CheckStatus.WARN, result.status());
+        Assertions.assertTrue(result.details().contains("not reachable"));
+    }
+
+    @Test
+    public void shouldWarnOnRootlessDocker() {
+        DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(), (gav, snapshots) -> true,
+                host -> true, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Docker", "Security Options: rootless", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals(CheckStatus.WARN, result.status());
+        Assertions.assertTrue(result.details().contains("Rootless Docker"));
+    }
+
+    @Test
+    public void shouldRunAllChecksInOrder() {
+        List<String> names = checks(env(21, "21.0.2")).runAll().stream().map(CheckResult::check).toList();
+        Assertions.assertEquals(List.of("Java", "JBang", "Citrus", "Maven Central",
+                "Docker/Podman", "Testcontainers", "Disk space", "Maven"), names);
     }
 
     private DoctorEnvironment env(int javaFeatureVersion, String javaVersion) {
