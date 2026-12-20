@@ -554,3 +554,27 @@ citrus transform --to java my-http-test.yaml --output MyHttpTestIT.java
 
 NOTE: Java generation is one-way. Converting Java test sources back to XML or YAML is not supported.
 Templates cannot be converted to Java test classes.
+
+[[runtime-jbang-overview]]
+=== Test suite overview
+
+The `overview` command scans a directory for Citrus test sources and summarizes the test suite.
+It detects YAML, XML, Groovy and Java tests, groups endpoints by protocol, lists validation types and test actions, and reports external dependencies such as Testcontainers, mock servers and database connections.
+
+.Scan current project and print overview table
+[source,shell]
+----
+citrus overview
+----
+
+.Scan a specific directory and print JSON or Markdown
+[source,shell]
+----
+citrus overview path/to/tests --json
+citrus overview path/to/tests --markdown
+citrus overview path/to/tests --format json
+----
+
+Subdirectories are scanned by default.
+Use `--recursive false` or `--recursive=false` to scan only the given directory.
+Unparseable files are skipped with a warning instead of failing the command.
