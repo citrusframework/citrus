@@ -19,6 +19,7 @@ package org.citrusframework.jbang.cli.doctor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
@@ -65,11 +66,14 @@ public class DoctorChecks {
     }
 
     public List<CheckResult> runAll() {
+        ContainerRuntime runtime = detectContainerRuntime();
         return List.of(
                 checkJavaVersion(),
                 checkJBangVersion(),
                 checkCitrusVersion(),
                 checkMavenCentral(),
+                checkDocker(runtime),
+                checkTestcontainers(runtime),
                 checkDiskSpace(),
                 checkMaven());
     }
@@ -165,6 +169,109 @@ public class DoctorChecks {
                 "Not found on PATH (only needed for 'citrus export')");
     }
 
+    ContainerRuntime detectContainerRuntime() {
+        CommandExecution docker = commandRunner.run(List.of("docker", "info"), COMMAND_TIMEOUT);
+        if (docker.succeeded()) {
+            return new ContainerRuntime("Docker", docker.output(), true, false);
+        }
+        CommandExecution podman = commandRunner.run(List.of("podman", "info"), COMMAND_TIMEOUT);
+        if (podman.succeeded()) {
+            return new ContainerRuntime("Podman", podman.output(), true, false);
+        }
+        return new ContainerRuntime("Docker/Podman", podman.output(), false,
+                docker.timedOut() || podman.timedOut());
+    }
+
+    CheckResult checkDocker(ContainerRuntime runtime) {
+        if (runtime.available()) {
+            String version = extractVersion(runtime.output());
+            String details = runtime.name() + " available" + (version.isBlank() ? "" : " (" + version + ")");
+            return new CheckResult("Docker/Podman", CheckStatus.OK, details);
+        }
+        if (runtime.timedOut()) {
+            return new CheckResult("Docker/Podman", CheckStatus.WARN,
+                    runtime.name() + " check timed out (needed for Testcontainers)");
+        }
+        return new CheckResult("Docker/Podman", CheckStatus.WARN,
+                "Neither Docker nor Podman is available (needed for Testcontainers)");
+    }
+
+    CheckResult checkTestcontainers(ContainerRuntime runtime) {
+        String host = firstNonBlank(
+                environment.variables().get("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE"),
+                environment.variables().get("DOCKER_HOST"),
+                defaultDockerHost());
+        boolean reachable = dockerSocketProbe.isReachable(host);
+        boolean rootless = runtime.output() != null
+                && runtime.output().toLowerCase(Locale.ROOT).contains("rootless");
+        String envDetails = environmentDetails();
+
+        if (reachable) {
+            if (rootless) {
+                return new CheckResult("Testcontainers", CheckStatus.WARN,
+                        "Rootless Docker detected; Testcontainers may need DOCKER_HOST or "
+                                + "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE" + envDetails);
+            }
+            return new CheckResult("Testcontainers", CheckStatus.OK,
+                    "Docker socket reachable at " + host + envDetails);
+        }
+        if (rootless) {
+            return new CheckResult("Testcontainers", CheckStatus.WARN,
+                    "Rootless Docker detected; Docker socket not reachable at " + host
+                            + " (needed for Testcontainers)" + envDetails);
+        }
+        return new CheckResult("Testcontainers", CheckStatus.WARN,
+                "Docker socket not reachable at " + host + " (needed for Testcontainers)" + envDetails);
+    }
+
+    private static String extractVersion(String output) {
+        if (output == null) {
+            return "";
+        }
+        for (String line : output.lines().toList()) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("Server Version:")) {
+                return trimmed.substring("Server Version:".length()).trim();
+            }
+            if (trimmed.startsWith("version:")) {
+                return trimmed.substring("version:".length()).trim();
+            }
+        }
+        return "";
+    }
+
+    private String environmentDetails() {
+        List<String> entries = new ArrayList<>();
+        addEnvironmentEntry(entries, "DOCKER_HOST");
+        addEnvironmentEntry(entries, "TESTCONTAINERS_RYUK_DISABLED");
+        addEnvironmentEntry(entries, "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE");
+        return entries.isEmpty() ? "" : " (" + String.join(", ", entries) + ")";
+    }
+
+    private void addEnvironmentEntry(List<String> entries, String name) {
+        String value = environment.variables().get(name);
+        if (value != null && !value.isBlank()) {
+            entries.add(name + "=" + value);
+        }
+    }
+
+    private static String firstNonBlank(String first, String second, String fallback) {
+        if (first != null && !first.isBlank()) {
+            return first.trim();
+        }
+        if (second != null && !second.isBlank()) {
+            return second.trim();
+        }
+        return fallback;
+    }
+
+    private static String defaultDockerHost() {
+        if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
+            return "npipe:////./pipe/docker_engine";
+        }
+        return "unix:///var/run/docker.sock";
+    }
+
     private static String formatBytes(long bytes) {
         double gigabytes = bytes / (1024.0 * 1024.0 * 1024.0);
         return String.format(Locale.ROOT, "%.1f GB", gigabytes);
@@ -173,4 +280,7 @@ public class DoctorChecks {
     private static String message(Throwable throwable) {
         return throwable.getMessage() == null ? throwable.getClass().getSimpleName() : throwable.getMessage();
     }
+}
+
+record ContainerRuntime(String name, String output, boolean available, boolean timedOut) {
 }
