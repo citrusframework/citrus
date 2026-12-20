@@ -47,7 +47,7 @@ jobs:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml') }}
+          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-maven-project-repos-
       - name: Info
         run: |
