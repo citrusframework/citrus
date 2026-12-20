@@ -24,6 +24,11 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.citrusframework.jbang.cli.config.ConfigKeys.DSL;
 import static org.citrusframework.jbang.cli.config.ConfigKeys.LOGGING_LEVEL;
+import static org.citrusframework.jbang.cli.config.ConfigKeys.REPOS;
 import static org.citrusframework.jbang.cli.config.ConfigKeys.RUNTIME;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -161,6 +167,104 @@ class ConfigStoreTest {
         store.store(ConfigScope.GLOBAL, property("custom.key", "a=b=c"));
 
         assertEquals("a=b=c", store.load(ConfigScope.GLOBAL).getProperty("custom.key"));
+    }
+
+    @Test
+    void shouldWriteReadableUrlsWithoutEscapingColons() throws IOException {
+        String value = "corp:https://repo.example.com/maven?a=b";
+        store.store(ConfigScope.GLOBAL, property(REPOS, value));
+
+        String content = Files.readString(globalFile, StandardCharsets.UTF_8);
+        assertTrue(content.contains("repos=" + value), content);
+        assertEquals(value, store.load(ConfigScope.GLOBAL).getProperty(REPOS));
+    }
+
+    @Test
+    void shouldStripUtf8Bom() throws IOException {
+        Files.createDirectories(globalFile.getParent());
+        byte[] content = "dsl=yaml\n".getBytes(StandardCharsets.UTF_8);
+        byte[] withBom = new byte[content.length + 3];
+        withBom[0] = (byte) 0xEF;
+        withBom[1] = (byte) 0xBB;
+        withBom[2] = (byte) 0xBF;
+        System.arraycopy(content, 0, withBom, 3, content.length);
+        Files.write(globalFile, withBom);
+
+        assertEquals("yaml", store.load(ConfigScope.GLOBAL).getProperty(DSL));
+    }
+
+    @Test
+    void shouldFallbackToIso88591ForHandEditedFiles() throws IOException {
+        Files.createDirectories(globalFile.getParent());
+        String isoContent = "# J\u00f6rg's settings\ndsl=yaml\n";
+        Files.write(globalFile, isoContent.getBytes(StandardCharsets.ISO_8859_1));
+
+        assertEquals("yaml", store.load(ConfigScope.GLOBAL).getProperty(DSL));
+    }
+
+    @Test
+    void shouldPreserveSymlinkWhenWriting() throws IOException {
+        Path realTarget = tempDir.resolve("dotfiles/citrus-cli.properties");
+        Files.createDirectories(realTarget.getParent());
+        Files.writeString(realTarget, "dsl=xml\n", StandardCharsets.UTF_8);
+        Files.createDirectories(globalFile.getParent());
+        Files.createSymbolicLink(globalFile, realTarget);
+
+        store.store(ConfigScope.GLOBAL, property(DSL, "yaml"));
+
+        assertTrue(Files.isSymbolicLink(globalFile));
+        assertEquals("yaml", store.load(ConfigScope.GLOBAL).getProperty(DSL));
+        assertTrue(Files.readString(realTarget, StandardCharsets.UTF_8).contains("dsl=yaml"));
+    }
+
+    @Test
+    void shouldPreserveExistingPosixPermissions() throws IOException {
+        Assumptions.assumeTrue(Files.getFileStore(tempDir).supportsFileAttributeView("posix"));
+        Files.createDirectories(globalFile.getParent());
+        Files.writeString(globalFile, "dsl=xml\n", StandardCharsets.UTF_8);
+        var permissions = PosixFilePermissions.fromString("rw-r--r--");
+        Files.setPosixFilePermissions(globalFile, permissions);
+
+        store.store(ConfigScope.GLOBAL, property(DSL, "yaml"));
+
+        assertEquals(permissions, Files.getPosixFilePermissions(globalFile));
+    }
+
+    @Test
+    void shouldAllowEmptyReposToClearInheritedValue() {
+        store.store(ConfigScope.GLOBAL, property(REPOS, "https://repo.example.com/maven"));
+        store.store(ConfigScope.LOCAL, property(REPOS, ""));
+
+        assertEquals("", store.resolve(REPOS, null, "fallback"));
+    }
+
+    @Test
+    void shouldUpdateConcurrentlyWithoutLosingEntries() throws Exception {
+        int updates = 8;
+        ExecutorService executor = Executors.newFixedThreadPool(updates);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<?>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < updates; i++) {
+                int index = i;
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    store.update(ConfigScope.GLOBAL, properties -> properties.setProperty("key" + index, "value" + index));
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(10, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Properties properties = store.load(ConfigScope.GLOBAL);
+        for (int i = 0; i < updates; i++) {
+            assertEquals("value" + i, properties.getProperty("key" + i));
+        }
     }
 
     @Test

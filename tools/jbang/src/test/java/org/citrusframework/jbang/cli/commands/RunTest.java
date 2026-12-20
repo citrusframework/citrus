@@ -315,6 +315,14 @@ public class RunTest extends CommandTest {
         Assertions.assertEquals(Map.of(
                 "custom", "https://b.example.com/maven",
                 "custom-2", "https://a.example.com/maven"), bareThenNamedCustom);
+
+        Assertions.assertEquals(Map.of("custom", "repo.local:8081/maven"),
+                Run.parseRepositories(List.of("repo.local:8081/maven")));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> Run.parseRepositories(List.of("corp:")));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> Run.parseRepositories(List.of("corp:https://a.example.com/maven",
+                        "corp:https://b.example.com/maven")));
     }
 
     @Test
@@ -362,17 +370,17 @@ public class RunTest extends CommandTest {
 
     @Test
     public void shouldWarnWhenConfiguredCitrusVersionDiffersFromCurrentVersion() throws Exception {
-        storeGlobal(ConfigKeys.CITRUS_VERSION, "0.0.1");
+        storeGlobal(ConfigKeys.CITRUS_VERSION, "99.0.0");
         Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
 
         CitrusJBangMain main = createCitrusJBangMain();
         main.execute("run", source.toString());
 
         String warnings = printer.getWarningOutput();
-        Assertions.assertTrue(warnings.contains("0.0.1"), warnings);
+        Assertions.assertTrue(warnings.contains("99.0.0"), warnings);
         Assertions.assertTrue(warnings.contains(CitrusVersion.version()), warnings);
         Assertions.assertTrue(warnings.contains(
-                "jbang -Dcitrus.jbang.version=0.0.1 citrus@citrusframework/citrus run"), warnings);
+                "jbang \"-Dcitrus.jbang.version=99.0.0\" citrus@citrusframework/citrus run"), warnings);
     }
 
     @Test
@@ -385,6 +393,37 @@ public class RunTest extends CommandTest {
 
         Assertions.assertFalse(printer.getWarningOutput().contains("Configured Citrus version"),
                 printer.getWarningOutput());
+    }
+
+    @Test
+    public void shouldNotWarnWhenRunningCitrusVersionIsUnknown() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, "5.2.1");
+        Run run = new Run(createCitrusJBangMain());
+        run.warnOnCitrusVersionMismatch(configStore, "");
+
+        Assertions.assertEquals("", printer.getWarningOutput());
+    }
+
+    @Test
+    public void shouldOmitRelaunchCommandForLegacyCitrusVersion() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, "4.5.0");
+        Run run = new Run(createCitrusJBangMain());
+        run.warnOnCitrusVersionMismatch(configStore, "5.3.0");
+
+        String warnings = printer.getWarningOutput();
+        Assertions.assertTrue(warnings.contains("4.5.0"), warnings);
+        Assertions.assertTrue(warnings.contains("5.0.0"), warnings);
+        Assertions.assertFalse(warnings.contains("-Dcitrus.jbang.version"), warnings);
+    }
+
+    @Test
+    public void shouldFailCleanlyOnInvalidCommandLineRepository() throws Exception {
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("run", source.toString(), "--repository", "corp:");
+
+        Assertions.assertTrue(printer.getOutput().contains("missing a URL"), printer.getOutput());
     }
 
     @Test

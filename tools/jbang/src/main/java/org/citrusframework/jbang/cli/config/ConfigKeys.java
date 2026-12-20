@@ -17,10 +17,14 @@
 package org.citrusframework.jbang.cli.config;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.citrusframework.util.StringUtils;
 
@@ -36,6 +40,8 @@ public final class ConfigKeys {
     private static final List<String> LOGGING_LEVEL_VALUES = List.of("off", "trace", "debug", "info", "warn", "error", "fatal");
     private static final List<String> RUNTIME_VALUES = List.of("junit5", "spring-boot", "quarkus");
     private static final Set<String> KNOWN_KEYS = Set.of(CITRUS_VERSION, DSL, REPOS, LOGGING_LEVEL, RUNTIME);
+    private static final Pattern CITRUS_VERSION_PATTERN = Pattern.compile("[0-9][0-9A-Za-z.+_-]*");
+    private static final Pattern REPOSITORY_NAME_PATTERN = Pattern.compile("^([A-Za-z0-9_.-]+):(.*)$");
 
     private ConfigKeys() {
         // prevent instantiation of utility class
@@ -53,8 +59,8 @@ public final class ConfigKeys {
         String trimmed = value == null ? "" : value.trim();
         return switch (key) {
             case CITRUS_VERSION -> {
-                if (!StringUtils.hasText(trimmed)) {
-                    throw invalidValue(key, value, "non-blank version string");
+                if (!StringUtils.hasText(trimmed) || !CITRUS_VERSION_PATTERN.matcher(trimmed).matches()) {
+                    throw invalidValue(key, value, "Maven version starting with a digit (letters, digits, '.', '+', '_', '-')");
                 }
                 yield trimmed;
             }
@@ -62,9 +68,21 @@ public final class ConfigKeys {
             case LOGGING_LEVEL -> normalizeOption(key, value, trimmed, LOGGING_LEVEL_VALUES).toUpperCase(Locale.ROOT);
             case RUNTIME -> normalizeOption(key, value, trimmed, RUNTIME_VALUES);
             case REPOS -> {
+                if (value == null) {
+                    throw invalidValue(key, value, "comma-separated non-blank entries");
+                }
+                if (value.isEmpty()) {
+                    yield "";
+                }
                 List<String> entries = splitRepos(trimmed);
                 if (entries.isEmpty()) {
                     throw invalidValue(key, value, "comma-separated non-blank entries");
+                }
+                try {
+                    parseRepositories(entries);
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(
+                            "Invalid value '%s' for configuration key '%s'. %s".formatted(value, key, e.getMessage()), e);
                 }
                 yield String.join(",", entries);
             }
@@ -85,6 +103,64 @@ public final class ConfigKeys {
             }
         }
         return new ArrayList<>(entries);
+    }
+
+    public static Map<String, String> parseRepositories(List<String> repositories) {
+        List<RepositoryEntry> entries = new ArrayList<>();
+        Set<String> namedEntries = new LinkedHashSet<>();
+
+        if (repositories != null) {
+            for (String rawEntry : repositories) {
+                if (rawEntry == null) {
+                    continue;
+                }
+                String entry = rawEntry.trim();
+                if (entry.isEmpty()) {
+                    continue;
+                }
+
+                Matcher matcher = REPOSITORY_NAME_PATTERN.matcher(entry);
+                if (matcher.matches()) {
+                    String candidateName = matcher.group(1);
+                    String remainder = matcher.group(2).trim();
+                    if (remainder.isEmpty()) {
+                        throw new IllegalArgumentException("Invalid repository entry '%s': missing a URL".formatted(entry));
+                    }
+                    if (looksLikeUrl(remainder)) {
+                        if (!namedEntries.add(candidateName)) {
+                            throw new IllegalArgumentException("Duplicate repository name '%s'".formatted(candidateName));
+                        }
+                        entries.add(new RepositoryEntry(candidateName, remainder, true));
+                        continue;
+                    }
+                }
+
+                entries.add(new RepositoryEntry(null, entry, false));
+            }
+        }
+
+        Map<String, String> parsed = new LinkedHashMap<>();
+        int bareIndex = 1;
+        for (RepositoryEntry entry : entries) {
+            if (entry.named()) {
+                parsed.put(entry.name(), entry.url());
+            } else {
+                String name;
+                do {
+                    name = bareIndex == 1 ? "custom" : "custom-" + bareIndex;
+                    bareIndex++;
+                } while (namedEntries.contains(name) || parsed.containsKey(name));
+                parsed.put(name, entry.url());
+            }
+        }
+        return parsed;
+    }
+
+    private static boolean looksLikeUrl(String value) {
+        return value.contains("://") || value.startsWith("file:");
+    }
+
+    private record RepositoryEntry(String name, String url, boolean named) {
     }
 
     private static String normalizeOption(String key, String originalValue, String value, List<String> allowedValues) {

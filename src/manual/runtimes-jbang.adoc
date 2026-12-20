@@ -445,15 +445,15 @@ The supported keys are:
 |Key |Allowed values |Consumed by
 
 |`citrus-version`
-|Non-blank Citrus version
+|Citrus version starting with a digit (for example `5.3.0` or `5.3.0-SNAPSHOT`)
 |`run` (prints a mismatch warning), `export` (once available)
 
 |`dsl`
 |`yaml`, `xml`, `groovy`, `java`
-|`init` (default extension when the file name has no extension)
+|`init` (default extension when the file name has no supported test extension)
 
 |`repos`
-|Comma-separated repository entries (`<url>` or `<name>:<url>`)
+|Comma-separated repository entries (`<url>` or `<name>:<url>`); names must be unique
 |`run` (additional Maven repositories when `--repository` is omitted)
 
 |`logging-level`
@@ -466,6 +466,7 @@ The supported keys are:
 |===
 
 Values are validated when set. Invalid values for known keys are rejected without changing the file. Unknown keys are stored with a warning.
+Set `repos=` in a local file or with `citrus config set repos= --local` to clear a `repos` value inherited from the global file.
 
 The following examples set, read, list, and remove preferences:
 
@@ -500,5 +501,8 @@ To launch a specific Citrus version, pass the version through JBang:
 
 [source,shell]
 ----
-jbang -Dcitrus.jbang.version=4.5.0 citrus@citrusframework/citrus run my.citrus.it.yaml
+jbang "-Dcitrus.jbang.version=5.3.0" citrus@citrusframework/citrus run my.citrus.it.yaml
 ----
+
+The current JBang launcher supports Citrus 5.0.0 or later.
+For older Citrus versions, use the catalog matching that version instead of overriding the launcher version.

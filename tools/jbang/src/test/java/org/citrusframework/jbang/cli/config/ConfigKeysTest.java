@@ -17,6 +17,7 @@
 package org.citrusframework.jbang.cli.config;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -60,8 +61,39 @@ class ConfigKeysTest {
         assertInvalid(DSL, "cobol", "yaml", "xml", "groovy", "java");
         assertInvalid(RUNTIME, "testng", "junit5", "spring-boot", "quarkus");
         assertInvalid(LOGGING_LEVEL, "loud", "off", "trace", "debug", "info", "warn", "error", "fatal");
-        assertInvalid(CITRUS_VERSION, "  ", "non-blank");
+        assertInvalid(CITRUS_VERSION, "  ", "Maven version");
         assertInvalid(REPOS, " , , ", "comma-separated");
+
+        for (String invalidVersion : List.of("latest", "5.2 .1", "5.2.1;echo hi")) {
+            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                    () -> ConfigKeys.normalize(CITRUS_VERSION, invalidVersion));
+            assertTrue(exception.getMessage().contains("Invalid value"),
+                    () -> "Expected invalid version error: " + exception.getMessage());
+        }
+        for (String validVersion : List.of("5.3.0-SNAPSHOT", "4.10.3", "5.0.0-M1")) {
+            assertEquals(validVersion, ConfigKeys.normalize(CITRUS_VERSION, " " + validVersion + " "));
+        }
+    }
+
+    @Test
+    void shouldValidateRepositoryEntriesAndAllowEmptyClearValue() {
+        assertEquals("", ConfigKeys.normalize(REPOS, ""));
+
+        assertInvalid(REPOS, "corp:", "missing a URL");
+        assertInvalid(REPOS, "   ", "comma-separated");
+
+        IllegalArgumentException duplicate = assertThrows(IllegalArgumentException.class,
+                () -> ConfigKeys.normalize(REPOS, "corp:https://a.example/repo,corp:https://b.example/repo"));
+        assertTrue(duplicate.getMessage().contains("Duplicate repository name 'corp'"), duplicate.getMessage());
+
+        assertEquals(Map.of(
+                "custom", "https://a.example/repo",
+                "corp", "https://b.example/repo",
+                "custom-2", "repo.local:8081/maven"),
+                ConfigKeys.parseRepositories(List.of(
+                        "https://a.example/repo",
+                        "corp:https://b.example/repo",
+                        "repo.local:8081/maven")));
     }
 
     @Test

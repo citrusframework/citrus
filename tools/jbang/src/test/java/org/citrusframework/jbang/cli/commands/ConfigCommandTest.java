@@ -116,6 +116,27 @@ public class ConfigCommandTest extends CommandTest {
     }
 
     @Test
+    public void shouldAllowLocalEmptyReposToClearGlobal() throws Exception {
+        run("config", "set", "repos=https://repo.example.com/maven");
+        run("config", "set", "repos=", "--local");
+
+        assertEquals("", configStore.load(ConfigScope.LOCAL).getProperty("repos"));
+        assertTrue(run("config", "list").contains("repos="));
+        assertEquals("", configStore.resolve("repos", null, null));
+    }
+
+    @Test
+    public void shouldRejectInvalidRepositoryAndVersionValues() throws Exception {
+        String repoOutput = run(1, "config", "set", "repos=corp:");
+        assertTrue(repoOutput.contains("missing a URL"), repoOutput);
+        assertFalse(Files.exists(configStore.file(ConfigScope.GLOBAL)));
+
+        String versionOutput = run(1, "config", "set", "citrus-version=latest");
+        assertTrue(versionOutput.contains("Invalid value"), versionOutput);
+        assertFalse(Files.exists(configStore.file(ConfigScope.GLOBAL)));
+    }
+
+    @Test
     public void shouldFailOnMissingKeyForGetAndUnset() throws Exception {
         String getOutput = run(1, "config", "get", "dsl");
         assertTrue(getOutput.contains("Configuration key 'dsl' is not set"), getOutput);

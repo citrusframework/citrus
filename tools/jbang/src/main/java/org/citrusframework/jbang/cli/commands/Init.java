@@ -19,8 +19,10 @@ package org.citrusframework.jbang.cli.commands;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Set;
 
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.CommandResult;
@@ -40,6 +42,8 @@ import static java.nio.file.Files.writeString;
 
 @CommandDefinition(name = "init", description = "Creates a new Citrus test", generateHelp = true)
 public class Init extends CitrusCommand {
+
+    private static final Set<String> KNOWN_TEMPLATE_EXTENSIONS = Set.of("feature", "java", "yaml", "xml", "groovy");
 
     @Argument(description = "Name of test file (or a github link)", paramLabel = "<file>", required = true)
     String file;
@@ -122,7 +126,12 @@ public class Init extends CitrusCommand {
 
             content = content.replaceFirst("\\{\\{ \\.Name }}", name);
 
-            writeString(target.toPath(), content);
+            Path targetPath = target.toPath();
+            Path targetParent = targetPath.getParent();
+            if (targetParent != null) {
+                Files.createDirectories(targetParent);
+            }
+            writeString(targetPath, content);
 
             // allow subclasses to add custom files or perform some validation tasks with the working directory
             initAdditionalFiles(workingDir);
@@ -137,7 +146,9 @@ public class Init extends CitrusCommand {
     String resolveFileName() {
         String cliDsl = StringUtils.hasText(dsl) ? ConfigKeys.normalize(ConfigKeys.DSL, dsl) : null;
 
-        if (StringUtils.hasText(FileUtils.getFileExtension(file))) {
+        String fileName = FileUtils.getFileName(file);
+        int dot = fileName.lastIndexOf('.');
+        if (dot > 0 && KNOWN_TEMPLATE_EXTENSIONS.contains(fileName.substring(dot + 1))) {
             return file;
         }
 

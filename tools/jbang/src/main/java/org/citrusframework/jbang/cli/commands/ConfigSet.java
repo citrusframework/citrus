@@ -15,8 +15,6 @@
  */
 package org.citrusframework.jbang.cli.commands;
 
-import java.util.Properties;
-
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.Argument;
 import org.aesh.command.option.ParentCommand;
@@ -58,26 +56,26 @@ public class ConfigSet extends ConfigCommand {
 
         int separator = assignment.indexOf('=');
         String key = assignment.substring(0, separator).trim();
-        String value = assignment.substring(separator + 1).trim();
+        String rawValue = assignment.substring(separator + 1);
+        String value = rawValue.trim();
         if (!StringUtils.hasText(key)) {
             throw new IllegalArgumentException("Configuration assignment must use <key>=<value>");
         }
 
         boolean known = ConfigKeys.isKnown(key);
         if (known) {
-            value = ConfigKeys.normalize(key, value);
+            value = ConfigKeys.normalize(key, rawValue);
         }
+        String storedValue = value;
 
         ConfigScope scope = writeScope();
-        Properties properties = store().load(scope);
-        properties.setProperty(key, value);
-        store().store(scope, properties);
+        store().update(scope, properties -> properties.setProperty(key, storedValue));
 
         if (!known) {
             printer().printWarn("Unknown configuration key '%s'".formatted(key));
         }
         printer().println("Set %s=%s in %s configuration (%s)".formatted(
-                key, value, scope.displayName(), store().file(scope)));
+                key, storedValue, scope.displayName(), store().file(scope)));
         return 0;
     }
 }

@@ -31,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -159,8 +158,9 @@ public class Run extends CitrusCommand {
         try {
             effectiveLoggingLevel = resolveLoggingLevel(configStore);
             effectiveRepositories = resolveRepositories(configStore);
+            parseRepositories(effectiveRepositories);
             warnOnCitrusVersionMismatch(configStore);
-        } catch (ConfigException e) {
+        } catch (ConfigException | IllegalArgumentException e) {
             printer().printErr(e.getMessage());
             return 1;
         }
@@ -394,57 +394,46 @@ public class Run extends CitrusCommand {
     }
 
     static Map<String, String> parseRepositories(List<String> repositories) {
-        Map<String, String> parsed = new LinkedHashMap<>();
-        if (repositories == null) {
-            return parsed;
-        }
-
-        List<String> entries = repositories.stream()
-                .filter(StringUtils::hasText)
-                .map(String::trim)
-                .toList();
-
-        Set<String> usedNames = new LinkedHashSet<>();
-        for (String entry : entries) {
-            int colon = entry.indexOf(':');
-            if (colon > 0 && !entry.startsWith("://", colon)) {
-                usedNames.add(entry.substring(0, colon).trim());
-            }
-        }
-
-        int customIndex = 1;
-        for (String entry : entries) {
-            int colon = entry.indexOf(':');
-            String name;
-            String url;
-            if (colon > 0 && !entry.startsWith("://", colon)) {
-                name = entry.substring(0, colon).trim();
-                url = entry.substring(colon + 1).trim();
-            } else {
-                do {
-                    name = customIndex == 1 ? "custom" : "custom-" + customIndex;
-                    customIndex++;
-                } while (usedNames.contains(name));
-                usedNames.add(name);
-                url = entry;
-            }
-
-            if (StringUtils.hasText(name) && StringUtils.hasText(url)) {
-                parsed.put(name, url);
-            }
-        }
-
-        return parsed;
+        return ConfigKeys.parseRepositories(repositories);
     }
 
     void warnOnCitrusVersionMismatch(ConfigStore store) {
+        warnOnCitrusVersionMismatch(store, CitrusVersion.version());
+    }
+
+    void warnOnCitrusVersionMismatch(ConfigStore store, String runningVersion) {
         String configuredVersion = store.resolve(ConfigKeys.CITRUS_VERSION, null, null);
-        if (StringUtils.hasText(configuredVersion) && !configuredVersion.equals(CitrusVersion.version())) {
-            printer().printWarn(
-                    ("Configured Citrus version %s does not match the running Citrus JBang version %s. "
-                            + "To run with the configured version use: jbang -Dcitrus.jbang.version=%s citrus@citrusframework/citrus run ...")
-                            .formatted(configuredVersion, CitrusVersion.version(), configuredVersion));
+        if (!StringUtils.hasText(configuredVersion)
+                || !StringUtils.hasText(runningVersion)
+                || configuredVersion.equals(runningVersion)) {
+            return;
         }
+
+        String message = "Configured Citrus version %s does not match the running Citrus JBang version %s."
+                .formatted(configuredVersion, runningVersion);
+        if (!supportsCurrentLauncher(configuredVersion)) {
+            printer().printWarn(message
+                    + " The current JBang launcher supports Citrus 5.0.0 or later; use the catalog matching the configured version to run it.");
+        } else {
+            printer().printWarn(message
+                    + (" To run with the configured version use: jbang \"-Dcitrus.jbang.version=%s\" citrus@citrusframework/citrus run ...")
+                            .formatted(configuredVersion));
+        }
+    }
+
+    private static boolean supportsCurrentLauncher(String version) {
+        long major = 0;
+        for (int i = 0; i < version.length(); i++) {
+            char c = version.charAt(i);
+            if (!Character.isDigit(c)) {
+                break;
+            }
+            if (major > 1000) {
+                return true;
+            }
+            major = major * 10 + (c - '0');
+        }
+        return major >= 5;
     }
 
     private void resolveTests(String[] files, List<String> tests) throws Exception {

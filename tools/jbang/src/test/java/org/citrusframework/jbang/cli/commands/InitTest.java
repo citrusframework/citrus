@@ -167,6 +167,32 @@ public class InitTest extends CommandTest {
     }
 
     @Test
+    public void shouldAppendConfiguredDslToDottedFileName() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "sample.citrus.it",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("sample.citrus.it.yaml").toFile().exists());
+    }
+
+    @Test
+    public void shouldAppendConfiguredDslToFileInDottedDirectory() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "my.tests/SampleTest",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("my.tests/SampleTest.yaml").toFile().exists());
+    }
+
+    @Test
     public void shouldPreferLocalDslOverGlobal() throws IOException {
         Path targetDir = workingDir.resolve("test");
         storeDsl(ConfigScope.GLOBAL, "yaml");
