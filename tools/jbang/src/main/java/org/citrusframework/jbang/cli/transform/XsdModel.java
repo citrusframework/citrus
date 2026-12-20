@@ -74,6 +74,10 @@ final class XsdModel {
                     globalElements.put(name, parseElement(element));
                 }
             }
+            // Build all types while the class is initializing so other threads never see partially built entries.
+            for (String typeName : new ArrayList<>(complexTypeNodes.keySet())) {
+                type(typeName);
+            }
         } catch (CitrusRuntimeException e) {
             throw e;
         } catch (Exception e) {
@@ -81,7 +85,7 @@ final class XsdModel {
         }
     }
 
-    ComplexType type(String name) {
+    synchronized ComplexType type(String name) {
         if (name == null) {
             return null;
         }
@@ -152,7 +156,7 @@ final class XsdModel {
             if ("sequence".equals(local) || "choice".equals(local) || "all".equals(local)) {
                 parseParticles(child, type);
             } else if ("group".equals(local)) {
-                parseGroup(child, type);
+                parseGroup(child, type, false);
             } else if ("attribute".equals(local)) {
                 String attrName = child.getAttribute("name");
                 type.attributes.put(attrName, new AttributeDef(attrName, child.getAttribute("type")));
@@ -161,25 +165,34 @@ final class XsdModel {
     }
 
     private void parseParticles(Element container, ComplexType type) {
+        parseParticles(container, type, false);
+    }
+
+    private void parseParticles(Element container, ComplexType type, boolean inheritedRepeated) {
+        boolean repeated = inheritedRepeated || isRepeated(container);
         for (Element child : childElements(container)) {
             String local = child.getLocalName();
             if ("sequence".equals(local) || "choice".equals(local) || "all".equals(local)) {
-                parseParticles(child, type);
+                parseParticles(child, type, repeated);
             } else if ("group".equals(local)) {
-                parseGroup(child, type);
+                parseGroup(child, type, repeated);
             } else if ("element".equals(local)) {
-                type.elements.add(parseElement(child));
+                ElementDef def = parseElement(child);
+                if (repeated) {
+                    def.repeated = true;
+                }
+                type.elements.add(def);
             } else if ("any".equals(local)) {
                 type.anyWildcard = true;
             }
         }
     }
 
-    private void parseGroup(Element groupRef, ComplexType type) {
+    private void parseGroup(Element groupRef, ComplexType type, boolean inheritedRepeated) {
         String ref = localName(groupRef.getAttribute("ref"));
         Element group = groupNodes.get(ref);
         if (group != null) {
-            parseParticles(group, type);
+            parseParticles(group, type, inheritedRepeated || isRepeated(groupRef));
         }
     }
 

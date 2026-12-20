@@ -198,4 +198,153 @@ public class TransformTest extends CommandTest {
         failing.execute("transform", "--to", "groovy", source.toString());
         Assertions.assertTrue(printer.getOutput().contains("Unsupported target DSL"));
     }
+
+    @Test
+    public void shouldSkipNonTestFilesInDirectoryMode() throws IOException {
+        Path sources = tempDir.resolve("mixed");
+        Files.createDirectories(sources);
+        Files.writeString(sources.resolve("echo-test.xml"), XML_TEST);
+        Files.writeString(sources.resolve("pom.xml"), "<project><modelVersion>4.0.0</modelVersion></project>");
+        Files.writeString(sources.resolve("application.yaml"), "server:\n  port: 8080\n");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("transform", "--to", "yaml", sources.toString());
+
+        Assertions.assertTrue(sources.resolve("echo-test.yaml").toFile().exists());
+        Assertions.assertFalse(sources.resolve("pom.yaml").toFile().exists());
+        Assertions.assertTrue(printer.getOutput().contains("Skipped non-test file"), printer.getOutput());
+    }
+
+    @Test
+    public void shouldMatchGeneratedJavaClassAndFileName() throws IOException {
+        Path source = tempDir.resolve("my-http-test.yaml");
+        Files.writeString(source, YAML_TEST);
+        Path outputDir = tempDir.resolve("java-out");
+        Files.createDirectories(outputDir);
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("transform", "--to", "java", "--output", outputDir.toString(), source.toString());
+
+        Path generated = outputDir.resolve("MyHttpTestIT.java");
+        Assertions.assertTrue(generated.toFile().exists(), "expected " + generated);
+        Assertions.assertTrue(Files.readString(generated).contains("public class MyHttpTestIT implements TestActionSupport"));
+    }
+
+    @Test
+    public void shouldSkipTemplatesInJavaBatchAndRejectSingleTemplate() throws IOException {
+        Path sources = tempDir.resolve("java-batch");
+        Files.createDirectories(sources);
+        Files.writeString(sources.resolve("echo-test.yaml"), YAML_TEST);
+        Files.writeString(sources.resolve("template.yaml"), """
+                name: myTemplate
+                parameters:
+                  - name: message
+                actions:
+                  - echo:
+                      message: "${message}"
+                """);
+        Path outputDir = tempDir.resolve("java-batch-out");
+        Files.createDirectories(outputDir);
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("transform", "--to", "java", "--output", outputDir.toString(), sources.toString());
+
+        Assertions.assertTrue(outputDir.resolve("EchoTestIT.java").toFile().exists());
+        Assertions.assertFalse(outputDir.resolve("MyTemplateIT.java").toFile().exists());
+        Assertions.assertTrue(printer.getOutput().contains("Skipped template"), printer.getOutput());
+
+        CitrusJBangMain failing = createCitrusJBangMain(1);
+        failing.execute("transform", "--to", "java", sources.resolve("template.yaml").toString());
+        Assertions.assertTrue(printer.getOutput().contains("template"), printer.getOutput());
+    }
+
+    @Test
+    public void shouldPreflightAllOutputsBeforeWritingAnyFile() throws IOException {
+        Path sources = tempDir.resolve("preflight");
+        Files.createDirectories(sources);
+        Files.writeString(sources.resolve("first.xml"), XML_TEST.replace("EchoTest", "FirstTest"));
+        Files.writeString(sources.resolve("second.xml"), XML_TEST.replace("EchoTest", "SecondTest"));
+        Path outputDir = tempDir.resolve("preflight-out");
+        Files.createDirectories(outputDir);
+        Files.writeString(outputDir.resolve("second.yaml"), "existing");
+
+        CitrusJBangMain failing = createCitrusJBangMain(1);
+        failing.execute("transform", "--to", "yaml", "--output", outputDir.toString(), sources.toString());
+
+        Assertions.assertFalse(outputDir.resolve("first.yaml").toFile().exists(), "must not write partial output");
+        Assertions.assertEquals("existing", Files.readString(outputDir.resolve("second.yaml")));
+        Assertions.assertTrue(printer.getOutput().contains("already exists"), printer.getOutput());
+    }
+
+    @Test
+    public void shouldRejectDuplicateOutputDestinationsBeforeWriting() throws IOException {
+        Path left = tempDir.resolve("left");
+        Path right = tempDir.resolve("right");
+        Files.createDirectories(left);
+        Files.createDirectories(right);
+        Files.writeString(left.resolve("same.xml"), XML_TEST);
+        Files.writeString(right.resolve("same.xml"), XML_TEST);
+        Path outputDir = tempDir.resolve("duplicates-out");
+        Files.createDirectories(outputDir);
+
+        CitrusJBangMain failing = createCitrusJBangMain(1);
+        failing.execute("transform", "--to", "yaml", "--output", outputDir.toString(),
+                left.toString(), right.toString());
+
+        Assertions.assertFalse(outputDir.resolve("same.yaml").toFile().exists());
+        Assertions.assertTrue(printer.getOutput().contains("same output file"), printer.getOutput());
+    }
+
+    @Test
+    public void shouldGenerateLifecycleAndMigrationOptions() throws IOException {
+        Path source = tempDir.resolve("review.xml");
+        Files.writeString(source, """
+                <test xmlns="http://citrusframework.org/schema/xml/testcase" name="ReviewTest" status="DISABLED">
+                  <description>Review</description>
+                  <endpoints>
+                    <endpoint name="orders" type="direct">
+                      <properties><property name="queue" value="orders"/></properties>
+                    </endpoint>
+                  </endpoints>
+                  <finally>
+                    <echo message="cleanup"/>
+                  </finally>
+                  <actions>
+                    <async>
+                      <actions><echo message="async main"/></actions>
+                      <error><fail message="error"/></error>
+                      <success><echo message="success"/></success>
+                    </async>
+                    <receive endpoint="orders" actor="actorA">
+                      <message name="request">
+                        <body><data>hello</data></body>
+                        <expression path="foo" value="bar"/>
+                      </message>
+                    </receive>
+                    <sleep seconds="${delay}"/>
+                  </actions>
+                </test>
+                """);
+        Path output = tempDir.resolve("ReviewTestIT.java");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("transform", "--to", "java", "--output", output.toString(), source.toString());
+
+        String java = Files.readString(output);
+        Assertions.assertTrue(java.contains("@Disabled"), java);
+        Assertions.assertTrue(java.contains("doFinally().actions(echo(\"cleanup\"))"), java);
+        Assertions.assertTrue(java.contains("runner.run(doFinally().actions("), java);
+        Assertions.assertTrue(java.contains("async().errorActions("), java);
+        Assertions.assertTrue(java.contains(".actions(echo(\"async main\"))"), java);
+        Assertions.assertTrue(java.contains("Unsupported receive attribute 'actor'"), java);
+        Assertions.assertTrue(java.contains("Message expression path='foo' value='bar'"), java);
+        Assertions.assertTrue(java.contains(".time(\"${delay}\", java.util.concurrent.TimeUnit.SECONDS)"), java);
+        Assertions.assertTrue(java.contains("Test endpoints require manual migration"), java);
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        Assertions.assertNotNull(compiler, "test must run on a JDK");
+        ByteArrayOutputStream compilerErrors = new ByteArrayOutputStream();
+        int exitCode = compiler.run(null, null, new PrintStream(compilerErrors), "-classpath",
+                System.getProperty("java.class.path"), output.toString());
+        Assertions.assertEquals(0, exitCode, compilerErrors.toString());
+    }
 }

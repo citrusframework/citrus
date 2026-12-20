@@ -17,6 +17,7 @@
 package org.citrusframework.jbang.cli.transform;
 
 import org.junit.jupiter.api.Assertions;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.junit.jupiter.api.Test;
 
 public class DslConverterTest {
@@ -154,5 +155,70 @@ public class DslConverterTest {
         String convertedXml = DslConverter.yamlToXml(yaml, true);
         Assertions.assertTrue(convertedXml.contains("<template"));
         Assertions.assertEquals(yaml, DslConverter.xmlToYaml(convertedXml));
+    }
+
+    @Test
+    public void shouldPreserveRawYamlScalarText() {
+        String yaml = """
+                name: RawScalars
+                variables:
+                  - name: code
+                    value: 007
+                  - name: flag
+                    value: on
+                  - name: date
+                    value: 2024-01-02
+                actions:
+                  - echo:
+                      message: ok
+                """;
+
+        String xml = DslConverter.yamlToXml(yaml);
+        Assertions.assertTrue(xml.contains("value=\"007\""), xml);
+        Assertions.assertTrue(xml.contains("value=\"on\""), xml);
+        Assertions.assertTrue(xml.contains("value=\"2024-01-02\""), xml);
+    }
+
+    @Test
+    public void shouldRejectUnknownYamlKeys() {
+        String yaml = """
+                name: UnknownKey
+                actions:
+                  - echo:
+                      message: hi
+                      unsupportedField: x
+                """;
+
+        CitrusRuntimeException error = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> DslConverter.yamlToXml(yaml));
+        Assertions.assertTrue(error.getMessage().contains("unsupportedField"), error.getMessage());
+    }
+
+    @Test
+    public void shouldRejectUnsupportedCustomEndpoints() {
+        String yaml = """
+                name: CustomEndpoint
+                endpoints:
+                  - name: custom
+                    customEndpoint:
+                      target: somewhere
+                actions:
+                  - echo:
+                      message: hi
+                """;
+
+        CitrusRuntimeException error = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> DslConverter.yamlToXml(yaml));
+        Assertions.assertTrue(error.getMessage().contains("custom endpoint"), error.getMessage());
+    }
+
+    @Test
+    public void shouldDetectSourceKindsFromContent() {
+        Assertions.assertTrue(DslConverter.isTestSource("<test name=\"x\"/>", "xml"));
+        Assertions.assertFalse(DslConverter.isTestSource("<project/>", "xml"));
+        Assertions.assertTrue(DslConverter.isTemplateSource("<template name=\"t\"/>", "xml"));
+        Assertions.assertTrue(DslConverter.isTestSource("name: x\nactions: []\n", "yaml"));
+        Assertions.assertFalse(DslConverter.isTestSource("server:\n  port: 8080\n", "yaml"));
+        Assertions.assertTrue(DslConverter.isTemplateSource("globalContext: false\nname: t\n", "yaml"));
     }
 }

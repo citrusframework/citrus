@@ -44,8 +44,14 @@ import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.nodes.MappingNode;
+import org.yaml.snakeyaml.nodes.NodeTuple;
+import org.yaml.snakeyaml.nodes.NodeId;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.SequenceNode;
 import org.yaml.snakeyaml.nodes.Tag;
 import org.yaml.snakeyaml.representer.Representer;
+
 
 /**
  * Converts Citrus test sources between the XML and YAML DSLs. The conversion operates on the DSL tree and uses
@@ -54,7 +60,6 @@ import org.yaml.snakeyaml.representer.Representer;
 public final class DslConverter {
 
     static final String TEST_NS = "http://citrusframework.org/schema/xml/testcase";
-    private static final String CUSTOM_ENDPOINT_NS = "https://citrusframework.test/endpoint";
 
     private static final Set<String> WRAPPER_ELEMENTS = Set.of(
             "headers", "variables", "tests", "parameters", "properties", "beans", "servers");
@@ -113,7 +118,8 @@ public final class DslConverter {
         try {
             LoaderOptions loaderOptions = new LoaderOptions();
             loaderOptions.setAllowDuplicateKeys(false);
-            Object loaded = new Yaml(new SafeConstructor(loaderOptions)).load(yaml);
+            org.yaml.snakeyaml.nodes.Node rootNode = new Yaml(new SafeConstructor(loaderOptions)).compose(new StringReader(yaml));
+            Object loaded = yamlNode(rootNode);
             if (!(loaded instanceof Map<?, ?> rawRoot)) {
                 throw new CitrusRuntimeException("YAML test source must contain a mapping");
             }
@@ -150,6 +156,57 @@ public final class DslConverter {
         factory.setNamespaceAware(true);
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         return factory.newDocumentBuilder().newDocument();
+    }
+
+    public static boolean isTestSource(String content, String sourceDsl) {
+        try {
+            if ("xml".equals(sourceDsl)) {
+                String root = parseXml(content).getDocumentElement().getLocalName();
+                return "test".equals(root) || "test-suite".equals(root) || "template".equals(root);
+            }
+            org.yaml.snakeyaml.nodes.Node node = new Yaml(new SafeConstructor(loaderOptions())).compose(new StringReader(content));
+            if (node == null) {
+                return false;
+            }
+            Object loaded = yamlNode(node);
+            if (!(loaded instanceof Map<?, ?> map)) {
+                return false;
+            }
+            for (String key : List.of("testSuite", "name", "actions", "description", "variables", "endpoints",
+                    "configuration", "finally", "parameters", "globalContext", "author", "status")) {
+                if (findRaw(map, key) != null) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static boolean isTemplateSource(String content, String sourceDsl) {
+        try {
+            if ("xml".equals(sourceDsl)) {
+                return "template".equals(parseXml(content).getDocumentElement().getLocalName());
+            }
+            org.yaml.snakeyaml.nodes.Node node = new Yaml(new SafeConstructor(loaderOptions())).compose(new StringReader(content));
+            if (node == null) {
+                return false;
+            }
+            Object loaded = yamlNode(node);
+            if (!(loaded instanceof Map<?, ?> map)) {
+                return false;
+            }
+            return findRaw(map, "globalContext") != null || findRaw(map, "parameters") != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static LoaderOptions loaderOptions() {
+        LoaderOptions options = new LoaderOptions();
+        options.setAllowDuplicateKeys(false);
+        return options;
     }
 
     private static Document parseXml(String xml) throws Exception {
@@ -752,16 +809,9 @@ public final class DslConverter {
 
             ElementDef childDef = resolveChildDef(type, key, localName);
             if (childDef == null) {
-                if (type.anyWildcard && value instanceof Map<?, ?> customMap) {
-                    Element custom = createCustomElement(document, element, key);
-                    for (Map.Entry<?, ?> customEntry : customMap.entrySet()) {
-                        if (customEntry.getKey() != null && customEntry.getValue() != null) {
-                            custom.setAttribute(camel(String.valueOf(customEntry.getKey())),
-                                    scalarText(customEntry.getValue()));
-                        }
-                    }
-                }
-                continue;
+                throw new CitrusRuntimeException(
+                        "Cannot convert YAML element '%s' key '%s' to XML: unsupported element"
+                                .formatted(localName, key));
             }
             ComplexType childType = childDef.complexType();
             if (childType != null && "TestActions".equals(childType.name)) {
@@ -958,20 +1008,9 @@ public final class DslConverter {
                 }
                 fillValue(document, typed, typedDef, typedValue);
             } else {
-                Element typed = createCustomElement(document, container, typedKey);
-                Object name = entry.remove("name");
-                if (name != null) {
-                    typed.setAttribute("name", scalarText(name));
-                }
-                Object typedValue = entry.remove(typedKey);
-                if (typedValue instanceof Map<?, ?> typedMap) {
-                    for (Map.Entry<?, ?> field : typedMap.entrySet()) {
-                        if (field.getKey() != null && field.getValue() != null) {
-                            typed.setAttribute(camel(String.valueOf(field.getKey())),
-                                    scalarText(field.getValue()));
-                        }
-                    }
-                }
+                throw new CitrusRuntimeException(
+                        "Cannot convert custom endpoint '%s' to XML: unsupported endpoint type"
+                                .formatted(typedKey));
             }
             return;
         }
@@ -998,10 +1037,33 @@ public final class DslConverter {
         return "properties".equals(key);
     }
 
-    private static Element createCustomElement(Document document, Element parent, String localName) {
-        Element element = document.createElementNS(CUSTOM_ENDPOINT_NS, "t:" + camelToKebab(localName));
-        parent.appendChild(element);
-        return element;
+    private static Object yamlNode(org.yaml.snakeyaml.nodes.Node node) {
+        if (node == null) {
+            return null;
+        }
+        if (node.getNodeId() == NodeId.scalar) {
+            ScalarNode scalar = (ScalarNode) node;
+            return Tag.NULL.equals(scalar.getTag()) ? null : scalar.getValue();
+        }
+        if (node.getNodeId() == NodeId.sequence) {
+            List<Object> result = new ArrayList<>();
+            for (org.yaml.snakeyaml.nodes.Node item : ((SequenceNode) node).getValue()) {
+                result.add(yamlNode(item));
+            }
+            return result;
+        }
+        if (node.getNodeId() == NodeId.mapping) {
+            Map<Object, Object> result = new LinkedHashMap<>();
+            for (NodeTuple tuple : ((MappingNode) node).getValue()) {
+                Object key = yamlNode(tuple.getKeyNode());
+                if (key == null) {
+                    throw new CitrusRuntimeException("YAML test source contains a null key");
+                }
+                result.put(String.valueOf(key), yamlNode(tuple.getValueNode()));
+            }
+            return result;
+        }
+        return null;
     }
 
     private static void fillTestActions(Document document, Element container, Object value) {

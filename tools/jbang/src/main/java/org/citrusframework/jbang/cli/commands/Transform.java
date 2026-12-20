@@ -23,8 +23,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.aesh.command.CommandDefinition;
@@ -98,57 +100,106 @@ public class Transform extends CitrusCommand {
             throw new CitrusRuntimeException("No test files specified");
         }
 
-        List<Path> sourceFiles = resolveFiles();
+        boolean inputHasDirectory = false;
+        for (String file : files) {
+            if (Files.isDirectory(Paths.get(file))) {
+                inputHasDirectory = true;
+                break;
+            }
+        }
+
+        List<Path> sourceFiles = resolveFiles(files);
         if (sourceFiles.isEmpty()) {
             throw new CitrusRuntimeException("No XML or YAML test files found to transform");
         }
 
         boolean single = sourceFiles.size() == 1;
-        Path outputPath = output == null || output.isBlank()
-                ? null : Paths.get(output).toAbsolutePath().normalize();
-        boolean outputIsDirectory = outputPath != null && (Files.isDirectory(outputPath)
-                || !single
-                || output.endsWith(File.separator)
-                || !outputPath.getFileName().toString().contains("."));
+        boolean batch = !single || inputHasDirectory;
+        Path outputPath = output == null || output.isBlank() ? null : Paths.get(output).toAbsolutePath().normalize();
+        boolean outputIsDirectory = outputPath != null
+                && (Files.isDirectory(outputPath)
+                        || !single
+                        || output.endsWith(File.separator)
+                        || !outputPath.getFileName().toString().contains("."));
 
         List<PlannedConversion> conversions = new ArrayList<>();
+        List<Path> skippedNonTests = new ArrayList<>();
+        List<Path> skippedTemplates = new ArrayList<>();
+
         for (Path source : sourceFiles) {
             String sourceType = sourceDsl(source);
-            if (sourceType.equals(target) || ("yaml".equals(target) && "yaml".equals(sourceType))) {
-                if (single) {
-                    throw new CitrusRuntimeException("Source and target DSL are both %s: %s".formatted(target, source));
+            if (sourceType.equals(target)) {
+                if (batch) {
+                    continue;
                 }
-                continue;
+                throw new CitrusRuntimeException(
+                        "Source and target DSL are both %s: %s".formatted(sourceType, source));
             }
 
-            String converted;
-            boolean template = isTemplate(source);
+            String content = Files.readString(source);
+            if (!DslConverter.isTestSource(content, sourceType)) {
+                if (inputHasDirectory) {
+                    skippedNonTests.add(source);
+                    continue;
+                }
+                throw new CitrusRuntimeException("Source file is not a Citrus test: " + source);
+            }
+
+            boolean template = isTemplate(source) || DslConverter.isTemplateSource(content, sourceType);
             if ("java".equals(target)) {
                 if (template) {
+                    if (batch) {
+                        skippedTemplates.add(source);
+                        continue;
+                    }
                     throw new CitrusRuntimeException("Cannot transform template '%s' to Java source".formatted(source));
                 }
-                String yaml = "xml".equals(sourceType)
-                        ? DslConverter.xmlToYaml(Files.readString(source))
-                        : Files.readString(source);
-                Path destination = destinationFor(source, target, outputPath, outputIsDirectory, single);
-                String className = destination != null
-                        ? destination.getFileName().toString()
-                        : stripExtension(source.getFileName().toString()) + "IT";
-                converted = JavaCodeGenerator.generate(yaml, className);
+
+                String yaml = "xml".equals(sourceType) ? DslConverter.xmlToYaml(content) : content;
+                String className = javaClassNameFor(source, target, outputPath, outputIsDirectory, single);
+                Path destination = javaDestinationFor(source, className, target, outputPath,
+                        outputIsDirectory, single);
+                String converted = JavaCodeGenerator.generate(yaml, className);
                 conversions.add(new PlannedConversion(source, destination, converted));
             } else if ("yaml".equals(target)) {
-                converted = DslConverter.xmlToYaml(Files.readString(source));
                 Path destination = destinationFor(source, target, outputPath, outputIsDirectory, single);
-                conversions.add(new PlannedConversion(source, destination, converted));
+                conversions.add(new PlannedConversion(source, destination, DslConverter.xmlToYaml(content)));
             } else {
-                converted = DslConverter.yamlToXml(Files.readString(source), template);
                 Path destination = destinationFor(source, target, outputPath, outputIsDirectory, single);
-                conversions.add(new PlannedConversion(source, destination, converted));
+                conversions.add(new PlannedConversion(source, destination, DslConverter.yamlToXml(content, template)));
             }
         }
 
+        for (Path skipped : skippedNonTests) {
+            printer().println("Skipped non-test file: " + skipped);
+        }
+        for (Path skipped : skippedTemplates) {
+            printer().println("Skipped template for Java generation: " + skipped);
+        }
+
         if (conversions.isEmpty()) {
+            if (!skippedNonTests.isEmpty() || !skippedTemplates.isEmpty()) {
+                return 0;
+            }
             throw new CitrusRuntimeException("No test files found to transform");
+        }
+
+        if (!dryRun) {
+            Set<Path> destinations = new HashSet<>();
+            for (PlannedConversion conversion : conversions) {
+                Path destination = conversion.destination();
+                if (destination == null) {
+                    continue;
+                }
+                destination = destination.toAbsolutePath().normalize();
+                if (!destinations.add(destination)) {
+                    throw new CitrusRuntimeException("Multiple inputs map to the same output file: " + destination);
+                }
+                if (Files.exists(destination) && !overwrite) {
+                    throw new CitrusRuntimeException(
+                            "Output file already exists: %s. Use --overwrite to replace it.".formatted(destination));
+                }
+            }
         }
 
         for (PlannedConversion conversion : conversions) {
@@ -156,28 +207,23 @@ public class Transform extends CitrusCommand {
                 printer().println(conversion.content().stripTrailing());
                 continue;
             }
-
             if (dryRun) {
                 printer().println("--- " + conversion.source() + " -> " + conversion.destination() + " ---");
                 printer().println(conversion.content().stripTrailing());
                 continue;
             }
-
-            if (Files.exists(conversion.destination()) && !overwrite) {
-                throw new CitrusRuntimeException("Output file already exists: %s. Use --overwrite to replace it."
-                        .formatted(conversion.destination()));
-            }
-            Path parentDirectory = conversion.destination().getParent();
-            if (parentDirectory != null) {
-                Files.createDirectories(parentDirectory);
+            Path parent = conversion.destination().getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             Files.writeString(conversion.destination(), conversion.content());
-            printer().println("Converted %s -> %s".formatted(conversion.source(), conversion.destination()));
+            printer().println("Converted " + conversion.source() + " -> " + conversion.destination());
         }
         return 0;
     }
 
-    private Path destinationFor(Path source, String target, Path outputPath, boolean outputIsDirectory, boolean single) {
+    private static Path destinationFor(Path source, String target, Path outputPath,
+            boolean outputIsDirectory, boolean single) {
         String extension = "java".equals(target) ? ".java" : "." + target;
         if (outputPath == null) {
             if (single) {
@@ -191,32 +237,102 @@ public class Transform extends CitrusCommand {
         return outputPath;
     }
 
-    private List<Path> resolveFiles() throws IOException {
-        List<Path> result = new ArrayList<>();
-        for (String file : files) {
-            Path path = Paths.get(file).toAbsolutePath().normalize();
-            if (!Files.exists(path)) {
-                throw new CitrusRuntimeException("Test file not found: %s".formatted(file));
+    private static String javaClassNameFor(Path source, String target, Path outputPath,
+            boolean outputIsDirectory, boolean single) {
+        if (outputPath != null && !outputIsDirectory) {
+            String fileName = outputPath.getFileName().toString();
+            if (!fileName.endsWith(".java")) {
+                throw new CitrusRuntimeException("Java output file must use the .java extension: " + outputPath);
             }
-            if (Files.isDirectory(path)) {
-                try (Stream<Path> walk = Files.walk(path)) {
-                    walk.filter(Files::isRegularFile)
-                            .filter(this::isSupportedSource)
-                            .sorted(Comparator.comparing(Path::toString))
-                            .forEach(result::add);
-                }
-            } else {
-                if (!isSupportedSource(path)) {
-                    throw new CitrusRuntimeException("Unsupported test file extension: %s".formatted(file));
-                }
-                result.add(path);
+            String className = fileName.substring(0, fileName.length() - ".java".length());
+            if (!isValidJavaClassName(className)) {
+                throw new CitrusRuntimeException(
+                        "Java output file name does not match a valid public class name: " + fileName);
             }
+            return className;
         }
-        return result;
+        String base = stripExtension(source.getFileName().toString());
+        String className = toClassName(base);
+        return className.endsWith("IT") ? className : className + "IT";
     }
 
-    private boolean isSupportedSource(Path path) {
-        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+    private static Path javaDestinationFor(Path source, String className, String target, Path outputPath,
+            boolean outputIsDirectory, boolean single) {
+        if (outputPath != null && !outputIsDirectory) {
+            return outputPath;
+        }
+        if (outputPath != null) {
+            return outputPath.resolve(className + ".java");
+        }
+        if (single) {
+            return null;
+        }
+        return source.resolveSibling(className + ".java");
+    }
+
+    private static String toClassName(String value) {
+        StringBuilder builder = new StringBuilder();
+        boolean capitalize = true;
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (Character.isLetterOrDigit(character)) {
+                if (capitalize) {
+                    builder.append(Character.toUpperCase(character));
+                    capitalize = false;
+                } else {
+                    builder.append(character);
+                }
+            } else {
+                capitalize = true;
+            }
+        }
+        if (builder.isEmpty()) {
+            builder.append("GeneratedTest");
+        }
+        if (!Character.isJavaIdentifierStart(builder.charAt(0))) {
+            builder.insert(0, "Test");
+        }
+        return builder.toString();
+    }
+
+    private static boolean isValidJavaClassName(String name) {
+        if (name.isEmpty() || !Character.isJavaIdentifierStart(name.charAt(0))) {
+            return false;
+        }
+        for (int i = 1; i < name.length(); i++) {
+            if (!Character.isJavaIdentifierPart(name.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<Path> resolveFiles(List<String> files) throws IOException {
+        List<Path> sourceFiles = new ArrayList<>();
+        for (String file : files) {
+            Path source = Paths.get(file).toAbsolutePath().normalize();
+            if (!Files.exists(source)) {
+                throw new CitrusRuntimeException("Test file not found: " + file);
+            }
+            if (Files.isDirectory(source)) {
+                try (Stream<Path> stream = Files.walk(source)) {
+                    stream.filter(Files::isRegularFile)
+                            .filter(Transform::isSupportedSource)
+                            .sorted(Comparator.comparing(Path::toString))
+                            .forEach(sourceFiles::add);
+                }
+            } else {
+                if (!isSupportedSource(source)) {
+                    throw new CitrusRuntimeException("Unsupported test file extension: " + file);
+                }
+                sourceFiles.add(source);
+            }
+        }
+        return sourceFiles;
+    }
+
+    private static boolean isSupportedSource(Path source) {
+        String name = source.getFileName().toString().toLowerCase(Locale.ROOT);
         return name.endsWith(".xml") || name.endsWith(".yaml") || name.endsWith(".yml");
     }
 
@@ -231,23 +347,19 @@ public class Transform extends CitrusCommand {
     }
 
     private static Path replaceExtension(Path source, String extension) {
-        String fileName = source.getFileName().toString();
-        int dot = fileName.lastIndexOf('.');
-        String base = dot > 0 ? fileName.substring(0, dot) : fileName;
-        String next = base + extension;
-        Path parent = source.getParent();
-        return parent == null ? Paths.get(next) : parent.resolve(next);
+        String name = source.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        return source.resolveSibling(base + extension);
     }
 
     private static String stripExtension(String fileName) {
-        String name = fileName;
-        for (String suffix : List.of(".xml", ".yaml", ".yml")) {
-            if (name.toLowerCase(Locale.ROOT).endsWith(suffix)) {
-                name = name.substring(0, name.length() - suffix.length());
-                break;
-            }
+        String lower = fileName.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".xml") || lower.endsWith(".yaml") || lower.endsWith(".yml")) {
+            int dot = fileName.lastIndexOf('.');
+            return fileName.substring(0, dot);
         }
-        return name;
+        return fileName;
     }
 
     private record PlannedConversion(Path source, Path destination, String content) {

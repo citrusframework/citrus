@@ -71,6 +71,7 @@ public final class JavaCodeGenerator {
             source.append("import org.citrusframework.annotations.CitrusTest;\n");
             source.append("import org.citrusframework.dsl.TestActionSupport;\n");
             source.append("import org.citrusframework.junit.jupiter.CitrusSupport;\n");
+            source.append("import org.junit.jupiter.api.Disabled;\n");
             source.append("import org.junit.jupiter.api.Test;\n");
             source.append("\n");
             source.append("@CitrusSupport\n");
@@ -105,12 +106,10 @@ public final class JavaCodeGenerator {
         }
 
         Set<String> methodNames = new LinkedHashSet<>();
-        int index = 0;
         for (Element test : tests) {
-            index++;
             String name = test.getAttribute("name");
             String methodName = uniqueMethodName(name, "test", methodNames);
-            appendTestMethod(source, name, "run" + capitalize(methodName), beforeAll, beforeEach, test, afterEach);
+            appendTestMethod(source, name, "run" + capitalize(methodName), beforeEach, test, afterEach);
         }
         if (tests.isEmpty()) {
             source.append("\n    @Test\n");
@@ -119,70 +118,45 @@ public final class JavaCodeGenerator {
             source.append("        // Empty test suite\n");
             source.append("    }\n");
         }
-
-        if (afterAll != null && !childElements(afterAll).isEmpty()) {
-            source.append("\n    private void afterAll(@CitrusResource TestActionRunner runner) {\n");
-            List<String> lines = new ArrayList<>();
-            emitActions(afterAll, lines);
-            for (String line : lines) {
-                source.append("        ").append(line).append('\n');
-            }
-            source.append("    }\n");
-        }
+        appendSuiteHookMigration(source, "before-all", beforeAll);
+        appendSuiteHookMigration(source, "after-all", afterAll);
     }
 
     private static void appendTemplate(StringBuilder source, Element template) {
-        source.append("\n    @Test\n");
-        source.append("    @CitrusTest\n");
-        source.append("    void template(@CitrusResource TestActionRunner runner) {\n");
-        source.append("        // Template: ").append(template.getAttribute("name")).append('\n');
-        List<String> lines = new ArrayList<>();
-        appendVariables(template, lines);
-        Element actions = childElement(template, "actions");
-        if (actions != null) {
-            emitActions(actions, lines);
-        }
-        for (String line : lines) {
-            source.append("        ").append(line).append('\n');
-        }
-        source.append("    }\n");
+        throw new CitrusRuntimeException("Cannot generate a Java test from a Citrus template");
     }
 
     private static void appendTest(StringBuilder source, Element test, String testName, String methodName) {
-        appendTestMethod(source, testName, methodName, null, null, test, null);
+        appendTestMethod(source, testName, methodName, null, test, null);
     }
 
     private static void appendTestMethod(StringBuilder source, String testName, String methodName,
-            Element beforeAll, Element beforeEach, Element test, Element afterEach) {
+            Element beforeEach, Element test, Element afterEach) {
         source.append('\n');
         if (testName != null && !testName.isBlank()) {
             source.append("    /**\n");
             source.append("     * Test ").append(testName.replace("*/", "* /")).append(".\n");
             source.append("     */\n");
         }
+        if ("DISABLED".equalsIgnoreCase(test.getAttribute("status"))) {
+            source.append("    @Disabled\n");
+        }
         source.append("    @Test\n");
         source.append("    @CitrusTest\n");
         source.append("    public void ").append(methodName).append("(@CitrusResource TestActionRunner runner) {\n");
-
         List<String> lines = new ArrayList<>();
-        if (beforeAll != null) {
-            emitActions(beforeAll, lines);
-        }
         if (beforeEach != null) {
             emitActions(beforeEach, lines);
         }
         appendVariables(test, lines);
+        appendUnsupportedTestParts(test, lines);
         Element actions = childElement(test, "actions");
         if (actions != null) {
             emitActions(actions, lines);
         }
-        Element finallyElement = childElement(test, "finally");
-        if (finallyElement != null && !childElements(finallyElement).isEmpty()) {
-            lines.add("// finally block");
-            emitActions(finallyElement, lines);
-        }
+        appendFinally(childElement(test, "finally"), lines);
         if (afterEach != null) {
-            emitActions(afterEach, lines);
+            appendFinally(afterEach, lines);
         }
         if (lines.isEmpty()) {
             lines.add("// No actions");
@@ -201,7 +175,7 @@ public final class JavaCodeGenerator {
         for (Element variable : childElements(variables, "variable")) {
             String name = variable.getAttribute("name");
             String value = variable.getAttribute("value");
-            if (value.isEmpty()) {
+            if (value.isBlank()) {
                 Element valueElement = childElement(variable, "value");
                 if (valueElement != null) {
                     Element data = childElement(valueElement, "data");
@@ -214,6 +188,50 @@ public final class JavaCodeGenerator {
                 }
             }
             lines.add("runner.run(createVariable(" + quote(name) + ", " + quote(value) + "));");
+        }
+    }
+
+    private static void appendUnsupportedTestParts(Element test, List<String> lines) {
+        Element endpoints = childElement(test, "endpoints");
+        if (endpoints != null && !childElements(endpoints).isEmpty()) {
+            lines.add("// Test endpoints require manual migration to Java DSL");
+        }
+        Element configuration = childElement(test, "configuration");
+        if (configuration != null && !childElements(configuration).isEmpty()) {
+            lines.add("// Test configuration requires manual migration to Java DSL");
+        }
+    }
+
+    private static void appendSuiteHookMigration(StringBuilder source, String hook, Element actions) {
+        if (actions == null || childElements(actions).isEmpty()) {
+            return;
+        }
+        source.append("\n    // Suite ").append(hook)
+                .append(" actions require manual migration to Java test lifecycle hooks:\n");
+        List<String> lines = new ArrayList<>();
+        emitActions(actions, lines);
+        for (String line : lines) {
+            source.append("    // ").append(line).append('\n');
+        }
+    }
+
+    private static void appendFinally(Element container, List<String> lines) {
+        if (container == null || childElements(container).isEmpty()) {
+            return;
+        }
+        List<String> comments = new ArrayList<>();
+        List<String> expressions = new ArrayList<>();
+        for (Element action : childElements(container)) {
+            String expression = actionExpression(action, comments);
+            if (expression != null) {
+                expressions.add(expression);
+            }
+        }
+        for (String comment : comments) {
+            lines.add("// " + comment);
+        }
+        if (!expressions.isEmpty()) {
+            lines.add("runner.run(doFinally().actions(" + String.join(", ", expressions) + "));");
         }
     }
 
@@ -281,23 +299,29 @@ public final class JavaCodeGenerator {
         }
     }
 
-    private static String sleepExpression(Element action) {
-        String milliseconds = action.getAttribute("milliseconds");
-        String seconds = action.getAttribute("seconds");
-        String time = action.getAttribute("time");
+    private static String sleepExpression(Element sleep) {
         StringBuilder expression = new StringBuilder("sleep()");
+        String milliseconds = sleep.getAttribute("milliseconds");
+        String seconds = sleep.getAttribute("seconds");
+        String time = sleep.getAttribute("time");
         if (!milliseconds.isBlank()) {
-            expression.append(".milliseconds(").append(numberLiteral(milliseconds) == null
-                    ? quote(milliseconds) : numberLiteral(milliseconds)).append(')');
+            String number = numberLiteral(milliseconds);
+            expression.append(".milliseconds(").append(number != null ? number : quote(milliseconds)).append(')');
         } else if (!seconds.isBlank()) {
-            expression.append(".seconds(").append(numberLiteral(seconds) == null
-                    ? quote(seconds) : numberLiteral(seconds)).append(')');
+            String number = numberLiteral(seconds);
+            if (number != null) {
+                expression.append(".seconds(").append(number).append(')');
+            } else {
+                expression.append(".time(").append(quote(seconds))
+                        .append(", java.util.concurrent.TimeUnit.SECONDS)");
+            }
         } else if (!time.isBlank()) {
             String number = numberLiteral(time);
             if (number != null) {
                 expression.append(".milliseconds(").append(number).append(')');
             } else {
-                expression.append(".time(").append(quote(time)).append(", java.util.concurrent.TimeUnit.MILLISECONDS)");
+                expression.append(".time(").append(quote(time))
+                        .append(", java.util.concurrent.TimeUnit.MILLISECONDS)");
             }
         }
         return expression.toString();
@@ -449,6 +473,17 @@ public final class JavaCodeGenerator {
                 comments.add("Unsupported receive option '" + child.getLocalName() + "' requires manual migration");
             }
         }
+        var attributeMap = receive.getAttributes();
+        for (int i = 0; i < attributeMap.getLength(); i++) {
+            Node attribute = attributeMap.item(i);
+            if (attribute.getNamespaceURI() != null && !attribute.getNamespaceURI().isEmpty()) {
+                continue;
+            }
+            String name = attribute.getLocalName();
+            if (!"endpoint".equals(name) && !"timeout".equals(name)) {
+                comments.add("Unsupported receive attribute '" + name + "' requires manual migration");
+            }
+        }
         return expression.toString();
     }
 
@@ -483,6 +518,12 @@ public final class JavaCodeGenerator {
                 comments.add("Body resource '" + resource.getAttribute("file") + "' requires manual migration");
             } else if (childElement(body, "builder") != null) {
                 comments.add("Message body builder script requires manual migration");
+            }
+        }
+        for (Element child : childElements(message)) {
+            if ("expression".equals(child.getLocalName())) {
+                comments.add("Message expression path='" + child.getAttribute("path")
+                        + "' value='" + child.getAttribute("value") + "' requires manual migration");
             }
         }
         String type = message.getAttribute("type");
@@ -578,7 +619,6 @@ public final class JavaCodeGenerator {
                     expression.append(".successActions(").append(String.join(", ", successExpressions)).append(')');
                 }
             }
-            return expression.toString();
         }
         if (!childExpressions.isEmpty()) {
             expression.append(".actions(").append(String.join(", ", childExpressions)).append(')');
