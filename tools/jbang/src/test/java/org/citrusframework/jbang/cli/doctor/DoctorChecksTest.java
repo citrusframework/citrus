@@ -212,6 +212,12 @@ public class DoctorChecksTest {
     }
 
     @Test
+    public void shouldUseMavenCommandForOperatingSystem() {
+        Assertions.assertEquals(List.of("mvn.cmd", "--version"), DoctorChecks.mavenCommand("Windows 11"));
+        Assertions.assertEquals(List.of("mvn", "--version"), DoctorChecks.mavenCommand("Mac OS X"));
+    }
+
+    @Test
     public void shouldRunAllChecksInOrder() {
         List<String> names = checks(env(21, "21.0.2")).runAll().stream().map(CheckResult::check).toList();
         Assertions.assertEquals(List.of("Java", "JBang", "Citrus", "Maven Central",

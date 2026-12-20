@@ -16,12 +16,13 @@
 
 package org.citrusframework.jbang.cli.doctor;
 
+import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.SocketChannel;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class DefaultDockerSocketProbe implements DockerSocketProbe {
@@ -43,7 +44,7 @@ public class DefaultDockerSocketProbe implements DockerSocketProbe {
                 return probeTcpSocket(host.substring("tcp://".length()));
             }
             if (host.startsWith("npipe://")) {
-                return Files.exists(Path.of(host.substring("npipe://".length())));
+                return probeNpipe(host.substring("npipe://".length()));
             }
             if (host.startsWith("/")) {
                 return probeUnixSocket(host);
@@ -52,6 +53,32 @@ public class DefaultDockerSocketProbe implements DockerSocketProbe {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static boolean probeNpipe(String pipeUrl) {
+        String path = npipePath("npipe://" + pipeUrl);
+        if (path == null) {
+            return false;
+        }
+        try (RandomAccessFile ignored = new RandomAccessFile(path, "rw")) {
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    static String npipePath(String host) {
+        String path = host.startsWith("npipe://") ? host.substring("npipe://".length()) : host;
+        if (path.startsWith("//./pipe/")) {
+            return "\\\\.\\pipe\\" + path.substring("//./pipe/".length());
+        }
+        if (path.startsWith("./pipe/")) {
+            return "\\\\.\\pipe\\" + path.substring("./pipe/".length());
+        }
+        if (path.startsWith("/./pipe/")) {
+            return "\\\\.\\pipe\\" + path.substring("/./pipe/".length());
+        }
+        return null;
     }
 
     private static boolean probeUnixSocket(String socketPath) throws Exception {

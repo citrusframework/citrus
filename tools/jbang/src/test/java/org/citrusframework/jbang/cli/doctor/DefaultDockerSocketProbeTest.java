@@ -37,4 +37,12 @@ public class DefaultDockerSocketProbeTest {
     public void shouldRejectBlankHost() {
         Assertions.assertFalse(probe.isReachable(" "));
     }
+
+    @Test
+    public void shouldTranslateNpipeHostToWindowsPipePath() {
+        Assertions.assertEquals("\\\\.\\pipe\\docker_engine",
+                DefaultDockerSocketProbe.npipePath("npipe:////./pipe/docker_engine"));
+        Assertions.assertEquals("\\\\.\\pipe\\docker_engine",
+                DefaultDockerSocketProbe.npipePath("npipe://./pipe/docker_engine"));
+    }
 }

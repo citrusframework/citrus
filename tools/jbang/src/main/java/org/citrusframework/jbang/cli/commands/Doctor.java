@@ -26,12 +26,14 @@ import com.github.freva.asciitable.AsciiTable;
 import com.github.freva.asciitable.Column;
 import com.github.freva.asciitable.HorizontalAlign;
 import org.aesh.command.CommandDefinition;
+import org.aesh.command.CommandException;
 import org.aesh.command.CommandResult;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Option;
 import org.aesh.command.option.ParentCommand;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.JsonSupport;
+import org.citrusframework.jbang.cli.LoggingSupport;
 import org.citrusframework.jbang.cli.doctor.CheckResult;
 import org.citrusframework.jbang.cli.doctor.CheckStatus;
 import org.citrusframework.jbang.cli.doctor.DoctorChecks;
@@ -70,11 +72,13 @@ public class Doctor extends CitrusCommand {
 
     @Override
     public CommandResult execute(CommandInvocation invocation)
-            throws org.aesh.command.CommandException, InterruptedException {
+            throws CommandException, InterruptedException {
         return result(call());
     }
 
     int call() {
+        // Doctor prints its own report; keep stdout clean for --json and the table.
+        LoggingSupport.configureLog("off", false, null);
         try {
             List<CheckResult> results = checkRunner().get();
             boolean passed = results.stream().noneMatch(result -> result.status() == CheckStatus.FAIL);
@@ -85,7 +89,11 @@ public class Doctor extends CitrusCommand {
             }
             return passed ? 0 : 1;
         } catch (Exception e) {
-            printer().printErr("Failed to run health checks: " + message(e));
+            if (json) {
+                printJsonError(message(e));
+            } else {
+                System.err.println("Failed to run health checks: " + message(e));
+            }
             return 1;
         }
     }
@@ -113,6 +121,18 @@ public class Doctor extends CitrusCommand {
         output.put("checks", results);
         output.put("passed", passed);
         printer().println(JsonSupport.json().writeValueAsString(output));
+    }
+
+    private void printJsonError(String error) {
+        Map<String, Object> output = new LinkedHashMap<>();
+        output.put("checks", List.of());
+        output.put("passed", false);
+        output.put("error", error);
+        try {
+            printer().println(JsonSupport.json().writeValueAsString(output));
+        } catch (Exception e) {
+            System.err.println("Failed to run health checks: " + error);
+        }
     }
 
     private static String summary(List<CheckResult> results, boolean passed) {
