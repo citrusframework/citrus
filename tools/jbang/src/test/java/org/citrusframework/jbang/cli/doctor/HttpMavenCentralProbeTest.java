@@ -19,6 +19,7 @@ package org.citrusframework.jbang.cli.doctor;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Assertions;
@@ -55,6 +56,29 @@ public class HttpMavenCentralProbeTest {
             HttpMavenCentralProbe probe = new HttpMavenCentralProbe(
                     "http://127.0.0.1:" + server.getAddress().getPort(), Duration.ofSeconds(5));
             Assertions.assertFalse(probe.isReachable("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", true));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void shouldUseSnapshotRepositoryForSnapshotVersion() throws Exception {
+        AtomicReference<String> requestedPath = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            requestedPath.set(exchange.getRequestURI().getPath());
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            HttpMavenCentralProbe probe = new HttpMavenCentralProbe(
+                    base + "/release", base + "/snapshot", Duration.ofSeconds(5));
+            Assertions.assertTrue(probe.isReachable("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", true));
+            Assertions.assertEquals(
+                    "/snapshot/org/citrusframework/citrus-api/5.3.0-SNAPSHOT/citrus-api-5.3.0-SNAPSHOT.pom",
+                    requestedPath.get());
         } finally {
             server.stop(0);
         }

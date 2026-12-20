@@ -17,11 +17,14 @@
 package org.citrusframework.jbang.cli.doctor;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -56,7 +59,7 @@ public class DoctorChecks {
         return new DoctorChecks(
                 DoctorEnvironment.system(),
                 new ProcessCommandRunner(),
-                new HttpMavenCentralProbe(),
+                new DefaultMavenCentralProbe(),
                 new DefaultDockerSocketProbe(),
                 path -> Files.getFileStore(path).getUsableSpace(),
                 DEFAULT_MAVEN_TIMEOUT);
@@ -114,11 +117,19 @@ public class DoctorChecks {
             thread.setDaemon(true);
             return thread;
         });
-        Future<Boolean> future = executor.submit(() -> mavenCentralProbe.isReachable(gav, useSnapshots));
+        Future<MavenCentralProbe.Result> future = executor.submit(() -> mavenCentralProbe.probe(gav, useSnapshots));
         try {
-            boolean reachable = future.get(mavenTimeout.toMillis(), TimeUnit.MILLISECONDS);
-            if (reachable) {
-                return new CheckResult("Maven Central", CheckStatus.OK, gav + " resolved");
+            MavenCentralProbe.Result result = future.get(mavenTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            if (result.resolved()) {
+                if (result.directlyReachable()) {
+                    return new CheckResult("Maven Central", CheckStatus.OK, gav + " resolved");
+                }
+                return new CheckResult("Maven Central", CheckStatus.WARN,
+                        gav + " resolved, but direct Maven Central is unreachable (mirror or local repository in use)");
+            }
+            if (useSnapshots) {
+                return new CheckResult("Maven Central", CheckStatus.WARN,
+                        "Unable to resolve " + gav + " (SNAPSHOT versions are not published to Maven Central)");
             }
             return new CheckResult("Maven Central", CheckStatus.FAIL, "Unable to resolve " + gav);
         } catch (TimeoutException e) {
@@ -202,31 +213,113 @@ public class DoctorChecks {
     }
 
     CheckResult checkTestcontainers(ContainerRuntime runtime) {
-        String host = firstNonBlank(
-                environment.variables().get("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE"),
-                environment.variables().get("DOCKER_HOST"),
-                defaultDockerHost());
-        boolean reachable = dockerSocketProbe.isReachable(host);
+        DockerHostCandidate candidate = resolveDockerHost();
+        boolean reachable = candidate.reachable();
         boolean rootless = runtime.output() != null
                 && runtime.output().toLowerCase(Locale.ROOT).contains("rootless");
         String envDetails = environmentDetails();
+        String location = candidate.host() + " (source: " + candidate.source() + ")";
 
         if (reachable) {
             if (rootless) {
                 return new CheckResult("Testcontainers", CheckStatus.WARN,
-                        "Rootless Docker detected; Testcontainers may need DOCKER_HOST or "
+                        "Rootless " + runtime.name() + " detected; Testcontainers may need DOCKER_HOST or "
                                 + "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE" + envDetails);
             }
             return new CheckResult("Testcontainers", CheckStatus.OK,
-                    "Docker socket reachable at " + host + envDetails);
+                    "Docker socket reachable at " + location + envDetails);
         }
         if (rootless) {
             return new CheckResult("Testcontainers", CheckStatus.WARN,
-                    "Rootless Docker detected; Docker socket not reachable at " + host
+                    "Rootless " + runtime.name() + " detected; Docker socket not reachable at " + location
                             + " (needed for Testcontainers)" + envDetails);
         }
         return new CheckResult("Testcontainers", CheckStatus.WARN,
-                "Docker socket not reachable at " + host + " (needed for Testcontainers)" + envDetails);
+                "Docker socket not reachable at " + location + " (needed for Testcontainers)" + envDetails);
+    }
+
+    private DockerHostCandidate resolveDockerHost() {
+        String dockerHost = trimToNull(environment.variables().get("DOCKER_HOST"));
+        if (dockerHost != null) {
+            return probeDockerHost(dockerHost, "DOCKER_HOST");
+        }
+        String propertiesHost = testcontainersPropertiesDockerHost();
+        if (propertiesHost != null) {
+            return probeDockerHost(propertiesHost, "~/.testcontainers.properties");
+        }
+
+        List<DockerHostCandidate> candidates = new ArrayList<>();
+        String contextHost = dockerContextHost();
+        if (contextHost != null) {
+            candidates.add(new DockerHostCandidate(contextHost, "docker context"));
+        }
+        if (!isWindows()) {
+            Path homeDir = environment.homeDir();
+            if (homeDir != null) {
+                candidates.add(new DockerHostCandidate("unix://" + homeDir.resolve(".docker/run/docker.sock"),
+                        "~/.docker/run/docker.sock"));
+            }
+            String xdgRuntimeDir = trimToNull(environment.variables().get("XDG_RUNTIME_DIR"));
+            if (xdgRuntimeDir != null) {
+                candidates.add(new DockerHostCandidate("unix://" + Path.of(xdgRuntimeDir).resolve("docker.sock"),
+                        "$XDG_RUNTIME_DIR/docker.sock"));
+            }
+        }
+        candidates.add(new DockerHostCandidate(defaultDockerHost(), "default Docker socket"));
+
+        DockerHostCandidate first = null;
+        for (DockerHostCandidate candidate : candidates) {
+            DockerHostCandidate probed = probeDockerHost(candidate.host(), candidate.source());
+            if (first == null) {
+                first = probed;
+            }
+            if (probed.reachable()) {
+                return probed;
+            }
+        }
+        return first;
+    }
+
+    private DockerHostCandidate probeDockerHost(String host, String source) {
+        return new DockerHostCandidate(host, source, dockerSocketProbe.isReachable(host));
+    }
+
+    private String testcontainersPropertiesDockerHost() {
+        Path homeDir = environment.homeDir();
+        if (homeDir == null) {
+            return null;
+        }
+        Path propertiesFile = homeDir.resolve(".testcontainers.properties");
+        if (!Files.isRegularFile(propertiesFile)) {
+            return null;
+        }
+        Properties properties = new Properties();
+        try (InputStream in = Files.newInputStream(propertiesFile)) {
+            properties.load(in);
+        } catch (IOException e) {
+            return null;
+        }
+        return trimToNull(properties.getProperty("docker.host"));
+    }
+
+    private String dockerContextHost() {
+        CommandExecution execution = commandRunner.run(
+                List.of("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"), COMMAND_TIMEOUT);
+        if (!execution.succeeded() || execution.output() == null) {
+            return null;
+        }
+        String host = execution.output().lines()
+                .map(String::trim)
+                .filter(line -> !line.isEmpty())
+                .findFirst()
+                .orElse(null);
+        if (host == null) {
+            return null;
+        }
+        if (host.length() >= 2 && host.startsWith("\"") && host.endsWith("\"")) {
+            host = host.substring(1, host.length() - 1).trim();
+        }
+        return host.isBlank() || "<no value>".equals(host) ? null : host;
     }
 
     private static String extractVersion(String output) {
@@ -260,18 +353,20 @@ public class DoctorChecks {
         }
     }
 
-    private static String firstNonBlank(String first, String second, String fallback) {
-        if (first != null && !first.isBlank()) {
-            return first.trim();
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
         }
-        if (second != null && !second.isBlank()) {
-            return second.trim();
-        }
-        return fallback;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
     }
 
     private static String defaultDockerHost() {
-        if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
+        if (isWindows()) {
             return "npipe:////./pipe/docker_engine";
         }
         return "unix:///var/run/docker.sock";
@@ -288,4 +383,11 @@ public class DoctorChecks {
 }
 
 record ContainerRuntime(String name, String output, boolean available, boolean timedOut) {
+}
+
+record DockerHostCandidate(String host, String source, boolean reachable) {
+
+    DockerHostCandidate(String host, String source) {
+        this(host, source, false);
+    }
 }

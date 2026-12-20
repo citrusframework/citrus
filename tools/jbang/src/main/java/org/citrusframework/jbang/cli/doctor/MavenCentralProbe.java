@@ -19,5 +19,20 @@ package org.citrusframework.jbang.cli.doctor;
 @FunctionalInterface
 public interface MavenCentralProbe {
 
-    boolean isReachable(String gav, boolean useSnapshots) throws Exception;
+    Result probe(String gav, boolean useSnapshots) throws Exception;
+
+    record Result(boolean resolved, boolean directlyReachable) {
+
+        public static Result ok() {
+            return new Result(true, true);
+        }
+
+        public static Result resolvedIndirectly() {
+            return new Result(true, false);
+        }
+
+        public static Result unresolved() {
+            return new Result(false, false);
+        }
+    }
 }

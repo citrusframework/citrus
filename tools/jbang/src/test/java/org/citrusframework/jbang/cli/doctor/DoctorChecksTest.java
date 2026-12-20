@@ -17,6 +17,7 @@
 package org.citrusframework.jbang.cli.doctor;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -25,8 +26,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class DoctorChecksTest {
+
+    private static final Path HOME_DIR = Path.of("/nonexistent-citrus-doctor-home");
 
     @Test
     public void shouldAcceptJava21() {
@@ -52,29 +56,56 @@ public class DoctorChecksTest {
     @Test
     public void shouldResolveCitrusApiFromMavenCentral() {
         AtomicReference<String> requestedGav = new AtomicReference<>();
+        AtomicReference<Boolean> snapshotsRequested = new AtomicReference<>();
         DoctorChecks checks = checksWithMaven(env(21, "21.0.2"), (gav, snapshots) -> {
             requestedGav.set(gav);
-            Assertions.assertTrue(snapshots);
-            return true;
+            snapshotsRequested.set(snapshots);
+            return MavenCentralProbe.Result.ok();
         });
 
         CheckResult result = checks.checkMavenCentral();
 
         Assertions.assertEquals(CheckStatus.OK, result.status());
         Assertions.assertEquals("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", requestedGav.get());
+        Assertions.assertTrue(snapshotsRequested.get());
     }
 
     @Test
-    public void shouldFailWhenMavenCentralUnreachable() {
-        DoctorChecks checks = checksWithMaven(env(21, "21.0.2"), (gav, snapshots) -> false);
+    public void shouldWarnWhenResolvedThroughMirrorOrLocalRepository() {
+        DoctorChecks checks = checksWithMaven(env(21, "21.0.2"), (gav, snapshots) ->
+                MavenCentralProbe.Result.resolvedIndirectly());
+
+        CheckResult result = checks.checkMavenCentral();
+
+        Assertions.assertEquals(CheckStatus.WARN, result.status());
+        Assertions.assertTrue(result.details().contains("resolved"));
+        Assertions.assertTrue(result.details().contains("mirror or local repository"));
+    }
+
+    @Test
+    public void shouldFailWhenReleaseCannotBeResolved() {
+        DoctorChecks checks = checksWithMaven(env(21, "21.0.2", "4.5.0", Map.of(), HOME_DIR),
+                (gav, snapshots) -> MavenCentralProbe.Result.unresolved());
+
         Assertions.assertEquals(CheckStatus.FAIL, checks.checkMavenCentral().status());
+    }
+
+    @Test
+    public void shouldWarnWhenSnapshotCannotBeResolved() {
+        DoctorChecks checks = checksWithMaven(env(21, "21.0.2"), (gav, snapshots) ->
+                MavenCentralProbe.Result.unresolved());
+
+        CheckResult result = checks.checkMavenCentral();
+
+        Assertions.assertEquals(CheckStatus.WARN, result.status());
+        Assertions.assertTrue(result.details().contains("SNAPSHOT"));
     }
 
     @Test
     public void shouldFailWhenMavenCentralTimesOut() {
         DoctorChecks checks = checksWithMaven(env(21, "21.0.2"), (gav, snapshots) -> {
             Thread.sleep(5_000);
-            return true;
+            return MavenCentralProbe.Result.ok();
         }, Duration.ofMillis(50));
 
         CheckResult result = checks.checkMavenCentral();
@@ -165,13 +196,14 @@ public class DoctorChecksTest {
     }
 
     @Test
-    public void shouldUseTestcontainersSocketOverrideAndReportEnv() {
+    public void shouldProbeDockerHostAndOnlyReportTestcontainersOverride() {
         Map<String, String> variables = Map.of(
                 "DOCKER_HOST", "unix:///var/run/docker.sock",
                 "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "unix:///custom/docker.sock",
                 "TESTCONTAINERS_RYUK_DISABLED", "true");
         AtomicReference<String> probedHost = new AtomicReference<>();
-        DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", variables), silentRunner(), (gav, snapshots) -> true,
+        DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", variables), silentRunner(),
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
                 host -> {
                     probedHost.set(host);
                     return true;
@@ -180,16 +212,88 @@ public class DoctorChecksTest {
 
         CheckResult result = checks.checkTestcontainers(runtime);
 
-        Assertions.assertEquals("unix:///custom/docker.sock", probedHost.get());
+        Assertions.assertEquals("unix:///var/run/docker.sock", probedHost.get());
         Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("source: DOCKER_HOST"));
         Assertions.assertTrue(result.details().contains("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=unix:///custom/docker.sock"));
         Assertions.assertTrue(result.details().contains("DOCKER_HOST=unix:///var/run/docker.sock"));
         Assertions.assertTrue(result.details().contains("TESTCONTAINERS_RYUK_DISABLED=true"));
     }
 
     @Test
+    public void shouldReadDockerHostFromTestcontainersProperties(@TempDir Path homeDir) throws IOException {
+        Files.writeString(homeDir.resolve(".testcontainers.properties"),
+                "docker.host=unix:///custom/from-properties.sock\n");
+        AtomicReference<String> probedHost = new AtomicReference<>();
+        DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", Map.of(), homeDir), silentRunner(),
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
+                host -> {
+                    probedHost.set(host);
+                    return true;
+                }, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals("unix:///custom/from-properties.sock", probedHost.get());
+        Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("source: ~/.testcontainers.properties"));
+    }
+
+    @Test
+    public void shouldUseDockerContextHost() {
+        AtomicReference<String> probedHost = new AtomicReference<>();
+        CommandRunner runner = commands(Map.of(
+                "docker context inspect --format {{.Endpoints.docker.Host}}",
+                new CommandExecution(true, 0, false, "unix:///custom/context.sock\n")));
+        DoctorChecks checks = new DoctorChecks(env(21, "21.0.2"), runner,
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
+                host -> {
+                    probedHost.set(host);
+                    return true;
+                }, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals("unix:///custom/context.sock", probedHost.get());
+        Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("source: docker context"));
+    }
+
+    @Test
+    public void shouldTryDockerDesktopSocketWhenDefaultUnreachable(@TempDir Path homeDir) {
+        String desktopSocket = "unix://" + homeDir.resolve(".docker/run/docker.sock");
+        DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", Map.of(), homeDir), silentRunner(),
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
+                host -> desktopSocket.equals(host), path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("source: ~/.docker/run/docker.sock"));
+    }
+
+    @Test
+    public void shouldTryXdgRuntimeDirSocketWhenOtherSocketsUnreachable(@TempDir Path runtimeDir) {
+        String xdgSocket = "unix://" + runtimeDir.resolve("docker.sock");
+        Map<String, String> variables = Map.of("XDG_RUNTIME_DIR", runtimeDir.toString());
+        DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", variables, HOME_DIR), silentRunner(),
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
+                host -> xdgSocket.equals(host), path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals(CheckStatus.OK, result.status());
+        Assertions.assertTrue(result.details().contains("source: $XDG_RUNTIME_DIR/docker.sock"));
+    }
+
+    @Test
     public void shouldWarnWhenDockerSocketUnreachable() {
-        DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(), (gav, snapshots) -> true,
+        DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(),
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
                 host -> false, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
 
@@ -201,7 +305,8 @@ public class DoctorChecksTest {
 
     @Test
     public void shouldWarnOnRootlessDocker() {
-        DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(), (gav, snapshots) -> true,
+        DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(),
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
                 host -> true, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Security Options: rootless", true, false);
 
@@ -209,6 +314,19 @@ public class DoctorChecksTest {
 
         Assertions.assertEquals(CheckStatus.WARN, result.status());
         Assertions.assertTrue(result.details().contains("Rootless Docker"));
+    }
+
+    @Test
+    public void shouldWarnOnRootlessPodman() {
+        DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(),
+                (gav, snapshots) -> MavenCentralProbe.Result.ok(),
+                host -> true, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+        ContainerRuntime runtime = new ContainerRuntime("Podman", "rootless: true", true, false);
+
+        CheckResult result = checks.checkTestcontainers(runtime);
+
+        Assertions.assertEquals(CheckStatus.WARN, result.status());
+        Assertions.assertTrue(result.details().contains("Rootless Podman"));
     }
 
     @Test
@@ -229,13 +347,23 @@ public class DoctorChecksTest {
     }
 
     private DoctorEnvironment env(int javaFeatureVersion, String javaVersion, Map<String, String> variables) {
+        return env(javaFeatureVersion, javaVersion, "5.3.0-SNAPSHOT", variables, HOME_DIR);
+    }
+
+    private DoctorEnvironment env(int javaFeatureVersion, String javaVersion, Map<String, String> variables,
+            Path homeDir) {
+        return env(javaFeatureVersion, javaVersion, "5.3.0-SNAPSHOT", variables, homeDir);
+    }
+
+    private DoctorEnvironment env(int javaFeatureVersion, String javaVersion, String citrusVersion,
+            Map<String, String> variables, Path homeDir) {
         return new DoctorEnvironment(javaFeatureVersion, javaVersion, "Test", "0.130.0",
-                "5.3.0-SNAPSHOT", variables, Path.of("/tmp"));
+                citrusVersion, variables, Path.of("/tmp"), homeDir);
     }
 
     private DoctorEnvironment envWithJBang(String jbangVersion) {
         return new DoctorEnvironment(21, "21.0.2", "Test", jbangVersion,
-                "5.3.0-SNAPSHOT", Map.of(), Path.of("/tmp"));
+                "5.3.0-SNAPSHOT", Map.of(), Path.of("/tmp"), HOME_DIR);
     }
 
     private CommandRunner silentRunner() {
@@ -248,12 +376,12 @@ public class DoctorChecksTest {
     }
 
     private DoctorChecks checks(DoctorEnvironment env) {
-        return checks(env, silentRunner(), (gav, snapshots) -> true, host -> true,
+        return checks(env, silentRunner(), (gav, snapshots) -> MavenCentralProbe.Result.ok(), host -> true,
                 path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
     }
 
     private DoctorChecks checks(DoctorEnvironment env, CommandRunner runner) {
-        return checks(env, runner, (gav, snapshots) -> true, host -> true,
+        return checks(env, runner, (gav, snapshots) -> MavenCentralProbe.Result.ok(), host -> true,
                 path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
     }
 
@@ -268,7 +396,8 @@ public class DoctorChecksTest {
     }
 
     private DoctorChecks checks(DoctorEnvironment env, boolean socketReachable, long freeSpace, IOException diskFailure) {
-        return checks(env, silentRunner(), (gav, snapshots) -> true, host -> socketReachable,
+        return checks(env, silentRunner(), (gav, snapshots) -> MavenCentralProbe.Result.ok(),
+                host -> socketReachable,
                 path -> {
                     if (diskFailure != null) {
                         throw diskFailure;
@@ -279,7 +408,8 @@ public class DoctorChecksTest {
 
     private DoctorChecks checks(DoctorEnvironment env, CommandRunner runner, boolean socketReachable,
             long freeSpace, IOException diskFailure) {
-        return checks(env, runner, (gav, snapshots) -> true, host -> socketReachable,
+        return checks(env, runner, (gav, snapshots) -> MavenCentralProbe.Result.ok(),
+                host -> socketReachable,
                 path -> {
                     if (diskFailure != null) {
                         throw diskFailure;
