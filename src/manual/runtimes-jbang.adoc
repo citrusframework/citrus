@@ -506,3 +506,51 @@ jbang "-Dcitrus.jbang.version=5.3.0" citrus@citrusframework/citrus run my.citrus
 
 The current JBang launcher supports Citrus 5.0.0 or later.
 For older Citrus versions, use the catalog matching that version instead of overriding the launcher version.
+
+[[runtime-jbang-transform]]
+=== Transform test DSLs
+
+The `transform` command converts Citrus test sources between the XML and YAML DSLs, or generates a Java test class from an XML or YAML test.
+Use `--to` to select the target DSL: `yaml`, `xml` or `java`.
+For a single input file, the result is printed to standard output unless `--output` names a file or directory.
+Directories are scanned recursively for `.xml`, `.yaml` and `.yml` test files.
+
+.Convert XML test to YAML
+[source,shell]
+----
+citrus transform --to yaml my-http-test.xml
+----
+
+.Convert YAML test to XML file
+[source,shell]
+----
+citrus transform --to xml my-http-test.yaml --output my-http-test.xml
+----
+
+.Convert a directory of XML tests to YAML next to the sources
+[source,shell]
+----
+citrus transform --to yaml src/test/resources
+----
+
+The command does not overwrite existing files by default. Use `--overwrite` to replace existing output files.
+Use `--dry-run` to preview the converted content and destination without writing files.
+
+.Preview conversion and overwrite target
+[source,shell]
+----
+citrus transform --to yaml my-http-test.xml --output converted.yaml --dry-run
+citrus transform --to yaml my-http-test.xml --output converted.yaml --overwrite
+----
+
+Use `--to java` to generate a JUnit Jupiter Citrus test class using the Java DSL.
+The generated class uses `@CitrusSupport`, `@CitrusTest` and `TestActionSupport`, and can be compiled and run as a regular Citrus Java test.
+
+.Generate Java test from YAML
+[source,shell]
+----
+citrus transform --to java my-http-test.yaml --output MyHttpTestIT.java
+----
+
+NOTE: Java generation is one-way. Converting Java test sources back to XML or YAML is not supported.
+Templates cannot be converted to Java test classes.
