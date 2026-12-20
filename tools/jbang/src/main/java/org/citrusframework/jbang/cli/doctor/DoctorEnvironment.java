@@ -23,7 +23,7 @@ import org.citrusframework.CitrusVersion;
 import org.citrusframework.jbang.cli.version.JBangVersion;
 
 public record DoctorEnvironment(int javaFeatureVersion, String javaVersion, String javaVendor, String jbangVersion,
-        String citrusVersion, Map<String, String> variables, Path tempDir) {
+        String citrusVersion, Map<String, String> variables, Path tempDir, Path homeDir) {
 
     public DoctorEnvironment {
         variables = Map.copyOf(variables);
@@ -37,6 +37,7 @@ public record DoctorEnvironment(int javaFeatureVersion, String javaVersion, Stri
                 JBangVersion.detect(),
                 CitrusVersion.version(),
                 System.getenv(),
-                Path.of(System.getProperty("java.io.tmpdir")));
+                Path.of(System.getProperty("java.io.tmpdir")),
+                Path.of(System.getProperty("user.home")));
     }
 }

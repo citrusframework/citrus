@@ -26,31 +26,38 @@ import java.time.Duration;
 /**
  * Checks Maven Central connectivity by requesting the Citrus API POM for the current version.
  */
-public class HttpMavenCentralProbe implements MavenCentralProbe {
+public class HttpMavenCentralProbe {
 
     static final String DEFAULT_BASE_URL = "https://repo1.maven.org/maven2";
+    static final String DEFAULT_SNAPSHOT_BASE_URL = "https://central.sonatype.com/repository/maven-snapshots";
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
     private final String baseUrl;
+    private final String snapshotBaseUrl;
     private final Duration timeout;
 
     public HttpMavenCentralProbe() {
-        this(DEFAULT_BASE_URL, DEFAULT_TIMEOUT);
+        this(DEFAULT_BASE_URL, DEFAULT_SNAPSHOT_BASE_URL, DEFAULT_TIMEOUT);
     }
 
     HttpMavenCentralProbe(String baseUrl, Duration timeout) {
-        this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        this(baseUrl, baseUrl, timeout);
+    }
+
+    HttpMavenCentralProbe(String baseUrl, String snapshotBaseUrl, Duration timeout) {
+        this.baseUrl = stripTrailingSlash(baseUrl);
+        this.snapshotBaseUrl = stripTrailingSlash(snapshotBaseUrl);
         this.timeout = timeout == null ? DEFAULT_TIMEOUT : timeout;
     }
 
-    @Override
     public boolean isReachable(String gav, boolean useSnapshots) throws Exception {
         String[] parts = gav.split(":");
         if (parts.length != 3) {
             throw new IOException("Invalid Maven coordinates: " + gav);
         }
         String groupPath = parts[0].replace('.', '/');
-        String url = baseUrl + "/" + groupPath + "/" + parts[1] + "/" + parts[2]
+        String repositoryBaseUrl = useSnapshots ? snapshotBaseUrl : baseUrl;
+        String url = repositoryBaseUrl + "/" + groupPath + "/" + parts[1] + "/" + parts[2]
                 + "/" + parts[1] + "-" + parts[2] + ".pom";
 
         try {
@@ -68,5 +75,9 @@ public class HttpMavenCentralProbe implements MavenCentralProbe {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while contacting Maven Central", e);
         }
+    }
+
+    private static String stripTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 }

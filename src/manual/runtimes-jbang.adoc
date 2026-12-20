@@ -121,6 +121,11 @@ The command checks the Java version, JBang, Citrus version, Maven Central connec
 Checks report `OK`, `WARN`, or `FAIL`.
 The command exits with code `1` when a critical check fails.
 
+The Maven Central check resolves the Citrus API artifact through Maven settings, mirrors, and proxies.
+It reports `WARN` when the artifact resolves indirectly or when a `SNAPSHOT` version is not available on Maven Central.
+The Testcontainers check probes `DOCKER_HOST`, `~/.testcontainers.properties` `docker.host`, the Docker context endpoint, and known Docker socket locations.
+`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` is reported in details but is not probed as a client host.
+
 Use `--json` for machine-readable output:
 
 [source,shell]
