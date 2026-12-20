@@ -26,6 +26,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.JsonSupport;
@@ -110,7 +111,7 @@ public class DoctorCommandTest extends CommandTest {
         LoggingSupport.configureLog("info", false, null);
         Logger rootLogger = (Logger) LogManager.getRootLogger();
         List<LogEvent> events = new ArrayList<>();
-        AbstractAppender appender = new AbstractAppender("capture", null, PatternLayout.newBuilder().build(), false) {
+        AbstractAppender appender = new AbstractAppender("capture", null, PatternLayout.newBuilder().build(), false, Property.EMPTY_ARRAY) {
             @Override
             public void append(LogEvent event) {
                 events.add(event.toImmutable());
