@@ -180,20 +180,37 @@ public void testZookeeper() {
 .YAML
 [source,yaml,indent=0,role="secondary"]
 ----
-name: ReadZookeeperNode
+name: ZookeeperNodeTest
+variables:
+  - name: nodeName
+    value: "citrus:randomString(10)"
 actions:
   - zookeeper:
       client: zookeeperClient
+      create:
+        path: '/${nodeName}'
+        data: "foo"
+        mode: PERSISTENT
+        acl: OPEN_ACL_UNSAFE
+      validate:
+        - path: $.responseData.path
+          value: '/${nodeName}'
+  - zookeeper:
+      client: zookeeperClient
       get:
-        path: /citrus-yaml-example
+        path: '/${nodeName}'
       validate:
         - path: $.responseData.data
           value: "foo"
+  - zookeeper:
+      client: zookeeperClient
+      set:
+        path: '/${nodeName}'
+        data: "bar"
 ----
 
-The YAML test above uses the registered `zookeeperClient` from <<zookeeper-client>>.
-It reads an existing test znode at `/citrus-yaml-example` and checks that the node contains the text `foo`.
-Create that node with the expected value on your test instance before running the example.
+The YAML example uses the registered `zookeeperClient` from <<zookeeper-client>>.
+It generates the node name once and reuses it for all three actions.
 
 NOTE: We added the Zookeeper specific namespace with prefix *zookeeper:* in the Spring XML application context,
 so now we can start to add special Zookeeper related test actions to the test case.
