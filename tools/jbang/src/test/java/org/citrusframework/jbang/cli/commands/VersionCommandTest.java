@@ -20,10 +20,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
@@ -167,9 +167,64 @@ public class VersionCommandTest extends CommandTest {
         main.execute("version", "list");
 
         String output = printer.getOutput();
-        Assertions.assertTrue(output.contains("using cached version list"));
+        Assertions.assertTrue(printer.getWarningOutput().contains("using cached version list"));
+        Assertions.assertFalse(output.contains("using cached version list"));
         Assertions.assertTrue(output.contains("4.5.0"));
         Assertions.assertEquals(1, requests.get());
+    }
+
+    @Test
+    public void shouldNotCacheMalformedResponse() throws Exception {
+        startServer(200, "<html><body>login required</body></html>");
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("version", "list");
+
+        Assertions.assertTrue(printer.getOutput().contains("Unexpected Maven Central metadata"));
+        Assertions.assertFalse(Files.exists(Path.of(System.getProperty(CACHE_PROPERTY))));
+    }
+
+    @Test
+    public void shouldTreatMalformedFreshCacheAsMiss() throws Exception {
+        Path cacheFile = Path.of(System.getProperty(CACHE_PROPERTY));
+        Files.writeString(cacheFile, "<html>not metadata</html>");
+        startServer(200);
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("version", "list");
+
+        Assertions.assertEquals(1, requests.get());
+        Assertions.assertTrue(printer.getOutput().contains("4.5.0"));
+    }
+
+    @Test
+    public void shouldKeepJsonOutputCleanWhenCacheUnwritable() throws Exception {
+        Path blocker = tempDir.resolve("not-a-directory");
+        Files.writeString(blocker, "blocked");
+        System.setProperty(CACHE_PROPERTY, blocker.resolve("version-list.json").toString());
+        startServer(200);
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("version", "list", "--json");
+
+        JsonNode json = JsonSupport.json().readTree(printer.getOutput());
+        Assertions.assertTrue(json.isArray());
+        Assertions.assertTrue(printer.getWarningOutput().contains("unable to cache Citrus version list"));
+    }
+
+    @Test
+    public void shouldWarnOnStderrForJsonWithStaleCache() throws Exception {
+        Path cacheFile = Path.of(System.getProperty(CACHE_PROPERTY));
+        new VersionCache(cacheFile, Duration.ofHours(24)).write(fixtureResponse());
+        markExpired(cacheFile);
+        startServer(500);
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("version", "list", "--json");
+
+        JsonNode json = JsonSupport.json().readTree(printer.getOutput());
+        Assertions.assertTrue(json.isArray());
+        Assertions.assertTrue(printer.getWarningOutput().contains("using cached version list"));
     }
 
     @Test
@@ -247,19 +302,23 @@ public class VersionCommandTest extends CommandTest {
     }
 
     private void startServer(int status) throws IOException {
+        startServer(status, fixtureResponse());
+    }
+
+    private void startServer(int status, String body) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/solrsearch", exchange -> {
+        server.createContext("/maven-metadata.xml", exchange -> {
             requests.incrementAndGet();
-            byte[] body = (status == 200 ? fixtureResponse() : "{\"error\":\"unavailable\"}")
-                    .getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(status, body.length);
+            byte[] bytes = (status == 200 ? body : "<error>unavailable</error>").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/xml");
+            exchange.sendResponseHeaders(status, bytes.length);
             try (OutputStream out = exchange.getResponseBody()) {
-                out.write(body);
+                out.write(bytes);
             }
         });
         server.start();
-        System.setProperty(URL_PROPERTY, "http://127.0.0.1:" + server.getAddress().getPort() + "/solrsearch");
+        System.setProperty(URL_PROPERTY,
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/maven-metadata.xml");
     }
 
     private static void markExpired(Path file) throws IOException {
@@ -268,19 +327,14 @@ public class VersionCommandTest extends CommandTest {
     }
 
     private static String fixtureResponse() {
-        return "{\"response\":{\"numFound\":6,\"docs\":["
-                + doc("4.3.0", "2024-08-14") + ","
-                + doc("4.4.2", "2024-11-15") + ","
-                + doc("4.5.0", "2024-12-11") + ","
-                + doc("4.10.0", "2026-03-19") + ","
-                + doc("5.0.0", "2026-08-04") + ","
-                + doc("5.2.0", "2026-11-13")
-                + "]}}";
-    }
-
-    private static String doc(String version, String date) {
-        long timestamp = Instant.parse(date + "T00:00:00Z").toEpochMilli();
-        return "{\"v\":\"" + version + "\",\"timestamp\":" + timestamp + "}";
+        return "<metadata><versioning><versions>"
+                + "<version>4.3.0</version>"
+                + "<version>4.4.2</version>"
+                + "<version>4.5.0</version>"
+                + "<version>4.10.0</version>"
+                + "<version>5.0.0</version>"
+                + "<version>5.2.0</version>"
+                + "</versions></versioning></metadata>";
     }
 
     private static void restore(String property, String value) {

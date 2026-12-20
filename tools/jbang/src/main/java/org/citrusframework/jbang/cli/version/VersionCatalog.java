@@ -16,6 +16,7 @@
 
 package org.citrusframework.jbang.cli.version;
 
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -23,8 +24,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import org.citrusframework.jbang.cli.JsonSupport;
-import tools.jackson.databind.JsonNode;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 /**
  * Parses Maven Central responses and provides filtering and sorting of Citrus versions.
@@ -37,30 +46,62 @@ public final class VersionCatalog {
     private VersionCatalog() {
     }
 
-    public static List<VersionInfo> parseMavenResponse(String json, VersionMetadata metadata) {
-        JsonNode root;
+    public static List<VersionInfo> parseMavenMetadata(String xml, VersionMetadata metadata) {
+        Document document;
         try {
-            root = JsonSupport.json().readTree(json);
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(new ErrorHandler() {
+                @Override
+                public void warning(SAXParseException exception) throws SAXException {
+                    throw exception;
+                }
+
+                @Override
+                public void error(SAXParseException exception) throws SAXException {
+                    throw exception;
+                }
+
+                @Override
+                public void fatalError(SAXParseException exception) throws SAXException {
+                    throw exception;
+                }
+            });
+            document = builder.parse(new InputSource(new StringReader(xml == null ? "" : xml)));
         } catch (Exception e) {
-            throw new IllegalArgumentException("Failed to parse Maven Central response: " + e.getMessage(), e);
+            throw new IllegalArgumentException("Failed to parse Maven Central metadata: " + e.getMessage(), e);
         }
 
-        JsonNode docs = root.path("response").path("docs");
-        if (!docs.isArray()) {
-            throw new IllegalArgumentException("Unexpected Maven Central response: missing response.docs array");
+        Element root = document.getDocumentElement();
+        if (root == null || !"metadata".equals(root.getTagName())) {
+            throw new IllegalArgumentException("Unexpected Maven Central metadata: missing metadata element");
+        }
+
+        NodeList versioningNodes = root.getElementsByTagName("versioning");
+        if (versioningNodes.getLength() == 0) {
+            throw new IllegalArgumentException("Unexpected Maven Central metadata: missing versioning element");
+        }
+
+        NodeList versionsNodes = ((Element) versioningNodes.item(0)).getElementsByTagName("versions");
+        if (versionsNodes.getLength() == 0) {
+            throw new IllegalArgumentException("Unexpected Maven Central metadata: missing versions element");
         }
 
         Map<String, VersionInfo> versions = new LinkedHashMap<>();
-        for (JsonNode doc : docs) {
-            JsonNode versionNode = doc.path("v");
-            if (!versionNode.isString() || versionNode.asString().isBlank()) {
+        NodeList versionNodes = ((Element) versionsNodes.item(0)).getElementsByTagName("version");
+        for (int i = 0; i < versionNodes.getLength(); i++) {
+            String version = versionNodes.item(i).getTextContent();
+            if (version == null || version.isBlank()) {
                 continue;
             }
 
-            String version = versionNode.asString().trim();
-            JsonNode timestampNode = doc.path("timestamp");
-            long timestamp = timestampNode.isNumber() ? timestampNode.asLong() : 0L;
-            versions.put(version, metadata.enrich(version, timestamp));
+            version = version.trim();
+            versions.put(version, metadata.enrich(version, 0L));
         }
 
         return new ArrayList<>(versions.values());

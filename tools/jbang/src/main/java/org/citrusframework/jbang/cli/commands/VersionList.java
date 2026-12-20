@@ -95,22 +95,26 @@ public class VersionList extends CitrusCommand {
             Duration cacheTtl = VersionCache.parseTtl(ttl != null ? ttl : getVersionCacheTtl());
             VersionCache cache = new VersionCache(Path.of(getVersionCacheFile()), cacheTtl);
 
-            String payload = null;
+            VersionMetadata metadata = VersionMetadata.loadDefault();
+
+            List<VersionInfo> parsed = null;
             if (!fresh) {
                 Optional<String> cached = cache.readIfFresh();
                 if (cached.isPresent()) {
-                    payload = cached.get();
+                    try {
+                        parsed = VersionCatalog.parseMavenMetadata(cached.get(), metadata);
+                    } catch (IllegalArgumentException e) {
+                        // Treat malformed cache as a miss and re-fetch.
+                    }
                 }
             }
 
-            if (payload == null) {
-                payload = fetchFromMavenCentral(cache);
+            if (parsed == null) {
+                parsed = fetchFromMavenCentral(cache, metadata);
             }
 
-            VersionMetadata metadata = VersionMetadata.loadDefault();
             List<VersionInfo> versions = VersionCatalog.filterAndSort(
-                    VersionCatalog.parseMavenResponse(payload, metadata),
-                    fromVersion, toVersion, lts, sort);
+                    parsed, fromVersion, toVersion, lts, sort);
 
             if (json) {
                 printer().println(JsonSupport.json().writeValueAsString(versions));
@@ -124,25 +128,23 @@ public class VersionList extends CitrusCommand {
         }
     }
 
-    private String fetchFromMavenCentral(VersionCache cache) throws Exception {
+    private List<VersionInfo> fetchFromMavenCentral(VersionCache cache, VersionMetadata metadata) throws Exception {
+        String payload;
         try {
-            String payload = createClient().fetch();
-            try {
-                cache.write(payload);
-            } catch (IOException cacheError) {
-                printer().printErr("Warning: unable to cache Citrus version list: " + message(cacheError));
-            }
-            return payload;
+            payload = createClient().fetch();
         } catch (Exception fetchError) {
             if (!fresh) {
                 try {
                     Optional<String> stale = cache.read();
                     if (stale.isPresent()) {
-                        if (!json) {
-                            printer().printErr("Warning: Maven Central is unreachable (" + message(fetchError)
+                        try {
+                            List<VersionInfo> versions = VersionCatalog.parseMavenMetadata(stale.get(), metadata);
+                            printer().printWarn("Maven Central is unreachable (" + message(fetchError)
                                     + "), using cached version list");
+                            return versions;
+                        } catch (IllegalArgumentException ignored) {
+                            // Ignore malformed stale cache.
                         }
-                        return stale.get();
                     }
                 } catch (IOException cacheError) {
                     fetchError.addSuppressed(cacheError);
@@ -150,6 +152,14 @@ public class VersionList extends CitrusCommand {
             }
             throw new IllegalStateException("Maven Central is unreachable: " + message(fetchError), fetchError);
         }
+
+        List<VersionInfo> versions = VersionCatalog.parseMavenMetadata(payload, metadata);
+        try {
+            cache.write(payload);
+        } catch (IOException cacheError) {
+            printer().printWarn("unable to cache Citrus version list: " + message(cacheError));
+        }
+        return versions;
     }
 
     private void printTable(List<VersionInfo> versions) {

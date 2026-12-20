@@ -16,7 +16,8 @@
 
 package org.citrusframework.jbang.cli.version;
 
-import java.time.Instant;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
@@ -27,15 +28,39 @@ public class VersionCatalogTest {
     private static final VersionMetadata METADATA = VersionMetadata.loadDefault();
 
     @Test
-    public void shouldParseMavenCentralResponse() {
-        String json = mavenResponse(new String[][] {
-                { "4.5.0", "2024-12-11" },
-                { "4.4.2", "2024-11-15" },
-                { "5.2.0", "2026-11-13" },
-                { "9.0.0", "2027-01-01" }
-        });
+    public void shouldUseMavenMetadataEndpointByDefault() {
+        Assertions.assertEquals(
+                "https://repo1.maven.org/maven2/org/citrusframework/citrus-bom/maven-metadata.xml",
+                MavenCentralVersionClient.DEFAULT_URL);
+    }
 
-        List<VersionInfo> versions = VersionCatalog.parseMavenResponse(json, METADATA);
+    @Test
+    public void shouldParseMavenMetadataXmlFixture() throws Exception {
+        String xml;
+        try (InputStream stream = getClass().getResourceAsStream("/version/maven-metadata.xml")) {
+            Assertions.assertNotNull(stream, "missing maven-metadata.xml fixture");
+            xml = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        List<VersionInfo> versions = VersionCatalog.parseMavenMetadata(xml, METADATA);
+
+        Assertions.assertEquals(39, versions.size());
+        Assertions.assertEquals("4.0.0-M1", versions.get(0).version());
+        VersionInfo newest = find(versions, "5.2.1");
+        Assertions.assertEquals("2026-11-28", newest.releaseDate());
+        Assertions.assertEquals(21, newest.minJdk());
+        VersionInfo lts = find(versions, "4.5.0");
+        Assertions.assertEquals("2024-12-11", lts.releaseDate());
+        Assertions.assertEquals(17, lts.minJdk());
+        Assertions.assertEquals("17+", lts.jdk());
+        Assertions.assertTrue(lts.lts());
+    }
+
+    @Test
+    public void shouldParseMavenMetadataResponse() {
+        String xml = mavenMetadata("4.5.0", "4.4.0", "5.2.0", "9.0.0");
+
+        List<VersionInfo> versions = VersionCatalog.parseMavenMetadata(xml, METADATA);
 
         Assertions.assertEquals(4, versions.size());
         VersionInfo lts = find(versions, "4.5.0");
@@ -44,7 +69,7 @@ public class VersionCatalogTest {
         Assertions.assertEquals("17+", lts.jdk());
         Assertions.assertTrue(lts.lts());
 
-        VersionInfo regular = find(versions, "4.4.2");
+        VersionInfo regular = find(versions, "4.4.0");
         Assertions.assertEquals("2024-11-15", regular.releaseDate());
         Assertions.assertFalse(regular.lts());
 
@@ -110,27 +135,24 @@ public class VersionCatalogTest {
     }
 
     @Test
-    public void shouldRejectMalformedMavenResponse() {
+    public void shouldRejectMalformedMavenMetadata() {
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> VersionCatalog.parseMavenResponse("not json", METADATA));
+                () -> VersionCatalog.parseMavenMetadata("not xml", METADATA));
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> VersionCatalog.parseMavenResponse("{\"response\":{}}", METADATA));
+                () -> VersionCatalog.parseMavenMetadata("<metadata><versioning></versioning></metadata>", METADATA));
     }
 
     private static VersionInfo find(List<VersionInfo> versions, String version) {
         return versions.stream().filter(v -> v.version().equals(version)).findFirst().orElseThrow();
     }
 
-    static String mavenResponse(String[][] releases) {
-        StringBuilder docs = new StringBuilder();
-        for (int i = 0; i < releases.length; i++) {
-            if (i > 0) {
-                docs.append(',');
-            }
-            String version = releases[i][0];
-            long timestamp = Instant.parse(releases[i][1] + "T00:00:00Z").toEpochMilli();
-            docs.append("{\"v\":\"").append(version).append("\",\"timestamp\":").append(timestamp).append('}');
+    static String mavenMetadata(String... versions) {
+        StringBuilder xml = new StringBuilder();
+        xml.append("<metadata><versioning><versions>");
+        for (String version : versions) {
+            xml.append("<version>").append(version).append("</version>");
         }
-        return "{\"response\":{\"numFound\":" + releases.length + ",\"docs\":[" + docs + "]}}";
+        xml.append("</versions></versioning></metadata>");
+        return xml.toString();
     }
 }

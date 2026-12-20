@@ -18,6 +18,10 @@ package org.citrusframework.jbang.cli.version;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
+import java.util.jar.Manifest;
 
 /**
  * Detects the JBang runtime version, if Citrus is running through JBang.
@@ -28,17 +32,20 @@ public final class JBangVersion {
     }
 
     public static String detect() {
-        String property = System.getProperty("jbang.version");
+        return detect(System.getProperty("jbang.version"), System.getenv());
+    }
+
+    static String detect(String property, Map<String, String> environment) {
         if (hasText(property)) {
             return property.trim();
         }
 
-        String environment = System.getenv("JBANG_VERSION");
-        if (hasText(environment)) {
-            return environment.trim();
+        String environmentVersion = environment.get("JBANG_VERSION");
+        if (hasText(environmentVersion)) {
+            return environmentVersion.trim();
         }
 
-        String jbangHome = System.getenv("JBANG_HOME");
+        String jbangHome = environment.get("JBANG_HOME");
         if (hasText(jbangHome)) {
             String version = readVersion(Path.of(jbangHome, "version.txt"));
             if (version != null) {
@@ -46,12 +53,52 @@ public final class JBangVersion {
             }
         }
 
-        String version = readVersion(Path.of(System.getProperty("user.home", "."), ".jbang", "cache", "version.txt"));
-        if (version != null) {
-            return version;
+        String launchCommand = environment.get("JBANG_LAUNCH_CMD");
+        if (hasText(launchCommand)) {
+            String version = readManifestVersion(resolveJbangJar(Path.of(launchCommand.trim())));
+            if (version != null) {
+                return version;
+            }
         }
 
         return "unknown";
+    }
+
+    private static Path resolveJbangJar(Path launchCommand) {
+        Path fileName = launchCommand.getFileName();
+        if (fileName != null && fileName.toString().endsWith(".jar")) {
+            return launchCommand;
+        }
+        Path parent = launchCommand.getParent();
+        return parent == null ? Path.of("jbang.jar") : parent.resolve("jbang.jar");
+    }
+
+    private static String readManifestVersion(Path jarFile) {
+        if (!Files.isRegularFile(jarFile)) {
+            return null;
+        }
+        try (JarFile jar = new JarFile(jarFile.toFile())) {
+            Manifest manifest = jar.getManifest();
+            if (manifest == null) {
+                return null;
+            }
+            Attributes attributes = manifest.getMainAttributes();
+            String version = attributes.getValue("JBang-Version");
+            if (!hasText(version)) {
+                for (Map.Entry<Object, Object> entry : attributes.entrySet()) {
+                    if (entry.getKey().toString().equalsIgnoreCase("JBang-Version")) {
+                        version = entry.getValue() == null ? null : entry.getValue().toString();
+                        break;
+                    }
+                }
+            }
+            if (hasText(version)) {
+                return version.trim();
+            }
+        } catch (Exception e) {
+            // ignore and continue with fallback
+        }
+        return null;
     }
 
     private static String readVersion(Path file) {

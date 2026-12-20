@@ -28,7 +28,7 @@ import java.time.Duration;
  */
 public class MavenCentralVersionClient {
 
-    public static final String DEFAULT_URL = "https://search.maven.org/solrsearch/select?q=g:org.citrusframework+AND+a:citrus-bom&core=gav&rows=200&wt=json";
+    public static final String DEFAULT_URL = "https://repo1.maven.org/maven2/org/citrusframework/citrus-bom/maven-metadata.xml";
 
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(15);
 
@@ -53,7 +53,7 @@ public class MavenCentralVersionClient {
 
             HttpRequest request = HttpRequest.newBuilder(uri)
                     .timeout(timeout)
-                    .header("Accept", "application/json")
+                    .header("Accept", "application/xml")
                     .GET()
                     .build();
 
