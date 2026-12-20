@@ -35,6 +35,20 @@ public class RandomStringFunctionTest extends UnitTestSupport {
     private final RandomStringFunction function = new RandomStringFunction();
 
     @Test
+    public void testSingleLetterAlphabet() {
+        Assertions.assertEquals("A", RandomStringFunction.getRandomString(1, new char[] {'A'}, false, -1));
+    }
+
+    @Test
+    public void testAllDigitsReachable() {
+        String value = RandomStringFunction.getRandomString(1000, new char[] {'A'}, true, -1);
+
+        Assertions.assertEquals('A', value.charAt(0));
+        Assertions.assertTrue(value.matches("[A0-9]+"));
+        Assertions.assertTrue(value.contains("9"));
+    }
+
+    @Test
     public void testFunction() {
         List<String> params = new ArrayList<>();
         params.add("3");
