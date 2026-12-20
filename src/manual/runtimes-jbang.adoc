@@ -418,3 +418,28 @@ citrus ls
 PID   NAME         STATUS  AGE
 19201 my.citrus.it.yaml Running 20s
 ----
+
+[[runtime-jbang-export]]
+=== Export tests to Maven
+
+The `export` command integrates Citrus JBang test sources into a Maven project.
+When the target directory already contains a `pom.xml`, the command adds required Citrus test dependencies, the Citrus BOM and Maven Failsafe plugin configuration conservatively.
+The command then places test files into the existing test source and resource directories.
+
+.Export tests into existing project
+[source,shell]
+----
+citrus export my-http-test.yaml --export-dir ./my-service --package com.acme.tests
+----
+
+When no `pom.xml` exists, the command scaffolds a new Maven project.
+Use `--gav` and `--name` to configure project coordinates, `--runtime` to select `junit5`, `spring-boot` or `quarkus`, and `--dry-run` to preview changes without writing files.
+
+.Create a new Maven project from JBang tests
+[source,shell]
+----
+citrus export my-http-test.yaml my-kafka-test.yaml \
+  --export-dir ./my-tests \
+  --gav com.acme:my-tests:1.0-SNAPSHOT \
+  --runtime spring-boot
+----

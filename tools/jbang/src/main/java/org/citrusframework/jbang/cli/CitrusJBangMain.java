@@ -33,6 +33,7 @@ import org.citrusframework.jbang.cli.commands.Agent;
 import org.citrusframework.jbang.cli.commands.Complete;
 import org.citrusframework.jbang.cli.commands.Doc;
 import org.citrusframework.jbang.cli.commands.Doctor;
+import org.citrusframework.jbang.cli.commands.Export;
 import org.citrusframework.jbang.cli.commands.Init;
 import org.citrusframework.jbang.cli.commands.Inspect;
 import org.citrusframework.jbang.cli.commands.ListTests;
@@ -42,7 +43,7 @@ import org.citrusframework.jbang.cli.version.MavenCentralVersionClient;
 import org.citrusframework.jbang.cli.version.VersionCache;
 
 @CommandDefinition(name = "citrus", description = "Citrus JBang CLI", generateHelp = true,
-        groupCommands = {Init.class, Inspect.class, Run.class, ListTests.class, Agent.class, Complete.class, Doc.class, Doctor.class, Version.class})
+        groupCommands = {Init.class, Inspect.class, Run.class, Export.class, ListTests.class, Agent.class, Complete.class, Doc.class, Doctor.class, Version.class})
 public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
 
     private Printer out = new Printer.SystemOutPrinter();
@@ -87,6 +88,7 @@ public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
                 new Init(this),
                 new Inspect(this),
                 new Run(this),
+                new Export(this),
                 new ListTests(this),
                 new Agent(this),
                 new Complete(this),
