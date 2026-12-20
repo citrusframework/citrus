@@ -36,9 +36,12 @@ import org.citrusframework.jbang.cli.commands.Init;
 import org.citrusframework.jbang.cli.commands.Inspect;
 import org.citrusframework.jbang.cli.commands.ListTests;
 import org.citrusframework.jbang.cli.commands.Run;
+import org.citrusframework.jbang.cli.commands.Version;
+import org.citrusframework.jbang.cli.version.MavenCentralVersionClient;
+import org.citrusframework.jbang.cli.version.VersionCache;
 
 @CommandDefinition(name = "citrus", description = "Citrus JBang CLI", generateHelp = true,
-        groupCommands = {Init.class, Inspect.class, Run.class, ListTests.class, Agent.class, Complete.class, Doc.class})
+        groupCommands = {Init.class, Inspect.class, Run.class, ListTests.class, Agent.class, Complete.class, Doc.class, Version.class})
 public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
 
     private Printer out = new Printer.SystemOutPrinter();
@@ -86,7 +89,8 @@ public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
                 new ListTests(this),
                 new Agent(this),
                 new Complete(this),
-                new Doc(this));
+                new Doc(this),
+                new Version(this));
     }
 
     private Printer printer() {
@@ -150,6 +154,17 @@ public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
 
         private static final String DEPENDENCIES_PROPERTY = JBANG_PROPERTY_PREFIX + "dependencies";
         private static final String DEPENDENCIES_ENV = JBANG_ENV_PREFIX + "DEPENDENCIES";
+
+        private static final String VERSION_LIST_URL_PROPERTY = JBANG_PROPERTY_PREFIX + "version.list.url";
+        private static final String VERSION_LIST_URL_ENV = JBANG_ENV_PREFIX + "VERSION_LIST_URL";
+        public static final String VERSION_LIST_URL_DEFAULT = MavenCentralVersionClient.DEFAULT_URL;
+
+        private static final String VERSION_CACHE_TTL_PROPERTY = JBANG_PROPERTY_PREFIX + "version.cache.ttl";
+        private static final String VERSION_CACHE_TTL_ENV = JBANG_ENV_PREFIX + "VERSION_CACHE_TTL";
+        public static final String VERSION_CACHE_TTL_DEFAULT = "24h";
+
+        private static final String VERSION_CACHE_FILE_PROPERTY = JBANG_PROPERTY_PREFIX + "version.cache.file";
+        private static final String VERSION_CACHE_FILE_ENV = JBANG_ENV_PREFIX + "VERSION_CACHE_FILE";
 
         private static final Pattern PACKAGE_PATTERN = Pattern.compile(
                 "^\\s*package\\s+([a-zA-Z][\\.\\w]*)\\s*;.*$", Pattern.MULTILINE);
@@ -218,6 +233,28 @@ public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
         public static String getCamelVersion() {
             return CitrusSettings.getPropertyEnvOrDefault(CAMEL_VERSION_PROPERTY, CAMEL_VERSION_ENV,
                     CitrusSettings.getPropertyEnvOrDefault("camel.jbang.version", "CAMEL_JBANG_VERSION", CAMEL_VERSION_DEFAULT));
+        }
+
+        /**
+         * Maven Central search API URL used to list published Citrus versions.
+         */
+        public static String getVersionListUrl() {
+            return CitrusSettings.getPropertyEnvOrDefault(VERSION_LIST_URL_PROPERTY, VERSION_LIST_URL_ENV, VERSION_LIST_URL_DEFAULT);
+        }
+
+        /**
+         * Time-to-live for the locally cached Maven Central version list response.
+         */
+        public static String getVersionCacheTtl() {
+            return CitrusSettings.getPropertyEnvOrDefault(VERSION_CACHE_TTL_PROPERTY, VERSION_CACHE_TTL_ENV, VERSION_CACHE_TTL_DEFAULT);
+        }
+
+        /**
+         * Path to the locally cached Maven Central version list response.
+         */
+        public static String getVersionCacheFile() {
+            String fallback = VersionCache.defaultCacheFile().toString();
+            return CitrusSettings.getPropertyEnvOrDefault(VERSION_CACHE_FILE_PROPERTY, VERSION_CACHE_FILE_ENV, fallback);
         }
     }
 }
