@@ -82,7 +82,7 @@ jobs:
             ~/.m2/repository
             ~/.m2/wrapper
             !~/.m2/repository/org/citrusframework
-          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml') }}
+          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-maven-project-repos-
       - name: Cache Maven wrapper jar
         id: mvnw-jar
@@ -172,7 +172,7 @@ jobs:
             ~/.m2/repository
             ~/.m2/wrapper
             !~/.m2/repository/org/citrusframework
-          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml') }}
+          key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-maven-project-repos-
       - name: Restore Maven wrapper jar
         id: mvnw-jar
