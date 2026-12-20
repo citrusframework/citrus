@@ -154,6 +154,13 @@ public class OverviewTest extends CommandTest {
         Assertions.assertTrue(printer.getOutput().contains("Directory does not exist"));
     }
 
+    @Test
+    public void shouldFailOnMultiplePaths() {
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("overview", tempDir.resolve("first").toString(), tempDir.resolve("second").toString());
+        Assertions.assertTrue(printer.getOutput().contains("Only one directory"));
+    }
+
     static void createMixedSuite(Path directory) throws Exception {
         Files.writeString(directory.resolve("orders.citrus.it.yaml"), """
                 name: yaml-test

@@ -18,8 +18,11 @@ package org.citrusframework.jbang.cli.overview;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -83,7 +86,7 @@ public class TestSuiteScanner {
     private static final Pattern XPATH_CALL = Pattern.compile("\\.xpath\\s*\\(");
     private static final Pattern MESSAGE_TYPE_CALL = Pattern.compile("MessageType\\s*\\.\\s*(JSON|XML|YAML|PLAINTEXT|BINARY)");
     private static final Pattern JDBC_URL = Pattern.compile("jdbc:[a-zA-Z0-9]+:[^\\s\"']+");
-    private static final Pattern CONTAINER_CLASS = Pattern.compile("new\\s+([A-Za-z0-9_]+Container)\\s*\\(");
+    private static final Pattern CONTAINER_CLASS = Pattern.compile("new\\s+([A-Za-z0-9_]+Container)\\s*(?:<[^>]*>)?\\s*\\(");
     private static final Pattern TESTCONTAINERS_BUILDER = Pattern.compile("testcontainers\\s*\\(\\s*\\)");
     private static final Pattern CAMEL_CLI_RUN = Pattern.compile(
             "camel\\s*\\(\\s*\\)\\s*\\.\\s*(?:cli|jbang)\\s*\\(\\s*\\)\\s*\\.\\s*run\\s*\\(");
@@ -91,6 +94,8 @@ public class TestSuiteScanner {
             "camel\\s*\\(\\s*\\)\\s*\\.\\s*infra\\s*\\(\\s*\\)\\s*\\.\\s*run\\s*\\(");
     private static final Pattern CONTAINER_IMAGE = Pattern.compile(
             "testcontainers\\s*\\(\\s*\\)[\\s\\S]{0,250}?\\.(?:image|containerName)\\s*\\(\\s*[\"']([^\"']+)[\"']");
+    private static final Pattern CONTAINER_IMAGE_IN_BLOCK = Pattern.compile(
+            "\\.(?:image|containerName)\\s*\\(\\s*[\"']([^\"']+)[\"']");
 
     private final ActionCatalog actionCatalog = new ActionCatalog();
 
@@ -100,9 +105,10 @@ public class TestSuiteScanner {
             throw new IllegalArgumentException("Directory does not exist: " + directory);
         }
 
-        List<Path> files = findCandidateFiles(root, recursive);
-        CountingMetrics aggregate = new CountingMetrics();
+        List<Path> files;
         List<String> warnings = new ArrayList<>();
+        files = findCandidateFiles(root, recursive, warnings);
+        CountingMetrics aggregate = new CountingMetrics();
 
         for (Path file : files) {
             try {
@@ -114,26 +120,22 @@ public class TestSuiteScanner {
                     warnings.add(metrics.warning);
                     continue;
                 }
-                {
-                    aggregate.totalTestFiles++;
-                    aggregate.dslCounts.merge(metrics.dsl, 1, Integer::sum);
-                    metrics.actions.forEach((name, count) -> aggregate.actions.merge(name, count, Integer::sum));
-                    metrics.validations.forEach((name, count) -> aggregate.validations.merge(name, count, Integer::sum));
-                    metrics.endpoints.forEach((key, endpoint) -> {
-                        String endpointKey = endpoint.name() + "|" + endpoint.protocol();
-                        aggregate.endpoints.merge(endpointKey, new EndpointAccumulator(endpoint.name(), endpoint.protocol()), (existing, added) -> {
-                            existing.count++;
-                            return existing;
-                        }).count++;
-                        aggregate.protocols.merge(endpoint.protocol(), 1, Integer::sum);
-                    });
-                    aggregate.testcontainers += metrics.testcontainers;
-                    aggregate.testcontainerDetails.addAll(metrics.testcontainerDetails);
-                    aggregate.mockServers += metrics.mockServers;
-                    aggregate.mockServerDetails.addAll(metrics.mockServerDetails);
-                    aggregate.dbConnections += metrics.dbConnections;
-                    aggregate.dbDetails.addAll(metrics.dbDetails);
-                }
+                aggregate.totalTestFiles++;
+                aggregate.dslCounts.merge(metrics.dsl, 1, Integer::sum);
+                metrics.actions.forEach((name, count) -> aggregate.actions.merge(name, count, Integer::sum));
+                metrics.validations.forEach((name, count) -> aggregate.validations.merge(name, count, Integer::sum));
+                metrics.endpoints.forEach((key, endpoint) -> {
+                    String endpointKey = endpoint.name() + "|" + endpoint.protocol();
+                    aggregate.endpoints.computeIfAbsent(endpointKey,
+                            ignored -> new EndpointAccumulator(endpoint.name(), endpoint.protocol())).count++;
+                    aggregate.protocols.merge(endpoint.protocol(), 1, Integer::sum);
+                });
+                aggregate.testcontainers += metrics.testcontainers;
+                aggregate.testcontainerDetails.addAll(metrics.testcontainerDetails);
+                aggregate.mockServers += metrics.mockServers;
+                aggregate.mockServerDetails.addAll(metrics.mockServerDetails);
+                aggregate.dbConnections += metrics.dbConnections;
+                aggregate.dbDetails.addAll(metrics.dbDetails);
             } catch (Exception e) {
                 warnings.add("Skipped %s: %s".formatted(file, message(e)));
             }
@@ -172,7 +174,7 @@ public class TestSuiteScanner {
                 warnings);
     }
 
-    private List<Path> findCandidateFiles(Path root, boolean recursive) throws IOException {
+    private List<Path> findCandidateFiles(Path root, boolean recursive, List<String> warnings) throws IOException {
         if (Files.isRegularFile(root)) {
             return isSupported(root) ? List.of(root) : List.of();
         }
@@ -183,13 +185,34 @@ public class TestSuiteScanner {
 
         List<Path> files = new ArrayList<>();
         if (recursive) {
-            try (Stream<Path> stream = Files.walk(root)) {
-                stream.filter(Files::isRegularFile)
-                        .filter(this::isSupported)
-                        .filter(path -> !hasSkippedDirectory(root, path))
-                        .sorted(Comparator.comparing(Path::toString))
-                        .forEach(files::add);
-            }
+            Files.walkFileTree(root, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                    if (!dir.equals(root)) {
+                        Path name = dir.getFileName();
+                        if (name != null && (SKIPPED_DIRECTORIES.contains(name.toString())
+                                || name.toString().startsWith("."))) {
+                            return FileVisitResult.SKIP_SUBTREE;
+                        }
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                    if (attrs.isRegularFile() && isSupported(file)) {
+                        files.add(file);
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException exception) {
+                    warnings.add("Skipped %s: %s".formatted(file, message(exception)));
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+            files.sort(Comparator.comparing(Path::toString));
         } else {
             try (Stream<Path> stream = Files.list(root)) {
                 stream.filter(Files::isRegularFile)
@@ -199,17 +222,6 @@ public class TestSuiteScanner {
             }
         }
         return files;
-    }
-
-    private boolean hasSkippedDirectory(Path root, Path file) {
-        Path relative = root.relativize(file);
-        for (int i = 0; i < relative.getNameCount() - 1; i++) {
-            String name = relative.getName(i).toString();
-            if (SKIPPED_DIRECTORIES.contains(name) || name.startsWith(".")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private boolean isSupported(Path path) {
@@ -251,10 +263,13 @@ public class TestSuiteScanner {
         if (endpoints != null) {
             processYamlEndpointDeclarations(endpoints, metrics);
         }
+        if (root.containsKey("actions") && !hasYamlSuiteKeys(root) && !root.containsKey("test-suite")) {
+            processYamlTest(root, metrics);
+        }
         if (root.get("test-suite") instanceof Map<?, ?> suite) {
             processYamlSuite(suite, metrics);
-        } else {
-            processYamlTest(root, metrics);
+        } else if (hasYamlSuiteKeys(root)) {
+            processYamlSuite(root, metrics);
         }
         return metrics.finish();
     }
@@ -262,9 +277,15 @@ public class TestSuiteScanner {
     private boolean isCitrusYaml(Map<?, ?> root) {
         return root.containsKey("actions")
                 || root.containsKey("test-suite")
-                || root.containsKey("tests")
-                || root.containsKey("beforeAll")
-                || root.containsKey("afterAll");
+                || hasYamlSuiteKeys(root);
+    }
+
+    private boolean hasYamlSuiteKeys(Map<?, ?> root) {
+        return root.containsKey("tests")
+                || root.containsKey("beforeAll") || root.containsKey("before-all")
+                || root.containsKey("afterAll") || root.containsKey("after-all")
+                || root.containsKey("beforeEach") || root.containsKey("before-each")
+                || root.containsKey("afterEach") || root.containsKey("after-each");
     }
 
     /**
@@ -274,26 +295,7 @@ public class TestSuiteScanner {
     private String sanitizeYaml(String content) {
         StringBuilder result = new StringBuilder(content.length() + 16);
         for (String line : content.split("\n", -1)) {
-            String sanitized = line;
-            String trimmed = line.stripLeading();
-            int indent = line.length() - trimmed.length();
-            if (trimmed.startsWith("- ")) {
-                String value = trimmed.substring(2).strip();
-                if (value.startsWith("@")) {
-                    sanitized = line.substring(0, indent) + "- \"" + escapeYaml(value) + "\"";
-                }
-            } else if (!trimmed.startsWith("#") && !trimmed.isEmpty()) {
-                int colon = trimmed.indexOf(':');
-                if (colon > 0) {
-                    String afterColon = trimmed.substring(colon + 1);
-                    String value = afterColon.strip();
-                    if (value.startsWith("@")) {
-                        sanitized = line.substring(0, indent) + trimmed.substring(0, colon + 1)
-                                + (afterColon.startsWith(" ") ? " " : " ")
-                                + "\"" + escapeYaml(value) + "\"";
-                    }
-                }
-            }
+            String sanitized = sanitizeYamlLine(line);
             result.append(sanitized);
             result.append('\n');
         }
@@ -303,12 +305,47 @@ public class TestSuiteScanner {
         return result.toString();
     }
 
+    private String sanitizeYamlLine(String line) {
+        String trimmed = line.stripLeading();
+        int indent = line.length() - trimmed.length();
+        if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+            return line;
+        }
+        String prefix = line.substring(0, indent);
+        if (trimmed.startsWith("- ")) {
+            String remainder = trimmed.substring(2);
+            String strippedRemainder = remainder.stripLeading();
+            int extraSpaces = remainder.length() - strippedRemainder.length();
+            if (strippedRemainder.startsWith("@")) {
+                return prefix + "- " + " ".repeat(extraSpaces)
+                        + "\"" + escapeYaml(strippedRemainder.stripTrailing()) + "\"";
+            }
+            String sanitized = sanitizeYamlKeyValue(strippedRemainder);
+            return prefix + "- " + " ".repeat(extraSpaces) + sanitized;
+        }
+        return prefix + sanitizeYamlKeyValue(trimmed);
+    }
+
+    private String sanitizeYamlKeyValue(String content) {
+        int colon = content.indexOf(':');
+        if (colon <= 0) {
+            return content;
+        }
+        String afterColon = content.substring(colon + 1);
+        String value = afterColon.strip();
+        if (value.startsWith("@")) {
+            return content.substring(0, colon + 1) + " \"" + escapeYaml(value) + "\"";
+        }
+        return content;
+    }
+
     private String escapeYaml(String value) {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     private void processYamlSuite(Map<?, ?> suite, FileMetrics metrics) {
-        for (String hook : List.of("beforeAll", "afterAll", "beforeEach", "afterEach")) {
+        for (String hook : List.of("beforeAll", "before-all", "afterAll", "after-all",
+                "beforeEach", "before-each", "afterEach", "after-each")) {
             Object value = suite.get(hook);
             if (value instanceof List<?> list) {
                 processYamlActionList(list, metrics);
@@ -359,14 +396,43 @@ public class TestSuiteScanner {
                 }
                 continue;
             }
-            ResolvedAction action = resolveYamlAction(token, entry.getValue());
-            recordAction(action.canonical(), action.label(), metrics, action.body(), null);
-            if (entry.getValue() instanceof Map<?, ?> body) {
-                processYamlActionPayload(action.canonical(), body, metrics);
-                processNestedYamlActionLists(body, metrics);
-            } else if (entry.getValue() instanceof List<?> list) {
-                processYamlActionList(list, metrics);
+            processYamlActionEntry(token, entry.getValue(), metrics);
+        }
+    }
+
+    private void processYamlActionEntry(String token, Object value, FileMetrics metrics) {
+        String groupCanonical = actionCatalog.lookup(token);
+        if (groupCanonical != null && actionCatalog.isGroup(groupCanonical) && value instanceof Map<?, ?> groupBody) {
+            List<Map.Entry<?, ?>> childActions = new ArrayList<>();
+            for (Map.Entry<?, ?> child : groupBody.entrySet()) {
+                if (actionCatalog.lookup(token + ":" + child.getKey()) != null) {
+                    childActions.add(child);
+                }
             }
+            if (!childActions.isEmpty()) {
+                processYamlGroupEndpoint(groupCanonical, groupBody, metrics);
+                for (Map.Entry<?, ?> child : childActions) {
+                    String childPath = token + ":" + child.getKey();
+                    ResolvedAction action = resolveYamlAction(childPath, child.getValue());
+                    recordAction(action.canonical(), action.label(), metrics, action.body(), null);
+                    if (child.getValue() instanceof Map<?, ?> body) {
+                        processYamlActionPayload(action.canonical(), body, metrics);
+                        processNestedYamlActionLists(body, metrics);
+                    } else if (child.getValue() instanceof List<?> list) {
+                        processYamlActionList(list, metrics);
+                    }
+                }
+                return;
+            }
+        }
+
+        ResolvedAction action = resolveYamlAction(token, value);
+        recordAction(action.canonical(), action.label(), metrics, action.body(), null);
+        if (value instanceof Map<?, ?> body) {
+            processYamlActionPayload(action.canonical(), body, metrics);
+            processNestedYamlActionLists(body, metrics);
+        } else if (value instanceof List<?> list) {
+            processYamlActionList(list, metrics);
         }
     }
 
@@ -390,22 +456,16 @@ public class TestSuiteScanner {
     }
 
     private void processYamlActionPayload(String canonical, Map<?, ?> body, FileMetrics metrics) {
-        if (body.containsKey("message") && body.get("message") instanceof Map<?, ?> message) {
-            processYamlMessage(message, metrics);
-        }
-        if (body.get("message") instanceof List<?> messages) {
-            for (Object item : messages) {
-                if (item instanceof Map<?, ?> message) {
-                    processYamlMessage(message, metrics);
-                }
-            }
-        }
+        processYamlEmbeddedContent(body, metrics);
 
         String lower = canonical.toLowerCase(Locale.ROOT);
-        if (lower.endsWith("send") || lower.endsWith("receive")) {
+        if (isSendOrReceiveAction(canonical)) {
             Object endpoint = body.get("endpoint");
-            if (endpoint == null && body.get("destination") != null) {
+            if (endpoint == null) {
                 endpoint = body.get("destination");
+            }
+            if (endpoint == null) {
+                endpoint = body.get("uri");
             }
             if (endpoint instanceof String value) {
                 processEndpointReference(value, canonical, metrics);
@@ -436,6 +496,71 @@ public class TestSuiteScanner {
                 processEndpointDeclarationUri(uri, name, metrics);
             }
         }
+    }
+
+    private void processYamlGroupEndpoint(String group, Map<?, ?> body, FileMetrics metrics) {
+        for (String subtype : List.of("client", "server")) {
+            Object value = body.get(subtype);
+            if (value instanceof String endpoint) {
+                processGroupEndpointReference(group, subtype, endpoint, metrics);
+            }
+        }
+    }
+
+    private void processGroupEndpointReference(String group, String subtype, String rawValue, FileMetrics metrics) {
+        String value = rawValue.trim();
+        if (value.isEmpty()) {
+            return;
+        }
+        if (metrics.namedEndpoints.containsKey(value)) {
+            return;
+        }
+        String scheme = scheme(value);
+        if (scheme != null && KNOWN_ENDPOINT_GROUPS.contains(scheme)) {
+            String action = group + (subtype.equals("server") ? ":receiveRequest" : ":sendRequest");
+            processEndpointReference(value, action, metrics);
+            return;
+        }
+        String key = "group:" + group.toLowerCase(Locale.ROOT) + ":" + subtype + ":" + value;
+        metrics.endpoints.putIfAbsent(key, new EndpointUse(endpointDisplayName(group, subtype), endpointProtocol(group)));
+        metrics.namedEndpoints.putIfAbsent(value, key);
+    }
+
+    private void processYamlEmbeddedContent(Object node, FileMetrics metrics) {
+        if (node instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                String key = String.valueOf(entry.getKey());
+                Object value = entry.getValue();
+                if (key.equals("message")) {
+                    if (value instanceof Map<?, ?> message) {
+                        processYamlMessage(message, metrics);
+                    } else if (value instanceof List<?> messages) {
+                        for (Object message : messages) {
+                            if (message instanceof Map<?, ?> messageMap) {
+                                processYamlMessage(messageMap, metrics);
+                            }
+                        }
+                    }
+                } else if (key.equals("validate")) {
+                    processYamlValidation(value, null, false, metrics);
+                } else if (!(value instanceof List<?>) && !key.equals("actions") && !key.equals("finally")
+                        && !key.equals("then") && !key.equals("otherwise")) {
+                    processYamlEmbeddedContent(value, metrics);
+                } else if (value instanceof Map<?, ?>) {
+                    processYamlEmbeddedContent(value, metrics);
+                }
+            }
+        } else if (node instanceof List<?> list) {
+            for (Object item : list) {
+                processYamlEmbeddedContent(item, metrics);
+            }
+        }
+    }
+
+    private boolean isSendOrReceiveAction(String canonical) {
+        String last = canonical.contains(":") ? canonical.substring(canonical.lastIndexOf(':') + 1) : canonical;
+        String lower = last.toLowerCase(Locale.ROOT);
+        return lower.contains("send") || lower.contains("receive");
     }
 
     private void processNestedYamlActionLists(Object node, FileMetrics metrics) {
@@ -950,6 +1075,7 @@ public class TestSuiteScanner {
         String path = parentPath.isEmpty() ? tag : parentPath + ":" + tag;
         String canonical = actionCatalog.lookup(path);
         if (canonical != null && actionCatalog.isGroup(canonical)) {
+            processXmlGroupEndpoint(canonical, element, metrics);
             boolean descended = false;
             for (Element child : childElements(element)) {
                 String candidate = path + ":" + tagName(child);
@@ -966,12 +1092,10 @@ public class TestSuiteScanner {
         String display = canonical != null ? actionCatalog.display(canonical) : kebab(path);
         recordAction(canonical != null ? canonical : path, display, metrics, element, element);
 
-        String lower = display.toLowerCase(Locale.ROOT);
-        if (canonical != null) {
-            lower = canonical.toLowerCase(Locale.ROOT);
-        }
-        if (lower.endsWith("send") || lower.endsWith("receive")) {
-            String endpoint = attribute(element, "endpoint");
+        String actionName = canonical != null ? canonical : path;
+        String lower = actionName.toLowerCase(Locale.ROOT);
+        if (isSendOrReceiveAction(actionName)) {
+            String endpoint = firstNonBlank(attribute(element, "endpoint"), attribute(element, "uri"));
             if (endpoint == null) {
                 Element endpointElement = firstDescendant(element, "endpoint");
                 if (endpointElement != null) {
@@ -979,7 +1103,13 @@ public class TestSuiteScanner {
                 }
             }
             if (endpoint != null) {
-                processEndpointReference(endpoint, canonical != null ? canonical : path, metrics);
+                processEndpointReference(endpoint, actionName, metrics);
+            }
+        }
+        if (lower.contains(":")) {
+            String group = actionName.substring(0, actionName.indexOf(':'));
+            if (KNOWN_ENDPOINT_GROUPS.contains(group.toLowerCase(Locale.ROOT))) {
+                processXmlGroupEndpoint(group, element, metrics);
             }
         }
         if (lower.equals("createendpoint")) {
@@ -1005,9 +1135,38 @@ public class TestSuiteScanner {
                 processEndpointDeclarationUri(uri, name, metrics);
             }
         }
-        for (Element message : descendants(element, "message")) {
+        for (Element message : ownedMessages(element)) {
             processXmlMessage(message, metrics);
         }
+    }
+
+    private void processXmlGroupEndpoint(String group, Element element, FileMetrics metrics) {
+        String groupName = group.contains(":") ? group.substring(0, group.indexOf(':')) : group;
+        if (!KNOWN_ENDPOINT_GROUPS.contains(groupName.toLowerCase(Locale.ROOT))) {
+            return;
+        }
+        for (String subtype : List.of("client", "server")) {
+            String endpoint = attribute(element, subtype);
+            if (endpoint != null) {
+                processGroupEndpointReference(groupName, subtype, endpoint, metrics);
+            }
+        }
+    }
+
+    private List<Element> ownedMessages(Element element) {
+        List<Element> messages = new ArrayList<>();
+        for (Element child : childElements(element)) {
+            String tag = tagName(child);
+            if (tag.equals("actions")) {
+                continue;
+            }
+            if (tag.equals("message")) {
+                messages.add(child);
+            } else {
+                messages.addAll(ownedMessages(child));
+            }
+        }
+        return messages;
     }
 
     private void processXmlMessage(Element message, FileMetrics metrics) {
@@ -1110,6 +1269,9 @@ public class TestSuiteScanner {
         Matcher methodMatcher = JAVA_GROOVY_METHOD.matcher(actionCode);
         while (methodMatcher.find()) {
             String method = methodMatcher.group(1);
+            if (!isActionCall(actionCode, methodMatcher.start(1), method)) {
+                continue;
+            }
             if ((method.equals("start") || method.equals("stop"))
                     && isInside(methodMatcher.start(), testcontainersRanges)) {
                 continue;
@@ -1185,6 +1347,26 @@ public class TestSuiteScanner {
             metrics.mockServerDetails.add("MockServer");
         }
         return metrics.finish();
+    }
+
+    private boolean isActionCall(String code, int start, String method) {
+        int before = start - 1;
+        while (before >= 0 && Character.isWhitespace(code.charAt(before))) {
+            before--;
+        }
+        if (before >= 0 && code.charAt(before) == '.') {
+            if (!(method.equals("send") || method.equals("receive"))) {
+                return false;
+            }
+        }
+
+        int lineStart = code.lastIndexOf('\n', start - 1) + 1;
+        String linePrefix = code.substring(lineStart, start).stripTrailing();
+        if (linePrefix.matches("(?s).*\\b(?:void|boolean|byte|short|int|long|float|double|char|String"
+                + "|[A-Z][\\w$<>?,.\\[\\]]*)$")) {
+            return false;
+        }
+        return true;
     }
 
     private boolean isInside(int index, List<int[]> ranges) {
@@ -1302,7 +1484,7 @@ public class TestSuiteScanner {
         if (lower.contains("oracle")) return "Oracle";
         if (lower.contains("mssql") || lower.contains("sqlserver")) return "SQL Server";
         if (lower.contains("compose")) return "Docker Compose";
-        Matcher image = Pattern.compile("\\\\.(?:image|containerName)\\\\s*\\\\(\\\\s*[\\\"']([^\\\"']+)[\\\"']").matcher(block);
+        Matcher image = CONTAINER_IMAGE_IN_BLOCK.matcher(block);
         if (image.find()) {
             return image.group(1);
         }
@@ -1345,11 +1527,33 @@ public class TestSuiteScanner {
     private void scanCodeJdbc(String code, FileMetrics metrics) {
         Matcher jdbc = JDBC_URL.matcher(code);
         while (jdbc.find()) {
-            metrics.dbDetails.add(jdbc.group());
+            metrics.dbDetails.add(redactJdbcUrl(jdbc.group()));
             if (metrics.dbConnections == 0) {
                 metrics.dbConnections++;
             }
         }
+    }
+
+    private String redactJdbcUrl(String url) {
+        String sanitized = url;
+        int query = sanitized.indexOf('?');
+        if (query >= 0) {
+            sanitized = sanitized.substring(0, query);
+        }
+        int parameters = sanitized.indexOf(';');
+        if (parameters >= 0) {
+            sanitized = sanitized.substring(0, parameters);
+        }
+        int scheme = sanitized.indexOf("//");
+        if (scheme >= 0) {
+            int hostStart = scheme + 2;
+            int at = sanitized.indexOf('@', hostStart);
+            int slash = sanitized.indexOf('/', hostStart);
+            if (at >= 0 && (slash < 0 || at < slash)) {
+                sanitized = sanitized.substring(0, hostStart) + sanitized.substring(at + 1);
+            }
+        }
+        return sanitized;
     }
 
     private boolean containsMockServer(String code) {

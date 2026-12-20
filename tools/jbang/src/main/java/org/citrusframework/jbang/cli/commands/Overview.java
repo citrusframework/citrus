@@ -112,6 +112,9 @@ public class Overview extends CitrusCommand {
                 }
             }
         }
+        if (resolvedPaths.size() > 1) {
+            throw new IllegalArgumentException("Only one directory or test file can be scanned at a time");
+        }
         Path directory = resolvedPaths.isEmpty() ? Paths.get(".") : Paths.get(resolvedPaths.getFirst());
         TestSuiteOverview overview = new TestSuiteScanner().scan(directory, recursiveScan);
         printer().println(new OverviewRenderer().render(overview, selectedFormat));

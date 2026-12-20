@@ -69,7 +69,7 @@ public class TestSuiteScannerTest {
         Assertions.assertEquals(1, overview.testActions().get("send"));
         Assertions.assertEquals(1, overview.testActions().get("receive"));
         Assertions.assertEquals(1, overview.testActions().get("echo"));
-        Assertions.assertEquals(1, overview.validations().get("JSON validation"));
+        Assertions.assertEquals(2, overview.validations().get("JSON validation"));
         Assertions.assertEquals(1, overview.validations().get("JSON Path validation"));
 
         EndpointSummary jms = endpoint(overview, "JMS endpoints");
@@ -153,6 +153,263 @@ public class TestSuiteScannerTest {
         Assertions.assertEquals(1, javaOverview.testFilesByDsl().get("Java"));
         Assertions.assertEquals(1, javaOverview.testActions().get("create-variable"));
         Assertions.assertEquals(1, javaOverview.testActions().get("echo"));
+    }
+
+    @Test
+    public void shouldAggregateEndpointCountsAcrossFiles() throws Exception {
+        Files.writeString(tempDir.resolve("first.citrus.it.yaml"), """
+                name: first
+                actions:
+                  - send:
+                      endpoint: http://localhost:8080/first
+                """);
+        Files.writeString(tempDir.resolve("second.citrus.it.yaml"), """
+                name: second
+                actions:
+                  - send:
+                      endpoint: http://localhost:8080/second
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertEquals(2, overview.totalTestFiles());
+        Assertions.assertEquals(2, endpoint(overview, "HTTP clients").count());
+        Assertions.assertEquals(2, overview.protocols().get("HTTP/HTTPS"));
+    }
+
+    @Test
+    public void shouldCountXmlValidationInsideContainerOnlyOnce() throws Exception {
+        Files.writeString(tempDir.resolve("container.citrus.it.xml"), """
+                <test xmlns="http://citrusframework.org/schema/xml/testcase" name="container">
+                  <actions>
+                    <sequential>
+                      <actions>
+                        <receive endpoint="kafka:orders">
+                          <message type="json">
+                            <validate path="$.id"/>
+                          </message>
+                        </receive>
+                      </actions>
+                    </sequential>
+                  </actions>
+                </test>
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertEquals(1, overview.testActions().get("receive"));
+        Assertions.assertEquals(1, overview.validations().get("JSON validation"));
+        Assertions.assertEquals(1, endpoint(overview, "Kafka endpoints").count());
+    }
+
+    @Test
+    public void shouldSanitizeListMapValuesStartingWithMatcherIndicator() throws Exception {
+        Files.writeString(tempDir.resolve("matcher.citrus.it.yaml"), """
+                name: matcher
+                actions:
+                  - receive:
+                      endpoint: kafka:test
+                      message:
+                        headers:
+                          - value: @ignore@
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertTrue(overview.warnings().isEmpty(), overview.warnings().toString());
+        Assertions.assertEquals(1, overview.totalTestFiles());
+        Assertions.assertEquals(1, overview.testActions().get("receive"));
+    }
+
+    @Test
+    public void shouldScanYamlHttpGroupActionsAndGroupEndpoints() throws Exception {
+        Files.writeString(tempDir.resolve("http-group.citrus.it.yaml"), """
+                name: http-group
+                actions:
+                  - http:
+                      server: httpServer
+                      receiveRequest:
+                        POST:
+                          path: /orders
+                          validate:
+                            - xpath:
+                                - expression: //id
+                                  value: 1
+                  - http:
+                      client: httpClient
+                      sendRequest:
+                        GET:
+                          path: /orders
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertTrue(overview.warnings().isEmpty(), overview.warnings().toString());
+        Assertions.assertEquals(1, overview.testActions().get("http:receiveRequest"));
+        Assertions.assertEquals(1, overview.testActions().get("http:sendRequest"));
+        Assertions.assertFalse(overview.testActions().containsKey("http"));
+        Assertions.assertEquals(1, overview.validations().get("XPath validation"));
+        Assertions.assertEquals(1, endpoint(overview, "HTTP servers").count());
+        Assertions.assertEquals(1, endpoint(overview, "HTTP clients").count());
+        Assertions.assertEquals(2, overview.protocols().get("HTTP/HTTPS"));
+    }
+
+    @Test
+    public void shouldScanXmlHttpGroupActionsAndEndpoints() throws Exception {
+        Files.writeString(tempDir.resolve("http-group.citrus.it.xml"), """
+                <test xmlns="http://citrusframework.org/schema/xml/testcase" name="http-group">
+                  <actions>
+                    <http client="echoHttpClient">
+                      <send-request>
+                        <POST path="/orders">
+                          <body><data>hello</data></body>
+                        </POST>
+                      </send-request>
+                    </http>
+                    <http server="echoHttpServer">
+                      <receive-request>
+                        <POST path="/orders" type="plaintext"/>
+                      </receive-request>
+                    </http>
+                  </actions>
+                </test>
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertTrue(overview.warnings().isEmpty(), overview.warnings().toString());
+        Assertions.assertEquals(1, overview.testActions().get("http:sendRequest"));
+        Assertions.assertEquals(1, overview.testActions().get("http:receiveRequest"));
+        Assertions.assertFalse(overview.testActions().containsKey("http"));
+        Assertions.assertEquals(1, endpoint(overview, "HTTP clients").count());
+        Assertions.assertEquals(1, endpoint(overview, "HTTP servers").count());
+        Assertions.assertEquals(2, overview.protocols().get("HTTP/HTTPS"));
+        Assertions.assertTrue(overview.externalDependencies().stream().anyMatch(d -> d.name().equals("Mock servers")));
+    }
+
+    @Test
+    public void shouldScanKebabCaseHooksAndFlatSuiteForms() throws Exception {
+        Files.writeString(tempDir.resolve("kebab.citrus.it.yaml"), """
+                test-suite:
+                  name: kebab
+                  before-all:
+                    - echo:
+                        message: before
+                  after-all:
+                    - echo:
+                        message: after
+                  tests:
+                    - name: a
+                      actions:
+                        - echo:
+                            message: a
+                """);
+        Files.writeString(tempDir.resolve("flat.citrus.it.yaml"), """
+                name: flat
+                beforeAll:
+                  - echo:
+                      message: before
+                tests:
+                  - name: ok
+                    actions:
+                      - echo:
+                          message: ok
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertEquals(2, overview.totalTestFiles());
+        Assertions.assertEquals(5, overview.testActions().get("echo"));
+        Assertions.assertTrue(overview.warnings().isEmpty(), overview.warnings().toString());
+    }
+
+    @Test
+    public void shouldSkipIgnoredDirectories() throws Exception {
+        Files.createDirectories(tempDir.resolve("target"));
+        Files.writeString(tempDir.resolve("target/ignored.citrus.it.yaml"), """
+                name: ignored
+                actions:
+                  - echo:
+                      message: ignored
+                """);
+        Files.createDirectories(tempDir.resolve(".hidden"));
+        Files.writeString(tempDir.resolve(".hidden/ignored.citrus.it.yaml"), """
+                name: hidden
+                actions:
+                  - echo:
+                      message: hidden
+                """);
+        Files.createDirectories(tempDir.resolve("suite"));
+        Files.writeString(tempDir.resolve("suite/visible.citrus.it.yaml"), """
+                name: visible
+                actions:
+                  - echo:
+                      message: visible
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertEquals(1, overview.totalTestFiles());
+        Assertions.assertEquals(1, overview.testActions().get("echo"));
+    }
+
+    @Test
+    public void shouldIgnoreNonCitrusJavaCallsAndRedactJdbcCredentials() throws Exception {
+        Files.writeString(tempDir.resolve("SafeIT.java"), """
+                package sample;
+
+                import org.citrusframework.TestCaseRunner;
+                import org.citrusframework.annotations.CitrusResource;
+                import org.citrusframework.annotations.CitrusTest;
+                import org.testcontainers.containers.KafkaContainer;
+                import org.testcontainers.containers.PostgreSQLContainer;
+
+                class SafeIT {
+                    @CitrusResource
+                    TestCaseRunner runner;
+
+                    private void send() {
+                    }
+
+                    @CitrusTest
+                    void test() throws Exception {
+                        Thread.sleep(10);
+                        org.junit.jupiter.api.Assertions.fail("not yet");
+                        Server httpServer = null;
+                        httpServer.start();
+                        Container container = null;
+                        container.stop();
+                        String url = "jdbc:postgresql://user:pass@db:5432/app?user=app&password=s3cret";
+                        PostgreSQLContainer<?> pg = new PostgreSQLContainer<>("postgres:16");
+                        KafkaContainer kafka = new KafkaContainer<>();
+                        runner.then(http().client("api").send().post("/x"));
+                        runner.then(testcontainers().start().image("redis:7"));
+                    }
+                }
+                """);
+
+        TestSuiteOverview overview = new TestSuiteScanner().scan(tempDir, true);
+
+        Assertions.assertTrue(overview.warnings().isEmpty(), overview.warnings().toString());
+        Assertions.assertEquals(1, overview.totalTestFiles());
+        Assertions.assertEquals(1, overview.testActions().get("send"));
+        Assertions.assertFalse(overview.testActions().containsKey("sleep"));
+        Assertions.assertFalse(overview.testActions().containsKey("fail"));
+        Assertions.assertFalse(overview.testActions().containsKey("start"));
+        Assertions.assertFalse(overview.testActions().containsKey("stop"));
+
+        var testcontainers = overview.externalDependencies().stream()
+                .filter(d -> d.name().equals("Testcontainers")).findFirst().orElseThrow();
+        Assertions.assertEquals(3, testcontainers.count());
+        Assertions.assertTrue(testcontainers.details().contains("PostgreSQL"));
+        Assertions.assertTrue(testcontainers.details().contains("Kafka"));
+        Assertions.assertTrue(testcontainers.details().contains("redis:7"));
+
+        var database = overview.externalDependencies().stream()
+                .filter(d -> d.name().equals("Database connections")).findFirst().orElseThrow();
+        Assertions.assertTrue(database.details().contains("jdbc:postgresql://db:5432/app"), database.details().toString());
+        Assertions.assertTrue(database.details().stream().noneMatch(d -> d.contains("password") || d.contains("user=app")
+                || d.contains("pass@")));
     }
 
     private EndpointSummary endpoint(TestSuiteOverview overview, String name) {
