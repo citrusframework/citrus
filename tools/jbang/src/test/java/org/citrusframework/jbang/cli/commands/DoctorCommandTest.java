@@ -18,15 +18,23 @@ package org.citrusframework.jbang.cli.commands;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.JsonSupport;
+import org.citrusframework.jbang.cli.LoggingSupport;
 import org.citrusframework.jbang.cli.doctor.CheckResult;
 import org.citrusframework.jbang.cli.doctor.CheckStatus;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 
 public class DoctorCommandTest extends CommandTest {
@@ -95,6 +103,73 @@ public class DoctorCommandTest extends CommandTest {
         String output = captured.toString();
         Assertions.assertTrue(output.contains("doctor"));
         Assertions.assertTrue(output.contains("--json"));
+    }
+
+    @Test
+    public void shouldSilenceLoggingForJsonOutput() throws Exception {
+        LoggingSupport.configureLog("info", false, null);
+        Logger rootLogger = (Logger) LogManager.getRootLogger();
+        List<LogEvent> events = new ArrayList<>();
+        AbstractAppender appender = new AbstractAppender("capture", null, PatternLayout.newBuilder().build(), false) {
+            @Override
+            public void append(LogEvent event) {
+                events.add(event.toImmutable());
+            }
+        };
+        appender.start();
+        rootLogger.addAppender(appender);
+        Doctor doctor = doctor(() -> {
+            LoggerFactory.getLogger(DoctorCommandTest.class).info("probe log line");
+            return List.of(new CheckResult("Java", CheckStatus.OK, "21.0.2"));
+        });
+        doctor.json = true;
+
+        int exitCode;
+        try {
+            exitCode = doctor.call();
+        } finally {
+            rootLogger.removeAppender(appender);
+            appender.stop();
+        }
+
+        Assertions.assertEquals(0, exitCode);
+        Assertions.assertTrue(events.isEmpty());
+        JsonNode json = JsonSupport.json().readTree(printer.getOutput());
+        Assertions.assertTrue(json.path("passed").asBoolean());
+    }
+
+    @Test
+    public void shouldEmitJsonErrorWhenChecksThrow() {
+        Doctor doctor = doctor(() -> {
+            throw new IllegalStateException("boom");
+        });
+        doctor.json = true;
+
+        Assertions.assertEquals(1, doctor.call());
+        JsonNode json = JsonSupport.json().readTree(printer.getOutput());
+        Assertions.assertFalse(json.path("passed").asBoolean());
+        Assertions.assertEquals(0, json.path("checks").size());
+        Assertions.assertEquals("boom", json.path("error").asString());
+    }
+
+    @Test
+    public void shouldWriteTableErrorToStderr() {
+        Doctor doctor = doctor(() -> {
+            throw new IllegalStateException("boom");
+        });
+        PrintStream originalErr = System.err;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        int exitCode;
+        try {
+            System.setErr(new PrintStream(captured, true));
+            exitCode = doctor.call();
+        } finally {
+            System.setErr(originalErr);
+        }
+
+        Assertions.assertEquals(1, exitCode);
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(captured.toString().contains("Failed to run health checks: boom"));
     }
 
     private Doctor doctor(Supplier<List<CheckResult>> results) {

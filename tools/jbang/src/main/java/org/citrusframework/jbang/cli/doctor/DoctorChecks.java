@@ -29,8 +29,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import org.citrusframework.jbang.cli.maven.MavenDependencyResolver;
-
 public class DoctorChecks {
 
     static final Duration COMMAND_TIMEOUT = Duration.ofSeconds(10);
@@ -55,11 +53,10 @@ public class DoctorChecks {
     }
 
     public static DoctorChecks defaults() {
-        MavenDependencyResolver resolver = new MavenDependencyResolver();
         return new DoctorChecks(
                 DoctorEnvironment.system(),
                 new ProcessCommandRunner(),
-                (gav, snapshots) -> !resolver.resolve(gav, snapshots, false).isEmpty(),
+                new HttpMavenCentralProbe(),
                 new DefaultDockerSocketProbe(),
                 path -> Files.getFileStore(path).getUsableSpace(),
                 DEFAULT_MAVEN_TIMEOUT);
@@ -156,7 +153,8 @@ public class DoctorChecks {
     }
 
     CheckResult checkMaven() {
-        CommandExecution execution = commandRunner.run(List.of("mvn", "--version"), COMMAND_TIMEOUT);
+        CommandExecution execution = commandRunner.run(
+                mavenCommand(System.getProperty("os.name", "")), COMMAND_TIMEOUT);
         if (execution.succeeded()) {
             String firstLine = execution.output().lines().findFirst().orElse("Maven available");
             return new CheckResult("Maven", CheckStatus.OK, firstLine);
@@ -167,6 +165,13 @@ public class DoctorChecks {
         }
         return new CheckResult("Maven", CheckStatus.WARN,
                 "Not found on PATH (only needed for 'citrus export')");
+    }
+
+    static List<String> mavenCommand(String osName) {
+        if (osName != null && osName.toLowerCase(Locale.ROOT).contains("win")) {
+            return List.of("mvn.cmd", "--version");
+        }
+        return List.of("mvn", "--version");
     }
 
     ContainerRuntime detectContainerRuntime() {
