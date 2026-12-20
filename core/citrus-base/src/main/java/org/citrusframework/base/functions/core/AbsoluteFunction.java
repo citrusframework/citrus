@@ -37,7 +37,7 @@ public class AbsoluteFunction implements NumberFunction {
         if (param.contains(".")) {
             return String.valueOf(abs(parseDouble(param)));
         } else {
-            return String.valueOf(abs(parseInt(param)));
+            return String.valueOf(abs((long) parseInt(param)));
         }
     }
 }
