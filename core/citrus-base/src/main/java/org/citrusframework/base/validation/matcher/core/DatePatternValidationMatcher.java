@@ -16,9 +16,8 @@
 
 package org.citrusframework.base.validation.matcher.core;
 
-import java.text.ParseException;
+import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
-import java.util.regex.PatternSyntaxException;
 
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.context.TestContext;
@@ -36,7 +35,7 @@ public class DatePatternValidationMatcher implements StringValidationMatcher {
     	SimpleDateFormat dateFormat;
     	try {
     		dateFormat = new SimpleDateFormat(control);
-    	} catch (PatternSyntaxException e) {
+    	} catch (IllegalArgumentException e) {
     		throw new ValidationException(this.getClass().getSimpleName()
                     + " failed for field '" + fieldName + "' " +
                     ". Found invalid date format", e);
@@ -47,13 +46,15 @@ public class DatePatternValidationMatcher implements StringValidationMatcher {
                     ". Received null value, expected date format is '" + control + "'");
     	}
 
-    	try {
-			dateFormat.parse(value);
-		} catch (ParseException e) {
+        // Reject impossible dates (e.g. February 30) instead of rolling them
+        // over into the next month, and require the whole value to match.
+        dateFormat.setLenient(false);
+        ParsePosition position = new ParsePosition(0);
+        if (dateFormat.parse(value, position) == null || position.getIndex() != value.length()) {
             throw new ValidationException(this.getClass().getSimpleName()
                     + " failed for field '" + fieldName + "'" +
-                    		". Received invalid date format for value '" + value
-                    + "', expected date format is '" + control + "'", e);
-		}
+                            ". Received invalid date format for value '" + value
+                    + "', expected date format is '" + control + "'");
+        }
     }
 }
