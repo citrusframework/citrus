@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 public record ExportOptions(Path exportDir, boolean createMode, String runtime, String gav,
-                            String name, List<String> dependencies, boolean dryRun, boolean clean,
+                            String name, List<String> dependencies, List<String> modules,
+                            boolean dryRun, boolean clean,
                             String citrusVersion, String packageName, List<Path> testFiles) {
 }

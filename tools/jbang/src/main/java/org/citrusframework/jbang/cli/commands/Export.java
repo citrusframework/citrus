@@ -61,6 +61,10 @@ public class Export extends CitrusCommand {
             description = "Additional Maven dependencies to include")
     List<String> dependencies;
 
+    @OptionList(name = "modules", valueSeparator = ',',
+            description = "Additional Citrus modules to include")
+    List<String> modules;
+
     @Option(name = "export-dir", defaultValue = ".",
             description = "Output directory")
     String exportDir = ".";
@@ -129,7 +133,9 @@ public class Export extends CitrusCommand {
         }
 
         ExportOptions options = new ExportOptions(targetDir, createMode, runtime, gav, name,
-                dependencies == null ? List.of() : dependencies, dryRun, clean, resolvedVersion,
+                dependencies == null ? List.of() : dependencies,
+                modules == null ? List.of() : modules,
+                dryRun, clean, resolvedVersion,
                 packageName, testFiles);
         new ProjectExporter().export(options, printer());
         return 0;
@@ -137,6 +143,7 @@ public class Export extends CitrusCommand {
 
     private List<Path> resolveTestFiles() throws IOException {
         Set<Path> resolved = new LinkedHashSet<>();
+        Path exportTarget = Paths.get(exportDir).toAbsolutePath().normalize();
         if (files != null && !files.isEmpty()) {
             for (String file : files) {
                 Path path = Paths.get(file).toAbsolutePath().normalize();
@@ -146,11 +153,12 @@ public class Export extends CitrusCommand {
                 if (Files.isDirectory(path)) {
                     try (Stream<Path> stream = Files.walk(path)) {
                         stream.filter(Files::isRegularFile)
+                                .filter(candidate -> !shouldSkipPath(candidate, exportTarget))
                                 .filter(this::isSupportedTestFile)
                                 .sorted(Comparator.comparing(Path::toString))
                                 .forEach(resolved::add);
                     }
-                } else if (isSupportedTestFile(path)) {
+                } else if (isSupportedTestFile(path) && !shouldSkipPath(path, exportTarget)) {
                     resolved.add(path);
                 } else {
                     throw new IllegalArgumentException("Unsupported test file type: " + file);
@@ -159,6 +167,7 @@ public class Export extends CitrusCommand {
         } else {
             try (Stream<Path> stream = Files.list(Paths.get(".").toAbsolutePath().normalize())) {
                 stream.filter(Files::isRegularFile)
+                        .filter(candidate -> !shouldSkipPath(candidate, exportTarget))
                         .filter(this::isSupportedTestFile)
                         .sorted(Comparator.comparing(Path::toString))
                         .forEach(resolved::add);
@@ -168,7 +177,58 @@ public class Export extends CitrusCommand {
     }
 
     private boolean isSupportedTestFile(Path path) {
-        String extension = FileUtils.getFileExtension(path.getFileName().toString()).toLowerCase();
-        return SUPPORTED_EXTENSIONS.contains(extension);
+        String fileName = path.getFileName().toString();
+        if (isExcludedFileName(fileName, true)) {
+            return false;
+        }
+        String extension = FileUtils.getFileExtension(fileName).toLowerCase();
+        if (!SUPPORTED_EXTENSIONS.contains(extension)) {
+            return false;
+        }
+        if (fileName.startsWith(".")) {
+            return false;
+        }
+        if (extension.equals("java") || extension.equals("groovy") || extension.equals("feature")) {
+            return true;
+        }
+        String[] testSourcePatterns = CitrusJBangMain.Settings.getTestSourceFileExt();
+        for (String pattern : testSourcePatterns) {
+            if (fileName.endsWith(pattern)) {
+                return true;
+            }
+        }
+        // Plain YAML/XML files are accepted when they are not common non-test project descriptors.
+        return !isExcludedFileName(fileName, false);
+    }
+
+    private boolean shouldSkipPath(Path path, Path exportTarget) {
+        if (path.toAbsolutePath().normalize().startsWith(exportTarget)) {
+            try {
+                Path cwd = Paths.get(".").toAbsolutePath().normalize();
+                if (!exportTarget.equals(cwd)) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+                // Keep checking path segments.
+            }
+        }
+        for (Path segment : path) {
+            String value = segment.toString();
+            if (value.startsWith(".") || Set.of("target", "build", "out", "node_modules", "dist").contains(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isExcludedFileName(String fileName, boolean explicitCheck) {
+        String lower = fileName.toLowerCase();
+        Set<String> excluded = Set.of("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
+                "settings.gradle.kts", "jbang.properties", "ci.yml", "ci.yaml", "docker-compose.yml",
+                "docker-compose.yaml", "application.yml", "application.yaml", "application.properties");
+        if (excluded.contains(lower) || lower.startsWith("readme")) {
+            return true;
+        }
+        return explicitCheck && lower.equals("citrus-application.properties");
     }
 }

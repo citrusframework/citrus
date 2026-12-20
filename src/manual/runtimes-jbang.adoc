@@ -424,7 +424,9 @@ PID   NAME         STATUS  AGE
 
 The `export` command integrates Citrus JBang test sources into a Maven project.
 When the target directory already contains a `pom.xml`, the command adds required Citrus test dependencies, the Citrus BOM and Maven Failsafe plugin configuration conservatively.
+It detects the existing Citrus version from project properties or dependencies and keeps the BOM import in sync with it.
 The command then places test files into the existing test source and resource directories.
+It generates JUnit platform runners for YAML, XML, Groovy and Cucumber feature tests, and annotates Java DSL tests so Maven Failsafe executes them.
 
 .Export tests into existing project
 [source,shell]
@@ -434,6 +436,9 @@ citrus export my-http-test.yaml --export-dir ./my-service --package com.acme.tes
 
 When no `pom.xml` exists, the command scaffolds a new Maven project.
 Use `--gav` and `--name` to configure project coordinates, `--runtime` to select `junit5`, `spring-boot` or `quarkus`, and `--dry-run` to preview changes without writing files.
+Additional Citrus modules and dependencies can be added with `--modules` and `--dep` options.
+The generated project includes `citrus-application.properties`, logging configuration and runtime settings.
+The `--clean` option removes managed test directories before exporting into a new project.
 
 .Create a new Maven project from JBang tests
 [source,shell]

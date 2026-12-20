@@ -43,19 +43,29 @@ public class PomMerger {
     private static final String CITRUS_GROUP = "org.citrusframework";
     private static final String BOM_ARTIFACT = "citrus-bom";
     private static final String FAILSAFE_ARTIFACT = "maven-failsafe-plugin";
+    private static final String QUARKUS_GROUP = "io.quarkus";
+    private static final String QUARKUS_BOM_ARTIFACT = "quarkus-bom";
+    private static final String QUARKUS_PLUGIN_ARTIFACT = "quarkus-maven-plugin";
+    private static final String QUARKUS_PLATFORM_VERSION = "3.40.1.2";
 
     private final Document document;
     private final Element project;
     private final String namespace;
     private final List<Dependency> dependenciesToAdd;
     private final String citrusVersion;
+    private final String runtime;
     private final List<String> summaryLines = new ArrayList<>();
     private boolean changed;
     private boolean failsafeAlreadyPresent;
 
     public PomMerger(String pomContent, List<Dependency> dependenciesToAdd, String citrusVersion) {
+        this(pomContent, dependenciesToAdd, citrusVersion, "junit5");
+    }
+
+    public PomMerger(String pomContent, List<Dependency> dependenciesToAdd, String citrusVersion, String runtime) {
         this.dependenciesToAdd = dependenciesToAdd;
         this.citrusVersion = citrusVersion;
+        this.runtime = runtime;
         this.document = parse(pomContent);
         this.project = document.getDocumentElement();
         this.namespace = project.getNamespaceURI();
@@ -63,9 +73,15 @@ public class PomMerger {
 
     public MergeResult merge() {
         mergeBom();
+        if ("quarkus".equals(runtime)) {
+            mergeQuarkusBom();
+        }
         mergeProperties();
         mergeDependencies();
         mergeFailsafePlugin();
+        if ("quarkus".equals(runtime)) {
+            mergeQuarkusPlugin();
+        }
 
         if (!changed) {
             return new MergeResult(false, null, summaryLines, failsafeAlreadyPresent);
@@ -81,8 +97,8 @@ public class PomMerger {
             for (Element dependency : findDirectChildren(dependencies, "dependency")) {
                 if (CITRUS_GROUP.equals(childText(dependency, "groupId"))
                         && BOM_ARTIFACT.equals(childText(dependency, "artifactId"))) {
-                    summaryLines.add("+ dependencyManagement: %s:%s:%s (already present, skipped)"
-                            .formatted(CITRUS_GROUP, BOM_ARTIFACT, citrusVersion));
+                    summaryLines.add("- dependencyManagement: %s:%s (already present, skipped)"
+                            .formatted(CITRUS_GROUP, BOM_ARTIFACT));
                     return;
                 }
             }
@@ -97,10 +113,41 @@ public class PomMerger {
             addFormattedChild(dependencyManagement, dependencies, childIndent(dependencyManagement, "    "));
         }
 
-        Element bom = createDependencyElement(new Dependency(CITRUS_GROUP, BOM_ARTIFACT, citrusVersion, "import", "pom"),
+        Element bom = createDependencyElement(
+                new Dependency(CITRUS_GROUP, BOM_ARTIFACT, "${citrus.version}", "import", "pom", null),
                 childIndent(dependencies, "      "));
         addFormattedChild(dependencies, bom, childIndent(dependencies, "      "));
         summaryLines.add("+ dependencyManagement: %s:%s:%s".formatted(CITRUS_GROUP, BOM_ARTIFACT, citrusVersion));
+        changed = true;
+    }
+
+    private void mergeQuarkusBom() {
+        Element dependencyManagement = findDirectChild(project, "dependencyManagement");
+        Element dependencies = dependencyManagement == null ? null : findDirectChild(dependencyManagement, "dependencies");
+        if (dependencies != null) {
+            for (Element dependency : findDirectChildren(dependencies, "dependency")) {
+                if (QUARKUS_GROUP.equals(childText(dependency, "groupId"))
+                        && QUARKUS_BOM_ARTIFACT.equals(childText(dependency, "artifactId"))) {
+                    summaryLines.add("- dependencyManagement: %s:%s (already present, skipped)"
+                            .formatted(QUARKUS_GROUP, QUARKUS_BOM_ARTIFACT));
+                    return;
+                }
+            }
+        }
+        if (dependencyManagement == null) {
+            dependencyManagement = createElement("dependencyManagement");
+            addFormattedChild(project, dependencyManagement, childIndent(project, "  "));
+        }
+        if (dependencies == null) {
+            dependencies = createElement("dependencies");
+            addFormattedChild(dependencyManagement, dependencies, childIndent(dependencyManagement, "    "));
+        }
+        String indent = childIndent(dependencies, "      ");
+        Element bom = createDependencyElement(
+                new Dependency(QUARKUS_GROUP, QUARKUS_BOM_ARTIFACT, QUARKUS_PLATFORM_VERSION, "import", "pom", null),
+                indent);
+        addFormattedChild(dependencies, bom, indent);
+        summaryLines.add("+ dependencyManagement: %s:%s:%s".formatted(QUARKUS_GROUP, QUARKUS_BOM_ARTIFACT, QUARKUS_PLATFORM_VERSION));
         changed = true;
     }
 
@@ -156,7 +203,7 @@ public class PomMerger {
             for (Element plugin : findDirectChildren(plugins, "plugin")) {
                 if (FAILSAFE_ARTIFACT.equals(childText(plugin, "artifactId"))) {
                     failsafeAlreadyPresent = true;
-                    summaryLines.add("+ plugin: %s (already present, skipped)".formatted(FAILSAFE_ARTIFACT));
+                    summaryLines.add("- plugin: %s (already present, skipped)".formatted(FAILSAFE_ARTIFACT));
                     return;
                 }
             }
@@ -173,6 +220,31 @@ public class PomMerger {
         String pluginIndent = childIndent(plugins, "      ");
         addFormattedChild(plugins, createFailsafePlugin(pluginIndent), pluginIndent);
         summaryLines.add("+ plugin: %s".formatted(FAILSAFE_ARTIFACT));
+        changed = true;
+    }
+
+    private void mergeQuarkusPlugin() {
+        Element build = findDirectChild(project, "build");
+        Element plugins = build == null ? null : findDirectChild(build, "plugins");
+        if (plugins != null) {
+            for (Element plugin : findDirectChildren(plugins, "plugin")) {
+                if (QUARKUS_PLUGIN_ARTIFACT.equals(childText(plugin, "artifactId"))) {
+                    summaryLines.add("- plugin: %s (already present, skipped)".formatted(QUARKUS_PLUGIN_ARTIFACT));
+                    return;
+                }
+            }
+        }
+        if (build == null) {
+            build = createElement("build");
+            addFormattedChild(project, build, childIndent(project, "  "));
+        }
+        if (plugins == null) {
+            plugins = createElement("plugins");
+            addFormattedChild(build, plugins, childIndent(build, "    "));
+        }
+        String pluginIndent = childIndent(plugins, "      ");
+        addFormattedChild(plugins, createQuarkusPlugin(pluginIndent), pluginIndent);
+        summaryLines.add("+ plugin: %s".formatted(QUARKUS_PLUGIN_ARTIFACT));
         changed = true;
     }
 
@@ -198,6 +270,28 @@ public class PomMerger {
         return plugin;
     }
 
+    private Element createQuarkusPlugin(String indentation) {
+        Element plugin = createElement("plugin");
+        addTextElement(plugin, "groupId", QUARKUS_GROUP, indentation + "  ");
+        addTextElement(plugin, "artifactId", QUARKUS_PLUGIN_ARTIFACT, indentation + "  ");
+        addTextElement(plugin, "version", QUARKUS_PLATFORM_VERSION, indentation + "  ");
+        addTextElement(plugin, "extensions", "true", indentation + "  ");
+        Element executions = createElement("executions");
+        addFormattedChild(plugin, executions, indentation + "  ");
+        Element execution = createElement("execution");
+        addFormattedChild(executions, execution, indentation + "    ");
+        Element goals = createElement("goals");
+        addFormattedChild(execution, goals, indentation + "      ");
+        addTextElement(goals, "goal", "build", indentation + "        ");
+        addTextElement(goals, "goal", "generate-code", indentation + "        ");
+        addTextElement(goals, "goal", "generate-code-tests", indentation + "        ");
+        appendClosingWhitespace(goals, indentation + "      ");
+        appendClosingWhitespace(execution, indentation + "    ");
+        appendClosingWhitespace(executions, indentation + "  ");
+        appendClosingWhitespace(plugin, indentation);
+        return plugin;
+    }
+
     private Element createDependencyElement(Dependency dependency, String indentation) {
         Element element = createElement("dependency");
         addTextElement(element, "groupId", dependency.groupId(), indentation + "  ");
@@ -208,8 +302,16 @@ public class PomMerger {
         if ("import".equals(dependency.scope())) {
             addTextElement(element, "type", StringUtils.hasText(dependency.type()) ? dependency.type() : "pom", indentation + "  ");
             addTextElement(element, "scope", "import", indentation + "  ");
-        } else if (StringUtils.hasText(dependency.scope())) {
-            addTextElement(element, "scope", dependency.scope(), indentation + "  ");
+        } else {
+            if (StringUtils.hasText(dependency.type())) {
+                addTextElement(element, "type", dependency.type(), indentation + "  ");
+            }
+            if (StringUtils.hasText(dependency.classifier())) {
+                addTextElement(element, "classifier", dependency.classifier(), indentation + "  ");
+            }
+            if (StringUtils.hasText(dependency.scope())) {
+                addTextElement(element, "scope", dependency.scope(), indentation + "  ");
+            }
         }
         appendClosingWhitespace(element, indentation);
         return element;
@@ -349,9 +451,52 @@ public class PomMerger {
             }
         }
 
+        String packaging = directText(project, "packaging");
+        boolean aggregator = "pom".equalsIgnoreCase(packaging) || directChild(project, "modules") != null;
+
         return new ExistingPom(groupId,
                 StringUtils.hasText(testSourceDirectory) ? testSourceDirectory : "src/test/java",
-                StringUtils.hasText(testResourceDirectory) ? testResourceDirectory : "src/test/resources");
+                StringUtils.hasText(testResourceDirectory) ? testResourceDirectory : "src/test/resources",
+                findCitrusVersion(project),
+                aggregator);
+    }
+
+    private static String findCitrusVersion(Element project) {
+        Element properties = directChild(project, "properties");
+        if (properties != null) {
+            String property = directText(properties, "citrus.version");
+            if (StringUtils.hasText(property)) {
+                return property.trim();
+            }
+        }
+        for (Element dependencies : directChildren(project, "dependencies")) {
+            String version = findCitrusDependencyVersion(dependencies);
+            if (StringUtils.hasText(version)) {
+                return version;
+            }
+        }
+        Element dependencyManagement = directChild(project, "dependencyManagement");
+        if (dependencyManagement != null) {
+            for (Element dependencies : directChildren(dependencyManagement, "dependencies")) {
+                String version = findCitrusDependencyVersion(dependencies);
+                if (StringUtils.hasText(version)) {
+                    return version;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String findCitrusDependencyVersion(Element dependencies) {
+        for (Element dependency : directChildren(dependencies, "dependency")) {
+            if (CITRUS_GROUP.equals(directText(dependency, "groupId"))) {
+                String version = directText(dependency, "version");
+                if (StringUtils.hasText(version) && !version.contains("${")) {
+                    return version.trim();
+                }
+            }
+        }
+        return null;
     }
 
     private static Element directChild(Element parent, String name) {
@@ -409,13 +554,18 @@ public class PomMerger {
         }
     }
 
-    public record Dependency(String groupId, String artifactId, String version, String scope, String type) {
+    public record Dependency(String groupId, String artifactId, String version, String scope, String type, String classifier) {
         public Dependency(String groupId, String artifactId, String version, String scope) {
-            this(groupId, artifactId, version, scope, null);
+            this(groupId, artifactId, version, scope, null, null);
+        }
+
+        public Dependency(String groupId, String artifactId, String version, String scope, String type) {
+            this(groupId, artifactId, version, scope, type, null);
         }
     }
 
-    public record ExistingPom(String groupId, String testSourceDirectory, String testResourceDirectory) {
+    public record ExistingPom(String groupId, String testSourceDirectory, String testResourceDirectory,
+                              String citrusVersion, boolean aggregator) {
     }
 
     public record MergeResult(boolean changed, String content, List<String> summaryLines, boolean failsafeAlreadyPresent) {
