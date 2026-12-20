@@ -22,11 +22,20 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
 import org.citrusframework.CitrusInstanceManager;
+import org.citrusframework.CitrusVersion;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
+import org.citrusframework.jbang.cli.LoggingSupport;
+import org.citrusframework.jbang.cli.config.ConfigKeys;
+import org.citrusframework.jbang.cli.config.ConfigScope;
 import org.citrusframework.spi.Resources;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -279,6 +288,122 @@ public class RunTest extends CommandTest {
         } else {
             System.setProperty(propertyName, previousValue);
         }
+    }
+
+    @AfterEach
+    void resetLoggingLevel() {
+        LoggingSupport.setRootLoggingLevel("INFO");
+    }
+
+    @Test
+    public void shouldParseRepositoryUrlsWithoutSplittingProtocol() {
+        Assertions.assertEquals(Map.of("custom", "https://repo.example.com/maven"),
+                Run.parseRepositories(List.of("https://repo.example.com/maven")));
+        Assertions.assertEquals(Map.of("corp", "https://repo.example.com/maven"),
+                Run.parseRepositories(List.of("corp:https://repo.example.com/maven")));
+
+        Map<String, String> twoBareUrls = Run.parseRepositories(List.of(
+                "https://a.example.com/maven",
+                "https://b.example.com/maven"));
+        Assertions.assertEquals(List.of("custom", "custom-2"), List.copyOf(twoBareUrls.keySet()));
+        Assertions.assertEquals("https://a.example.com/maven", twoBareUrls.get("custom"));
+        Assertions.assertEquals("https://b.example.com/maven", twoBareUrls.get("custom-2"));
+
+        Map<String, String> bareThenNamedCustom = Run.parseRepositories(List.of(
+                "https://a.example.com/maven",
+                "custom:https://b.example.com/maven"));
+        Assertions.assertEquals(Map.of(
+                "custom", "https://b.example.com/maven",
+                "custom-2", "https://a.example.com/maven"), bareThenNamedCustom);
+    }
+
+    @Test
+    public void shouldResolveRepositoriesFromConfigAndReplaceWithCommandLineOption() throws Exception {
+        storeGlobal(ConfigKeys.REPOS,
+                " https://a.example.com/maven , https://a.example.com/maven , corp:https://b.example.com/maven ");
+
+        Run run = new Run(createCitrusJBangMain());
+        Assertions.assertEquals(List.of("https://a.example.com/maven", "corp:https://b.example.com/maven"),
+                run.resolveRepositories(configStore));
+
+        run.repositories = List.of("https://c.example.com/maven");
+        Assertions.assertEquals(List.of("https://c.example.com/maven"), run.resolveRepositories(configStore));
+
+        run.repositories = null;
+        configStore.store(ConfigScope.GLOBAL, new Properties());
+        Assertions.assertTrue(run.resolveRepositories(configStore).isEmpty());
+    }
+
+    @Test
+    public void shouldResolveLoggingLevelFromConfigAndCommandLineOption() throws Exception {
+        storeGlobal(ConfigKeys.LOGGING_LEVEL, "DEBUG");
+
+        Run run = new Run(createCitrusJBangMain());
+        Assertions.assertEquals("DEBUG", run.resolveLoggingLevel(configStore));
+
+        run.loggingLevel = "warn";
+        Assertions.assertEquals("warn", run.resolveLoggingLevel(configStore));
+
+        run.loggingLevel = null;
+        configStore.store(ConfigScope.GLOBAL, new Properties());
+        Assertions.assertEquals("info", run.resolveLoggingLevel(configStore));
+    }
+
+    @Test
+    public void shouldApplyConfiguredLoggingLevelWhenOptionOmitted() throws Exception {
+        storeGlobal(ConfigKeys.LOGGING_LEVEL, "DEBUG");
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("run", source.toString());
+
+        Assertions.assertEquals(Level.DEBUG, LogManager.getRootLogger().getLevel());
+    }
+
+    @Test
+    public void shouldWarnWhenConfiguredCitrusVersionDiffersFromCurrentVersion() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, "0.0.1");
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("run", source.toString());
+
+        String warnings = printer.getWarningOutput();
+        Assertions.assertTrue(warnings.contains("0.0.1"), warnings);
+        Assertions.assertTrue(warnings.contains(CitrusVersion.version()), warnings);
+        Assertions.assertTrue(warnings.contains(
+                "jbang -Dcitrus.jbang.version=0.0.1 citrus@citrusframework/citrus run"), warnings);
+    }
+
+    @Test
+    public void shouldNotWarnWhenConfiguredCitrusVersionMatchesCurrentVersion() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, CitrusVersion.version());
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("run", source.toString());
+
+        Assertions.assertFalse(printer.getWarningOutput().contains("Configured Citrus version"),
+                printer.getWarningOutput());
+    }
+
+    @Test
+    public void shouldFailCleanlyOnInvalidConfiguredLoggingLevel() throws Exception {
+        Path configFile = configStore.file(ConfigScope.GLOBAL);
+        Files.createDirectories(configFile.getParent());
+        Files.writeString(configFile, "logging-level=loud\n");
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("run", source.toString());
+
+        Assertions.assertTrue(printer.getOutput().contains(configFile.toString()), printer.getOutput());
+    }
+
+    private void storeGlobal(String key, String value) throws IOException {
+        Properties properties = configStore.load(ConfigScope.GLOBAL);
+        properties.setProperty(key, value);
+        configStore.store(ConfigScope.GLOBAL, properties);
     }
 
     @Test

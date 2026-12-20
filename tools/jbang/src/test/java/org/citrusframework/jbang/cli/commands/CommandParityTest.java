@@ -51,6 +51,11 @@ public class CommandParityTest extends CommandTest {
         main.execute("agent", "start", "--help");
         main.execute("agent", "run", "--help");
         main.execute("agent", "stop", "--help");
+        main.execute("config", "--help");
+        main.execute("config", "set", "--help");
+        main.execute("config", "get", "--help");
+        main.execute("config", "list", "--help");
+        main.execute("config", "unset", "--help");
     }
 
     @Test
@@ -63,6 +68,12 @@ public class CommandParityTest extends CommandTest {
     public void shouldFailOnUnknownAgentSubcommand() {
         CitrusJBangMain main = createCitrusJBangMain(2);
         main.execute("agent", "bogus");
+    }
+
+    @Test
+    public void shouldFailOnUnknownConfigSubcommand() {
+        CitrusJBangMain main = createCitrusJBangMain(2);
+        main.execute("config", "bogus");
     }
 
     @Test
