@@ -24,7 +24,7 @@ import org.citrusframework.validation.matcher.ParameterizedValidationMatcher;
 import org.citrusframework.api.yaml.SchemaProperty;
 
 import static java.lang.Double.parseDouble;
-import static java.lang.Integer.getInteger;
+import static java.lang.Integer.parseInt;
 
 public class NumberParameter implements ParameterizedValidationMatcher.ControlParameters {
 
@@ -40,7 +40,7 @@ public class NumberParameter implements ParameterizedValidationMatcher.ControlPa
     }
 
     public int asInteger() {
-        return getInteger(getValue());
+        return parseInt(getValue());
     }
 
     public double asDouble() {

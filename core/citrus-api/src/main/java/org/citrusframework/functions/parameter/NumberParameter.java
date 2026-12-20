@@ -24,7 +24,7 @@ import org.citrusframework.functions.ParameterizedFunction;
 import org.citrusframework.api.yaml.SchemaProperty;
 
 import static java.lang.Double.parseDouble;
-import static java.lang.Integer.getInteger;
+import static java.lang.Integer.parseInt;
 
 public class NumberParameter implements ParameterizedFunction.FunctionParameters {
 
@@ -40,7 +40,7 @@ public class NumberParameter implements ParameterizedFunction.FunctionParameters
     }
 
     public int asInteger() {
-        return getInteger(getValue());
+        return parseInt(getValue());
     }
 
     public double asDouble() {
