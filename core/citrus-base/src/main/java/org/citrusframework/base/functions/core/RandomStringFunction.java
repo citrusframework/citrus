@@ -81,7 +81,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
     public static String getRandomString(int numberOfLetters, char[] alphabet, boolean includeNumbers, int minNumberOfLetters) {
         StringBuilder builder = new StringBuilder();
 
-        int upperRange = alphabet.length - 1;
+        int upperRange = alphabet.length;
 
         // make sure first character is not a number
         builder.append(alphabet[random.nextInt(upperRange)]);
