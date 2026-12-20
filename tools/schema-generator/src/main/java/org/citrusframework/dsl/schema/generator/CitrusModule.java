@@ -34,6 +34,7 @@ import com.fasterxml.classmate.AnnotationConfiguration;
 import com.fasterxml.classmate.ResolvedType;
 import com.fasterxml.classmate.members.ResolvedMethod;
 import com.github.victools.jsonschema.generator.CustomDefinition;
+import com.github.victools.jsonschema.generator.CustomDefinitionProviderV2;
 import com.github.victools.jsonschema.generator.MemberScope;
 import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.Module;
@@ -58,6 +59,7 @@ import org.citrusframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.BooleanNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -72,6 +74,8 @@ public class CitrusModule implements Module {
 
     private final AtomicBoolean blocked = new AtomicBoolean(false);
     private final InlineSchemaModule inlineSchemaModule = new InlineSchemaModule();
+    private final CustomDefinitionProviderV2 customDefinitionProvider = this::resolveCustomDefinition;
+    private final ThreadLocal<Set<Class<?>>> generatingRecursiveTypes = ThreadLocal.withInitial(HashSet::new);
 
     @Override
     public void applyToConfigBuilder(SchemaGeneratorConfigBuilder schemaGeneratorConfigBuilder) {
@@ -106,7 +110,7 @@ public class CitrusModule implements Module {
                                 return name;
                             }
                         }, it -> it))
-                .withCustomDefinitionProvider(this::resolveCustomDefinition);
+                .withCustomDefinitionProvider(customDefinitionProvider);
     }
 
     private static final Map<String, String> EXTERNAL_TYPE_DESCRIPTIONS = Map.of(
@@ -189,6 +193,27 @@ public class CitrusModule implements Module {
     }
 
     private CustomDefinition resolveCustomDefinition(ResolvedType resolvedType, SchemaGenerationContext schemaGenerationContext) {
+        Class<?> recursiveType = resolvedType.getErasedType();
+        if (isSelfReferencingSchemaType(recursiveType)) {
+            Set<Class<?>> generatingTypes = generatingRecursiveTypes.get();
+            if (generatingTypes.contains(recursiveType)) {
+                return new CustomDefinition(JsonNodeFactory.instance.objectNode(),
+                        CustomDefinition.DefinitionType.ALWAYS_REF, CustomDefinition.AttributeInclusion.YES);
+            }
+
+            generatingTypes.add(recursiveType);
+            try {
+                ObjectNode definition = schemaGenerationContext.createStandardDefinition(resolvedType, customDefinitionProvider);
+                return new CustomDefinition(definition,
+                        CustomDefinition.DefinitionType.ALWAYS_REF, CustomDefinition.AttributeInclusion.YES);
+            } finally {
+                generatingTypes.remove(recursiveType);
+                if (generatingTypes.isEmpty()) {
+                    generatingRecursiveTypes.remove();
+                }
+            }
+        }
+
         if (blocked.compareAndSet(true, false)) {
             // avoid circular schema reference
             return null;
@@ -206,6 +231,12 @@ public class CitrusModule implements Module {
         }
 
         return null;
+    }
+
+    private static boolean isSelfReferencingSchemaType(Class<?> type) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .filter(method -> method.isAnnotationPresent(SchemaProperty.class) && method.getParameterCount() == 1)
+                .anyMatch(method -> method.getParameterTypes()[0].equals(type));
     }
 
     private static void copyPropertyMetadata(JsonNode source, ObjectNode target, String... keys) {

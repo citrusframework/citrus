@@ -20,8 +20,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.citrusframework.spring.config.util.BeanDefinitionParserUtils;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.actions.FindElementAction;
+import org.citrusframework.selenium.model.ElementLocator;
+import org.citrusframework.spring.config.util.BeanDefinitionParserUtils;
+import org.citrusframework.util.StringUtils;
 import org.openqa.selenium.By;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.xml.ParserContext;
@@ -78,9 +81,37 @@ public class FindElementActionParser extends AbstractBrowserActionParser {
     protected void parseElementSelector(BeanDefinitionBuilder beanDefinition, Element element, ParserContext parserContext) {
         Element webElement = DomUtils.getChildElementByTagName(element, "element");
         if (webElement != null) {
-            String propertyValue = null;
-            String property = null;
+            ElementLocator locator = parseElementLocator(webElement);
+            if (locator != null) {
+                if (isDirectLocatorReference(webElement)) {
+                    BeanDefinitionParserUtils.setPropertyReference(beanDefinition, webElement.getAttribute("locator"), "by");
+                } else {
+                    beanDefinition.addPropertyValue("elementLocator", locator);
+                }
+            }
+        }
+    }
 
+    private boolean isDirectLocatorReference(Element webElement) {
+        return StringUtils.hasText(webElement.getAttribute("locator"))
+                && !hasSelectorAttribute(webElement)
+                && DomUtils.getChildElementByTagName(webElement, "shadow-root") == null
+                && DomUtils.getChildElementByTagName(webElement, "relative-to") == null;
+    }
+
+    private ElementLocator parseElementLocator(Element webElement) {
+        String locatorReference = webElement.getAttribute("locator");
+        boolean hasSelector = hasSelectorAttribute(webElement);
+        ElementLocator locator;
+
+        if (StringUtils.hasText(locatorReference)) {
+            if (hasSelector) {
+                throw new CitrusRuntimeException("Element locator reference must not be combined with selector attributes");
+            }
+            locator = ElementLocator.ofReference(locatorReference);
+        } else if (hasSelector) {
+            String property = null;
+            String propertyValue = null;
             if (webElement.hasAttribute("id")) {
                 property = "id";
                 propertyValue = webElement.getAttribute("id");
@@ -106,10 +137,53 @@ public class FindElementActionParser extends AbstractBrowserActionParser {
                 property = "tag-name";
                 propertyValue = webElement.getAttribute("tag-name");
             }
-
-            beanDefinition.addPropertyValue("property", property);
-            beanDefinition.addPropertyValue("propertyValue", propertyValue);
+            locator = ElementLocator.of(property, propertyValue);
+        } else {
+            locator = null;
         }
+
+        Element shadowRootElement = DomUtils.getChildElementByTagName(webElement, "shadow-root");
+        if (shadowRootElement != null) {
+            if (locator == null) {
+                throw new CitrusRuntimeException("Shadow-root locator requires an element selector");
+            }
+            ElementLocator shadowRootHost = parseElementLocator(shadowRootElement);
+            if (shadowRootHost == null) {
+                throw new CitrusRuntimeException("Shadow-root locator requires an element selector");
+            }
+            locator = locator.withShadowRoot(shadowRootHost);
+        }
+
+        Element relativeToElement = DomUtils.getChildElementByTagName(webElement, "relative-to");
+        String direction = webElement.getAttribute("direction");
+        if (StringUtils.hasText(direction)) {
+            if (relativeToElement == null) {
+                throw new CitrusRuntimeException("Locator direction requires a relative-to selector");
+            }
+            if (locator == null) {
+                throw new CitrusRuntimeException("Relative locator requires an element selector");
+            }
+            ElementLocator relativeTo = parseElementLocator(relativeToElement);
+            if (relativeTo == null) {
+                throw new CitrusRuntimeException("Relative-to selector requires an element selector");
+            }
+            locator = locator.withRelativeTo(relativeTo, ElementLocator.Direction.fromString(direction));
+        } else if (relativeToElement != null) {
+            throw new CitrusRuntimeException("Relative-to selector requires a direction");
+        }
+
+        return locator;
+    }
+
+    private boolean hasSelectorAttribute(Element webElement) {
+        return webElement.hasAttribute("id")
+                || webElement.hasAttribute("name")
+                || webElement.hasAttribute("class-name")
+                || webElement.hasAttribute("css-selector")
+                || webElement.hasAttribute("link-text")
+                || webElement.hasAttribute("partial-link-text")
+                || webElement.hasAttribute("xpath")
+                || webElement.hasAttribute("tag-name");
     }
 
     @Override
@@ -207,6 +281,15 @@ public class FindElementActionParser extends AbstractBrowserActionParser {
 
         protected String property;
         protected String propertyValue;
+        protected ElementLocator elementLocator;
+
+        /**
+         * Sets the element locator.
+         * @param elementLocator
+         */
+        public void setElementLocator(ElementLocator elementLocator) {
+            this.elementLocator = elementLocator;
+        }
 
         /**
          * Sets the property.
@@ -233,7 +316,11 @@ public class FindElementActionParser extends AbstractBrowserActionParser {
         }
 
         public T getObject(B builder) {
-            builder.element(property, propertyValue);
+            if (elementLocator != null) {
+                builder.element(elementLocator);
+            } else if (property != null || propertyValue != null) {
+                builder.element(property, propertyValue);
+            }
             return builder.build();
         }
     }

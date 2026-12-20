@@ -14,6 +14,7 @@ actions:
       alert:
         accept: false
         text: This is a warning message!
+        input: "confirmed"
 
   - selenium:
       find:
@@ -203,6 +204,7 @@ actions:
   - selenium:
       open-window:
         name: "newWindow"
+        type: "window"
   - selenium:
       switch-window:
         name: "switchWindow"
@@ -343,6 +345,16 @@ actions:
         command: "verify"
         name: "session"
         expected: "abc123"
+
+  - selenium:
+      find:
+        element:
+          css-selector: ".save"
+          direction: "below"
+          shadow-root:
+            id: "host"
+          relative-to:
+            css-selector: ".toolbar"
 
   - selenium:
       stop:

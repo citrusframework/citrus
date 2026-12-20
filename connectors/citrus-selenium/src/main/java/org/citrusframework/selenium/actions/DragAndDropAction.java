@@ -55,13 +55,13 @@ public class DragAndDropAction extends FindElementAction {
             throw new CitrusRuntimeException("Missing target element for drag and drop action");
         }
 
-        By targetBy = target.resolve(context);
+        String targetDescription = target.describe(context);
 
         WebElement targetElement;
         try {
-            targetElement = browser.getWebDriver().findElement(targetBy);
+            targetElement = target.findElement(browser.getWebDriver(), context);
         } catch (NoSuchElementException e) {
-            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", targetBy), e);
+            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", targetDescription), e);
         }
 
         Actions builder = new Actions(browser.getWebDriver());
@@ -81,9 +81,16 @@ public class DragAndDropAction extends FindElementAction {
 
         private ElementLocator target;
 
+        public Builder target(ElementLocator target) {
+            this.target = target;
+            return this;
+        }
+
         @Override
         public Builder target(Object target) {
-            if (target instanceof By targetBy) {
+            if (target instanceof ElementLocator locator) {
+                this.target = locator;
+            } else if (target instanceof By targetBy) {
                 this.target = ElementLocator.of(targetBy);
             } else {
                 throw new CitrusRuntimeException(("Invalid element identifier object, expected By object but got %s")

@@ -451,6 +451,12 @@ public class CitrusSchemaGeneratorTest {
             return true;
         }
 
+        for (JsonNode branch : property.path("allOf")) {
+            if (!branch.path("description").asString().isBlank()) {
+                return true;
+            }
+        }
+
         for (JsonNode anyOf : propertiesSchema.path("anyOf")) {
             for (JsonNode branch : anyOf.path("oneOf")) {
                 JsonNode branchProperty = branch.path("properties").path(propertyName);

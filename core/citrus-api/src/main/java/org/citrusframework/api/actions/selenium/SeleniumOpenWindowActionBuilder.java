@@ -25,4 +25,9 @@ public interface SeleniumOpenWindowActionBuilder<T extends TestAction, B extends
      * Set window name.
      */
     B window(String name);
+
+    /**
+     * Set the type of browsing context to open: tab or window.
+     */
+    B type(String type);
 }

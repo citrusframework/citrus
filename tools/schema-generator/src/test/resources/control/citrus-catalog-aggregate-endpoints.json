@@ -3968,6 +3968,11 @@
           "description": "When enabled the browser runs without a visible window.",
           "default": false
         },
+        "implicitWait": {
+          "type": "integer",
+          "title": "ImplicitWait",
+          "description": "The implicit wait timeout in milliseconds."
+        },
         "javaScript": {
           "type": "boolean",
           "title": "JavaScript",
@@ -3977,6 +3982,12 @@
           "type": "string",
           "title": "Name",
           "description": "The name of the endpoint."
+        },
+        "options": {
+          "type": "string",
+          "title": "Options",
+          "description": "Sets browser specific options as a bean reference.",
+          "$comment": "group:advanced"
         },
         "pageLoadTimeout": {
           "type": "integer",

@@ -54,7 +54,9 @@ public class SeleniumBrowserParser extends AbstractEndpointParser {
         BeanDefinitionParserUtils.setPropertyValue(endpointConfiguration, element.getAttribute("window-size"), "windowSize");
         BeanDefinitionParserUtils.setPropertyValue(endpointConfiguration, element.getAttribute("page-load-timeout"), "pageLoadTimeout");
         BeanDefinitionParserUtils.setPropertyValue(endpointConfiguration, element.getAttribute("script-timeout"), "scriptTimeout");
+        BeanDefinitionParserUtils.setPropertyValue(endpointConfiguration, element.getAttribute("implicit-wait"), "implicitWait");
 
+        BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("options"), "options");
         BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("web-driver"), "webDriver");
         BeanDefinitionParserUtils.setPropertyReference(endpointConfiguration, element.getAttribute("firefox-profile"), "firefoxProfile");
 

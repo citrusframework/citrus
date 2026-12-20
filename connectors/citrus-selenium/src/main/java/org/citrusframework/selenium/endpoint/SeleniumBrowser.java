@@ -48,6 +48,7 @@ import org.openqa.selenium.remote.CapabilityType;
 import org.openqa.selenium.remote.RemoteWebDriver;
 import org.openqa.selenium.remote.UnreachableBrowserException;
 import org.openqa.selenium.safari.SafariDriver;
+import org.openqa.selenium.safari.SafariOptions;
 import org.openqa.selenium.support.events.EventFiringDecorator;
 import org.openqa.selenium.support.events.WebDriverListener;
 import org.slf4j.Logger;
@@ -60,6 +61,8 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static org.htmlunit.BrowserVersion.CHROME;
 import static org.htmlunit.BrowserVersion.EDGE;
@@ -112,11 +115,18 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
     public void start() {
         if (!isStarted()) {
             if (getEndpointConfiguration().getWebDriver() != null) {
+                if (getEndpointConfiguration().getOptions() != null) {
+                    logger.warn("Custom web driver is configured - browser options are ignored");
+                }
                 webDriver = getEndpointConfiguration().getWebDriver();
-            } else if (StringUtils.hasText(getEndpointConfiguration().getRemoteServerUrl())) {
-                webDriver = createRemoteWebDriver(getEndpointConfiguration().getBrowserType(), getEndpointConfiguration().getRemoteServerUrl());
             } else {
-                webDriver = createLocalWebDriver(getEndpointConfiguration().getBrowserType());
+                validateBrowserOptions(getEndpointConfiguration().getBrowserType());
+
+                if (StringUtils.hasText(getEndpointConfiguration().getRemoteServerUrl())) {
+                    webDriver = createRemoteWebDriver(getEndpointConfiguration().getBrowserType(), getEndpointConfiguration().getRemoteServerUrl());
+                } else {
+                    webDriver = createLocalWebDriver(getEndpointConfiguration().getBrowserType());
+                }
             }
 
             if (getEndpointConfiguration().getEventListeners() != null &&
@@ -215,34 +225,87 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
     }
 
     /**
-     * Creates local web driver.
-     * @param browserType
-     * @return
+     * Validates configured browser options against the configured browser type.
+     * @param browserType the configured browser type
      */
+    void validateBrowserOptions(String browserType) {
+        MutableCapabilities configuredOptions = getEndpointConfiguration().getOptions();
+        if (configuredOptions == null) {
+            return;
+        }
+
+        if (Browser.HTMLUNIT.is(browserType)) {
+            throw new CitrusRuntimeException(String.format(
+                    "Browser options are not supported for browser type '%s'", browserType));
+        }
+
+        Class<? extends MutableCapabilities> expectedType = expectedOptionsType(browserType);
+        if (expectedType == null) {
+            throw new CitrusRuntimeException(String.format(
+                    "Unsupported browser type for configured options: %s", browserType));
+        }
+
+        if (!expectedType.isInstance(configuredOptions)) {
+            throw new CitrusRuntimeException(String.format(
+                    "Invalid browser options type '%s' for browser type '%s' - expected '%s'",
+                    configuredOptions.getClass().getName(), browserType, expectedType.getSimpleName()));
+        }
+    }
+
+    private Class<? extends MutableCapabilities> expectedOptionsType(String browserType) {
+        if (isChrome(browserType)) {
+            return ChromeOptions.class;
+        } else if (isEdge(browserType)) {
+            return EdgeOptions.class;
+        } else if (Browser.FIREFOX.is(browserType)) {
+            return FirefoxOptions.class;
+        } else if (Browser.SAFARI.is(browserType)) {
+            return SafariOptions.class;
+        } else if (Browser.IE.is(browserType)) {
+            return InternetExplorerOptions.class;
+        }
+
+        return null;
+    }
+
+    private boolean isChrome(String browserType) {
+        return Browser.CHROME.is(browserType) || "googlechrome".equalsIgnoreCase(browserType);
+    }
+
+    private boolean isEdge(String browserType) {
+        return Browser.EDGE.is(browserType) || "edge".equalsIgnoreCase(browserType);
+    }
+
     private WebDriver createLocalWebDriver(String browserType) {
         if (Browser.FIREFOX.is(browserType)) {
-            FirefoxProfile firefoxProfile = getEndpointConfiguration().getFirefoxProfile();
+            FirefoxOptions options = firefoxOptions();
+            FirefoxProfile firefoxProfile = options.getProfile();
 
             /* set custom download folder */
             firefoxProfile.setPreference("browser.download.dir", temporaryStorage.toFile().getAbsolutePath());
-
-            // NB: firefoxOptions() reuses the same FirefoxProfile instance from the configuration,
-            // so the download directory preference set above is preserved.
-            FirefoxOptions firefoxOptions = firefoxOptions();
-            firefoxOptions.setAcceptInsecureCerts(true);
-            return new FirefoxDriver(firefoxOptions);
+            options.setProfile(firefoxProfile);
+            return new FirefoxDriver(options);
         } else if (Browser.IE.is(browserType)) {
+            if (getEndpointConfiguration().getOptions() != null) {
+                return new InternetExplorerDriver(ieOptions());
+            }
             return new InternetExplorerDriver();
-        } else if (Browser.EDGE.is(browserType)) {
-            return new EdgeDriver(edgeOptions());
+        } else if (isEdge(browserType)) {
+            EdgeOptions options = edgeOptions();
+            applyChromiumDownloadDefaults(options, EdgeOptions.CAPABILITY);
+            return new EdgeDriver(options);
         } else if (Browser.SAFARI.is(browserType)) {
             warnOnUnsupportedBrowserOptions(browserType);
+            if (getEndpointConfiguration().getOptions() != null) {
+                return new SafariDriver(safariOptions());
+            }
             return new SafariDriver();
-        } else if (Browser.CHROME.is(browserType)) {
-            return new ChromeDriver(chromeOptions());
+        } else if (isChrome(browserType)) {
+            ChromeOptions options = chromeOptions();
+            applyChromiumDownloadDefaults(options, ChromeOptions.CAPABILITY);
+            return new ChromeDriver(options);
         } else if (Browser.HTMLUNIT.is(browserType)) {
-            HtmlUnitDriver htmlUnitDriver = getHtmlUnitDriver();
-            return htmlUnitDriver;
+            return getHtmlUnitDriver();
         }
 
         throw new CitrusRuntimeException("Unsupported local browser type: " + browserType);
@@ -254,7 +317,7 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      * @return
      */
     ChromeOptions chromeOptions() {
-        ChromeOptions options = new ChromeOptions();
+        ChromeOptions options = mergeConfiguredOptions(new ChromeOptions());
         if (getEndpointConfiguration().isHeadless()) {
             options.addArguments("--headless=new");
         }
@@ -268,7 +331,7 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      * @return
      */
     EdgeOptions edgeOptions() {
-        EdgeOptions options = new EdgeOptions();
+        EdgeOptions options = mergeConfiguredOptions(new EdgeOptions());
         if (getEndpointConfiguration().isHeadless()) {
             options.addArguments("--headless=new");
         }
@@ -282,12 +345,76 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      * @return
      */
     FirefoxOptions firefoxOptions() {
-        FirefoxOptions options = new FirefoxOptions().setProfile(getEndpointConfiguration().getFirefoxProfile());
+        FirefoxOptions options = mergeConfiguredOptions(new FirefoxOptions());
+        if (getEndpointConfiguration().hasFirefoxProfile() || !hasFirefoxOptionsProfile(options)) {
+            options.setProfile(getEndpointConfiguration().getFirefoxProfile());
+        }
         if (getEndpointConfiguration().isHeadless()) {
             options.addArguments("-headless");
         }
         options.addArguments(getEndpointConfiguration().getArguments());
+        applyAcceptInsecureCertsDefault(options);
         return options;
+    }
+
+    /**
+     * Creates Internet Explorer options merged with configured options.
+     * @return
+     */
+    InternetExplorerOptions ieOptions() {
+        return mergeConfiguredOptions(new InternetExplorerOptions());
+    }
+
+    /**
+     * Creates Safari options merged with configured options.
+     * @return
+     */
+    SafariOptions safariOptions() {
+        return mergeConfiguredOptions(new SafariOptions());
+    }
+
+    private boolean hasFirefoxOptionsProfile(FirefoxOptions options) {
+        Object firefoxOptions = options.getCapability(FirefoxOptions.FIREFOX_OPTIONS);
+        return firefoxOptions instanceof Map<?, ?> map && map.get("profile") != null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T extends MutableCapabilities> T mergeConfiguredOptions(T options) {
+        MutableCapabilities configuredOptions = getEndpointConfiguration().getOptions();
+        if (configuredOptions != null) {
+            return (T) options.merge(configuredOptions);
+        }
+        return options;
+    }
+
+    private void applyAcceptInsecureCertsDefault(MutableCapabilities options) {
+        if (!options.asMap().containsKey(CapabilityType.ACCEPT_INSECURE_CERTS)) {
+            options.setCapability(CapabilityType.ACCEPT_INSECURE_CERTS, true);
+        }
+    }
+
+    private void applyChromiumDownloadDefaults(MutableCapabilities options, String capabilityKey) {
+        Map<String, Object> prefs = new LinkedHashMap<>();
+        Object capabilityValue = options.asMap().get(capabilityKey);
+        if (capabilityValue instanceof Map<?, ?> capabilityMap) {
+            Object configuredPrefs = capabilityMap.get("prefs");
+            if (configuredPrefs instanceof Map<?, ?> prefsMap) {
+                prefsMap.forEach((key, value) -> prefs.put(String.valueOf(key), value));
+            }
+        }
+
+        if (!prefs.containsKey("download.default_directory")) {
+            prefs.put("download.default_directory", temporaryStorage.toFile().getAbsolutePath());
+        }
+        if (!prefs.containsKey("download.prompt_for_download")) {
+            prefs.put("download.prompt_for_download", false);
+        }
+
+        if (options instanceof ChromeOptions chromeOptions) {
+            chromeOptions.setExperimentalOption("prefs", prefs);
+        } else if (options instanceof EdgeOptions edgeOptions) {
+            edgeOptions.setExperimentalOption("prefs", prefs);
+        }
     }
 
     /**
@@ -329,6 +456,13 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      * Applies the configured page load and script timeouts to the started web driver.
      */
     void applyTimeouts() {
+        if (getEndpointConfiguration().getImplicitWait() != null
+                && getEndpointConfiguration().getImplicitWait() >= 0L) {
+            Duration implicitWait = Duration.ofMillis(getEndpointConfiguration().getImplicitWait());
+            logger.debug("Set browser implicit wait timeout to {}", implicitWait);
+            webDriver.manage().timeouts().implicitlyWait(implicitWait);
+        }
+
         if (getEndpointConfiguration().getPageLoadTimeout() != null
                 && getEndpointConfiguration().getPageLoadTimeout() >= 0L) {
             Duration pageLoadTimeout = Duration.ofMillis(getEndpointConfiguration().getPageLoadTimeout());
@@ -389,30 +523,37 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      */
     private RemoteWebDriver createRemoteWebDriver(String browserType, String serverAddress) {
         try {
-            MutableCapabilities options;
-            if (Browser.FIREFOX.is(browserType)) {
-                FirefoxOptions firefoxOptions = firefoxOptions();
-                firefoxOptions.setAcceptInsecureCerts(true);
-                options = firefoxOptions;
-            } else if (Browser.IE.is(browserType)) {
-                options = new InternetExplorerOptions();
-                options.setCapability(CapabilityType.ACCEPT_INSECURE_CERTS, true);
-                return new RemoteWebDriver(URI.create(serverAddress).toURL(), options);
-            } else if (Browser.EDGE.is(browserType)) {
-                options = edgeOptions();
-                options.setCapability(CapabilityType.ACCEPT_INSECURE_CERTS, true);
-                return new RemoteWebDriver(URI.create(serverAddress).toURL(), options);
-            } else if (Browser.CHROME.is(browserType)) {
-                options = chromeOptions();
-                options.setCapability(CapabilityType.ACCEPT_INSECURE_CERTS, true);
-            } else {
-                throw new CitrusRuntimeException("Unsupported remote browser type: " + browserType);
-            }
-
-            return new RemoteWebDriver(URI.create(serverAddress).toURL(), options);
+            return new RemoteWebDriver(URI.create(serverAddress).toURL(), remoteOptions(browserType));
         } catch (IllegalArgumentException | MalformedURLException e) {
             throw new CitrusRuntimeException("Failed to access remote server", e);
         }
+    }
+
+    /**
+     * Builds effective options for a remote browser, applying browser conveniences and legacy defaults.
+     * @param browserType
+     * @return
+     */
+    MutableCapabilities remoteOptions(String browserType) {
+        if (Browser.FIREFOX.is(browserType)) {
+            return firefoxOptions();
+        } else if (Browser.IE.is(browserType)) {
+            InternetExplorerOptions options = ieOptions();
+            applyAcceptInsecureCertsDefault(options);
+            return options;
+        } else if (isEdge(browserType)) {
+            EdgeOptions options = edgeOptions();
+            applyAcceptInsecureCertsDefault(options);
+            return options;
+        } else if (isChrome(browserType)) {
+            ChromeOptions options = chromeOptions();
+            applyAcceptInsecureCertsDefault(options);
+            return options;
+        } else if (Browser.SAFARI.is(browserType)) {
+            return safariOptions();
+        }
+
+        throw new CitrusRuntimeException("Unsupported remote browser type: " + browserType);
     }
 
     /**

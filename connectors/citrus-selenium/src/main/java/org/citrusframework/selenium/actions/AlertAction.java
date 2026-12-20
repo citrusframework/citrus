@@ -45,6 +45,9 @@ public class AlertAction extends AbstractSeleniumAction {
     /** Optional dialog text validation */
     private final String text;
 
+    /** Optional prompt input sent before accept or dismiss */
+    private final String input;
+
     /**
      * Default constructor.
      */
@@ -53,6 +56,7 @@ public class AlertAction extends AbstractSeleniumAction {
 
         this.accept = builder.accept;
         this.text = builder.text;
+        this.input = builder.input;
     }
 
     @Override
@@ -81,6 +85,11 @@ public class AlertAction extends AbstractSeleniumAction {
 
         context.setVariable(SeleniumHeaders.SELENIUM_ALERT_TEXT, alert.getText());
 
+        if (StringUtils.hasText(input)) {
+            logger.debug("Sending input to alert dialog");
+            alert.sendKeys(context.replaceDynamicContentInString(input));
+        }
+
         if (accept) {
             alert.accept();
         } else {
@@ -107,6 +116,14 @@ public class AlertAction extends AbstractSeleniumAction {
     }
 
     /**
+     * Gets the input.
+     * @return
+     */
+    public String getInput() {
+        return input;
+    }
+
+    /**
      * Action builder.
      */
     public static class Builder extends AbstractSeleniumAction.Builder<AlertAction, Builder>
@@ -114,10 +131,17 @@ public class AlertAction extends AbstractSeleniumAction {
 
         private boolean accept = true;
         private String text;
+        private String input;
 
         @Override
         public Builder text(String text) {
             this.text = text;
+            return this;
+        }
+
+        @Override
+        public Builder input(String input) {
+            this.input = input;
             return this;
         }
 
