@@ -31,6 +31,7 @@ import org.citrusframework.CitrusSettings;
 import org.citrusframework.CitrusVersion;
 import org.citrusframework.jbang.cli.commands.Agent;
 import org.citrusframework.jbang.cli.commands.Complete;
+import org.citrusframework.jbang.cli.commands.Config;
 import org.citrusframework.jbang.cli.commands.Doc;
 import org.citrusframework.jbang.cli.commands.Doctor;
 import org.citrusframework.jbang.cli.commands.Export;
@@ -39,14 +40,16 @@ import org.citrusframework.jbang.cli.commands.Inspect;
 import org.citrusframework.jbang.cli.commands.ListTests;
 import org.citrusframework.jbang.cli.commands.Run;
 import org.citrusframework.jbang.cli.commands.Version;
+import org.citrusframework.jbang.cli.config.ConfigStore;
 import org.citrusframework.jbang.cli.version.MavenCentralVersionClient;
 import org.citrusframework.jbang.cli.version.VersionCache;
 
 @CommandDefinition(name = "citrus", description = "Citrus JBang CLI", generateHelp = true,
-        groupCommands = {Init.class, Inspect.class, Run.class, Export.class, ListTests.class, Agent.class, Complete.class, Doc.class, Doctor.class, Version.class})
+        groupCommands = {Init.class, Inspect.class, Run.class, Export.class, ListTests.class, Agent.class, Complete.class, Doc.class, Doctor.class, Version.class, Config.class})
 public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
 
     private Printer out = new Printer.SystemOutPrinter();
+    private ConfigStore configStore;
 
     @Option(name = "version", shortName = 'V', hasValue = false, description = "Display version information")
     boolean versionRequested;
@@ -63,8 +66,11 @@ public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
     public int execute(String... args) {
         // Dispatch through a canonical root so subclasses (e.g. test doubles
         // overriding quit/getOut, which do not inherit @CommandDefinition)
-        // still resolve command metadata. Only mutable state is the printer.
-        CitrusJBangMain root = new CitrusJBangMain().withPrinter(getOut());
+        // still resolve command metadata. Mutable state is the printer and
+        // the configuration store.
+        CitrusJBangMain root = new CitrusJBangMain()
+                .withPrinter(getOut())
+                .withConfigStore(getConfigStore());
         CommandResult result = AeshRuntimeRunner.builder()
                 .command(root)
                 .args(args)
@@ -94,7 +100,8 @@ public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
                 new Complete(this),
                 new Doc(this),
                 new Doctor(this),
-                new Version(this));
+                new Version(this),
+                new Config(this));
     }
 
     private Printer printer() {
@@ -120,6 +127,22 @@ public class CitrusJBangMain implements GroupCommand<CommandInvocation> {
 
     public Printer getOut() {
         return out;
+    }
+
+    /**
+     * Uses this configuration store for reading and writing user preferences.
+     * @param store to use with this main.
+     */
+    public CitrusJBangMain withConfigStore(ConfigStore store) {
+        this.configStore = store;
+        return this;
+    }
+
+    public ConfigStore getConfigStore() {
+        if (configStore == null) {
+            return ConfigStore.defaultStore();
+        }
+        return configStore;
     }
 
     public static class Settings {
