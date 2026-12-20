@@ -15,8 +15,6 @@
  */
 package org.citrusframework.jbang.cli.commands;
 
-import java.util.Properties;
-
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.Argument;
 import org.aesh.command.option.ParentCommand;
@@ -52,14 +50,13 @@ public class ConfigUnset extends ConfigCommand {
     int call() {
         String resolvedKey = requireKey(key);
         ConfigScope scope = writeScope();
-        Properties properties = store().load(scope);
-        if (!properties.containsKey(resolvedKey)) {
-            throw new IllegalArgumentException("Configuration key '%s' is not set in %s configuration".formatted(
-                    resolvedKey, scope.displayName()));
-        }
-
-        properties.remove(resolvedKey);
-        store().store(scope, properties);
+        store().update(scope, properties -> {
+            if (!properties.containsKey(resolvedKey)) {
+                throw new IllegalArgumentException("Configuration key '%s' is not set in %s configuration".formatted(
+                        resolvedKey, scope.displayName()));
+            }
+            properties.remove(resolvedKey);
+        });
         printer().println("Removed %s from %s configuration (%s)".formatted(
                 resolvedKey, scope.displayName(), store().file(scope)));
         return 0;

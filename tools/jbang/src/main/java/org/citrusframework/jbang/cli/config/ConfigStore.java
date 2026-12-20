@@ -16,9 +16,14 @@
 
 package org.citrusframework.jbang.cli.config;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
+import java.io.StringReader;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -26,8 +31,13 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import org.citrusframework.util.StringUtils;
 
@@ -36,6 +46,7 @@ public class ConfigStore {
     private static final String GLOBAL_DIRECTORY = ".citrus-jbang";
     private static final String CONFIG_FILE_NAME = "citrus-cli.properties";
     private static final String HEADER_COMMENT = "Citrus JBang CLI configuration";
+    private static final Object UPDATE_LOCK = new Object();
 
     private final Path globalFile;
     private final Path localFile;
@@ -60,15 +71,35 @@ public class ConfigStore {
 
     public Properties load(ConfigScope scope) {
         Path file = file(scope);
-        Properties properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            properties.load(reader);
+        try {
+            byte[] bytes = Files.readAllBytes(file);
+            Properties properties = new Properties();
+            properties.load(new StringReader(decode(bytes)));
+            return properties;
         } catch (NoSuchFileException e) {
             return new Properties();
         } catch (IOException | IllegalArgumentException e) {
             throw new ConfigException("Failed to read configuration file " + file + ": " + e.getMessage(), e);
         }
-        return properties;
+    }
+
+    private static String decode(byte[] bytes) {
+        int offset = 0;
+        if (bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xEF
+                && (bytes[1] & 0xFF) == 0xBB
+                && (bytes[2] & 0xFF) == 0xBF) {
+            offset = 3;
+        }
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, offset, bytes.length - offset))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            return new String(bytes, offset, bytes.length - offset, StandardCharsets.ISO_8859_1);
+        }
     }
 
     public Properties loadEffective() {
@@ -98,22 +129,37 @@ public class ConfigStore {
         Path file = file(scope);
         Path tempFile = null;
         try {
-            Path directory = file.toAbsolutePath().getParent();
+            Path target = Files.exists(file) ? file.toRealPath() : file;
+            Path directory = target.toAbsolutePath().getParent();
             if (directory != null) {
                 Files.createDirectories(directory);
             } else {
                 directory = Paths.get(".").toAbsolutePath();
             }
 
-            tempFile = Files.createTempFile(directory, file.getFileName().toString(), ".tmp");
-            try (Writer writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
-                properties.store(writer, HEADER_COMMENT);
+            Set<PosixFilePermission> permissions = null;
+            if (Files.exists(target)) {
+                try {
+                    permissions = Files.getPosixFilePermissions(target);
+                } catch (UnsupportedOperationException ignored) {
+                    // non-POSIX file system
+                }
+            }
+
+            tempFile = Files.createTempFile(directory, target.getFileName().toString(), ".tmp");
+            writeProperties(tempFile, properties);
+            if (permissions != null) {
+                try {
+                    Files.setPosixFilePermissions(tempFile, permissions);
+                } catch (UnsupportedOperationException ignored) {
+                    // non-POSIX file system
+                }
             }
 
             try {
-                Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING);
             }
             tempFile = null;
         } catch (IOException e) {
@@ -126,6 +172,99 @@ public class ConfigStore {
                     // best effort cleanup of temporary file
                 }
             }
+        }
+    }
+
+    public void update(ConfigScope scope, Consumer<Properties> updater) {
+        Path file = file(scope);
+        Path lockFile = file.resolveSibling(file.getFileName().toString() + ".lock").toAbsolutePath();
+        synchronized (UPDATE_LOCK) {
+            try {
+                Path directory = lockFile.getParent();
+                if (directory != null) {
+                    Files.createDirectories(directory);
+                }
+                try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                     FileLock ignored = channel.lock()) {
+                    Properties properties = load(scope);
+                    updater.accept(properties);
+                    store(scope, properties);
+                }
+            } catch (IOException e) {
+                throw new ConfigException("Failed to update configuration file " + file + ": " + e.getMessage(), e);
+            }
+        }
+    }
+
+    private static void writeProperties(Path file, Properties properties) throws IOException {
+        List<String> keys = properties.stringPropertyNames().stream().sorted().toList();
+        try (BufferedWriter writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            writer.write("# " + HEADER_COMMENT);
+            writer.newLine();
+            for (String key : keys) {
+                writer.write(escapeKey(key));
+                writer.write('=');
+                writer.write(escapeValue(properties.getProperty(key)));
+                writer.newLine();
+            }
+        }
+    }
+
+    private static String escapeKey(String key) {
+        StringBuilder escaped = new StringBuilder();
+        for (int i = 0; i < key.length(); i++) {
+            char c = key.charAt(i);
+            switch (c) {
+                case '\\' -> escaped.append("\\\\");
+                case '=' -> escaped.append("\\=");
+                case ':' -> escaped.append("\\:");
+                case '#' -> escaped.append("\\#");
+                case '!' -> escaped.append("\\!");
+                case ' ' -> escaped.append("\\ ");
+                case '\t' -> escaped.append("\\t");
+                case '\n' -> escaped.append("\\n");
+                case '\r' -> escaped.append("\\r");
+                case '\f' -> escaped.append("\\f");
+                default -> appendEscapedChar(escaped, c);
+            }
+        }
+        return escaped.toString();
+    }
+
+    private static String escapeValue(String value) {
+        if (value == null) {
+            return "";
+        }
+        StringBuilder escaped = new StringBuilder();
+        boolean leading = true;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (leading && (c == ' ' || c == '\t' || c == '\f')) {
+                switch (c) {
+                    case ' ' -> escaped.append("\\ ");
+                    case '\t' -> escaped.append("\\t");
+                    default -> escaped.append("\\f");
+                }
+                continue;
+            }
+            leading = false;
+            switch (c) {
+                case '\\' -> escaped.append("\\\\");
+                case '\n' -> escaped.append("\\n");
+                case '\r' -> escaped.append("\\r");
+                case '\t' -> escaped.append("\\t");
+                case '\f' -> escaped.append("\\f");
+                default -> appendEscapedChar(escaped, c);
+            }
+        }
+        return escaped.toString();
+    }
+
+    private static void appendEscapedChar(StringBuilder escaped, char c) {
+        if (c < 0x20 || c == 0x7F) {
+            escaped.append("\\u%04x".formatted((int) c));
+        } else {
+            escaped.append(c);
         }
     }
 
