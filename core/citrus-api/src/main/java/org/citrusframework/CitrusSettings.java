@@ -451,6 +451,18 @@ public final class CitrusSettings {
     public static final String ALLOW_VALIDATION_MATCHER_OVERRIDE_DEFAULT = TRUE.toString();
 
     /**
+     * Flag to enable lenient date parsing in date validation matchers.
+     * Strict parsing (default) rejects impossible dates such as February 30
+     * instead of rolling them over into the next month. Enable this to
+     * restore the legacy lenient behavior globally; individual date
+     * matchers can override it with their optional {@code lenient} parameter.
+     */
+    @CitrusConfigProperty(description = "Enable lenient date parsing in date validation matchers.", type = "java.lang.Boolean", defaultValue = "false")
+    public static final String VALIDATION_MATCHER_DATE_LENIENT_PROPERTY = "citrus.validation.matcher.date.lenient";
+    public static final String VALIDATION_MATCHER_DATE_LENIENT_ENV = "CITRUS_VALIDATION_MATCHER_DATE_LENIENT";
+    public static final String VALIDATION_MATCHER_DATE_LENIENT_DEFAULT = FALSE.toString();
+
+    /**
      * Gets set of file name patterns for Groovy test files.
      */
     public static Set<String> getGroovyTestFileNamePattern() {
@@ -744,6 +756,22 @@ public final class CitrusSettings {
                         ALLOW_VALIDATION_MATCHER_OVERRIDE_PROPERTY,
                         ALLOW_VALIDATION_MATCHER_OVERRIDE_ENV,
                         ALLOW_VALIDATION_MATCHER_OVERRIDE_DEFAULT
+                )
+        );
+    }
+
+    /**
+     * Should date validation matchers parse dates leniently, rolling
+     * impossible dates such as February 30 over into the next month?
+     * Strict parsing is the default; see
+     * {@link #VALIDATION_MATCHER_DATE_LENIENT_PROPERTY}.
+     */
+    public static boolean isValidationMatcherDateLenient() {
+        return parseBoolean(
+                getPropertyEnvOrDefault(
+                        VALIDATION_MATCHER_DATE_LENIENT_PROPERTY,
+                        VALIDATION_MATCHER_DATE_LENIENT_ENV,
+                        VALIDATION_MATCHER_DATE_LENIENT_DEFAULT
                 )
         );
     }
