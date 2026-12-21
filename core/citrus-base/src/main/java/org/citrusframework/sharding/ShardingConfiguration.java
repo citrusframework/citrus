@@ -16,6 +16,7 @@
 
 package org.citrusframework.sharding;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -85,13 +86,13 @@ import static org.citrusframework.util.SystemProvider.SYSTEM_PROVIDER;
 public final class ShardingConfiguration {
 
     public static final String TOTAL_SHARD_NUMBER_PROPERTY_NAME = "citrus.sharding.total";
-    public static final String TOTAL_SHARD_NUMBER_ENV_VAR_NAME = TOTAL_SHARD_NUMBER_PROPERTY_NAME.replace(".", "_").toUpperCase();
+    public static final String TOTAL_SHARD_NUMBER_ENV_VAR_NAME = TOTAL_SHARD_NUMBER_PROPERTY_NAME.replace(".", "_").toUpperCase(Locale.ROOT);
 
     public static final String SHARD_NUMBER_PROPERTY_NAME = "citrus.sharding.number";
-    public static final String SHARD_NUMBER_ENV_VAR_NAME = SHARD_NUMBER_PROPERTY_NAME.replace(".", "_").toUpperCase();
+    public static final String SHARD_NUMBER_ENV_VAR_NAME = SHARD_NUMBER_PROPERTY_NAME.replace(".", "_").toUpperCase(Locale.ROOT);
 
     public static final String SHARD_SEED_PROPERTY_NAME = "citrus.sharding.seed";
-    public static final String SHARD_SEED_ENV_VAR_NAME = SHARD_SEED_PROPERTY_NAME.replace(".", "_").toUpperCase();
+    public static final String SHARD_SEED_ENV_VAR_NAME = SHARD_SEED_PROPERTY_NAME.replace(".", "_").toUpperCase(Locale.ROOT);
 
     private final int totalNumberOfShards;
     private final int shardNumber;
