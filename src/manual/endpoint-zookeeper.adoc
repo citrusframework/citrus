@@ -167,11 +167,11 @@ public void testZookeeper() {
               ]]>
             </zookeeper:result>
           </zookeeper:expect>
-        </zookeeper:getData>
+        </zookeeper:get>
 
         <zookeeper:set zookeeper-client="zookeeperClient" path="/${randomString}">
           <zookeeper:data>bar</zookeeper:data>
-        </zookeeper:setData>
+        </zookeeper:set>
     </actions>
   </testcase>
 </spring:beans>
@@ -208,9 +208,6 @@ actions:
         path: '/${nodeName}'
         data: "bar"
 ----
-
-The YAML example uses the registered `zookeeperClient` from <<zookeeper-client>>.
-It generates the node name once and reuses it for all three actions.
 
 NOTE: We added the Zookeeper specific namespace with prefix *zookeeper:* in the Spring XML application context,
 so now we can start to add special Zookeeper related test actions to the test case.
