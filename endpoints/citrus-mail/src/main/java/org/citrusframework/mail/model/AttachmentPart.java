@@ -28,7 +28,7 @@ import jakarta.xml.bind.annotation.*;
 })
 public class AttachmentPart extends BodyPart {
 
-    @XmlElement(required = true)
+    @XmlElement
     protected String fileName;
 
     /**

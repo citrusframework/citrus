@@ -90,7 +90,7 @@
       <xs:complexContent>
         <xs:extension base="BodyPartType">
           <xs:sequence>
-            <xs:element name="fileName" type="xs:string"/>
+            <xs:element name="fileName" type="xs:string" minOccurs="0"/>
           </xs:sequence>
         </xs:extension>
       </xs:complexContent>

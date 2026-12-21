@@ -154,6 +154,26 @@ public class MailServerTest {
     }
 
     @Test
+    void testMultipartAlternativeMessageWithoutFileName() throws MessagingException {
+        StringBuilder payload = new StringBuilder();
+        doAnswer(invocation -> {
+            Message message = invocation.getArgument(0);
+            payload.append(message.getPayload(String.class));
+            return null;
+        }).when(endpointAdapterMock).handleMessage(any(Message.class));
+
+        MimeMessage message = new MimeMessage(fixture.getSession(),
+                Resources.create("multipart_alternative_mail.txt", MailServer.class).getInputStream());
+        fixture.deliver(message);
+
+        String xml = payload.toString();
+        assertTrue(xml.contains("Plain text message"));
+        assertTrue(xml.contains("text/html"));
+        assertTrue(xml.contains("&lt;html&gt;&lt;body&gt;HTML message&lt;/body&gt;&lt;/html&gt;"));
+        assertFalse(xml.contains("fileName"));
+    }
+
+    @Test
     void testBinaryMessage() throws MessagingException {
         final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ");
 
