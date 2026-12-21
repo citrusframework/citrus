@@ -362,4 +362,60 @@ public class HttpMessageTest {
         assertEquals(copiedMessage.getHeader("k1"), httpMessage.getHeader("k1"));
         assertEquals(copiedMessage.getPayload(), httpMessage.getPayload());
     }
+
+    @Test
+    public void testFromRequestDataHeaderValueContainingColon() {
+        //GIVEN
+        final String requestData = "POST /orders HTTP/1.1\r\n"
+                + "Host: localhost:8080\r\n"
+                + "Content-Type: application/json\r\n"
+                + "Accept: */*\r\n"
+                + "\r\n"
+                + "{\"id\": 1001}";
+
+        //WHEN
+        final HttpMessage message = HttpMessage.fromRequestData(requestData);
+
+        //THEN
+        assertEquals("POST", message.getHeader(HttpMessageHeaders.HTTP_REQUEST_METHOD));
+        assertEquals("/orders", message.getHeader(HttpMessageHeaders.HTTP_REQUEST_URI));
+        assertEquals("localhost:8080", message.getHeader("Host"));
+        assertEquals("application/json", message.getHeader("Content-Type"));
+        assertEquals("{\"id\": 1001}", message.getPayload());
+    }
+
+    @Test
+    public void testFromRequestDataHeaderWithEmptyValue() {
+        //GIVEN
+        final String requestData = "GET /orders HTTP/1.1\r\n"
+                + "Host: localhost\r\n"
+                + "X-Empty:\r\n"
+                + "\r\n";
+
+        //WHEN
+        final HttpMessage message = HttpMessage.fromRequestData(requestData);
+
+        //THEN
+        assertEquals("", message.getHeader("X-Empty"));
+        assertEquals("localhost", message.getHeader("Host"));
+    }
+
+    @Test
+    public void testFromResponseDataHeaderValueContainingColon() {
+        //GIVEN
+        final String responseData = "HTTP/1.1 200 OK\r\n"
+                + "Content-Type: application/json\r\n"
+                + "Date: Sun, 21 Dec 2026 10:11:12 GMT\r\n"
+                + "\r\n"
+                + "ok";
+
+        //WHEN
+        final HttpMessage message = HttpMessage.fromResponseData(responseData);
+
+        //THEN
+        assertEquals(HttpStatus.OK, message.getStatusCode());
+        assertEquals("Sun, 21 Dec 2026 10:11:12 GMT", message.getHeader("Date"));
+        assertEquals("application/json", message.getHeader("Content-Type"));
+        assertEquals("ok", message.getPayload());
+    }
 }

@@ -598,7 +598,7 @@ public class HttpMessage extends DefaultMessage {
                         String.format("Invalid header syntax in line - expected 'key:value' but was '%s'", line));
             }
 
-            final String[] keyValue = line.split(":");
+            final String[] keyValue = line.split(":", 2);
             message.setHeader(keyValue[0].trim(), keyValue[1].trim());
             line = reader.readLine();
         }
