@@ -100,6 +100,9 @@ such as Docker or Kubernetes. The following settings do support this kind of env
 | citrus.allow.validation.matcher.override
 | Allow overriding of default validation matchers with custom implementations using the same name (default="true")
 
+| citrus.validation.matcher.date.lenient
+| Enable/disable lenient date parsing in date validation matchers. Strict parsing (default) rejects impossible dates such as February 30; enable to restore the legacy lenient behavior (default="false")
+
 | citrus.validation.outbound.schema.enabled
 | Enable/disable outbound schema validation (default="true")
 
@@ -199,6 +202,9 @@ Same properties are settable via environment variables.
 
 | CITRUS_ALLOW_VALIDATION_MATCHER_OVERRIDE
 | Allow overriding of default validation matchers with custom implementations using the same name (default="true")
+
+| CITRUS_VALIDATION_MATCHER_DATE_LENIENT
+| Enable/disable lenient date parsing in date validation matchers. Strict parsing (default) rejects impossible dates such as February 30; enable to restore the legacy lenient behavior (default="false")
 
 | CITRUS_VALIDATION_OUTBOUND_SCHEMA_ENABLED
 | Enable/disable outbound schema validation (default="true")
