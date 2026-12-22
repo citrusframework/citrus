@@ -18,7 +18,9 @@ package org.citrusframework.openapi.random;
 
 import java.util.List;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import com.fasterxml.jackson.databind.node.TextNode;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,59 +38,59 @@ public class RandomEnumGeneratorTest {
     private RandomEnumGenerator generator;
     private RandomContext mockContext;
     private RandomModelBuilder mockBuilder;
-    private OasSchema mockSchema;
+    private Schema schema;
 
     @BeforeEach
     public void setUp() {
         generator = new RandomEnumGenerator();
         mockContext = mock(RandomContext.class);
         mockBuilder = mock(RandomModelBuilder.class);
-        mockSchema = mock(OasSchema.class);
+        schema = new OpenApi30SchemaImpl();
 
         when(mockContext.getRandomModelBuilder()).thenReturn(mockBuilder);
     }
 
     @Test
     public void testHandlesWithEnum() {
-        mockSchema.enum_ = List.of("value1", "value2", "value3");
+        schema.setEnum(List.of(TextNode.valueOf("value1"), TextNode.valueOf("value2"), TextNode.valueOf("value3")));
 
-        boolean result = generator.handles(mockSchema);
+        boolean result = generator.handles(schema);
 
         assertTrue(result);
     }
 
     @Test
     public void testHandlesWithoutEnum() {
-        mockSchema.enum_ = null;
+        schema.setEnum(null);
 
-        boolean result = generator.handles(mockSchema);
+        boolean result = generator.handles(schema);
 
         assertFalse(result);
     }
 
     @Test
     public void testGenerateWithEnum() {
-        mockSchema.enum_ = List.of("value1", "value2", "value3");
+        schema.setEnum(List.of(TextNode.valueOf("value1"), TextNode.valueOf("value2"), TextNode.valueOf("value3")));
 
-        generator.generateIntoContext(mockContext, mockSchema);
+        generator.generateIntoContext(mockContext, schema);
 
         verify(mockBuilder).appendSimpleQuoted("citrus:randomEnumValue('value1','value2','value3')");
     }
 
     @Test
     public void testGenerateWithEmptyEnum() {
-        mockSchema.enum_ = emptyList();
+        schema.setEnum(emptyList());
 
-        generator.generateIntoContext(mockContext, mockSchema);
+        generator.generateIntoContext(mockContext, schema);
 
         verify(mockBuilder).appendSimpleQuoted("citrus:randomEnumValue()");
     }
 
     @Test
     public void testGenerateWithNullEnum() {
-        mockSchema.enum_ = null;
+        schema.setEnum(null);
 
-        generator.generateIntoContext(mockContext, mockSchema);
+        generator.generateIntoContext(mockContext, schema);
 
         verify(mockBuilder, never()).appendSimpleQuoted(anyString());
     }

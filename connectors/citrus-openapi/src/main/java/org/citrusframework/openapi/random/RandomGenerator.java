@@ -18,7 +18,8 @@ package org.citrusframework.openapi.random;
 
 import java.util.Objects;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
+import org.citrusframework.openapi.model.OasModelHelper;
 
 /**
  * Abstract base class for generators that produce random data based on an OpenAPI schema.
@@ -33,33 +34,33 @@ public abstract class RandomGenerator {
     public static final RandomGenerator NOOP_RANDOM_GENERATOR = new RandomGenerator() {
 
         @Override
-        void generateIntoContext(RandomContext randomContext, OasSchema schema) {
+        void generateIntoContext(RandomContext randomContext, Schema schema) {
             // Do nothing
         }
     };
 
-    private final OasSchema schema;
+    private final Schema schema;
 
     protected RandomGenerator() {
         this.schema = null;
     }
 
-    protected RandomGenerator(OasSchema schema) {
+    protected RandomGenerator(Schema schema) {
         this.schema = schema;
     }
 
-    public boolean handles(OasSchema other) {
+    public boolean handles(Schema other) {
         if (other == null || schema == null) {
             return false;
         }
 
-        if (ANY.equals(schema.type) || Objects.equals(schema.type, other.type)) {
-            if (schema.format != null) {
-                return (ANY.equals(schema.format) && other.format != null) || Objects.equals(schema.format, other.format);
+        if (ANY.equals(OasModelHelper.getType(schema)) || Objects.equals(OasModelHelper.getType(schema), OasModelHelper.getType(other))) {
+            if (schema.getFormat() != null) {
+                return (ANY.equals(schema.getFormat()) && other.getFormat() != null) || Objects.equals(schema.getFormat(), other.getFormat());
             }
 
-            if (schema.pattern != null) {
-                return (ANY.equals(schema.pattern) && other.pattern != null) || Objects.equals(schema.pattern, other.pattern);
+            if (schema.getPattern() != null) {
+                return (ANY.equals(schema.getPattern()) && other.getPattern() != null) || Objects.equals(schema.getPattern(), other.getPattern());
             }
 
             return true;
@@ -68,6 +69,6 @@ public abstract class RandomGenerator {
         return false;
     }
 
-    abstract void generateIntoContext(RandomContext randomContext, OasSchema schema);
+    abstract void generateIntoContext(RandomContext randomContext, Schema schema);
 
 }

@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.http.message.HttpMessage;
 import org.citrusframework.openapi.OpenApiSpecification;
@@ -61,9 +60,6 @@ public class OpenApiResponseValidatorTest {
     private OpenApiInteractionValidator openApiInteractionValidatorMock;
 
     @Mock
-    private OasOperation operationMock;
-
-    @Mock
     private OperationPathAdapter operationPathAdapterMock;
 
     @Mock
@@ -90,9 +86,8 @@ public class OpenApiResponseValidatorTest {
                 .thenReturn(validationReportMock);
         when(validationReportMock.hasErrors()).thenReturn(false);
 
-        when(operationPathAdapterMock.operation()).thenReturn(operationMock);
         when(operationPathAdapterMock.apiPath()).thenReturn("/api/path");
-        when(operationMock.getMethod()).thenReturn("get");
+        when(operationPathAdapterMock.method()).thenReturn("get");
         when(httpMessageMock.getStatusCode()).thenReturn(HttpStatusCode.valueOf(200));
 
         // When
@@ -110,9 +105,8 @@ public class OpenApiResponseValidatorTest {
                 .thenReturn(validationReportMock);
         when(validationReportMock.hasErrors()).thenReturn(true);
 
-        when(operationPathAdapterMock.operation()).thenReturn(operationMock);
         when(operationPathAdapterMock.apiPath()).thenReturn("/api/path");
-        when(operationMock.getMethod()).thenReturn("get");
+        when(operationPathAdapterMock.method()).thenReturn("get");
         when(httpMessageMock.getStatusCode()).thenReturn(HttpStatusCode.valueOf(200));
 
         // When

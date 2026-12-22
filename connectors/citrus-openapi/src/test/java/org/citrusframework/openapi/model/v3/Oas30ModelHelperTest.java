@@ -20,101 +20,123 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 
-import io.apicurio.datamodels.openapi.models.OasResponse;
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Components;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Document;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Header;
-import io.apicurio.datamodels.openapi.v3.models.Oas30MediaType;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Operation;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Parameter;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Response;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Responses;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30SchemaDefinition;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30ComponentsImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Document;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30DocumentImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Header;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30HeaderImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30MediaType;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30MediaTypeImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Operation;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30OperationImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Parameter;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30ParameterImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Response;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30ResponseImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Responses;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30ResponsesImpl;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.openapi.model.OasModelHelper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
-import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class Oas30ModelHelperTest {
 
+    private static OpenApi30Header header(String required) {
+        OpenApi30Header header = new OpenApi30HeaderImpl();
+        if (required != null) {
+            header.setRequired(Boolean.valueOf(required));
+        }
+        return header;
+    }
+
+    private static OpenApi30Response responseWithHeader(String name, OpenApi30Header header) {
+        OpenApi30Response response = new OpenApi30ResponseImpl();
+        response.addHeader(name, header);
+        return response;
+    }
+
+    private static OpenApi30Document documentWithSchema(String name, Schema schema) {
+        OpenApi30Document oasDocument = new OpenApi30DocumentImpl();
+        var components = new OpenApi30ComponentsImpl();
+        if (schema != null) {
+            components.addSchema(name, (OpenApi30Schema) schema);
+        }
+        oasDocument.setComponents(components);
+        return oasDocument;
+    }
+
+    private static OpenApi30MediaType mediaTypeWithSchema() {
+        OpenApi30MediaType mediaType = new OpenApi30MediaTypeImpl();
+        mediaType.setSchema(new OpenApi30SchemaImpl());
+        return mediaType;
+    }
+
     @Test
     public void getRequiredHeaders_shouldNotFindRequiredHeadersWithoutRequiredAttribute() {
-        var header = new Oas30Header("X-TEST");
-        header.schema = new Oas30Schema();
-        header.required = null;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header(null);
+        header.setSchema(new OpenApi30SchemaImpl());
+        var response = responseWithHeader("X-TEST", header);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getRequiredHeaders(null, response);
+        Map<String, Schema> result = Oas30ModelHelper.getRequiredHeaders(null, response);
 
         assertThat(result).isEmpty();
     }
 
     @Test
     public void getRequiredHeaders_shouldFindRequiredHeaders() {
-        var header = new Oas30Header("X-TEST");
-        header.schema = new Oas30Schema();
-        header.required = Boolean.TRUE;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header("true");
+        header.setSchema(new OpenApi30SchemaImpl());
+        var response = responseWithHeader("X-TEST", header);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getRequiredHeaders(null, response);
+        Map<String, Schema> result = Oas30ModelHelper.getRequiredHeaders(null, response);
 
         assertThat(result)
-                .containsExactly(Map.entry(header.getName(), header.schema));
+                .containsExactly(Map.entry("X-TEST", header.getSchema()));
     }
 
     @Test
     public void getRequiredHeaders_shouldNotFindOptionalHeaders() {
-        var header = new Oas30Header("X-TEST");
-        header.schema = new Oas30Schema();
-        header.required = Boolean.FALSE;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header("false");
+        header.setSchema(new OpenApi30SchemaImpl());
+        var response = responseWithHeader("X-TEST", header);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getRequiredHeaders(null, response);
+        Map<String, Schema> result = Oas30ModelHelper.getRequiredHeaders(null, response);
 
         assertThat(result).isEmpty();
     }
 
     @Test
     public void getRequiredHeaders_shouldResolveReferencesOfRequiredHeaders() {
-        var header = new Oas30Header("X-TEST");
+        var header = header("true");
         var reference = "reference";
-        header.setReference(reference);
-        header.required = Boolean.TRUE;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        header.set$ref(reference);
+        var response = responseWithHeader("X-TEST", header);
 
-        var oasDocument = new Oas30Document();
-        oasDocument.components = new Oas30Components();
-        var referencedSchema = new Oas30SchemaDefinition(reference);
-        oasDocument.components.schemas = Map.of(reference, referencedSchema);
+        var referencedSchema = new OpenApi30SchemaImpl();
+        var oasDocument = documentWithSchema(reference, referencedSchema);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getRequiredHeaders(oasDocument, response);
+        Map<String, Schema> result = Oas30ModelHelper.getRequiredHeaders(oasDocument, response);
 
         assertThat(result)
-                .containsExactly(Map.entry(header.getName(), referencedSchema));
+                .containsExactly(Map.entry("X-TEST", referencedSchema));
     }
 
     @Test
     public void getRequiredHeaders_shouldThrowException_whenHeaderDefinitionIsInvalid() {
-        var header = new Oas30Header("X-TEST");
-        header.required = Boolean.TRUE;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header("true");
+        var response = responseWithHeader("X-TEST", header);
 
-        var oasDocument = new Oas30Document();
-        oasDocument.components = new Oas30Components();
-        oasDocument.components.schemas = emptyMap();
+        var oasDocument = documentWithSchema(null, null);
 
         assertThatThrownBy(() -> Oas30ModelHelper.getHeaders(oasDocument, response))
                 .isInstanceOf(CitrusRuntimeException.class)
@@ -123,74 +145,62 @@ public class Oas30ModelHelperTest {
 
     @Test
     public void getHeaders_shouldFindRequiredHeadersWithoutRequiredAttribute() {
-        var header = new Oas30Header("X-TEST");
-        header.schema = new Oas30Schema();
-        header.required = null;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header(null);
+        header.setSchema(new OpenApi30SchemaImpl());
+        var response = responseWithHeader("X-TEST", header);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getHeaders(null, response);
+        Map<String, Schema> result = Oas30ModelHelper.getHeaders(null, response);
 
         assertThat(result)
-                .containsExactly(Map.entry(header.getName(), header.schema));
+                .containsExactly(Map.entry("X-TEST", header.getSchema()));
     }
 
     @Test
     public void getHeaders_shouldFindRequiredHeaders() {
-        var header = new Oas30Header("X-TEST");
-        header.schema = new Oas30Schema();
-        header.required = Boolean.TRUE;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header("true");
+        header.setSchema(new OpenApi30SchemaImpl());
+        var response = responseWithHeader("X-TEST", header);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getHeaders(null, response);
+        Map<String, Schema> result = Oas30ModelHelper.getHeaders(null, response);
 
         assertThat(result)
-                .containsExactly(Map.entry(header.getName(), header.schema));
+                .containsExactly(Map.entry("X-TEST", header.getSchema()));
     }
 
     @Test
     public void getHeaders_shouldFindOptionalHeaders() {
-        var header = new Oas30Header("X-TEST");
-        header.schema = new Oas30Schema();
-        header.required = Boolean.FALSE;
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header("false");
+        header.setSchema(new OpenApi30SchemaImpl());
+        var response = responseWithHeader("X-TEST", header);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getHeaders(null, response);
+        Map<String, Schema> result = Oas30ModelHelper.getHeaders(null, response);
 
         assertThat(result)
-                .containsExactly(Map.entry(header.getName(), header.schema));
+                .containsExactly(Map.entry("X-TEST", header.getSchema()));
     }
 
     @Test
     public void getHeaders_shouldResolveReferencesOfHeaders() {
-        var header = new Oas30Header("X-TEST");
+        var header = header(null);
         var reference = "reference";
-        header.setReference(reference);
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        header.set$ref(reference);
+        var response = responseWithHeader("X-TEST", header);
 
-        var oasDocument = new Oas30Document();
-        oasDocument.components = new Oas30Components();
-        var referencedSchema = new Oas30SchemaDefinition(reference);
-        oasDocument.components.schemas = Map.of(reference, referencedSchema);
+        var referencedSchema = new OpenApi30SchemaImpl();
+        var oasDocument = documentWithSchema(reference, referencedSchema);
 
-        Map<String, OasSchema> result = Oas30ModelHelper.getHeaders(oasDocument, response);
+        Map<String, Schema> result = Oas30ModelHelper.getHeaders(oasDocument, response);
 
         assertThat(result)
-                .containsExactly(Map.entry(header.getName(), referencedSchema));
+                .containsExactly(Map.entry("X-TEST", referencedSchema));
     }
 
     @Test
     public void getHeaders_shouldThrowException_whenHeaderDefinitionIsInvalid() {
-        var header = new Oas30Header("X-TEST");
-        var response = new Oas30Response("200");
-        response.headers.put(header.getName(), header);
+        var header = header(null);
+        var response = responseWithHeader("X-TEST", header);
 
-        var oasDocument = new Oas30Document();
-        oasDocument.components = new Oas30Components();
-        oasDocument.components.schemas = emptyMap();
+        var oasDocument = documentWithSchema(null, null);
 
         assertThatThrownBy(() -> Oas30ModelHelper.getHeaders(oasDocument, response))
                 .isInstanceOf(CitrusRuntimeException.class)
@@ -199,16 +209,15 @@ public class Oas30ModelHelperTest {
 
     @Test
     public void shouldFindAllRequestTypesForOperation() {
-        Oas30Operation operation = new Oas30Operation("GET");
-        operation.responses = new Oas30Responses();
+        OpenApi30Operation operation = new OpenApi30OperationImpl();
 
-        Oas30Response response = new Oas30Response("200");
-        response.content = Map.of(MediaType.APPLICATION_JSON_VALUE,
-                new Oas30MediaType(MediaType.APPLICATION_JSON_VALUE),
-                MediaType.APPLICATION_XML_VALUE, new Oas30MediaType(MediaType.APPLICATION_XML_VALUE));
+        OpenApi30Response response = new OpenApi30ResponseImpl();
+        response.addContent(MediaType.APPLICATION_JSON_VALUE, new OpenApi30MediaTypeImpl());
+        response.addContent(MediaType.APPLICATION_XML_VALUE, new OpenApi30MediaTypeImpl());
 
-        operation.responses = new Oas30Responses();
-        operation.responses.addResponse("200", response);
+        OpenApi30Responses responses = new OpenApi30ResponsesImpl();
+        responses.addItem("200", response);
+        operation.setResponses(responses);
 
         Collection<String> responseTypes = Oas30ModelHelper.getResponseTypes(operation, response);
 
@@ -218,102 +227,87 @@ public class Oas30ModelHelperTest {
 
     @Test
     public void shouldFindRandomResponseWithGoodStatusCode() {
-        Oas30Document document = new Oas30Document();
-        Oas30Operation operation = new Oas30Operation("GET");
+        OpenApi30Document document = new OpenApi30DocumentImpl();
+        OpenApi30Operation operation = new OpenApi30OperationImpl();
 
-        operation.responses = new Oas30Responses();
+        OpenApi30Response nokResponse = new OpenApi30ResponseImpl();
+        nokResponse.addContent(MediaType.TEXT_PLAIN_VALUE, mediaTypeWithSchema());
 
-        Oas30Response nokResponse = new Oas30Response("403");
-        Oas30MediaType plainTextMediaType = new Oas30MediaType(MediaType.TEXT_PLAIN_VALUE);
-        plainTextMediaType.schema = new Oas30Schema();
-        nokResponse.content = Map.of(MediaType.TEXT_PLAIN_VALUE, plainTextMediaType);
+        OpenApi30Response okResponse = new OpenApi30ResponseImpl();
+        okResponse.addContent(MediaType.APPLICATION_JSON_VALUE, mediaTypeWithSchema());
+        okResponse.addContent(MediaType.APPLICATION_XML_VALUE, mediaTypeWithSchema());
 
-        Oas30Response okResponse = new Oas30Response("200");
-        Oas30MediaType jsonMediaType = new Oas30MediaType(MediaType.APPLICATION_JSON_VALUE);
-        jsonMediaType.schema = new Oas30Schema();
+        OpenApi30Responses responses = new OpenApi30ResponsesImpl();
+        responses.addItem("403", nokResponse);
+        responses.addItem("200", okResponse);
+        operation.setResponses(responses);
 
-        Oas30MediaType xmlMediaType = new Oas30MediaType(MediaType.APPLICATION_XML_VALUE);
-        xmlMediaType.schema = new Oas30Schema();
-
-        okResponse.content = Map.of(MediaType.APPLICATION_JSON_VALUE, jsonMediaType,
-                MediaType.APPLICATION_XML_VALUE, xmlMediaType);
-
-        operation.responses = new Oas30Responses();
-        operation.responses.addResponse("403", nokResponse);
-        operation.responses.addResponse("200", okResponse);
-
-        Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
+        Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
                 document, operation, null, null);
         assertTrue(responseForRandomGeneration.isPresent());
-        assertEquals(okResponse, responseForRandomGeneration.get());
+        assertSame(okResponse, responseForRandomGeneration.get());
     }
 
     @Test
     public void shouldFindFirstResponseInAbsenceOfAGoodOne() {
-        Oas30Document document = new Oas30Document();
-        Oas30Operation operation = new Oas30Operation("GET");
+        OpenApi30Document document = new OpenApi30DocumentImpl();
+        OpenApi30Operation operation = new OpenApi30OperationImpl();
 
-        operation.responses = new Oas30Responses();
+        OpenApi30Response nokResponse403 = new OpenApi30ResponseImpl();
+        nokResponse403.addContent(MediaType.TEXT_PLAIN_VALUE, mediaTypeWithSchema());
 
-        Oas30Response nokResponse403 = new Oas30Response("403");
-        Oas30MediaType plainTextMediaType = new Oas30MediaType(MediaType.TEXT_PLAIN_VALUE);
-        plainTextMediaType.schema = new Oas30Schema();
-        nokResponse403.content = Map.of(MediaType.TEXT_PLAIN_VALUE, plainTextMediaType);
+        OpenApi30Response nokResponse407 = new OpenApi30ResponseImpl();
+        nokResponse407.addContent(MediaType.TEXT_PLAIN_VALUE, mediaTypeWithSchema());
 
-        Oas30Response nokResponse407 = new Oas30Response("407");
-        nokResponse407.content = Map.of(MediaType.TEXT_PLAIN_VALUE, plainTextMediaType);
+        OpenApi30Responses responses = new OpenApi30ResponsesImpl();
+        responses.addItem("403", nokResponse403);
+        responses.addItem("407", nokResponse407);
+        operation.setResponses(responses);
 
-        operation.responses = new Oas30Responses();
-        operation.responses.addResponse("403", nokResponse403);
-        operation.responses.addResponse("407", nokResponse407);
-
-        Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
+        Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
                 document, operation, null, null);
         assertTrue(responseForRandomGeneration.isPresent());
-        assertEquals("403", responseForRandomGeneration.get().getStatusCode());
+        assertSame(nokResponse403, responseForRandomGeneration.get());
     }
 
     @Test
     public void shouldFindDefaultResponseInAbsenceOfAGoodOne() {
-        Oas30Document document = new Oas30Document();
-        Oas30Operation operation = new Oas30Operation("GET");
+        OpenApi30Document document = new OpenApi30DocumentImpl();
+        OpenApi30Operation operation = new OpenApi30OperationImpl();
 
-        operation.responses = new Oas30Responses();
+        OpenApi30Response nokResponse403 = new OpenApi30ResponseImpl();
+        nokResponse403.addContent(MediaType.TEXT_PLAIN_VALUE, mediaTypeWithSchema());
 
-        Oas30Response nokResponse403 = new Oas30Response("403");
-        Oas30MediaType plainTextMediaType = new Oas30MediaType(MediaType.TEXT_PLAIN_VALUE);
-        plainTextMediaType.schema = new Oas30Schema();
-        nokResponse403.content = Map.of(MediaType.TEXT_PLAIN_VALUE, plainTextMediaType);
+        OpenApi30Response nokResponse407 = new OpenApi30ResponseImpl();
+        nokResponse407.addContent(MediaType.TEXT_PLAIN_VALUE, mediaTypeWithSchema());
 
-        Oas30Response nokResponse407 = new Oas30Response("407");
-        nokResponse407.content = Map.of(MediaType.TEXT_PLAIN_VALUE, plainTextMediaType);
+        OpenApi30Responses responses = new OpenApi30ResponsesImpl();
+        responses.setDefault(nokResponse407);
+        responses.addItem("403", nokResponse403);
+        responses.addItem("407", nokResponse407);
+        operation.setResponses(responses);
 
-        operation.responses = new Oas30Responses();
-        operation.responses.default_ = nokResponse407;
-        operation.responses.addResponse("403", nokResponse403);
-        operation.responses.addResponse("407", nokResponse407);
-
-        Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
+        Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
                 document, operation, null, null);
         assertTrue(responseForRandomGeneration.isPresent());
-        assertEquals("407", responseForRandomGeneration.get().getStatusCode());
+        assertSame(nokResponse407, responseForRandomGeneration.get());
     }
 
     @Test
     public void shouldFindParameterSchema() {
-        Oas30Parameter parameter = new Oas30Parameter();
-        parameter.schema = new Oas30Schema();
+        OpenApi30Parameter parameter = new OpenApi30ParameterImpl();
+        parameter.setSchema(new OpenApi30SchemaImpl());
 
-        Optional<OasSchema> parameterSchema = Oas30ModelHelper.getParameterSchema(parameter);
+        Optional<Schema> parameterSchema = Oas30ModelHelper.getParameterSchema(parameter);
         assertTrue(parameterSchema.isPresent());
-        assertEquals(parameter.schema, parameterSchema.get());
+        assertSame(parameter.getSchema(), parameterSchema.get());
     }
 
     @Test
     public void shouldNotFindParameterSchema() {
-        Oas30Parameter parameter = new Oas30Parameter();
+        OpenApi30Parameter parameter = new OpenApi30ParameterImpl();
 
-        Optional<OasSchema> parameterSchema = Oas30ModelHelper.getParameterSchema(parameter);
+        Optional<Schema> parameterSchema = Oas30ModelHelper.getParameterSchema(parameter);
         assertTrue(parameterSchema.isEmpty());
     }
 }

@@ -19,8 +19,8 @@ package org.citrusframework.openapi.random;
 import java.math.BigDecimal;
 import java.util.stream.Stream;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.citrusframework.openapi.OpenApiConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ public class RandomNumberGeneratorTest {
     private RandomNumberGenerator generator;
     private RandomContext mockContext;
     private RandomModelBuilder mockBuilder;
-    private OasSchema schema;
+    private OpenApi30Schema schema;
 
     static Stream<Arguments> findLeastSignificantDecimalPlaceArguments() {
         return Stream.of(
@@ -57,7 +57,7 @@ public class RandomNumberGeneratorTest {
         generator = new RandomNumberGenerator();
         mockContext = mock(RandomContext.class);
         mockBuilder = mock(RandomModelBuilder.class);
-        schema = new Oas30Schema();
+        schema = new OpenApi30SchemaImpl();
 
         when(mockContext.getRandomModelBuilder()).thenReturn(mockBuilder);
     }
@@ -70,7 +70,7 @@ public class RandomNumberGeneratorTest {
 
     @Test
     public void testGenerateWithMinimum() {
-        schema.minimum = BigDecimal.valueOf(5);
+        schema.setMinimum(BigDecimal.valueOf(5));
         generator.generateIntoContext(mockContext, schema);
         // Max is because of guessing a reasonable range
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('2', '5', '1005', 'false', 'false')");
@@ -78,7 +78,7 @@ public class RandomNumberGeneratorTest {
 
     @Test
     public void testGenerateWithMaximum() {
-        schema.maximum = BigDecimal.valueOf(15);
+        schema.setMaximum(BigDecimal.valueOf(15));
         generator.generateIntoContext(mockContext, schema);
         // Min is because of guessing a reasonable range
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('2', '-985', '15', 'false', 'false')");
@@ -86,16 +86,16 @@ public class RandomNumberGeneratorTest {
 
     @Test
     public void testGenerateWithMinimumAndMaximum() {
-        schema.minimum = BigDecimal.valueOf(5);
-        schema.maximum = BigDecimal.valueOf(15);
+        schema.setMinimum(BigDecimal.valueOf(5));
+        schema.setMaximum(BigDecimal.valueOf(15));
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('2', '5', '15', 'false', 'false')");
     }
 
     @Test
     public void testGenerateWithExclusiveMinimum() {
-        schema.minimum = BigDecimal.valueOf(5);
-        schema.exclusiveMinimum = true;
+        schema.setMinimum(BigDecimal.valueOf(5));
+        schema.setExclusiveMinimum(true);
         generator.generateIntoContext(mockContext, schema);
         // Max is because of guessing a reasonable range
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('2', '5', '1005', 'true', 'false')");
@@ -103,8 +103,8 @@ public class RandomNumberGeneratorTest {
 
     @Test
     public void testGenerateWithExclusiveMaximum() {
-        schema.maximum = BigDecimal.valueOf(15);
-        schema.exclusiveMaximum = true;
+        schema.setMaximum(BigDecimal.valueOf(15));
+        schema.setExclusiveMaximum(true);
         generator.generateIntoContext(mockContext, schema);
         // Min is because of guessing a reasonable range
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('2', '-985', '15', 'false', 'true')");
@@ -112,37 +112,37 @@ public class RandomNumberGeneratorTest {
 
     @Test
     public void testGenerateWithMultipleOf() {
-        schema.multipleOf = BigDecimal.valueOf(5);
-        schema.minimum = BigDecimal.valueOf(10);
-        schema.maximum = BigDecimal.valueOf(50);
+        schema.setMultipleOf(BigDecimal.valueOf(5));
+        schema.setMinimum(BigDecimal.valueOf(10));
+        schema.setMaximum(BigDecimal.valueOf(50));
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('0', '10', '50', 'false', 'false', '5')");
     }
 
     @Test
     public void testGenerateWithIntegerType() {
-        schema.type = "integer";
-        schema.minimum = BigDecimal.valueOf(1);
-        schema.maximum = BigDecimal.valueOf(10);
+        schema.setType("integer");
+        schema.setMinimum(BigDecimal.valueOf(1));
+        schema.setMaximum(BigDecimal.valueOf(10));
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('0', '1', '10', 'false', 'false')");
     }
 
     @Test
     public void testGenerateWithFloatType() {
-        schema.type = "number";
-        schema.minimum = BigDecimal.valueOf(1.5);
-        schema.maximum = BigDecimal.valueOf(10.5);
+        schema.setType("number");
+        schema.setMinimum(BigDecimal.valueOf(1.5));
+        schema.setMaximum(BigDecimal.valueOf(10.5));
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('2', '1.5', '10.5', 'false', 'false')");
     }
 
     @Test
     public void testGenerateWithMultipleOfFloat() {
-        schema.type = "number";
-        schema.multipleOf = BigDecimal.valueOf(0.5);
-        schema.minimum = BigDecimal.valueOf(1.0);
-        schema.maximum = BigDecimal.valueOf(5.0);
+        schema.setType("number");
+        schema.setMultipleOf(BigDecimal.valueOf(0.5));
+        schema.setMinimum(BigDecimal.valueOf(1.0));
+        schema.setMaximum(BigDecimal.valueOf(5.0));
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimple("citrus:randomNumberGenerator('1', '1.0', '5.0', 'false', 'false', '0.5')");
     }
@@ -191,32 +191,32 @@ public class RandomNumberGeneratorTest {
 
     @Test
     public void testHandlesWithIntegerType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_INTEGER;
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.setType(OpenApiConstants.TYPE_INTEGER);
 
         assertTrue(generator.handles(schema));
     }
 
     @Test
     public void testHandlesWithNumberType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_NUMBER;
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.setType(OpenApiConstants.TYPE_NUMBER);
 
         assertTrue(generator.handles(schema));
     }
 
     @Test
     public void testHandlesWithOtherType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = "string";
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.setType("string");
 
         assertFalse(generator.handles(schema));
     }
 
     @Test
     public void testHandlesWithNullType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = null;
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.setType(null);
 
         assertFalse(generator.handles(schema));
     }

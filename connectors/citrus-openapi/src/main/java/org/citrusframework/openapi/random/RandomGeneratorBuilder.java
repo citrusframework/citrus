@@ -19,15 +19,16 @@ package org.citrusframework.openapi.random;
 import java.util.Collections;
 import java.util.function.BiConsumer;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 
 /**
  * A simple builder for building {@link java.util.random.RandomGenerator}s.
  */
 public class RandomGeneratorBuilder {
 
-    private final OasSchema schema = new Oas30Schema();
+    private final OpenApi30Schema schema = new OpenApi30SchemaImpl();
 
     private RandomGeneratorBuilder() {
     }
@@ -41,35 +42,35 @@ public class RandomGeneratorBuilder {
     }
 
     RandomGeneratorBuilder with(String type, String format) {
-        schema.type = type;
-        schema.format = format;
+        schema.setType(type);
+        schema.setFormat(format);
         return this;
     }
 
     RandomGeneratorBuilder withType(String type) {
-        schema.type = type;
+        schema.setType(type);
         return this;
     }
 
     RandomGeneratorBuilder withFormat(String format) {
-        schema.format = format;
+        schema.setFormat(format);
         return this;
     }
 
     RandomGeneratorBuilder withPattern(String pattern) {
-        schema.pattern = pattern;
+        schema.setPattern(pattern);
         return this;
     }
 
     RandomGeneratorBuilder withEnum() {
-        schema.enum_ = Collections.emptyList();
+        schema.setEnum(Collections.emptyList());
         return this;
     }
 
-    RandomGenerator build(BiConsumer<RandomContext, OasSchema> consumer) {
+    RandomGenerator build(BiConsumer<RandomContext, Schema> consumer) {
         return new RandomGenerator(schema) {
             @Override
-            void generateIntoContext(RandomContext randomContext, OasSchema schema) {
+            void generateIntoContext(RandomContext randomContext, Schema schema) {
                 consumer.accept(randomContext, schema);
             }
         };

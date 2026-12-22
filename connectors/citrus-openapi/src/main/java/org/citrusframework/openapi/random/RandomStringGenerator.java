@@ -16,8 +16,9 @@
 
 package org.citrusframework.openapi.random;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 
 import static org.citrusframework.openapi.OpenApiConstants.TYPE_STRING;
 
@@ -28,10 +29,10 @@ import static org.citrusframework.openapi.OpenApiConstants.TYPE_STRING;
  */
 public class RandomStringGenerator extends RandomGenerator {
 
-    private static final OasSchema STRING_SCHEMA = new Oas30Schema();
+    private static final OpenApi30Schema STRING_SCHEMA = new OpenApi30SchemaImpl();
 
     static {
-        STRING_SCHEMA.type = TYPE_STRING;
+        STRING_SCHEMA.setType(TYPE_STRING);
     }
 
     public RandomStringGenerator() {
@@ -39,16 +40,16 @@ public class RandomStringGenerator extends RandomGenerator {
     }
 
     @Override
-    void generateIntoContext(RandomContext randomContext, OasSchema schema) {
+    void generateIntoContext(RandomContext randomContext, Schema schema) {
         int min = 1;
         int max = 10;
 
-        if (schema.minLength != null && schema.minLength.intValue() > 0) {
-            min = schema.minLength.intValue();
+        if (schema.getMinLength() != null && schema.getMinLength() > 0) {
+            min = schema.getMinLength();
         }
 
-        if (schema.maxLength != null && schema.maxLength.intValue() > 0) {
-            max = schema.maxLength.intValue();
+        if (schema.getMaxLength() != null && schema.getMaxLength() > 0) {
+            max = schema.getMaxLength();
         }
 
         randomContext.getRandomModelBuilder().appendSimpleQuoted("citrus:randomString(%s,MIXED,true,%s)".formatted(max, min));

@@ -16,7 +16,7 @@
 
 package org.citrusframework.openapi.model;
 
-import io.apicurio.datamodels.openapi.v3.models.Oas30Operation;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30OperationImpl;
 import org.citrusframework.openapi.util.OpenApiUtils;
 import org.junit.jupiter.api.Test;
 
@@ -28,10 +28,10 @@ public class OperationPathAdapterTest {
     @Test
     public void shouldReturnFormattedStringWhenToStringIsCalled() {
         // Given
-        Oas30Operation oas30Operation = new Oas30Operation("get");
-        oas30Operation.operationId = "operationId";
+        OpenApi30OperationImpl oas30Operation = new OpenApi30OperationImpl();
+        oas30Operation.setOperationId("operationId");
 
-        OperationPathAdapter adapter = new OperationPathAdapter("/api/path", "/context/path", "/full/path", oas30Operation, oas30Operation.operationId);
+        OperationPathAdapter adapter = new OperationPathAdapter("/api/path", "/context/path", "/full/path", "get", oas30Operation, oas30Operation.getOperationId());
 
         // When
         String expectedString = format("%s (%s)", OpenApiUtils.getMethodPath("GET", "/api/path"), "operationId");

@@ -25,9 +25,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasResponse;
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.context.TestContext;
@@ -210,18 +210,18 @@ public class OpenApiServerResponseActionBuilder extends HttpServerResponseAction
         }
 
         private void fillRandomData(OpenApiSpecification openApiSpecification, OperationPathAdapter operationPathAdapter, TestContext context) {
-            if (operationPathAdapter.operation().responses != null) {
+            if (operationPathAdapter.operation().getResponses() != null) {
                 buildResponse(context, openApiSpecification, operationPathAdapter.operation());
             }
         }
 
-        private void buildResponse(TestContext context, OpenApiSpecification openApiSpecification, OasOperation operation) {
+        private void buildResponse(TestContext context, OpenApiSpecification openApiSpecification, OpenApiOperation operation) {
             var oasDocument = openApiSpecification.getOpenApiDoc(context);
-            Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(oasDocument,
+            Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(oasDocument,
                     operation, String.valueOf(OpenApiSupport.getStatusCode(statusCode, context).value()), null);
 
             if (responseForRandomGeneration.isPresent()) {
-                OasResponse oasResponse = responseForRandomGeneration.get();
+                OpenApiResponse oasResponse = responseForRandomGeneration.get();
 
                 if (autoFill != NONE) {
                     buildRandomHeaders(context, openApiSpecification, oasResponse);
@@ -229,7 +229,7 @@ public class OpenApiServerResponseActionBuilder extends HttpServerResponseAction
                 }
 
                 // Always override existing headers by context variables. This way we can also override random values.
-                Map<String, OasSchema> headers = OasModelHelper.getHeaders(oasDocument, oasResponse);
+                Map<String, Schema> headers = OasModelHelper.getHeaders(oasDocument, oasResponse);
                 headers.entrySet().stream()
                     .filter(entry -> context.getVariables().containsKey(entry.getKey()))
                     .forEach((entry -> addHeaderBuilder(
@@ -240,18 +240,18 @@ public class OpenApiServerResponseActionBuilder extends HttpServerResponseAction
             }
         }
 
-        private void buildRandomHeaders(TestContext context, OpenApiSpecification openApiSpecification, OasResponse response) {
+        private void buildRandomHeaders(TestContext context, OpenApiSpecification openApiSpecification, OpenApiResponse response) {
             if (autoFill == NONE) {
                 return;
             }
 
             Set<String> filteredHeaders = new HashSet<>(getMessage().getHeaders().keySet());
-            Predicate<Entry<String, OasSchema>> filteredHeadersPredicate = entry -> !filteredHeaders.contains(
+            Predicate<Entry<String, Schema>> filteredHeadersPredicate = entry -> !filteredHeaders.contains(
                 entry.getKey());
 
             var oasDocument = openApiSpecification.getOpenApiDoc(context);
 
-            Map<String, OasSchema> headersToFill;
+            Map<String, Schema> headersToFill;
             if (autoFill == REQUIRED) {
                 headersToFill = OasModelHelper.getRequiredHeaders(oasDocument, response);
             } else {
@@ -270,8 +270,8 @@ public class OpenApiServerResponseActionBuilder extends HttpServerResponseAction
         }
 
         private void buildRandomPayload(OpenApiSpecification openApiSpecification,
-            OasOperation operation, OasResponse response) {
-            Optional<OasAdapter<OasSchema, String>> schemaForMediaTypeOptional;
+            OpenApiOperation operation, OpenApiResponse response) {
+            Optional<OasAdapter<Schema, String>> schemaForMediaTypeOptional;
             if (statusCode.startsWith("2")) {
                 // if status code is good, and we have an accept, try to get the media type. Note that only json and plain text can be generated randomly.
                 schemaForMediaTypeOptional = OasModelHelper.getRandomizableSchema(operation, response, accept);
@@ -282,7 +282,7 @@ public class OpenApiServerResponseActionBuilder extends HttpServerResponseAction
             }
 
             if (schemaForMediaTypeOptional.isPresent()) {
-                OasAdapter<OasSchema, String> schemaForMediaType = schemaForMediaTypeOptional.get();
+                OasAdapter<Schema, String> schemaForMediaType = schemaForMediaTypeOptional.get();
                 if (getMessage().getPayload() == null || (
                     getMessage().getPayload() instanceof String string && string.isEmpty())) {
                     createRandomPayload(getMessage(), openApiSpecification, schemaForMediaType);
@@ -301,7 +301,7 @@ public class OpenApiServerResponseActionBuilder extends HttpServerResponseAction
 
         private void createRandomPayload(HttpMessage message,
             OpenApiSpecification openApiSpecification,
-            OasAdapter<OasSchema, String> schemaForMediaType) {
+            OasAdapter<Schema, String> schemaForMediaType) {
             if (schemaForMediaType.node() == null) {
                 // No schema means no payload, no type
                 message.setPayload(null);

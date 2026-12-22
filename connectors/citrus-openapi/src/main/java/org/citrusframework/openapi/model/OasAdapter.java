@@ -16,7 +16,7 @@
 
 package org.citrusframework.openapi.model;
 
-import io.apicurio.datamodels.core.models.Node;
+import io.apitomy.datamodels.models.Node;
 
 public record OasAdapter<S extends Node, T>(S node, T adapted) {
 
