@@ -139,10 +139,15 @@ public class DeleteCustomResourceAction extends AbstractKubernetesAction {
 
         @Override
         public Builder apiVersion(String apiVersion) {
-            String[] groupAndVersion = apiVersion.split("/");
-
-            group(groupAndVersion[0]);
-            version(groupAndVersion[1]);
+            int separator = apiVersion.indexOf("/");
+            if (separator >= 0) {
+                group(apiVersion.substring(0, separator));
+                version(apiVersion.substring(separator + 1));
+            } else {
+                // core Kubernetes resources carry no group in their apiVersion, e.g. "v1"
+                group("");
+                version(apiVersion);
+            }
             return this;
         }
 
