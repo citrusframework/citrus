@@ -20,8 +20,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasResponse;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
 import org.citrusframework.actions.ReceiveMessageAction;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -165,14 +165,14 @@ public class OpenApiClientResponseActionBuilder extends HttpClientResponseAction
         }
 
         private void buildMessageFromOperation(OpenApiSpecification openApiSpecification, OperationPathAdapter operationPathAdapter, TestContext context) {
-            OasOperation operation = operationPathAdapter.operation();
+            OpenApiOperation operation = operationPathAdapter.operation();
 
             // Headers already present in httpMessage should not be overwritten by open api.
             // E.g. if a reasonPhrase was explicitly set in the builder, it must not be overwritten.
             Map<String, Object> currentHeaders = new HashMap<>(httpMessage.getHeaders());
 
-            if (operation.responses != null) {
-                Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
+            if (operation.getResponses() != null) {
+                Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
                         openApiSpecification.getOpenApiDoc(context), operation,
                         String.valueOf(OpenApiSupport.getStatusCode(statusCode, context).value()), null);
 

@@ -18,8 +18,10 @@ package org.citrusframework.openapi.random;
 
 import java.util.concurrent.ThreadLocalRandom;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
 import jakarta.annotation.Nullable;
+
+import org.citrusframework.openapi.model.OasModelHelper;
 
 import static org.citrusframework.openapi.model.OasModelHelper.isArrayType;
 
@@ -34,10 +36,10 @@ import static org.citrusframework.openapi.model.OasModelHelper.isArrayType;
 public class RandomArrayGenerator extends RandomGenerator {
 
     private static void createRandomArrayValueWithSchemaItem(RandomContext randomContext,
-                                                             OasSchema schema,
-                                                             OasSchema itemsSchema) {
-        Number minItems = schema.minItems != null ? schema.minItems : 1;
-        Number maxItems = schema.maxItems != null ? schema.maxItems : 10;
+                                                             Schema schema,
+                                                             Schema itemsSchema) {
+        Number minItems = schema.getMinItems() != null ? schema.getMinItems() : 1;
+        Number maxItems = schema.getMaxItems() != null ? schema.getMaxItems() : 10;
 
         int nItems = ThreadLocalRandom.current()
                 .nextInt(minItems.intValue(), maxItems.intValue() + 1);
@@ -50,16 +52,16 @@ public class RandomArrayGenerator extends RandomGenerator {
     }
 
     @Override
-    public boolean handles(@Nullable OasSchema other) {
+    public boolean handles(@Nullable Schema other) {
         return isArrayType(other);
     }
 
     @Override
-    void generateIntoContext(RandomContext randomContext, OasSchema schema) {
-        Object items = schema.items;
+    void generateIntoContext(RandomContext randomContext, Schema schema) {
+        var items = OasModelHelper.getItemSchema(schema);
 
-        if (items instanceof OasSchema itemsSchema) {
-            createRandomArrayValueWithSchemaItem(randomContext, schema, itemsSchema);
+        if (items.isPresent()) {
+            createRandomArrayValueWithSchemaItem(randomContext, schema, items.get());
         } else {
             throw new UnsupportedOperationException(
                     "Random array creation for an array with items having different schema is currently not supported!");

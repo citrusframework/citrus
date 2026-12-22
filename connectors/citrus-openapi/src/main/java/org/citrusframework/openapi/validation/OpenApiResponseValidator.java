@@ -49,7 +49,7 @@ public class OpenApiResponseValidator extends OpenApiValidator {
 
             ValidationReport validationReport = openApiInteractionValidator.validateResponse(
                     operationPathAdapter.apiPath(),
-                    Method.valueOf(operationPathAdapter.operation().getMethod().toUpperCase()),
+                    Method.valueOf(operationPathAdapter.method().toUpperCase()),
                     response);
             if (validationReport.hasErrors()) {
                 throw new ValidationException(constructErrorMessage(operationPathAdapter, validationReport));
@@ -64,7 +64,7 @@ public class OpenApiResponseValidator extends OpenApiValidator {
 
             return openApiInteractionValidator.validateResponse(
                     operationPathAdapter.apiPath(),
-                    Method.valueOf(operationPathAdapter.operation().getMethod().toUpperCase()),
+                    Method.valueOf(operationPathAdapter.method().toUpperCase()),
                     response);
         }
 

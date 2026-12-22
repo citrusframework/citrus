@@ -25,8 +25,8 @@ import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import io.swagger.v3.oas.models.media.Schema;
 import org.apache.commons.lang3.StringUtils;
 import org.citrusframework.base.functions.DefaultFunctionRegistry;
@@ -198,9 +198,9 @@ public class OpenApiTestDataGeneratorTest {
 
     @Test
     public void testUuidFormat() {
-        Oas30Schema stringSchema = new Oas30Schema();
-        stringSchema.type = TYPE_STRING;
-        stringSchema.format = FORMAT_UUID;
+        OpenApi30Schema stringSchema = new OpenApi30SchemaImpl();
+        stringSchema.setType(TYPE_STRING);
+        stringSchema.setFormat(FORMAT_UUID);
 
         String uuidRandomValue = OpenApiTestDataGenerator.createRandomValueExpression(stringSchema);
         String finalUuidRandomValue = testContext.replaceDynamicContentInString(uuidRandomValue);
@@ -219,14 +219,14 @@ public class OpenApiTestDataGeneratorTest {
                           Number maximum,
                           boolean exclusiveMinimum,
                           boolean exclusiveMaximum) {
-        Oas30Schema testSchema = new Oas30Schema();
-        testSchema.type = type;
-        testSchema.format = format;
-        testSchema.multipleOf = multipleOf;
-        testSchema.minimum = minimum;
-        testSchema.maximum = maximum;
-        testSchema.exclusiveMinimum = exclusiveMinimum;
-        testSchema.exclusiveMaximum = exclusiveMaximum;
+        OpenApi30Schema testSchema = new OpenApi30SchemaImpl();
+        testSchema.setType(type);
+        testSchema.setFormat(format);
+        testSchema.setMultipleOf(multipleOf);
+        testSchema.setMinimum(minimum);
+        testSchema.setMaximum(maximum);
+        testSchema.setExclusiveMinimum(exclusiveMinimum);
+        testSchema.setExclusiveMaximum(exclusiveMaximum);
 
         for (int i = 0; i < 1000; i++) {
             String randomValue = createOutboundPayload(
@@ -246,11 +246,11 @@ public class OpenApiTestDataGeneratorTest {
 
             if (maximum != null) {
                 if (exclusiveMaximum) {
-                    assertTrue(value.doubleValue() < testSchema.maximum.doubleValue(),
+                    assertTrue(value.doubleValue() < testSchema.getMaximum().doubleValue(),
                             "Expected %s to be lower than %s!".formatted(
                                     finalRandomValue, maximum));
                 } else {
-                    assertTrue(value.doubleValue() <= testSchema.maximum.doubleValue(),
+                    assertTrue(value.doubleValue() <= testSchema.getMaximum().doubleValue(),
                             "Expected %s to be lower or equal than %s!".formatted(
                                     finalRandomValue, maximum));
                 }
@@ -258,11 +258,11 @@ public class OpenApiTestDataGeneratorTest {
 
             if (minimum != null) {
                 if (exclusiveMinimum) {
-                    assertTrue(value.doubleValue() > testSchema.minimum.doubleValue(),
+                    assertTrue(value.doubleValue() > testSchema.getMinimum().doubleValue(),
                             "Expected %s to be larger than %s!".formatted(
                                     finalRandomValue, minimum));
                 } else {
-                    assertTrue(value.doubleValue() >= testSchema.minimum.doubleValue(),
+                    assertTrue(value.doubleValue() >= testSchema.getMinimum().doubleValue(),
                             "Expected %s to be larger or equal than %s!".formatted(
                                     finalRandomValue, minimum));
                 }
@@ -272,11 +272,11 @@ public class OpenApiTestDataGeneratorTest {
 
     @Test
     public void testPattern() {
-        Oas30Schema stringSchema = new Oas30Schema();
-        stringSchema.type = TYPE_STRING;
+        OpenApi30Schema stringSchema = new OpenApi30SchemaImpl();
+        stringSchema.setType(TYPE_STRING);
 
         String exp = "[0-3]([a-c]|[e-g]{1,2})";
-        stringSchema.pattern = exp;
+        stringSchema.setPattern(exp);
 
         String randomValue = OpenApiTestDataGenerator.createRandomValueExpression(stringSchema);
         String finalRandomValue = testContext.replaceDynamicContentInString(randomValue);
@@ -286,7 +286,7 @@ public class OpenApiTestDataGeneratorTest {
     @ParameterizedTest(name = "schemaType={0}")
     @MethodSource("testPingApiSchemas")
     public void testPingApiSchemas(String schemaType) throws IOException {
-        OasSchema schema = OasModelHelper.getSchemaDefinitions(
+        io.apitomy.datamodels.models.Schema schema = OasModelHelper.getSchemaDefinitions(
                 openApiSpecification.getOpenApiDoc(null)).get(schemaType);
 
         Schema<?> swaggerValidationSchema = openApiSpecification.getOpenApiValidationContext()
@@ -317,15 +317,15 @@ public class OpenApiTestDataGeneratorTest {
 
     @Test
     public void testArray() {
-        Oas30Schema arraySchema = new Oas30Schema();
-        arraySchema.type = TYPE_ARRAY;
+        OpenApi30Schema arraySchema = new OpenApi30SchemaImpl();
+        arraySchema.setType(TYPE_ARRAY);
 
-        Oas30Schema stringSchema = new Oas30Schema();
-        stringSchema.type = TYPE_STRING;
-        stringSchema.minLength = 5;
-        stringSchema.maxLength = 15;
+        OpenApi30Schema stringSchema = new OpenApi30SchemaImpl();
+        stringSchema.setType(TYPE_STRING);
+        stringSchema.setMinLength(5);
+        stringSchema.setMaxLength(15);
 
-        arraySchema.items = stringSchema;
+        arraySchema.setItems(stringSchema);
 
         for (int i = 0; i < 10; i++) {
             String randomValue = createOutboundPayload(arraySchema, openApiSpecification);
@@ -336,16 +336,16 @@ public class OpenApiTestDataGeneratorTest {
 
     @Test
     public void testArrayMinItems() {
-        Oas30Schema arraySchema = new Oas30Schema();
-        arraySchema.type = TYPE_ARRAY;
-        arraySchema.minItems = 5;
+        OpenApi30Schema arraySchema = new OpenApi30SchemaImpl();
+        arraySchema.setType(TYPE_ARRAY);
+        arraySchema.setMinItems(5);
 
-        Oas30Schema stringSchema = new Oas30Schema();
-        stringSchema.type = TYPE_STRING;
-        stringSchema.minLength = 5;
-        stringSchema.maxLength = 15;
+        OpenApi30Schema stringSchema = new OpenApi30SchemaImpl();
+        stringSchema.setType(TYPE_STRING);
+        stringSchema.setMinLength(5);
+        stringSchema.setMaxLength(15);
 
-        arraySchema.items = stringSchema;
+        arraySchema.setItems(stringSchema);
 
         for (int i = 0; i < 10; i++) {
             String randomValue = createOutboundPayload(arraySchema, openApiSpecification);
@@ -356,17 +356,17 @@ public class OpenApiTestDataGeneratorTest {
 
     @Test
     public void testArrayMaxItems() {
-        Oas30Schema arraySchema = new Oas30Schema();
-        arraySchema.type = TYPE_ARRAY;
-        arraySchema.minItems = 2;
-        arraySchema.maxItems = 5;
+        OpenApi30Schema arraySchema = new OpenApi30SchemaImpl();
+        arraySchema.setType(TYPE_ARRAY);
+        arraySchema.setMinItems(2);
+        arraySchema.setMaxItems(5);
 
-        Oas30Schema stringSchema = new Oas30Schema();
-        stringSchema.type = TYPE_STRING;
-        stringSchema.minLength = 10;
-        stringSchema.maxLength = 15;
+        OpenApi30Schema stringSchema = new OpenApi30SchemaImpl();
+        stringSchema.setType(TYPE_STRING);
+        stringSchema.setMinLength(10);
+        stringSchema.setMaxLength(15);
 
-        arraySchema.items = stringSchema;
+        arraySchema.setItems(stringSchema);
 
         Pattern pattern = Pattern.compile("citrus:randomString\\(1[0-5],MIXED,true,10\\)");
         for (int i = 0; i < 100; i++) {

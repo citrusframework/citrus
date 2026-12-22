@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
 
 import static org.citrusframework.openapi.OpenApiConstants.FORMAT_DATE;
 import static org.citrusframework.openapi.OpenApiConstants.FORMAT_DATE_TIME;
@@ -61,7 +61,7 @@ public class RandomConfiguration {
         generators.add(randomGeneratorBuilder(TYPE_STRING, "hostname").build((randomContext, schema) -> randomContext.getRandomModelBuilder().appendSimpleQuoted("citrus:randomPattern('" + HOSTNAME_PATTERN + "')")));
         generators.add(randomGeneratorBuilder(TYPE_STRING, "ipv4").build((randomContext, schema) -> randomContext.getRandomModelBuilder().appendSimpleQuoted("citrus:randomPattern('" + IPV4_PATTERN + "')")));
         generators.add(randomGeneratorBuilder(TYPE_STRING, "ipv6").build((randomContext, schema) -> randomContext.getRandomModelBuilder().appendSimpleQuoted("citrus:randomPattern('" + IPV6_PATTERN + "')")));
-        generators.add(randomGeneratorBuilder().withType(TYPE_STRING).withPattern(ANY).build((randomContext, schema) -> randomContext.getRandomModelBuilder().appendSimpleQuoted("citrus:randomPattern('" + schema.pattern + "')")));
+        generators.add(randomGeneratorBuilder().withType(TYPE_STRING).withPattern(ANY).build((randomContext, schema) -> randomContext.getRandomModelBuilder().appendSimpleQuoted("citrus:randomPattern('" + schema.getPattern() + "')")));
         generators.add(randomGeneratorBuilder().withType(TYPE_BOOLEAN).build((randomContext, schema) -> randomContext.getRandomModelBuilder().appendSimple("citrus:randomEnumValue('true', 'false')")));
         generators.add(new RandomStringGenerator());
         generators.add(new RandomCompositeGenerator());
@@ -72,7 +72,7 @@ public class RandomConfiguration {
         randomGenerators = Collections.unmodifiableList(generators);
     }
 
-    public RandomGenerator getGenerator(OasSchema oasSchema) {
+    public RandomGenerator getGenerator(Schema oasSchema) {
         return randomGenerators.stream().filter(generator -> generator.handles(oasSchema))
                 .findFirst()
                 .orElse(NOOP_RANDOM_GENERATOR);

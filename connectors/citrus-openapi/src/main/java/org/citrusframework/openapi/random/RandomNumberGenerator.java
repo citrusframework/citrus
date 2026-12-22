@@ -18,10 +18,10 @@ package org.citrusframework.openapi.random;
 
 import java.math.BigDecimal;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
 import jakarta.annotation.Nullable;
+import org.citrusframework.openapi.model.OasModelHelper;
 
-import static java.lang.Boolean.TRUE;
 import static java.lang.String.format;
 import static org.citrusframework.openapi.OpenApiConstants.TYPE_INTEGER;
 import static org.citrusframework.openapi.util.OpenApiUtils.isAnyNumberScheme;
@@ -57,10 +57,10 @@ public class RandomNumberGenerator extends RandomGenerator {
     /**
      * Determine some reasonable bounds for a random number
      */
-    private static BigDecimal[] determineBounds(OasSchema schema) {
-        Number maximum = schema.maximum;
-        Number minimum = schema.minimum;
-        Number multipleOf = schema.multipleOf;
+    private static BigDecimal[] determineBounds(Schema schema) {
+        Number maximum = schema.getMaximum();
+        Number minimum = schema.getMinimum();
+        Number multipleOf = schema.getMultipleOf();
 
         BigDecimal bdMinimum;
         BigDecimal bdMaximum;
@@ -99,21 +99,21 @@ public class RandomNumberGenerator extends RandomGenerator {
     }
 
     @Override
-    public boolean handles(@Nullable OasSchema other) {
+    public boolean handles(@Nullable Schema other) {
         return isAnyNumberScheme(other);
     }
 
     @Override
-    void generateIntoContext(RandomContext randomContext, OasSchema schema) {
-        boolean exclusiveMaximum = TRUE.equals(schema.exclusiveMaximum);
-        boolean exclusiveMinimum = TRUE.equals(schema.exclusiveMinimum);
+    void generateIntoContext(RandomContext randomContext, Schema schema) {
+        boolean exclusiveMaximum = OasModelHelper.isExclusiveMaximum(schema);
+        boolean exclusiveMinimum = OasModelHelper.isExclusiveMinimum(schema);
 
         BigDecimal[] bounds = determineBounds(schema);
 
         BigDecimal minimum = bounds[0];
         BigDecimal maximum = bounds[1];
 
-        if (schema.multipleOf != null) {
+        if (schema.getMultipleOf() != null) {
             randomContext.getRandomModelBuilder().appendSimple(format(
                     "citrus:randomNumberGenerator('%d', '%s', '%s', '%s', '%s', '%s')",
                     determineDecimalPlaces(schema, minimum, maximum),
@@ -121,7 +121,7 @@ public class RandomNumberGenerator extends RandomGenerator {
                     maximum,
                     exclusiveMinimum,
                     exclusiveMaximum,
-                    schema.multipleOf
+                    schema.getMultipleOf()
             ));
         } else {
             randomContext.getRandomModelBuilder().appendSimple(format(
@@ -141,11 +141,11 @@ public class RandomNumberGenerator extends RandomGenerator {
      * returns the maximum number of decimal places found between the minimum and maximum values,
      * with a minimum of 2 decimal places.
      */
-    private int determineDecimalPlaces(OasSchema schema, BigDecimal minimum, BigDecimal maximum) {
-        if (TYPE_INTEGER.equals(schema.type)) {
+    private int determineDecimalPlaces(Schema schema, BigDecimal minimum, BigDecimal maximum) {
+        if (TYPE_INTEGER.equals(OasModelHelper.getType(schema))) {
             return 0;
         } else {
-            Number multipleOf = schema.multipleOf;
+            Number multipleOf = schema.getMultipleOf();
             if (multipleOf != null) {
                 return findLeastSignificantDecimalPlace(new BigDecimal(multipleOf.toString()));
             }

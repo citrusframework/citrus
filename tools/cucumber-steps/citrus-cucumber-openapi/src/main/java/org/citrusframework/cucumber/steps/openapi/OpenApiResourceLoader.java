@@ -26,9 +26,11 @@ import java.util.Objects;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import io.apicurio.datamodels.Library;
-import io.apicurio.datamodels.openapi.models.OasDocument;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.apitomy.datamodels.Library;
+import io.apitomy.datamodels.models.openapi.OpenApiDocument;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.apache.hc.client5.http.ssl.TrustAllStrategy;
 import org.apache.hc.core5.http.HttpHeaders;
@@ -55,7 +57,7 @@ public final class OpenApiResourceLoader {
      * @param resource
      * @return
      */
-    public static OasDocument fromFile(Resource resource) {
+    public static OpenApiDocument fromFile(Resource resource) {
         try {
             return resolve(FileUtils.readToString(resource));
         } catch (IOException e) {
@@ -68,7 +70,7 @@ public final class OpenApiResourceLoader {
      * @param url
      * @return
      */
-    public static OasDocument fromWebResource(URL url) {
+    public static OpenApiDocument fromWebResource(URL url) {
         HttpURLConnection con = null;
         try {
             con = (HttpURLConnection) url.openConnection();
@@ -96,7 +98,7 @@ public final class OpenApiResourceLoader {
      * @param url
      * @return
      */
-    public static OasDocument fromSecuredWebResource(URL url) {
+    public static OpenApiDocument fromSecuredWebResource(URL url) {
         Objects.requireNonNull(url);
 
         HttpsURLConnection con = null;
@@ -131,13 +133,24 @@ public final class OpenApiResourceLoader {
         }
     }
 
-    private static OasDocument resolve(String specification) {
+    private static OpenApiDocument resolve(String specification) {
         if (isJsonSpec(specification)) {
-            return (OasDocument) Library.readDocumentFromJSONString(specification);
+            try {
+                return readDocument(OpenApiSupport.json().readTree(specification));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Unable to parse Open API specification!", e);
+            }
         }
 
-        final JsonNode node = OpenApiSupport.json().convertValue(OpenApiSupport.yaml().load(specification), JsonNode.class);
-        return (OasDocument) Library.readDocument(node);
+        return readDocument(OpenApiSupport.json().convertValue(OpenApiSupport.yaml().load(specification), JsonNode.class));
+    }
+
+    private static OpenApiDocument readDocument(JsonNode node) {
+        if (!(node instanceof ObjectNode objectNode)) {
+            throw new IllegalArgumentException("Open API specification must be a JSON object!");
+        }
+
+        return (OpenApiDocument) Library.readDocument(objectNode);
     }
 
     private static boolean isJsonSpec(final String specification) {

@@ -16,24 +16,25 @@
 
 package org.citrusframework.openapi.model;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
 
 import static java.lang.String.format;
 import static org.citrusframework.openapi.util.OpenApiUtils.getMethodPath;
 
 /**
- * Adapts the different paths associated with an OpenAPI operation to the {@link OasOperation}.
- * This record holds the API path, context path, full path, and the associated {@link OasOperation} object.
+ * Adapts the different paths associated with an OpenAPI operation to the {@link OpenApiOperation}.
+ * This record holds the API path, context path, full path, the http method and the associated {@link OpenApiOperation} object.
  *
  * @param apiPath     The API path for the operation.
  * @param contextPath The context path in which the API is rooted.
  * @param fullPath    The full path combining context path and API path.
- * @param operation   The {@link OasOperation} object representing the operation details.
+ * @param method      The http method of the operation.
+ * @param operation   The {@link OpenApiOperation} object representing the operation details.
  */
-public record OperationPathAdapter(String apiPath, String contextPath, String fullPath, OasOperation operation, String uniqueOperationId) {
+public record OperationPathAdapter(String apiPath, String contextPath, String fullPath, String method, OpenApiOperation operation, String uniqueOperationId) {
 
     @Override
     public String toString() {
-        return format("%s (%s)", getMethodPath(operation.getMethod(), apiPath), operation.operationId);
+        return format("%s (%s)", getMethodPath(method, apiPath), operation.getOperationId());
     }
 }

@@ -16,8 +16,9 @@
 
 package org.citrusframework.openapi.random;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.citrusframework.openapi.OpenApiConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,75 +49,65 @@ public class RandomArrayGeneratorTest {
         when(mockContext.getRandomModelBuilder()).thenReturn(builderSpy);
     }
 
+    private static OpenApi30Schema arraySchemaWithStringItems() {
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.setType(OpenApiConstants.TYPE_ARRAY);
+
+        OpenApi30Schema itemsSchema = new OpenApi30SchemaImpl();
+        itemsSchema.setType(OpenApiConstants.TYPE_STRING);
+        schema.setItems(itemsSchema);
+        return schema;
+    }
+
     @Test
     public void testGenerateArrayWithDefaultItems() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_ARRAY;
-
-        Oas30Schema itemsSchema = new Oas30Schema();
-        itemsSchema.type = OpenApiConstants.TYPE_STRING;
-        schema.items = itemsSchema;
+        OpenApi30Schema schema = arraySchemaWithStringItems();
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy, atLeastOnce()).array(any());
-        verify(mockContext, atLeastOnce()).generate(any(OasSchema.class));
+        verify(mockContext, atLeastOnce()).generate(any(Schema.class));
     }
 
     @Test
     public void testGenerateArrayWithMinItems() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_ARRAY;
-        schema.minItems = 5;
-
-        Oas30Schema itemsSchema = new Oas30Schema();
-        itemsSchema.type = OpenApiConstants.TYPE_STRING;
-        schema.items = itemsSchema;
+        OpenApi30Schema schema = arraySchemaWithStringItems();
+        schema.setMinItems(5);
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy, atLeastOnce()).array(any());
-        verify(mockContext, atLeast(5)).generate(any(OasSchema.class));
+        verify(mockContext, atLeast(5)).generate(any(Schema.class));
     }
 
     @Test
     public void testGenerateArrayWithMaxItems() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_ARRAY;
-        schema.maxItems = 3;
-
-        Oas30Schema itemsSchema = new Oas30Schema();
-        itemsSchema.type = OpenApiConstants.TYPE_STRING;
-        schema.items = itemsSchema;
+        OpenApi30Schema schema = arraySchemaWithStringItems();
+        schema.setMaxItems(3);
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy, atLeastOnce()).array(any());
-        verify(mockContext, atMost(3)).generate(any(OasSchema.class));
+        verify(mockContext, atMost(3)).generate(any(Schema.class));
     }
 
     @Test
     public void testGenerateArrayWithMinMaxItems() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_ARRAY;
-        schema.minItems = 2;
-        schema.maxItems = 5;
-
-        Oas30Schema itemsSchema = new Oas30Schema();
-        itemsSchema.type = OpenApiConstants.TYPE_STRING;
-        schema.items = itemsSchema;
+        OpenApi30Schema schema = arraySchemaWithStringItems();
+        schema.setMinItems(2);
+        schema.setMaxItems(5);
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy, atLeastOnce()).array(any());
-        verify(mockContext, atLeast(2)).generate(any(OasSchema.class));
-        verify(mockContext, atMost(5)).generate(any(OasSchema.class));
+        verify(mockContext, atLeast(2)).generate(any(Schema.class));
+        verify(mockContext, atMost(5)).generate(any(Schema.class));
     }
 
     @Test
     public void testGenerateArrayWithUnsupportedItems() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.items = new Object(); // Unsupported items type
+        // Array without any (single) items schema is not supported
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
 
         assertThrows(UnsupportedOperationException.class,
                 () -> generator.generateIntoContext(mockContext, schema));

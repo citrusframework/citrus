@@ -20,8 +20,9 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.citrusframework.openapi.util.OpenApiUtils;
 
 import static org.citrusframework.openapi.OpenApiConstants.TYPE_OBJECT;
@@ -38,10 +39,10 @@ public class RandomObjectGenerator extends RandomGenerator {
 
     private static final String OBJECT_STACK = "OBJECT_STACK";
 
-    private static final OasSchema OBJECT_SCHEMA = new Oas30Schema();
+    private static final OpenApi30Schema OBJECT_SCHEMA = new OpenApi30SchemaImpl();
 
     static {
-        OBJECT_SCHEMA.type = TYPE_OBJECT;
+        OBJECT_SCHEMA.setType(TYPE_OBJECT);
     }
 
     public RandomObjectGenerator() {
@@ -49,8 +50,8 @@ public class RandomObjectGenerator extends RandomGenerator {
     }
 
     @Override
-    void generateIntoContext(RandomContext randomContext, OasSchema schema) {
-        Deque<OasSchema> objectStack = randomContext.get(OBJECT_STACK, k -> new ArrayDeque<>());
+    void generateIntoContext(RandomContext randomContext, Schema schema) {
+        Deque<Schema> objectStack = randomContext.get(OBJECT_STACK, k -> new ArrayDeque<>());
 
         if (objectStack.contains(schema)) {
             // If we have already created this schema, we are very likely in a recursion and need to stop.
@@ -59,8 +60,8 @@ public class RandomObjectGenerator extends RandomGenerator {
 
         objectStack.push(schema);
         randomContext.getRandomModelBuilder().object(() -> {
-            if (schema.properties != null) {
-                for (Map.Entry<String, OasSchema> entry : schema.properties.entrySet()) {
+            if (schema.getProperties() != null) {
+                for (Map.Entry<String, Schema> entry : schema.getProperties().entrySet()) {
                     if (randomContext.getSpecification().isGenerateOptionalFields()
                             || OpenApiUtils.isRequired(schema, entry.getKey())) {
                         randomContext.getRandomModelBuilder()

@@ -42,8 +42,8 @@
       <scope>provided</scope>
     </dependency>
     <dependency>
-      <groupId>io.apicurio</groupId>
-      <artifactId>apicurio-data-models</artifactId>
+      <groupId>io.apitomy</groupId>
+      <artifactId>apitomy-data-models</artifactId>
     </dependency>
 
     <!-- Jackson 2.x -->

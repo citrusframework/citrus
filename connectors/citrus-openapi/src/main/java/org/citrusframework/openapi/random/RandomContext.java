@@ -21,7 +21,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
 import jakarta.annotation.Nullable;
 import org.citrusframework.openapi.OpenApiSpecification;
 import org.citrusframework.openapi.model.OasModelHelper;
@@ -42,7 +42,7 @@ public class RandomContext {
      * Cache for storing variable during random value generation.
      */
     private final Map<String, Object> contextVariables = new HashMap<>();
-    private Map<String, OasSchema> schemaDefinitions;
+    private Map<String, Schema> schemaDefinitions;
 
     /**
      * Constructs a default RandomContext backed by no specification. Note, that this context can not
@@ -87,11 +87,11 @@ public class RandomContext {
      *
      * @param schema the schema to generate random values for
      */
-    public void generate(OasSchema schema) {
+    public void generate(Schema schema) {
         doGenerate(resolveSchema(schema));
     }
 
-    void doGenerate(OasSchema resolvedSchema) {
+    void doGenerate(Schema resolvedSchema) {
         RANDOM_CONFIGURATION.getGenerator(resolvedSchema).generateIntoContext(this, resolvedSchema);
     }
 
@@ -101,12 +101,12 @@ public class RandomContext {
      * @param schema the schema to resolve
      * @return the resolved schema
      */
-    @Nullable OasSchema resolveSchema(OasSchema schema) {
+    @Nullable Schema resolveSchema(Schema schema) {
         if (OasModelHelper.isReferenceType(schema)) {
             if (schemaDefinitions == null) {
                 schemaDefinitions = getSchemaDefinitions();
             }
-            schema = schemaDefinitions.get(OasModelHelper.getReferenceName(schema.$ref));
+            schema = schemaDefinitions.get(OasModelHelper.getReferenceName(OasModelHelper.getReference(schema)));
         }
         return schema;
     }
@@ -116,7 +116,7 @@ public class RandomContext {
      *
      * @return a map of schema definitions
      */
-    Map<String, OasSchema> getSchemaDefinitions() {
+    Map<String, Schema> getSchemaDefinitions() {
         return specification != null ? OasModelHelper.getSchemaDefinitions(specification.getOpenApiDoc(null)) : Collections.emptyMap();
     }
 

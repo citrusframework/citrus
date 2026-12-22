@@ -18,7 +18,8 @@ package org.citrusframework.openapi.random;
 
 import java.util.List;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.Nullable;
 
 import static java.util.stream.Collectors.joining;
@@ -26,16 +27,16 @@ import static java.util.stream.Collectors.joining;
 public class RandomEnumGenerator extends RandomGenerator {
 
     @Override
-    public boolean handles(@Nullable OasSchema enumSchema) {
-        return enumSchema != null && enumSchema.enum_ != null;
+    public boolean handles(@Nullable Schema enumSchema) {
+        return enumSchema != null && enumSchema.getEnum() != null;
     }
 
     @Override
-    void generateIntoContext(RandomContext randomContext, OasSchema enumSchema) {
-        List<String> anEnum = enumSchema.enum_;
+    void generateIntoContext(RandomContext randomContext, Schema enumSchema) {
+        List<JsonNode> anEnum = enumSchema.getEnum();
         if (anEnum != null) {
-            String enumValues = enumSchema.enum_.stream()
-                    .map(value -> "'" + value + "'")
+            String enumValues = anEnum.stream()
+                    .map(value -> "'" + value.asText() + "'")
                     .collect(joining(","));
             randomContext.getRandomModelBuilder().appendSimpleQuoted("citrus:randomEnumValue(%s)".formatted(enumValues));
         }

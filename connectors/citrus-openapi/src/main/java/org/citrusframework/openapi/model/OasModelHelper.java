@@ -16,33 +16,28 @@
 
 package org.citrusframework.openapi.model;
 
-import io.apicurio.datamodels.combined.visitors.CombinedVisitorAdapter;
-import io.apicurio.datamodels.openapi.io.OasDataModelWriter;
-import io.apicurio.datamodels.openapi.models.OasDocument;
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasParameter;
-import io.apicurio.datamodels.openapi.models.OasPathItem;
-import io.apicurio.datamodels.openapi.models.OasPaths;
-import io.apicurio.datamodels.openapi.models.OasResponse;
-import io.apicurio.datamodels.openapi.models.OasResponses;
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v2.io.Oas20DataModelWriter;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Document;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Operation;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Parameter;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Response;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Schema;
-import io.apicurio.datamodels.openapi.v2.visitors.IOas20Visitor;
-import io.apicurio.datamodels.openapi.v2.visitors.Oas20Traverser;
-import io.apicurio.datamodels.openapi.v3.io.Oas30DataModelWriter;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Document;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Operation;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Parameter;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Response;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
-import io.apicurio.datamodels.openapi.v3.visitors.IOas30Visitor;
-import io.apicurio.datamodels.openapi.v3.visitors.Oas30Traverser;
-import io.apicurio.datamodels.openapi.visitors.OasTraverser;
+import io.apitomy.datamodels.Library;
+import io.apitomy.datamodels.models.Referenceable;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiDocument;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
+import io.apitomy.datamodels.models.openapi.OpenApiParameter;
+import io.apitomy.datamodels.models.openapi.OpenApiParametersParent;
+import io.apitomy.datamodels.models.openapi.OpenApiPathItem;
+import io.apitomy.datamodels.models.openapi.OpenApiPaths;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
+import io.apitomy.datamodels.models.openapi.OpenApiResponses;
+import io.apitomy.datamodels.models.openapi.v2x.OpenApi2xSchema;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Document;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Operation;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Parameter;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Response;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Document;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Operation;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Parameter;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Response;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
 import jakarta.annotation.Nullable;
 import org.citrusframework.openapi.model.v2.Oas20ModelHelper;
 import org.citrusframework.openapi.model.v3.Oas30ModelHelper;
@@ -79,8 +74,117 @@ public final class OasModelHelper {
      */
     public static final List<String> DEFAULT_ACCEPTED_MEDIA_TYPES = List.of(APPLICATION_JSON_VALUE, TEXT_PLAIN_VALUE);
 
+    private static final String HTTP_DEFAULT_RESPONSE = "default";
+
     private OasModelHelper() {
         // utility class
+    }
+
+    /**
+     * Determines the type of the given schema. The type is not part of the common schema interface,
+     * as it is specific to the OpenAPI version.
+     *
+     * @param schema to get the type from
+     * @return the type or null if the schema has no type.
+     */
+    @Nullable
+    public static String getType(@Nullable Schema schema) {
+        if (schema instanceof OpenApi2xSchema oas2xSchema) {
+            return oas2xSchema.getType();
+        } else if (schema instanceof OpenApi30Schema oas30Schema) {
+            return oas30Schema.getType();
+        }
+
+        return null;
+    }
+
+    /**
+     * Gets the reference ($ref) of the given node.
+     *
+     * @param node to get the reference from
+     * @return the reference or null if the node is not referenceable or has no reference.
+     */
+    @Nullable
+    public static String getReference(@Nullable Object node) {
+        if (node instanceof Referenceable referenceable) {
+            return referenceable.get$ref();
+        }
+
+        return null;
+    }
+
+    public static boolean isExclusiveMaximum(@Nullable Schema schema) {
+        if (schema instanceof OpenApi2xSchema oas2xSchema) {
+            return Boolean.TRUE.equals(oas2xSchema.isExclusiveMaximum());
+        } else if (schema instanceof OpenApi30Schema oas30Schema) {
+            return Boolean.TRUE.equals(oas30Schema.isExclusiveMaximum());
+        }
+
+        return false;
+    }
+
+    public static boolean isExclusiveMinimum(@Nullable Schema schema) {
+        if (schema instanceof OpenApi2xSchema oas2xSchema) {
+            return Boolean.TRUE.equals(oas2xSchema.isExclusiveMinimum());
+        } else if (schema instanceof OpenApi30Schema oas30Schema) {
+            return Boolean.TRUE.equals(oas30Schema.isExclusiveMinimum());
+        }
+
+        return false;
+    }
+
+    /**
+     * Gets the schemas of the items of an array schema. In OpenAPI 2.0 the items may be defined as single schema or as list of schemas.
+     *
+     * @param schema the array schema
+     * @return the item schemas, empty if the schema has no items.
+     */
+    public static List<Schema> getItemSchemas(@Nullable Schema schema) {
+        if (schema instanceof OpenApi2xSchema oas2xSchema) {
+            var items = oas2xSchema.getItems();
+            if (items == null) {
+                return emptyList();
+            } else if (items.isSchema()) {
+                return List.of(items.asSchema());
+            } else if (items.isSchemaList()) {
+                return items.asSchemaList();
+            }
+        } else if (schema instanceof OpenApi30Schema oas30Schema && oas30Schema.getItems() != null) {
+            return List.of(oas30Schema.getItems());
+        }
+
+        return emptyList();
+    }
+
+    /**
+     * Gets the single schema of the items of an array schema.
+     *
+     * @param schema the array schema
+     * @return the items schema or empty if the schema has no items or the items are defined by multiple schemas.
+     */
+    public static Optional<Schema> getItemSchema(@Nullable Schema schema) {
+        if (schema instanceof OpenApi2xSchema oas2xSchema) {
+            var items = oas2xSchema.getItems();
+            return items != null && items.isSchema() ? Optional.of(items.asSchema()) : Optional.empty();
+        } else if (schema instanceof OpenApi30Schema oas30Schema) {
+            return Optional.ofNullable(oas30Schema.getItems());
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * Gets the parameters of the given operation.
+     *
+     * @param operation the operation to get the parameters from
+     * @return the parameters of the operation, never null.
+     */
+    public static List<OpenApiParameter> getParameters(@Nullable OpenApiOperation operation) {
+        if (operation instanceof OpenApiParametersParent parametersParent && parametersParent.getParameters() != null) {
+            return parametersParent.getParameters();
+        }
+
+        return emptyList();
     }
 
     /**
@@ -89,8 +193,8 @@ public final class OasModelHelper {
      * @param schema to check
      * @return true if given schema is an object.
      */
-    public static boolean isObjectType(@Nullable OasSchema schema) {
-        return schema != null && TYPE_OBJECT.equals(schema.type);
+    public static boolean isObjectType(@Nullable Schema schema) {
+        return schema != null && TYPE_OBJECT.equals(getType(schema));
     }
 
     /**
@@ -99,8 +203,8 @@ public final class OasModelHelper {
      * @param schema to check
      * @return true if given schema is an array.
      */
-    public static boolean isArrayType(@Nullable OasSchema schema) {
-        return schema != null && TYPE_ARRAY.equals(schema.type);
+    public static boolean isArrayType(@Nullable Schema schema) {
+        return schema != null && TYPE_ARRAY.equals(getType(schema));
     }
 
     /**
@@ -109,19 +213,13 @@ public final class OasModelHelper {
      * @param schema to check
      * @return true if given schema is an object array.
      */
-    public static boolean isObjectArrayType(@Nullable OasSchema schema) {
-        if (schema == null || !TYPE_ARRAY.equals(schema.type)) {
+    public static boolean isObjectArrayType(@Nullable Schema schema) {
+        if (!isArrayType(schema)) {
             return false;
         }
 
-        Object items = schema.items;
-        if (items instanceof OasSchema oasSchema) {
-            return isObjectType(oasSchema);
-        } else if (items instanceof List<?> list) {
-            return list.stream().allMatch(item -> item instanceof OasSchema oasSchema && isObjectType(oasSchema));
-        }
-
-        return false;
+        List<Schema> items = getItemSchemas(schema);
+        return !items.isEmpty() && items.stream().allMatch(OasModelHelper::isObjectType);
     }
 
     /**
@@ -130,50 +228,55 @@ public final class OasModelHelper {
      * @param schema to check
      * @return true if given schema has a reference.
      */
-    public static boolean isReferenceType(@Nullable OasSchema schema) {
-        return schema != null && schema.$ref != null;
+    public static boolean isReferenceType(@Nullable Schema schema) {
+        return schema != null && getReference(schema) != null;
     }
 
-    public static boolean isCompositeSchema(@Nullable OasSchema schema) {
+    public static boolean isCompositeSchema(@Nullable Schema schema) {
         return delegate(schema, Oas20ModelHelper::isCompositeSchema, Oas30ModelHelper::isCompositeSchema);
     }
 
-    public static String getHost(OasDocument openApiDoc) {
+    public static String getHost(OpenApiDocument openApiDoc) {
         return delegate(openApiDoc, Oas20ModelHelper::getHost, Oas30ModelHelper::getHost);
     }
 
-    public static List<String> getSchemes(OasDocument openApiDoc) {
+    public static List<String> getSchemes(OpenApiDocument openApiDoc) {
         return delegate(openApiDoc, Oas20ModelHelper::getSchemes, Oas30ModelHelper::getSchemes);
     }
 
-    public static OasSchema resolveSchema(OasDocument oasDocument, OasSchema schema) {
+    public static Schema resolveSchema(OpenApiDocument oasDocument, Schema schema) {
         if (isReferenceType(schema)) {
-            return getSchemaDefinitions(oasDocument).get(getReferenceName(schema.$ref));
+            return getSchemaDefinitions(oasDocument).get(getReferenceName(getReference(schema)));
         }
 
         return schema;
     }
 
-    public static String getBasePath(OasDocument openApiDoc) {
+    public static String getBasePath(OpenApiDocument openApiDoc) {
         return delegate(openApiDoc, Oas20ModelHelper::getBasePath, Oas30ModelHelper::getBasePath);
     }
 
-    public static Map<String, OasSchema> getSchemaDefinitions(OasDocument openApiDoc) {
+    public static Map<String, Schema> getSchemaDefinitions(OpenApiDocument openApiDoc) {
         return delegate(openApiDoc, Oas20ModelHelper::getSchemaDefinitions, Oas30ModelHelper::getSchemaDefinitions);
     }
 
     /**
-     * Iterate through list of generic path items and collect path items of given type.
+     * Collects the path items by their path.
      *
      * @param paths given path items.
-     * @return typed list of path items.
+     * @return map of path items where the path is the key.
      */
-    public static List<OasPathItem> getPathItems(OasPaths paths) {
+    public static Map<String, OpenApiPathItem> getPathItems(OpenApiPaths paths) {
         if (paths == null) {
-            return emptyList();
+            return Map.of();
         }
 
-        return paths.getItems();
+        Map<String, OpenApiPathItem> pathItems = new LinkedHashMap<>();
+        for (String path : paths.getItemNames()) {
+            pathItems.put(path, paths.getItem(path));
+        }
+
+        return pathItems;
     }
 
     /**
@@ -183,35 +286,35 @@ public final class OasModelHelper {
      * @param pathItem path holding operations.
      * @return map of operations on the given path where Http method name is the key.
      */
-    public static Map<String, OasOperation> getOperationMap(OasPathItem pathItem) {
-        Map<String, OasOperation> operations = new LinkedHashMap<>();
+    public static Map<String, OpenApiOperation> getOperationMap(OpenApiPathItem pathItem) {
+        Map<String, OpenApiOperation> operations = new LinkedHashMap<>();
 
-        if (pathItem.get != null) {
-            operations.put("get", pathItem.get);
+        if (pathItem.getGet() != null) {
+            operations.put("get", pathItem.getGet());
         }
 
-        if (pathItem.put != null) {
-            operations.put("put", pathItem.put);
+        if (pathItem.getPut() != null) {
+            operations.put("put", pathItem.getPut());
         }
 
-        if (pathItem.post != null) {
-            operations.put("post", pathItem.post);
+        if (pathItem.getPost() != null) {
+            operations.put("post", pathItem.getPost());
         }
 
-        if (pathItem.delete != null) {
-            operations.put("delete", pathItem.delete);
+        if (pathItem.getDelete() != null) {
+            operations.put("delete", pathItem.getDelete());
         }
 
-        if (pathItem.options != null) {
-            operations.put("options", pathItem.options);
+        if (pathItem.getOptions() != null) {
+            operations.put("options", pathItem.getOptions());
         }
 
-        if (pathItem.head != null) {
-            operations.put("head", pathItem.head);
+        if (pathItem.getHead() != null) {
+            operations.put("head", pathItem.getHead());
         }
 
-        if (pathItem.patch != null) {
-            operations.put("patch", pathItem.patch);
+        if (pathItem.getPatch() != null) {
+            operations.put("patch", pathItem.getPatch());
         }
 
         return operations;
@@ -233,55 +336,55 @@ public final class OasModelHelper {
         return null;
     }
 
-    public static Optional<OasSchema> getSchema(OasResponse response) {
+    public static Optional<Schema> getSchema(OpenApiResponse response) {
         return delegate(response, Oas20ModelHelper::getSchema, Oas30ModelHelper::getSchema);
     }
 
-    public static Optional<OasAdapter<OasSchema, String>> getSchema(OasOperation oasOperation, OasResponse response, List<String> acceptedMediaTypes) {
-        if (oasOperation instanceof Oas20Operation oas20Operation && response instanceof Oas20Response oas20Response) {
+    public static Optional<OasAdapter<Schema, String>> getSchema(OpenApiOperation oasOperation, OpenApiResponse response, List<String> acceptedMediaTypes) {
+        if (oasOperation instanceof OpenApi20Operation oas20Operation && response instanceof OpenApi20Response oas20Response) {
             return Oas20ModelHelper.getSchema(oas20Operation, oas20Response, acceptedMediaTypes);
-        } else if (oasOperation instanceof Oas30Operation oas30Operation && response instanceof Oas30Response oas30Response) {
+        } else if (oasOperation instanceof OpenApi30Operation oas30Operation && response instanceof OpenApi30Response oas30Response) {
             return Oas30ModelHelper.getSchema(oas30Operation, oas30Response, acceptedMediaTypes);
         }
         throw new IllegalArgumentException(format("Unsupported operation response type: %s", response.getClass()));
     }
 
-    public static Optional<OasAdapter<OasSchema, String>> getRandomizableSchema(OasOperation oasOperation, OasResponse response, String acceptedMediaTypes) {
+    public static Optional<OasAdapter<Schema, String>> getRandomizableSchema(OpenApiOperation oasOperation, OpenApiResponse response, String acceptedMediaTypes) {
         List<String> acceptedRandomizableMediaTypes = OasModelHelper.toAcceptedRandomizableMediaTypes(acceptedMediaTypes);
 
-        if (oasOperation instanceof Oas20Operation oas20Operation && response instanceof Oas20Response oas20Response) {
+        if (oasOperation instanceof OpenApi20Operation oas20Operation && response instanceof OpenApi20Response oas20Response) {
             return Oas20ModelHelper.getSchema(oas20Operation, oas20Response, acceptedRandomizableMediaTypes);
-        } else if (oasOperation instanceof Oas30Operation oas30Operation && response instanceof Oas30Response oas30Response) {
+        } else if (oasOperation instanceof OpenApi30Operation oas30Operation && response instanceof OpenApi30Response oas30Response) {
             return Oas30ModelHelper.getSchema(oas30Operation, oas30Response, acceptedRandomizableMediaTypes);
         }
         throw new IllegalArgumentException(format("Unsupported operation response type: %s", response.getClass()));
     }
 
-    public static Optional<OasSchema> getParameterSchema(OasParameter parameter) {
+    public static Optional<Schema> getParameterSchema(OpenApiParameter parameter) {
         return delegate(parameter, Oas20ModelHelper::getParameterSchema, Oas30ModelHelper::getParameterSchema);
     }
 
-    public static Map<String, OasSchema> getRequiredHeaders(OasDocument oasDocument, OasResponse response) {
-        return delegate(response, Oas20ModelHelper::getHeaders, (r) -> Oas30ModelHelper.getRequiredHeaders(Oas30Document.class.cast(oasDocument), r));
+    public static Map<String, Schema> getRequiredHeaders(OpenApiDocument oasDocument, OpenApiResponse response) {
+        return delegate(response, Oas20ModelHelper::getHeaders, (r) -> Oas30ModelHelper.getRequiredHeaders(OpenApi30Document.class.cast(oasDocument), r));
     }
 
-    public static Map<String, OasSchema> getHeaders(OasDocument oasDocument, OasResponse response) {
-        return delegate(response, Oas20ModelHelper::getHeaders, (r) -> Oas30ModelHelper.getHeaders(Oas30Document.class.cast(oasDocument), r));
+    public static Map<String, Schema> getHeaders(OpenApiDocument oasDocument, OpenApiResponse response) {
+        return delegate(response, Oas20ModelHelper::getHeaders, (r) -> Oas30ModelHelper.getHeaders(OpenApi30Document.class.cast(oasDocument), r));
     }
 
-    public static Optional<String> getRequestContentType(OasOperation operation) {
+    public static Optional<String> getRequestContentType(OpenApiOperation operation) {
         return delegate(operation, Oas20ModelHelper::getRequestContentType, Oas30ModelHelper::getRequestContentType);
     }
 
-    public static Optional<OasSchema> getRequestBodySchema(OasDocument openApiDoc, OasOperation operation) {
+    public static Optional<Schema> getRequestBodySchema(OpenApiDocument openApiDoc, OpenApiOperation operation) {
         return delegate(openApiDoc, operation, Oas20ModelHelper::getRequestBodySchema, Oas30ModelHelper::getRequestBodySchema);
     }
 
-    public static boolean isOperationRequestBodyRequired(OasDocument openApiDoc, OasOperation operation) {
+    public static boolean isOperationRequestBodyRequired(OpenApiDocument openApiDoc, OpenApiOperation operation) {
         return delegate(openApiDoc, operation, Oas20ModelHelper::isOperationRequestBodyRequired, Oas30ModelHelper::isOperationRequestBodyRequired);
     }
 
-    public static Collection<String> getResponseTypes(OasOperation operation, OasResponse response) {
+    public static Collection<String> getResponseTypes(OpenApiOperation operation, OpenApiResponse response) {
         return delegate(operation, response, Oas20ModelHelper::getResponseTypes, Oas30ModelHelper::getResponseTypes);
     }
 
@@ -303,16 +406,16 @@ public final class OasModelHelper {
      * @param operation  The OAS operation for which to determine the response.
      * @param statusCode The specific status code to match against responses, or {@code null} to search for any acceptable response.
      * @param accept     The mediatype accepted by the request
-     * @return An {@link Optional} containing the resolved {@link OasResponse} if found, or {@link Optional#empty()} otherwise.
+     * @return An {@link Optional} containing the resolved {@link OpenApiResponse} if found, or {@link Optional#empty()} otherwise.
      */
-    public static Optional<OasResponse> getResponseForRandomGeneration(OasDocument openApiDoc, OasOperation operation, @Nullable String statusCode, @Nullable String accept) {
-        if (operation.responses == null || operation.responses.getResponses().isEmpty()) {
+    public static Optional<OpenApiResponse> getResponseForRandomGeneration(OpenApiDocument openApiDoc, OpenApiOperation operation, @Nullable String statusCode, @Nullable String accept) {
+        if (operation.getResponses() == null || isEmptyResponses(operation.getResponses())) {
             return Optional.empty();
         }
 
         // Resolve all references
-        Map<String, OasResponse> responseMap = OasModelHelper.resolveResponses(openApiDoc,
-                operation.responses);
+        Map<String, OpenApiResponse> responseMap = OasModelHelper.resolveResponses(openApiDoc,
+                operation.getResponses());
 
         // For a given status code, do not fall back
         if (StringUtils.isNotEmpty(statusCode)) {
@@ -320,7 +423,7 @@ public final class OasModelHelper {
         }
 
         // Fallback 1: Pick the default if it exists
-        Optional<OasResponse> response = Optional.ofNullable(responseMap.get(DEFAULT));
+        Optional<OpenApiResponse> response = Optional.ofNullable(responseMap.get(DEFAULT));
 
         if (response.isEmpty()) {
             // Fallback 2: Pick the response object related to the first 2xx, providing an accepted schema
@@ -329,31 +432,44 @@ public final class OasModelHelper {
             // That is json and plain/text. We prefer json.
             List<String> acceptedMediaTypesForRandomGeneration = toAcceptedRandomizableMediaTypes(accept);
 
-            Predicate<OasResponse> acceptableResponseWithRandomizableSchema = resp -> getSchema(operation, resp, acceptedMediaTypesForRandomGeneration).isPresent();
-            response = responseMap.values().stream()
-                    .filter(r -> r.getStatusCode() != null && r.getStatusCode().startsWith("2"))
-                    .map(OasResponse.class::cast)
+            Predicate<OpenApiResponse> acceptableResponseWithRandomizableSchema = resp -> getSchema(operation, resp, acceptedMediaTypesForRandomGeneration).isPresent();
+            response = responseMap.entrySet().stream()
+                    .filter(entry -> !DEFAULT.equals(entry.getKey()) && entry.getKey().startsWith("2"))
+                    .map(Map.Entry::getValue)
                     .filter(acceptableResponseWithRandomizableSchema)
                     .findFirst();
         }
 
         if (response.isEmpty()) {
             // Fallback 3: Pick the response object related to the first 2xx (even without schema)
-            response = responseMap.values().stream()
-                    .filter(r -> r.getStatusCode() != null && r.getStatusCode().startsWith("2"))
-                    .map(OasResponse.class::cast)
+            response = responseMap.entrySet().stream()
+                    .filter(entry -> !DEFAULT.equals(entry.getKey()) && entry.getKey().startsWith("2"))
+                    .map(Map.Entry::getValue)
                     .findFirst();
         }
 
         if (response.isEmpty()) {
             // Fallback 4: Pick the first response no matter which schema
-            response = operation.responses.getResponses().stream()
-                    .map(resp -> responseMap.get(resp.getStatusCode()))
+            response = getStatusCodes(operation.getResponses()).stream()
+                    .map(responseMap::get)
                     .filter(Objects::nonNull)
                     .findFirst();
         }
 
         return response;
+    }
+
+    private static boolean isEmptyResponses(OpenApiResponses responses) {
+        return getStatusCodes(responses).isEmpty() && responses.getDefault() == null;
+    }
+
+    /**
+     * Gets the status codes of all responses, excluding the default response.
+     */
+    private static List<String> getStatusCodes(OpenApiResponses responses) {
+        return responses.getItemNames().stream()
+                .filter(name -> !HTTP_DEFAULT_RESPONSE.equals(name))
+                .toList();
     }
 
     /**
@@ -365,11 +481,11 @@ public final class OasModelHelper {
      * @param <T>           generic return value
      * @return
      */
-    private static <T> T delegate(OasDocument openApiDoc, Function<Oas20Document, T> oas20Function, Function<Oas30Document, T> oas30Function) {
+    private static <T> T delegate(OpenApiDocument openApiDoc, Function<OpenApi20Document, T> oas20Function, Function<OpenApi30Document, T> oas30Function) {
         if (isOas20(openApiDoc)) {
-            return oas20Function.apply((Oas20Document) openApiDoc);
+            return oas20Function.apply((OpenApi20Document) openApiDoc);
         } else if (isOas30(openApiDoc)) {
-            return oas30Function.apply((Oas30Document) openApiDoc);
+            return oas30Function.apply((OpenApi30Document) openApiDoc);
         }
 
         throw new IllegalArgumentException(format("Unsupported Open API document type: %s", openApiDoc.getClass()));
@@ -384,10 +500,10 @@ public final class OasModelHelper {
      * @param <T>           generic return value
      * @return
      */
-    private static <T> T delegate(OasResponse response, Function<Oas20Response, T> oas20Function, Function<Oas30Response, T> oas30Function) {
-        if (response instanceof Oas20Response oas20Response) {
+    private static <T> T delegate(OpenApiResponse response, Function<OpenApi20Response, T> oas20Function, Function<OpenApi30Response, T> oas30Function) {
+        if (response instanceof OpenApi20Response oas20Response) {
             return oas20Function.apply(oas20Response);
-        } else if (response instanceof Oas30Response oas30Response) {
+        } else if (response instanceof OpenApi30Response oas30Response) {
             return oas30Function.apply(oas30Response);
         }
 
@@ -403,10 +519,10 @@ public final class OasModelHelper {
      * @param <T>           generic return value
      * @return
      */
-    private static <T> T delegate(OasOperation operation, OasResponse response, BiFunction<Oas20Operation, Oas20Response, T> oas20Function, BiFunction<Oas30Operation, Oas30Response, T> oas30Function) {
-        if (operation instanceof Oas20Operation oas20Operation && response instanceof Oas20Response oas20Response) {
+    private static <T> T delegate(OpenApiOperation operation, OpenApiResponse response, BiFunction<OpenApi20Operation, OpenApi20Response, T> oas20Function, BiFunction<OpenApi30Operation, OpenApi30Response, T> oas30Function) {
+        if (operation instanceof OpenApi20Operation oas20Operation && response instanceof OpenApi20Response oas20Response) {
             return oas20Function.apply(oas20Operation, oas20Response);
-        } else if (operation instanceof Oas30Operation oas30Operation && response instanceof Oas30Response oas30Response) {
+        } else if (operation instanceof OpenApi30Operation oas30Operation && response instanceof OpenApi30Response oas30Response) {
             return oas30Function.apply(oas30Operation, oas30Response);
         }
 
@@ -422,10 +538,10 @@ public final class OasModelHelper {
      * @param <T>           generic return value
      * @return
      */
-    private static <T> T delegate(OasParameter parameter, Function<Oas20Parameter, T> oas20Function, Function<Oas30Parameter, T> oas30Function) {
-        if (parameter instanceof Oas20Parameter oas20Parameter) {
+    private static <T> T delegate(OpenApiParameter parameter, Function<OpenApi20Parameter, T> oas20Function, Function<OpenApi30Parameter, T> oas30Function) {
+        if (parameter instanceof OpenApi20Parameter oas20Parameter) {
             return oas20Function.apply(oas20Parameter);
-        } else if (parameter instanceof Oas30Parameter oas30Parameter) {
+        } else if (parameter instanceof OpenApi30Parameter oas30Parameter) {
             return oas30Function.apply(oas30Parameter);
         }
 
@@ -441,10 +557,14 @@ public final class OasModelHelper {
      * @param <T>           generic return value
      * @return
      */
-    private static <T> T delegate(OasSchema schema, Function<Oas20Schema, T> oas20Function, Function<Oas30Schema, T> oas30Function) {
-        if (schema instanceof Oas20Schema oas20Schema) {
+    private static <T> T delegate(Schema schema, Function<OpenApi20Schema, T> oas20Function, Function<OpenApi30Schema, T> oas30Function) {
+        if (schema == null) {
+            return oas30Function.apply(null);
+        }
+
+        if (schema instanceof OpenApi20Schema oas20Schema) {
             return oas20Function.apply(oas20Schema);
-        } else if (schema instanceof Oas30Schema oas30Schema) {
+        } else if (schema instanceof OpenApi30Schema oas30Schema) {
             return oas30Function.apply(oas30Schema);
         }
 
@@ -460,10 +580,10 @@ public final class OasModelHelper {
      * @param <T>           generic return value
      * @return
      */
-    private static <T> T delegate(OasOperation operation, Function<Oas20Operation, T> oas20Function, Function<Oas30Operation, T> oas30Function) {
-        if (operation instanceof Oas20Operation oas20Operation) {
+    private static <T> T delegate(OpenApiOperation operation, Function<OpenApi20Operation, T> oas20Function, Function<OpenApi30Operation, T> oas30Function) {
+        if (operation instanceof OpenApi20Operation oas20Operation) {
             return oas20Function.apply(oas20Operation);
-        } else if (operation instanceof Oas30Operation oas30Operation) {
+        } else if (operation instanceof OpenApi30Operation oas30Operation) {
             return oas30Function.apply(oas30Operation);
         }
 
@@ -480,71 +600,75 @@ public final class OasModelHelper {
      * @param <T>           generic return value
      * @return
      */
-    private static <T> T delegate(OasDocument openApiDoc, OasOperation operation, BiFunction<Oas20Document, Oas20Operation, T> oas20Function, BiFunction<Oas30Document, Oas30Operation, T> oas30Function) {
+    private static <T> T delegate(OpenApiDocument openApiDoc, OpenApiOperation operation, BiFunction<OpenApi20Document, OpenApi20Operation, T> oas20Function, BiFunction<OpenApi30Document, OpenApi30Operation, T> oas30Function) {
         if (isOas20(openApiDoc)) {
-            return oas20Function.apply((Oas20Document) openApiDoc, (Oas20Operation) operation);
+            return oas20Function.apply((OpenApi20Document) openApiDoc, (OpenApi20Operation) operation);
         } else if (isOas30(openApiDoc)) {
-            return oas30Function.apply((Oas30Document) openApiDoc, (Oas30Operation) operation);
+            return oas30Function.apply((OpenApi30Document) openApiDoc, (OpenApi30Operation) operation);
         }
 
         throw new IllegalArgumentException(format("Unsupported Open API document type: %s", openApiDoc.getClass()));
     }
 
-    private static boolean isOas30(OasDocument openApiDoc) {
+    private static boolean isOas30(OpenApiDocument openApiDoc) {
         return OpenApiVersion.fromDocumentType(openApiDoc).equals(OpenApiVersion.V3);
     }
 
-    private static boolean isOas20(OasDocument openApiDoc) {
+    private static boolean isOas20(OpenApiDocument openApiDoc) {
         return OpenApiVersion.fromDocumentType(openApiDoc).equals(OpenApiVersion.V2);
     }
 
     /**
-     * Resolves all responses in the given {@link OasResponses} instance.
+     * Resolves all responses in the given {@link OpenApiResponses} instance.
      *
      * <p>
-     * This method iterates over the responses contained in the {@link OasResponses} object. If a response has a reference
-     * (indicated by a non-null {@code $ref} field), it resolves the reference and adds the resolved response to the result list.
-     * Non-referenced responses are added to the result list as-is. The resulting map includes the default response under
+     * This method iterates over the responses contained in the {@link OpenApiResponses} object. If a response has a reference
+     * (indicated by a non-null {@code $ref} field), it resolves the reference and adds the resolved response to the result map.
+     * Non-referenced responses are added to the result map as-is. The resulting map includes the default response under
      * the key {@link OasModelHelper#DEFAULT}, if it exists.
      * </p>
      *
-     * @param responses the {@link OasResponses} instance containing the responses to be resolved.
-     * @return a {@link List} of {@link OasResponse} instances, where all references have been resolved.
+     * @param responses the {@link OpenApiResponses} instance containing the responses to be resolved.
+     * @return a {@link Map} of {@link OpenApiResponse} instances by status code, where all references have been resolved.
      */
-    private static Map<String, OasResponse> resolveResponses(OasDocument openApiDoc, OasResponses responses) {
-        Function<String, OasResponse> responseResolver = getResponseResolver(openApiDoc);
+    private static Map<String, OpenApiResponse> resolveResponses(OpenApiDocument openApiDoc, OpenApiResponses responses) {
+        Function<String, OpenApiResponse> responseResolver = getResponseResolver(openApiDoc);
 
-        Map<String, OasResponse> responseMap = new HashMap<>();
-        for (OasResponse response : responses.getResponses()) {
-            if (response.$ref != null) {
-                OasResponse resolved = responseResolver.apply(getReferenceName(response.$ref));
+        Map<String, OpenApiResponse> responseMap = new HashMap<>();
+        for (String statusCode : getStatusCodes(responses)) {
+            OpenApiResponse response = responses.getItem(statusCode);
+            String reference = getReference(response);
+            if (reference != null) {
+                OpenApiResponse resolved = responseResolver.apply(getReferenceName(reference));
                 if (resolved != null) {
-                    // Note that we need to get the statusCode from the ref, as the referenced does not know about it.
-                    responseMap.put(response.getStatusCode(), resolved);
+                    // Note that we need to use the statusCode of the ref, as the referenced does not know about it.
+                    responseMap.put(statusCode, resolved);
                 }
             } else {
-                responseMap.put(response.getStatusCode(), response);
+                responseMap.put(statusCode, response);
             }
         }
 
-        if (responses.default_ != null) {
-            if (responses.default_.$ref != null) {
-                OasResponse resolved = responseResolver.apply(responses.default_.$ref);
+        OpenApiResponse defaultResponse = responses.getDefault();
+        if (defaultResponse != null) {
+            String reference = getReference(defaultResponse);
+            if (reference != null) {
+                OpenApiResponse resolved = responseResolver.apply(reference);
                 if (resolved != null) {
                     responseMap.put(DEFAULT, resolved);
                 }
             } else {
-                responseMap.put(DEFAULT, responses.default_);
+                responseMap.put(DEFAULT, defaultResponse);
             }
         }
 
         return responseMap;
     }
 
-    private static Function<String, OasResponse> getResponseResolver(OasDocument openApiDoc) {
+    private static Function<String, OpenApiResponse> getResponseResolver(OpenApiDocument openApiDoc) {
         return delegate(openApiDoc,
-                doc -> (responseRef -> doc.responses.getResponse(OasModelHelper.getReferenceName(responseRef))),
-                doc -> (responseRef -> doc.components.responses.get(OasModelHelper.getReferenceName(responseRef))));
+                doc -> (responseRef -> doc.getResponses() != null ? doc.getResponses().getItem(OasModelHelper.getReferenceName(responseRef)) : null),
+                doc -> (responseRef -> doc.getComponents() != null && doc.getComponents().getResponses() != null ? doc.getComponents().getResponses().get(OasModelHelper.getReferenceName(responseRef)) : null));
     }
 
     /**
@@ -554,30 +678,17 @@ public final class OasModelHelper {
      * @param oasDocument the OAS document to traverse
      * @param visitor     the visitor to apply to each OAS operation
      */
-    public static void visitOasOperations(OasDocument oasDocument, OasOperationVisitor visitor) {
-        if (oasDocument == null || visitor == null || oasDocument.paths == null) {
+    public static void visitOasOperations(OpenApiDocument oasDocument, OasOperationVisitor visitor) {
+        if (oasDocument == null || visitor == null || oasDocument.getPaths() == null) {
             return;
         }
 
-        oasDocument.paths.accept(new CombinedVisitorAdapter() {
-
-            @Override
-            public void visitPaths(OasPaths oasPaths) {
-                oasPaths.getPathItems().forEach(oasPathItem -> oasPathItem.accept(this));
+        getPathItems(oasDocument.getPaths()).forEach((path, pathItem) -> {
+            if (StringUtils.isEmpty(path) || pathItem == null) {
+                return;
             }
 
-            @Override
-            public void visitPathItem(OasPathItem oasPathItem) {
-                String path = oasPathItem.getPath();
-
-                if (StringUtils.isEmpty(path)) {
-                    return;
-                }
-
-                getOperationMap(oasPathItem).values()
-                        .forEach(oasOperation -> visitor.visit(oasPathItem, oasOperation));
-
-            }
+            getOperationMap(pathItem).forEach((method, operation) -> visitor.visit(path, method, operation));
         });
     }
 
@@ -602,27 +713,18 @@ public final class OasModelHelper {
      * Converts an OpenAPI document into a JSON string representation.
      * <p>
      *
-     * @param openApiDoc the OpenAPI document to be converted to JSON. It must be of type {@link Oas20Document}
-     *                   or {@link Oas30Document}.
+     * @param openApiDoc the OpenAPI document to be converted to JSON. It must be of type {@link OpenApi20Document}
+     *                   or {@link OpenApi30Document}.
      * @return the JSON string representation of the OpenAPI document.
-     * @throws IllegalArgumentException if the provided OpenAPI document is neither an instance of {@link Oas20Document}
-     *                                  nor {@link Oas30Document}.
+     * @throws IllegalArgumentException if the provided OpenAPI document is neither an instance of {@link OpenApi20Document}
+     *                                  nor {@link OpenApi30Document}.
      */
-    public static String toJson(OasDocument openApiDoc) {
-        OasDataModelWriter writer;
-        OasTraverser oasTraverser;
-        if (openApiDoc instanceof Oas20Document) {
-            writer = new Oas20DataModelWriter();
-            oasTraverser = new Oas20Traverser((IOas20Visitor) writer);
-        } else if (openApiDoc instanceof Oas30Document) {
-            writer = new Oas30DataModelWriter();
-            oasTraverser = new Oas30Traverser((IOas30Visitor) writer);
-        } else {
-            throw new IllegalArgumentException(format("Unsupported Open API document type: %s", openApiDoc.getClass()));
+    public static String toJson(OpenApiDocument openApiDoc) {
+        if (openApiDoc instanceof OpenApi20Document || openApiDoc instanceof OpenApi30Document) {
+            return Library.writeDocumentToJSONString(openApiDoc);
         }
 
-        oasTraverser.traverse(openApiDoc);
-        return writer.getResult().toString();
+        throw new IllegalArgumentException(format("Unsupported Open API document type: %s", openApiDoc.getClass()));
     }
 
     /**
