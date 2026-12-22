@@ -106,6 +106,33 @@ Now you can just call `citrus` and create and run tests with Citrus JBang.
 citrus run my.citrus.it.yaml
 ----
 
+[[runtime-jbang-doctor]]
+=== Diagnose your environment
+
+Use the `doctor` command to check that your local environment meets the requirements for running Citrus tests.
+
+.Diagnose the environment
+[source,shell]
+----
+citrus doctor
+----
+
+The command checks the Java version, JBang, Citrus version, Maven Central connectivity, Docker or Podman availability, Testcontainers readiness, free disk space, and Maven on the PATH.
+Checks report `OK`, `WARN`, or `FAIL`.
+The command exits with code `1` when a critical check fails.
+
+The Maven Central check resolves the Citrus API artifact through Maven settings, mirrors, and proxies.
+It reports `WARN` when the artifact resolves indirectly or when a `SNAPSHOT` version is not available on Maven Central.
+The Testcontainers check probes `DOCKER_HOST`, `~/.testcontainers.properties` `docker.host`, the Docker context endpoint, and known Docker socket locations.
+`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` is reported in details but is not probed as a client host.
+
+Use `--json` for machine-readable output:
+
+[source,shell]
+----
+citrus doctor --json
+----
+
 [[runtime-jbang-run]]
 === Run tests
 

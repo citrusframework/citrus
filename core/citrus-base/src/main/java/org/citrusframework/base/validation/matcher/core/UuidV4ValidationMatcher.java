@@ -39,7 +39,7 @@ public class UuidV4ValidationMatcher implements ValidationMatcher {
         try {
             UUID uuid = UUID.fromString(value);
 
-            if (uuid.version() != 4) {
+            if (uuid.version() != 4 || !uuid.toString().equalsIgnoreCase(value)) {
                 throwValidationException(fieldName, value);
             }
         } catch (IllegalArgumentException e) {

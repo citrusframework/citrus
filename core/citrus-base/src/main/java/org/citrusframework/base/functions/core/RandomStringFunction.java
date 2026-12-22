@@ -79,6 +79,15 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
      * Static random number generator aware string generating method.
      */
     public static String getRandomString(int numberOfLetters, char[] alphabet, boolean includeNumbers, int minNumberOfLetters) {
+        if (minNumberOfLetters > -1) {
+            numberOfLetters = ThreadLocalRandom.current()
+                .nextInt(minNumberOfLetters, numberOfLetters + 1);
+        }
+
+        if (numberOfLetters <= 0) {
+            return "";
+        }
+
         StringBuilder builder = new StringBuilder();
 
         int upperRange = alphabet.length;
@@ -88,11 +97,6 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
 
         if (includeNumbers) {
             upperRange += NUMBERS.length;
-        }
-
-        if (minNumberOfLetters > -1) {
-            numberOfLetters = ThreadLocalRandom.current()
-                .nextInt(minNumberOfLetters, numberOfLetters + 1);
         }
 
         for (int i = 1; i < numberOfLetters; i++) {

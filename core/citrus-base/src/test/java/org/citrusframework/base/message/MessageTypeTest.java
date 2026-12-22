@@ -36,4 +36,19 @@ public class MessageTypeTest extends UnitTestSupport {
         Assertions.assertEquals(false, MessageType.knows("msexcel"));
         Assertions.assertEquals(false, MessageType.knows(""));
     }
+
+    @Test
+    public void testMapUppercaseContentTypeWithParameters() {
+        Assertions.assertEquals(MessageType.JSON, MessageType.mapToMessageType("APPLICATION/JSON; charset=UTF-8", null));
+    }
+
+    @Test
+    public void testMapUppercaseGzipWithBase64Encoding() {
+        Assertions.assertEquals(MessageType.GZIP_BASE64, MessageType.mapToMessageType("APPLICATION/GZIP", "BASE64"));
+    }
+
+    @Test
+    public void testMapMissingContentTypeWithBase64Encoding() {
+        Assertions.assertNull(MessageType.mapToMessageType(null, "BASE64"));
+    }
 }

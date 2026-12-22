@@ -41,7 +41,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
     public String execute(Parameters params, TestContext context) {
         String targetString = params.getValue();
 
-        if (params.getEndIndex() > 0) {
+        if (params.getEndIndex() >= 0) {
             targetString = targetString.substring(params.getBeginIndex(), params.getEndIndex());
         } else {
             targetString = targetString.substring(params.getBeginIndex());
@@ -59,7 +59,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
 
         private String value;
         private int beginIndex;
-        private int endIndex;
+        private int endIndex = -1;
 
         @Override
         public void configure(List<String> parameterList, TestContext context) {
