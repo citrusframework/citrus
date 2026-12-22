@@ -18,7 +18,6 @@ package org.citrusframework.base.functions.core;
 
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.context.TestContext;
@@ -55,27 +54,19 @@ public final class DateFunctionHelper {
      * Parse offset string and add or subtract date offset value.
      */
     static int getDateValueOffset(String offsetString, char c) {
-        ArrayList<Character> charList = new ArrayList<>();
-
         int index = offsetString.indexOf(c);
         if (index != -1) {
-            for (int i = index-1; i >= 0; i--) {
-                if (Character.isDigit(offsetString.charAt(i))) {
-                    charList.add(0, offsetString.charAt(i));
-                } else {
-                    StringBuilder offsetValue = new StringBuilder();
-                    offsetValue.append("0");
-                    for (var character : charList) {
-                        offsetValue.append(character);
-                    }
-
-                    if (offsetString.charAt(i) == '-') {
-                        return parseInt("-" + offsetValue);
-                    } else {
-                        return parseInt(offsetValue.toString());
-                    }
-                }
+            int start = index;
+            while (start > 0 && Character.isDigit(offsetString.charAt(start - 1))) {
+                start--;
             }
+
+            String offsetValue = "0" + offsetString.substring(start, index);
+            if (start > 0 && offsetString.charAt(start - 1) == '-') {
+                return parseInt("-" + offsetValue);
+            }
+
+            return parseInt(offsetValue);
         }
 
         return 0;
