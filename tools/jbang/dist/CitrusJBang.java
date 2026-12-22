@@ -22,14 +22,20 @@
 //DEPS org.citrusframework:citrus-jbang:${citrus.jbang.version:5.2.1}
 package main;
 
-import org.citrusframework.jbang.cli.CitrusJBangMain;
-
 /**
  * Main to run CitrusJBang
  */
 public class CitrusJBang {
 
-    public static void main(String... args) {
-        CitrusJBangMain.run(args);
+    public static void main(String... args) throws ReflectiveOperationException {
+        findMainClass().getMethod("run", String[].class).invoke(null, (Object) args);
+    }
+
+    private static Class<?> findMainClass() throws ClassNotFoundException {
+        try {
+            return Class.forName("org.citrusframework.jbang.cli.CitrusJBangMain");
+        } catch (ClassNotFoundException e) {
+            return Class.forName("org.citrusframework.jbang.CitrusJBangMain");
+        }
     }
 }
