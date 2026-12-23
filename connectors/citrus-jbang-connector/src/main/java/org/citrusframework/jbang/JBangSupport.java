@@ -391,7 +391,7 @@ public class JBangSupport implements ProcessLauncher {
             for (String argument : arguments) {
                 wrapper.append(' ').append(quotePowerShellArgument(argument));
             }
-            wrapper.append(" } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+            wrapper.append(" } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
 
             String encodedCommand = Base64.getEncoder().encodeToString(
                     wrapper.toString().getBytes(StandardCharsets.UTF_16LE));
@@ -413,8 +413,54 @@ public class JBangSupport implements ProcessLauncher {
         return getCommand(jBangExecutable, jBangArgs, windows, cygwin);
     }
 
+    private static String escapePowerShellNativeArgument(String argument) {
+        if (argument.isEmpty()) {
+            return "\"\"";
+        }
+
+        StringBuilder escaped = new StringBuilder(argument.length());
+        int backslashes = 0;
+        for (int i = 0; i < argument.length(); i++) {
+            char character = argument.charAt(i);
+            if (character == '\\') {
+                backslashes++;
+            } else if (character == '"') {
+                for (int j = 0; j < backslashes; j++) {
+                    escaped.append("\\\\");
+                }
+                escaped.append("\\\"");
+                backslashes = 0;
+            } else {
+                while (backslashes > 0) {
+                    escaped.append('\\');
+                    backslashes--;
+                }
+                escaped.append(character);
+            }
+        }
+        while (backslashes > 0) {
+            escaped.append('\\');
+            backslashes--;
+        }
+        return escaped.toString();
+    }
+
+    private static String escapePowerShellSingleQuotes(String argument) {
+        StringBuilder escaped = new StringBuilder(argument.length());
+        for (int i = 0; i < argument.length(); i++) {
+            char character = argument.charAt(i);
+            if (character == '\'' || character == 0x2018 || character == 0x2019
+                    || character == 0x201A || character == 0x201B) {
+                escaped.append(character).append(character);
+            } else {
+                escaped.append(character);
+            }
+        }
+        return escaped.toString();
+    }
+
     private static String quotePowerShellArgument(String argument) {
-        return "'" + argument.replace("'", "''") + "'";
+        return "'" + escapePowerShellSingleQuotes(escapePowerShellNativeArgument(argument)) + "'";
     }
 
     /**

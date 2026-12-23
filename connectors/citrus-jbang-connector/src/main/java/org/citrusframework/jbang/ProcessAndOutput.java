@@ -29,8 +29,8 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.Collections;
 import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.stream.Collectors;
 
 /**
@@ -50,9 +50,11 @@ public class ProcessAndOutput {
 
     private BufferedReader reader;
 
+    private static final String END_OF_STREAM = new String();
+
     private final boolean pipeBacked;
-    private final Queue<String> outputLines = new ConcurrentLinkedQueue<>();
-    private Thread outputDrainer;
+    private final BlockingQueue<String> outputLines = new LinkedBlockingQueue<>();
+    private boolean pipeOutputDrained;
     private volatile IOException outputReadError;
 
     public ProcessAndOutput(Process process) {
@@ -86,7 +88,7 @@ public class ProcessAndOutput {
 
     private void startPipeDrainer() {
         BufferedReader pipeReader = this.reader;
-        outputDrainer = new Thread(() -> {
+        Thread outputDrainer = new Thread(() -> {
             try {
                 String line;
                 while ((line = pipeReader.readLine()) != null) {
@@ -99,6 +101,8 @@ public class ProcessAndOutput {
                     pipeReader.close();
                 } catch (IOException e) {
                     LOG.debug("Failed to close JBang process output reader", e);
+                } finally {
+                    outputLines.add(END_OF_STREAM);
                 }
             }
         }, "jbang-process-output-drainer");
@@ -205,28 +209,29 @@ public class ProcessAndOutput {
     }
 
     private void readAllPipeOutput() {
-        Thread drainer = outputDrainer;
-        if (drainer != null) {
-            try {
-                drainer.join();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new CitrusRuntimeException("Failed to get JBang process output", e);
-            }
+        if (pipeOutputDrained) {
+            checkPipeReadError();
+            return;
         }
 
         String line;
         StringBuilder builder = new StringBuilder();
-        while ((line = outputLines.poll()) != null) {
-            builder.append(line).append(System.lineSeparator());
-            if (outputListener != null) {
-                outputListener.handle(line + System.lineSeparator());
+        try {
+            while ((line = outputLines.take()) != END_OF_STREAM) {
+                builder.append(line).append(System.lineSeparator());
+                if (outputListener != null) {
+                    outputListener.handle(line + System.lineSeparator());
+                }
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new CitrusRuntimeException("Failed to get JBang process output", e);
         }
 
         if (!builder.isEmpty()) {
             output += builder;
         }
+        pipeOutputDrained = true;
         checkPipeReadError();
     }
 
@@ -236,6 +241,10 @@ public class ProcessAndOutput {
         int maxRead = 100;
         StringBuilder builder = new StringBuilder();
         while (read <= maxRead && (line = outputLines.poll()) != null) {
+            if (line == END_OF_STREAM) {
+                pipeOutputDrained = true;
+                break;
+            }
             builder.append(line).append(System.lineSeparator());
             if (outputListener != null) {
                 outputListener.handle(line + System.lineSeparator());

@@ -16,6 +16,10 @@
 
 package org.citrusframework.springintegration.channel;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
@@ -55,25 +59,33 @@ public class ChannelEndpointAdapterTest extends AbstractUnitTest {
     }
 
     @Test
-    public void testEndpointAdapter() {
+    public void testEndpointAdapter() throws Exception {
         final Message request = new DefaultMessage("<TestMessage><text>Hi!</text></TestMessage>");
+        endpointConfiguration.setTimeout(5000L);
 
+        CountDownLatch consumerReady = new CountDownLatch(1);
         var executor = newSingleThreadExecutor();
         try {
-            executor.execute(() -> {
-                Message receivedMessage = endpointAdapter.getEndpoint().createConsumer().receive(context, endpointConfiguration.getTimeout());
+            Future<?> consumer = executor.submit(() -> {
+                var endpointConsumer = endpointAdapter.getEndpoint().createConsumer();
+                consumerReady.countDown();
+
+                Message receivedMessage = endpointConsumer.receive(context, endpointConfiguration.getTimeout());
                 Assertions.assertNotNull(receivedMessage);
                 Assertions.assertEquals(request.getPayload(), receivedMessage.getPayload());
 
                 endpointAdapter.getEndpoint().createProducer().send(new DefaultMessage("OK"), context);
             });
-        } finally {
-            executor.shutdown();
-        }
 
-        Message response = endpointAdapter.handleMessage(request);
-        Assertions.assertNotNull(response);
-        Assertions.assertEquals("OK", response.getPayload(String.class));
+            Assertions.assertTrue(consumerReady.await(5, TimeUnit.SECONDS));
+
+            Message response = endpointAdapter.handleMessage(request);
+            Assertions.assertNotNull(response);
+            Assertions.assertEquals("OK", response.getPayload(String.class));
+            consumer.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test

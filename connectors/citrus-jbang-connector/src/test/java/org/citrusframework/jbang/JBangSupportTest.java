@@ -276,7 +276,7 @@ public class JBangSupportTest {
                 false);
 
         assertPowerShellCommand(command,
-                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' '-Dname=my value' '--cp=C:\\my tools\\foo.jar' 'run' 'hello world' '\"say \\\"hi\\\"\"' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' '-Dname=my value' '--cp=C:\\my tools\\foo.jar' 'run' 'hello world' '\\\"say \\\\\\\"hi\\\\\\\"\\\"' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
@@ -285,7 +285,7 @@ public class JBangSupportTest {
                 "\"C:\\my tools\\jbang.ps1\"", Map.of(), List.of(), List.of("version"), true, false);
 
         assertPowerShellCommand(command,
-                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' 'version' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' 'version' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
@@ -294,7 +294,73 @@ public class JBangSupportTest {
                 "C:\\tools\\jbang.ps1", Map.of(), List.of(), List.of("it's", "a 'quoted' arg"), true, false);
 
         assertPowerShellCommand(command,
-                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\tools\\jbang.ps1' 'it''s' 'a ''quoted'' arg' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\tools\\jbang.ps1' 'it''s' 'a ''quoted'' arg' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+    }
+
+    @Test
+    public void shouldEncodeNativeArgumentsForPowerShell() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(),
+                List.of("{\"id\": 1}", "", "C:\\path with space", "it\u2019s done", "a\\\"b"), true, false);
+
+        String wrapper = decodePowerShellCommand(command);
+
+        Assertions.assertTrue(wrapper.contains("'{\\\"id\\\": 1}'"));
+        Assertions.assertTrue(wrapper.contains("'\"\"'"));
+        Assertions.assertTrue(wrapper.contains("'C:\\path with space'"));
+        Assertions.assertTrue(wrapper.contains("'it\u2019\u2019s done'"));
+        Assertions.assertTrue(wrapper.contains("'a\\\\\\\"b'"));
+    }
+
+    @Test
+    public void shouldEscapeUnicodeQuotesInPowerShellArguments() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(),
+                List.of("\u2018x\u2019 \u201ay\u201b"), true, false);
+
+        Assertions.assertTrue(decodePowerShellCommand(command)
+                .contains("'\u2018\u2018x\u2019\u2019 \u201a\u201ay\u201b\u201b'"));
+    }
+
+    @Test
+    public void shouldReportPowerShellScriptErrors() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(), List.of("version"), true, false);
+
+        Assertions.assertTrue(decodePowerShellCommand(command)
+                .contains("catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally {"));
+    }
+
+    @Test
+    public void shouldPassNativeArgumentsThroughPowerShellOnWindows() throws Exception {
+        Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("win"));
+        Path jbangScript = tempDir.resolve("jbang.ps1");
+        Path argsJava = tempDir.resolve("Args.java");
+        Files.writeString(argsJava, """
+                public class Args {
+                    public static void main(String[] args) {
+                        for (int i = 0; i < args.length; i++) {
+                            System.out.println(i + ":" + args[i]);
+                        }
+                    }
+                }
+                """);
+        String javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java.exe").toString();
+        Files.writeString(jbangScript, "& '" + javaExecutable.replace("'", "''") + "' '"
+                + argsJava.toString().replace("'", "''") + "' @args" + System.lineSeparator());
+
+        List<String> expectedArgs = List.of("{\"id\": 1}", "", "C:\\path with space", "it\u2019s done", "a\\\"b");
+        List<String> command = JBangSupport.getJBangCommand(
+                jbangScript.toString(), Map.of(), List.of(), expectedArgs, true, false);
+
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        String output = new ProcessAndOutput(process).waitFor();
+        String lineSeparator = System.lineSeparator();
+        Assertions.assertEquals("0:" + expectedArgs.get(0) + lineSeparator
+                + "1:" + expectedArgs.get(1) + lineSeparator
+                + "2:" + expectedArgs.get(2) + lineSeparator
+                + "3:" + expectedArgs.get(3) + lineSeparator
+                + "4:" + expectedArgs.get(4) + lineSeparator, output);
     }
 
     @Test
@@ -303,6 +369,10 @@ public class JBangSupportTest {
                 List.of("cmd.exe", "/c", "C:\\tools\\jbang.cmd version"),
                 JBangSupport.getJBangCommand(
                         "C:\\tools\\jbang.cmd", Map.of(), List.of(), List.of("version"), true, false));
+    }
+
+    private static String decodePowerShellCommand(List<String> command) {
+        return new String(Base64.getDecoder().decode(command.get(command.size() - 1)), StandardCharsets.UTF_16LE);
     }
 
     private static void assertPowerShellCommand(List<String> command, String expectedWrapper) {

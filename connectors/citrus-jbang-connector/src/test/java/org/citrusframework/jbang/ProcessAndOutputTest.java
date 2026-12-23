@@ -103,4 +103,32 @@ class ProcessAndOutputTest {
             process.destroyForcibly();
         }
     }
+
+    @Test
+    public void notifiesOutputListenerWhileProcessIsStillRunning(@TempDir Path tempDir) throws Exception {
+        Path go = tempDir.resolve("go");
+        Process process = new ProcessBuilder("sh", "-c",
+                "printf 'first\\n'; while [ ! -f '" + go + "' ]; do sleep 0.05; done; printf 'second\\n'")
+                .start();
+        CountDownLatch firstLine = new CountDownLatch(1);
+        ProcessAndOutput processAndOutput = new ProcessAndOutput(process, line -> {
+            if (line.startsWith("first")) {
+                firstLine.countDown();
+            }
+        });
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> output = executor.submit(processAndOutput::waitFor);
+
+            assertThat(firstLine.await(2, TimeUnit.SECONDS)).isTrue();
+            assertThat(process.isAlive()).isTrue();
+
+            Files.createFile(go);
+            assertThat(output.get(5, TimeUnit.SECONDS))
+                    .isEqualTo("first" + System.lineSeparator() + "second" + System.lineSeparator());
+        } finally {
+            executor.shutdownNow();
+            process.destroyForcibly();
+        }
+    }
 }
