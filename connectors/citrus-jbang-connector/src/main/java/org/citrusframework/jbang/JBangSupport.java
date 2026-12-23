@@ -386,7 +386,8 @@ public class JBangSupport implements ProcessLauncher {
             classpathEntries.forEach(entry -> arguments.add("--cp=%s".formatted(entry)));
             arguments.addAll(args);
 
-            StringBuilder wrapper = new StringBuilder("try { & ").append(quotePowerShellArgument(path));
+            StringBuilder wrapper = new StringBuilder("$global:ProgressPreference = 'SilentlyContinue'; try { & ");
+            wrapper.append(quotePowerShellArgument(path));
             for (String argument : arguments) {
                 wrapper.append(' ').append(quotePowerShellArgument(argument));
             }

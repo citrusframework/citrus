@@ -276,7 +276,7 @@ public class JBangSupportTest {
                 false);
 
         assertPowerShellCommand(command,
-                "try { & 'C:\\my tools\\jbang.ps1' '-Dname=my value' '--cp=C:\\my tools\\foo.jar' 'run' 'hello world' '\"say \\\"hi\\\"\"' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' '-Dname=my value' '--cp=C:\\my tools\\foo.jar' 'run' 'hello world' '\"say \\\"hi\\\"\"' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
@@ -285,7 +285,7 @@ public class JBangSupportTest {
                 "\"C:\\my tools\\jbang.ps1\"", Map.of(), List.of(), List.of("version"), true, false);
 
         assertPowerShellCommand(command,
-                "try { & 'C:\\my tools\\jbang.ps1' 'version' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' 'version' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
@@ -294,7 +294,7 @@ public class JBangSupportTest {
                 "C:\\tools\\jbang.ps1", Map.of(), List.of(), List.of("it's", "a 'quoted' arg"), true, false);
 
         assertPowerShellCommand(command,
-                "try { & 'C:\\tools\\jbang.ps1' 'it''s' 'a ''quoted'' arg' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\tools\\jbang.ps1' 'it''s' 'a ''quoted'' arg' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
