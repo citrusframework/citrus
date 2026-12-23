@@ -40,6 +40,11 @@
           "type": "string",
           "title": "DateTo",
           "description": "The expected data range end value."
+        },
+        "lenient": {
+          "type": "boolean",
+          "title": "Lenient",
+          "description": "Parse dates leniently, rolling impossible dates over into the next month. Overrides the global citrus.validation.matcher.date.lenient setting."
         }
       },
       "required": [
@@ -85,14 +90,19 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "value": {
+        "dateFormat": {
           "type": "string",
-          "title": "Value",
-          "description": "The expected control value."
+          "title": "DateFormat",
+          "description": "The date format string."
+        },
+        "lenient": {
+          "type": "boolean",
+          "title": "Lenient",
+          "description": "Parse dates leniently, rolling impossible dates over into the next month. Overrides the global citrus.validation.matcher.date.lenient setting."
         }
       },
       "required": [
-        "value"
+        "dateFormat"
       ],
       "additionalProperties": false
     }
