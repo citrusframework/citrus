@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import org.citrusframework.util.StringUtils;
@@ -46,7 +47,7 @@ public class ConfigStore {
     private static final String GLOBAL_DIRECTORY = ".citrus-jbang";
     private static final String CONFIG_FILE_NAME = "citrus-cli.properties";
     private static final String HEADER_COMMENT = "Citrus JBang CLI configuration";
-    private static final Object UPDATE_LOCK = new Object();
+    private static final ConcurrentHashMap<Path, Object> UPDATE_LOCKS = new ConcurrentHashMap<>();
 
     private final Path globalFile;
     private final Path localFile;
@@ -177,8 +178,9 @@ public class ConfigStore {
 
     public void update(ConfigScope scope, Consumer<Properties> updater) {
         Path file = file(scope);
-        Path lockFile = file.resolveSibling(file.getFileName().toString() + ".lock").toAbsolutePath();
-        synchronized (UPDATE_LOCK) {
+        Path lockFile = file.resolveSibling(file.getFileName().toString() + ".lock").toAbsolutePath().normalize();
+        Object updateLock = UPDATE_LOCKS.computeIfAbsent(lockFile, key -> new Object());
+        synchronized (updateLock) {
             try {
                 Path directory = lockFile.getParent();
                 if (directory != null) {

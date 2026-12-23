@@ -350,11 +350,11 @@ public class RunTest extends CommandTest {
         Assertions.assertEquals("DEBUG", run.resolveLoggingLevel(configStore));
 
         run.loggingLevel = "warn";
-        Assertions.assertEquals("warn", run.resolveLoggingLevel(configStore));
+        Assertions.assertEquals("WARN", run.resolveLoggingLevel(configStore));
 
         run.loggingLevel = null;
         configStore.store(ConfigScope.GLOBAL, new Properties());
-        Assertions.assertEquals("info", run.resolveLoggingLevel(configStore));
+        Assertions.assertEquals("INFO", run.resolveLoggingLevel(configStore));
     }
 
     @Test
