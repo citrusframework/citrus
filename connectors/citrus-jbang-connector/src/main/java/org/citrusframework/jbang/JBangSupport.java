@@ -375,7 +375,10 @@ public class JBangSupport implements ProcessLauncher {
 
     static List<String> getJBangCommand(String jBangExecutable, Map<String, String> systemProperties,
             List<String> classpathEntries, List<String> args, boolean windows, boolean cygwin) {
-        if (windows && !cygwin && jBangExecutable.toLowerCase(Locale.ENGLISH).endsWith(".ps1")) {
+        boolean quoted = isFullyQuoted(jBangExecutable);
+        String path = quoted ? jBangExecutable.substring(1, jBangExecutable.length() - 1) : jBangExecutable;
+
+        if (windows && !cygwin && path.toLowerCase(Locale.ENGLISH).endsWith(".ps1")) {
             List<String> arguments = new ArrayList<>();
             systemProperties.forEach((key, value) -> arguments.add("-D%s=%s".formatted(key, value)));
             classpathEntries.forEach(entry -> arguments.add("--cp=%s".formatted(entry)));
@@ -389,7 +392,7 @@ public class JBangSupport implements ProcessLauncher {
             command.add("-ExecutionPolicy");
             command.add("Bypass");
             command.add("-File");
-            command.add(jBangExecutable);
+            command.add(path);
             command.addAll(arguments);
             return command;
         }

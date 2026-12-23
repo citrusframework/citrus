@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.microsoft.playwright.Browser;
+import java.nio.file.Path;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.playwright.support.MockPlaywrightBrowser;
@@ -69,6 +71,19 @@ class ContextActionTest {
                 .build();
 
         assertEquals("target//state.json", action.getStorageStatePath());
+    }
+
+    @Test
+    void shouldUseOptionsStorageStatePathAfterOptionsReplaceStorageState() {
+        Browser.NewContextOptions options = new Browser.NewContextOptions()
+                .setStorageStatePath(Path.of("target/options-state.json"));
+        ContextAction action = new ContextAction.Builder()
+                .newContext("admin")
+                .storageState("target/old-state.json")
+                .options(options)
+                .build();
+
+        assertEquals(Path.of("target/options-state.json").toString(), action.getStorageStatePath());
     }
 
     @Test

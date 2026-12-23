@@ -289,6 +289,15 @@ public class JBangSupportTest {
     }
 
     @Test
+    public void shouldBuildPowerShellCommandForQuotedExecutablePath() {
+        Assertions.assertEquals(
+                List.of("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                        "-File", "C:\\my tools\\jbang.ps1", "version"),
+                JBangSupport.getJBangCommand(
+                        "\"C:\\my tools\\jbang.ps1\"", Map.of(), List.of(), List.of("version"), true, false));
+    }
+
+    @Test
     public void shouldKeepCmdWrapperForConfiguredCommandScript() {
         Assertions.assertEquals(
                 List.of("cmd.exe", "/c", "C:\\tools\\jbang.cmd version"),

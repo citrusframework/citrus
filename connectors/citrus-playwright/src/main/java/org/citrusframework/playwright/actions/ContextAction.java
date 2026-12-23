@@ -106,6 +106,7 @@ public class ContextAction extends AbstractPlaywrightAction {
          * @return this builder
          */
         public Builder options(Browser.NewContextOptions options) {
+            this.storageStatePath = null;
             this.options = options;
             return this;
         }
