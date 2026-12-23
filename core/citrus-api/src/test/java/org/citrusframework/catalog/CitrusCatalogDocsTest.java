@@ -46,4 +46,19 @@ class CitrusCatalogDocsTest {
 
         assertThat(docs).containsExactly("index.adoc");
     }
+
+    @Test
+    void parsesDocsIndexWithCrlfLineEndingsWithoutTrailingNewline() {
+        List<String> docs = CitrusCatalogDocs.parseDocsIndex("index.adoc\r\nendpoint-http.adoc");
+
+        assertThat(docs).containsExactly("index.adoc", "endpoint-http.adoc");
+        assertThat(docs).allMatch(fileName -> !fileName.contains("\r"));
+    }
+
+    @Test
+    void dropsBlankTrailingLinesFromCrlfDocsIndex() {
+        List<String> docs = CitrusCatalogDocs.parseDocsIndex("index.adoc\r\n   \r\n\r\n");
+
+        assertThat(docs).containsExactly("index.adoc");
+    }
 }

@@ -117,6 +117,7 @@ public class SshServer extends AbstractServer {
      */
     public SshServer(SshEndpointConfiguration endpointConfiguration) {
         this.endpointConfiguration = endpointConfiguration;
+        setDefaultTimeout(endpointConfiguration.getTimeout());
     }
 
     @Override

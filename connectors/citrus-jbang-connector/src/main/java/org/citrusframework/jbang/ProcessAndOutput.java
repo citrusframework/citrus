@@ -22,15 +22,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.stream.Collectors;
 
 /**
@@ -53,7 +56,7 @@ public class ProcessAndOutput {
     private static final String END_OF_STREAM = new String();
 
     private final boolean pipeBacked;
-    private final BlockingQueue<String> outputLines = new LinkedBlockingQueue<>();
+    private final SpoolingLineBuffer outputLines = new SpoolingLineBuffer();
     private boolean pipeOutputDrained;
     private volatile IOException outputReadError;
 
@@ -102,7 +105,7 @@ public class ProcessAndOutput {
                 } catch (IOException e) {
                     LOG.debug("Failed to close JBang process output reader", e);
                 } finally {
-                    outputLines.add(END_OF_STREAM);
+                    outputLines.finish();
                 }
             }
         }, "jbang-process-output-drainer");
@@ -226,12 +229,15 @@ public class ProcessAndOutput {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new CitrusRuntimeException("Failed to get JBang process output", e);
+        } catch (IOException e) {
+            throw new CitrusRuntimeException("Failed to get JBang process output", e);
         }
 
         if (!builder.isEmpty()) {
             output += builder;
         }
         pipeOutputDrained = true;
+        outputLines.close();
         checkPipeReadError();
     }
 
@@ -240,22 +246,136 @@ public class ProcessAndOutput {
         int read = 1;
         int maxRead = 100;
         StringBuilder builder = new StringBuilder();
-        while (read <= maxRead && (line = outputLines.poll()) != null) {
-            if (line == END_OF_STREAM) {
-                pipeOutputDrained = true;
-                break;
+        try {
+            while (read <= maxRead && (line = outputLines.poll()) != null) {
+                if (line == END_OF_STREAM) {
+                    pipeOutputDrained = true;
+                    break;
+                }
+                builder.append(line).append(System.lineSeparator());
+                if (outputListener != null) {
+                    outputListener.handle(line + System.lineSeparator());
+                }
+                read++;
             }
-            builder.append(line).append(System.lineSeparator());
-            if (outputListener != null) {
-                outputListener.handle(line + System.lineSeparator());
-            }
-            read++;
+        } catch (IOException e) {
+            throw new CitrusRuntimeException("Failed to get JBang process output", e);
         }
 
         if (!builder.isEmpty()) {
             output += builder.toString().stripTrailing();
         }
+        if (pipeOutputDrained) {
+            outputLines.close();
+        }
         checkPipeReadError();
+    }
+
+    private static final class SpoolingLineBuffer {
+
+        private static final int MAX_MEMORY_LINES = 4096;
+
+        private final Deque<String> memory = new ArrayDeque<>();
+        private Path spillFile;
+        private BufferedWriter spillWriter;
+        private BufferedReader spillReader;
+        private long spilledLines;
+        private long readSpilledLines;
+        private boolean finished;
+
+        synchronized void add(String line) throws IOException {
+            memory.addLast(line);
+            while (memory.size() > MAX_MEMORY_LINES) {
+                String overflow = memory.removeFirst();
+                if (spillWriter == null) {
+                    spillFile = Files.createTempFile("citrus-process-output-", ".log");
+                    spillFile.toFile().deleteOnExit();
+                    spillWriter = Files.newBufferedWriter(spillFile);
+                }
+                spillWriter.write(overflow);
+                spillWriter.newLine();
+                spilledLines++;
+            }
+            notifyAll();
+        }
+
+        synchronized void finish() {
+            finished = true;
+            if (spillWriter != null) {
+                try {
+                    spillWriter.close();
+                } catch (IOException e) {
+                    LOG.debug("Failed to close process output spill file writer", e);
+                }
+                spillWriter = null;
+            }
+            notifyAll();
+        }
+
+        synchronized String poll() throws IOException {
+            String line = nextLine();
+            if (line != null) {
+                return line;
+            }
+            return finished ? END_OF_STREAM : null;
+        }
+
+        synchronized String take() throws IOException, InterruptedException {
+            while (true) {
+                String line = nextLine();
+                if (line != null) {
+                    return line;
+                }
+                if (finished) {
+                    return END_OF_STREAM;
+                }
+                wait();
+            }
+        }
+
+        private String nextLine() throws IOException {
+            if (readSpilledLines < spilledLines) {
+                if (spillWriter != null) {
+                    spillWriter.flush();
+                }
+                if (spillReader == null) {
+                    spillReader = Files.newBufferedReader(spillFile);
+                }
+                String line = spillReader.readLine();
+                if (line != null) {
+                    readSpilledLines++;
+                    return line;
+                }
+            }
+            return memory.pollFirst();
+        }
+
+        synchronized void close() {
+            if (spillReader != null) {
+                try {
+                    spillReader.close();
+                } catch (IOException e) {
+                    LOG.debug("Failed to close process output spill file reader", e);
+                }
+                spillReader = null;
+            }
+            if (spillWriter != null) {
+                try {
+                    spillWriter.close();
+                } catch (IOException e) {
+                    LOG.debug("Failed to close process output spill file writer", e);
+                }
+                spillWriter = null;
+            }
+            if (spillFile != null) {
+                try {
+                    Files.deleteIfExists(spillFile);
+                } catch (IOException e) {
+                    LOG.debug("Failed to delete process output spill file", e);
+                }
+                spillFile = null;
+            }
+        }
     }
 
     private void checkPipeReadError() {

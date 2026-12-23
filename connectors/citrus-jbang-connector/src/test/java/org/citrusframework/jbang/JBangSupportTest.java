@@ -263,6 +263,26 @@ public class JBangSupportTest {
     }
 
     @Test
+    public void shouldFallbackToLegacyCmdWrapperOnWindows() throws IOException {
+        Path home = tempDir.resolve("jbang-legacy");
+        Path bin = Files.createDirectories(home.resolve("bin"));
+        Path cmd = Files.writeString(bin.resolve("jbang.cmd"), "cmd");
+
+        Assertions.assertEquals(cmd, JBangSupport.getInstalledExecutable(home, true, false));
+        Assertions.assertTrue(JBangSupport.isInstalled(home, true, false));
+    }
+
+    @Test
+    public void shouldPreferPowerShellWrapperWhenBothWindowsWrappersExist() throws IOException {
+        Path home = tempDir.resolve("jbang-both");
+        Path bin = Files.createDirectories(home.resolve("bin"));
+        Files.writeString(bin.resolve("jbang.cmd"), "cmd");
+        Path ps1 = Files.writeString(bin.resolve("jbang.ps1"), "ps1");
+
+        Assertions.assertEquals(ps1, JBangSupport.getInstalledExecutable(home, true, false));
+    }
+
+    @Test
     public void shouldBuildRawPowerShellCommandOnWindows() {
         Map<String, String> systemProperties = new LinkedHashMap<>();
         systemProperties.put("name", "my value");

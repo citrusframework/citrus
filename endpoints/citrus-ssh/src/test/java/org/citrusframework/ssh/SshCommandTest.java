@@ -102,6 +102,16 @@ public class SshCommandTest {
     }
 
     @Test
+    public void noResponse() throws IOException {
+        when(adapter.handleMessage(Mockito.any(Message.class))).thenReturn(null);
+        cmd.setInputStream(new ByteArrayInputStream("input".getBytes()));
+
+        cmd.run();
+
+        Mockito.verify(exitCallback).onExit(1, "Failed to receive response for SSH command: " + COMMAND);
+    }
+
+    @Test
     public void ioException() throws IOException {
         InputStream i = Mockito.mock(InputStream.class);
         doThrow(new IOException("No")).when(i).readAllBytes();

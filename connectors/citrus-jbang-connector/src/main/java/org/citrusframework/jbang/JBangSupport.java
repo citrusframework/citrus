@@ -339,7 +339,11 @@ public class JBangSupport implements ProcessLauncher {
      * Checks that the given JBang home directory provides the JBang executable.
      */
     static boolean isInstalled(Path jBangHome) {
-        return Files.isRegularFile(getInstalledExecutable(jBangHome));
+        return isInstalled(jBangHome, IS_OS_WINDOWS, IS_OS_CYGWIN);
+    }
+
+    static boolean isInstalled(Path jBangHome, boolean windows, boolean cygwin) {
+        return Files.isRegularFile(getInstalledExecutable(jBangHome, windows, cygwin));
     }
 
     private static Path getInstalledExecutable(Path jBangHome) {
@@ -347,7 +351,19 @@ public class JBangSupport implements ProcessLauncher {
     }
 
     static Path getInstalledExecutable(Path jBangHome, boolean windows, boolean cygwin) {
-        return jBangHome.resolve("bin").resolve(windows && !cygwin ? "jbang.ps1" : "jbang");
+        Path bin = jBangHome.resolve("bin");
+        if (windows && !cygwin) {
+            Path powerShellScript = bin.resolve("jbang.ps1");
+            if (Files.isRegularFile(powerShellScript)) {
+                return powerShellScript;
+            }
+            Path commandScript = bin.resolve("jbang.cmd");
+            if (Files.isRegularFile(commandScript)) {
+                return commandScript;
+            }
+            return powerShellScript;
+        }
+        return bin.resolve("jbang");
     }
 
     private ProcessAndOutput getVersion() {
