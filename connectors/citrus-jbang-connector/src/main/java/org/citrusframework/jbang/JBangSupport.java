@@ -41,8 +41,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -62,6 +64,10 @@ public class JBangSupport implements ProcessLauncher {
     private static final Logger LOG = LoggerFactory.getLogger(JBangSupport.class);
 
     public static final int OK_EXIT_CODE = 0;
+
+    /** Arguments that need no quotes in a POSIX shell and in cmd.exe */
+    private static final Pattern SHELL_SAFE_ARG = Pattern.compile("[\\w@%+=:,./-]+");
+    private static final Pattern CMD_SAFE_ARG = Pattern.compile("[\\w@%+=:,./\\\\-]+");
 
     private static Path installDir;
 
@@ -400,10 +406,15 @@ public class JBangSupport implements ProcessLauncher {
             List<String> arguments = new ArrayList<>();
             systemProperties.forEach((key, value) -> arguments.add("-D%s=%s".formatted(key, value)));
             classpathEntries.forEach(entry -> arguments.add("--cp=%s".formatted(entry)));
-            arguments.addAll(args);
+            args.stream().map(JBangSupport::unquote).forEach(arguments::add);
+
+            Optional<Path> cmdFallback = findCmdFallback(path, arguments);
+            if (cmdFallback.isPresent()) {
+                return getJBangCommand(cmdFallback.get().toString(), systemProperties, classpathEntries, args, true, false);
+            }
 
             StringBuilder wrapper = new StringBuilder("$global:ProgressPreference = 'SilentlyContinue'; try { & ");
-            wrapper.append(quotePowerShellArgument(path));
+            wrapper.append("'").append(escapePowerShellSingleQuotes(path)).append("'");
             for (String argument : arguments) {
                 wrapper.append(' ').append(quotePowerShellArgument(argument));
             }
@@ -424,41 +435,59 @@ public class JBangSupport implements ProcessLauncher {
             return command;
         }
 
+        boolean cmd = getShellCommand(path, windows, cygwin).contains("cmd.exe");
         String jBangArgs = getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
-                + args.stream().map(JBangSupport::quoteArg).collect(Collectors.joining(" "));
+                + args.stream().map(arg -> quoteArg(arg, cmd)).collect(Collectors.joining(" "));
         return getCommand(jBangExecutable, jBangArgs, windows, cygwin);
     }
 
-    private static String escapePowerShellNativeArgument(String argument) {
-        if (argument.isEmpty()) {
-            return "\"\"";
+    /**
+     * Finds the jbang.cmd script next to the given PowerShell script, when the arguments need it. JBang generates a
+     * second command to run a script. Its PowerShell version loses double quotes and breaks on typographic quotes,
+     * its cmd.exe version keeps them.
+     */
+    private static Optional<Path> findCmdFallback(String powerShellScript, List<String> arguments) {
+        if (arguments.stream().noneMatch(argument -> argument.matches("(?s).*[\"\u2018\u2019\u201A\u201B].*"))) {
+            return Optional.empty();
         }
 
-        StringBuilder escaped = new StringBuilder(argument.length());
+        return Optional.of(Path.of(powerShellScript).resolveSibling("jbang.cmd")).filter(Files::isRegularFile);
+    }
+
+    /**
+     * Removes the quotes of an already fully quoted argument, as a shell does.
+     */
+    private static String unquote(String argument) {
+        if (!isFullyQuoted(argument)) {
+            return argument;
+        }
+
+        String value = argument.substring(1, argument.length() - 1);
+        return argument.startsWith("\"") ? value.replace("\\\"", "\"") : value;
+    }
+
+    /**
+     * Quotes an argument for the command line of a Windows process. A double quote is written as two double quotes, so
+     * cmd.exe and Windows PowerShell, which both only count double quotes, see the whole argument as quoted.
+     */
+    private static String quoteWindowsArgument(String argument) {
+        StringBuilder quoted = new StringBuilder("\"");
         int backslashes = 0;
-        for (int i = 0; i < argument.length(); i++) {
-            char character = argument.charAt(i);
-            if (character == '\\') {
-                backslashes++;
-            } else if (character == '"') {
-                for (int j = 0; j < backslashes; j++) {
-                    escaped.append("\\\\");
-                }
-                escaped.append("\\\"");
-                backslashes = 0;
-            } else {
-                while (backslashes > 0) {
-                    escaped.append('\\');
-                    backslashes--;
-                }
-                escaped.append(character);
+        for (char character : argument.toCharArray()) {
+            if (character == '"') {
+                // backslashes in front of a double quote must be doubled
+                quoted.append("\\".repeat(backslashes)).append('"');
             }
+            backslashes = character == '\\' ? backslashes + 1 : 0;
+            quoted.append(character);
         }
-        while (backslashes > 0) {
-            escaped.append('\\');
-            backslashes--;
-        }
-        return escaped.toString();
+        return quoted.append("\\".repeat(backslashes)).append('"').toString();
+    }
+
+    private static String escapePowerShellNativeArgument(String argument) {
+        boolean needsQuoting = argument.isEmpty() || argument.chars()
+                .anyMatch(c -> c == '"' || Character.isWhitespace(c) || Character.isSpaceChar(c));
+        return needsQuoting ? quoteWindowsArgument(argument) : argument;
     }
 
     private static String escapePowerShellSingleQuotes(String argument) {
@@ -548,11 +577,11 @@ public class JBangSupport implements ProcessLauncher {
 
     /**
      * Quotes a single command argument for the shell invocation, so that arguments containing whitespace
-     * reach the JBang application as one single argument instead of being split by the shell. Arguments
+     * or other characters that are special to the shell reach the JBang application as one single argument instead of being split by the shell. Arguments
      * that are already fully quoted are left unchanged. Characters that stay special inside double quotes
      * in a POSIX shell are escaped.
      */
-    private static String quoteArg(String arg) {
+    private static String quoteArg(String arg, boolean cmd) {
         if (arg == null) {
             return "";
         }
@@ -565,9 +594,12 @@ public class JBangSupport implements ProcessLauncher {
             return arg;
         }
 
-        boolean needsQuoting = arg.chars().anyMatch(Character::isWhitespace);
-        if (!needsQuoting) {
+        if ((cmd ? CMD_SAFE_ARG : SHELL_SAFE_ARG).matcher(arg).matches()) {
             return arg;
+        }
+
+        if (cmd) {
+            return quoteWindowsArgument(arg);
         }
 
         StringBuilder escaped = new StringBuilder();

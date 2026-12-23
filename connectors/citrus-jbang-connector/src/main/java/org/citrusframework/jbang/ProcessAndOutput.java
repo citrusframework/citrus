@@ -231,11 +231,13 @@ public class ProcessAndOutput {
             throw new CitrusRuntimeException("Failed to get JBang process output", e);
         } catch (IOException e) {
             throw new CitrusRuntimeException("Failed to get JBang process output", e);
+        } finally {
+            // the lines are no longer in the buffer, so keep them also when reading fails
+            if (!builder.isEmpty()) {
+                output += builder;
+            }
         }
 
-        if (!builder.isEmpty()) {
-            output += builder;
-        }
         pipeOutputDrained = true;
         outputLines.close();
         checkPipeReadError();
@@ -282,21 +284,46 @@ public class ProcessAndOutput {
         private long spilledLines;
         private long readSpilledLines;
         private boolean finished;
+        private boolean spillFailed;
 
-        synchronized void add(String line) throws IOException {
+        synchronized void add(String line) {
             memory.addLast(line);
             while (memory.size() > MAX_MEMORY_LINES) {
                 String overflow = memory.removeFirst();
-                if (spillWriter == null) {
-                    spillFile = Files.createTempFile("citrus-process-output-", ".log");
-                    spillFile.toFile().deleteOnExit();
-                    spillWriter = Files.newBufferedWriter(spillFile);
+                if (spillFailed) {
+                    continue;
                 }
-                spillWriter.write(overflow);
-                spillWriter.newLine();
-                spilledLines++;
+
+                try {
+                    if (spillWriter == null) {
+                        spillFile = Files.createTempFile("citrus-process-output-", ".log");
+                        spillFile.toFile().deleteOnExit();
+                        spillWriter = Files.newBufferedWriter(spillFile);
+                    }
+                    spillWriter.write(overflow);
+                    spillWriter.newLine();
+                    spilledLines++;
+                } catch (IOException e) {
+                    onSpillFailed(e);
+                }
             }
             notifyAll();
+        }
+
+        /**
+         * Stops writing to the spill file, so the process output is still read when the disk is not writable.
+         */
+        private void onSpillFailed(IOException cause) {
+            LOG.warn("Failed to write process output to temporary file - dropping the oldest unread lines", cause);
+            spillFailed = true;
+            if (spillWriter != null) {
+                try {
+                    spillWriter.close();
+                } catch (IOException e) {
+                    LOG.debug("Failed to close process output spill file writer", e);
+                }
+                spillWriter = null;
+            }
         }
 
         synchronized void finish() {
@@ -336,7 +363,11 @@ public class ProcessAndOutput {
         private String nextLine() throws IOException {
             if (readSpilledLines < spilledLines) {
                 if (spillWriter != null) {
-                    spillWriter.flush();
+                    try {
+                        spillWriter.flush();
+                    } catch (IOException e) {
+                        onSpillFailed(e);
+                    }
                 }
                 if (spillReader == null) {
                     spillReader = Files.newBufferedReader(spillFile);

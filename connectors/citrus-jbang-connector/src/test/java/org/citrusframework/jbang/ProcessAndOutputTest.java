@@ -22,11 +22,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -130,5 +132,71 @@ class ProcessAndOutputTest {
             executor.shutdownNow();
             process.destroyForcibly();
         }
+    }
+
+    @Test
+    public void keepsConsumedOutputWhenReaderIsInterrupted() throws Exception {
+        Process process = new ProcessBuilder("sh", "-c", "echo first; sleep 2; echo second").start();
+        CountDownLatch firstLine = new CountDownLatch(1);
+        ProcessAndOutput processAndOutput = new ProcessAndOutput(process, line -> firstLine.countDown());
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> output = executor.submit(processAndOutput::waitFor);
+            assertThat(firstLine.await(2, TimeUnit.SECONDS)).isTrue();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(1, TimeUnit.SECONDS)).isTrue();
+            assertThat(output.isDone()).isTrue();
+
+            assertThat(process.waitFor(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(processAndOutput.getOutput())
+                    .isEqualTo("first" + System.lineSeparator() + "second" + System.lineSeparator());
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
+    @Test
+    public void stopsProcessWhenExecuteIsInterrupted(@TempDir Path tempDir) throws Exception {
+        Assumptions.assumeFalse(ProcessLauncher.IS_OS_WINDOWS, "sh does not report the Windows process id");
+        Path pidFile = tempDir.resolve("pid");
+        CountDownLatch started = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        executor.submit(() -> JBangSupport.jbang().execute(
+                List.of("sh", "-c", "echo $$ > pid; echo started; sleep 30"), tempDir, null, line -> started.countDown()));
+        try {
+            assertThat(started.await(60, TimeUnit.SECONDS)).isTrue();
+            long pid = Long.parseLong(Files.readString(pidFile).trim());
+            executor.shutdownNow();
+
+            await().atMost(5, TimeUnit.SECONDS)
+                    .until(() -> ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false), alive -> !alive);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    public void drainsProcessOutputWhenTempDirectoryIsNotWritable(@TempDir Path tempDir) throws Exception {
+        // the JVM reads java.io.tmpdir only once, so use a new one
+        Path main = Files.writeString(tempDir.resolve("SpillFailure.java"), """
+                import org.citrusframework.jbang.ProcessAndOutput;
+
+                public class SpillFailure {
+                    public static void main(String[] args) throws Exception {
+                        Process process = new ProcessBuilder("sh", "-c",
+                                "i=0; while [ $i -lt 20000 ]; do echo line $i; i=$((i+1)); done").start();
+                        ProcessAndOutput pao = new ProcessAndOutput(process);
+                        int exitCode = process.waitFor();
+                        String output = pao.getOutput();
+                        System.out.println("exit=" + exitCode + " last=" + output.contains("line 19999")
+                                + " lines=" + output.lines().count());
+                    }
+                }
+                """);
+        Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.io.tmpdir=" + tempDir.resolve("missing"),
+                "-cp", System.getProperty("java.class.path"), main.toString()).redirectErrorStream(true).start();
+
+        assertThat(new ProcessAndOutput(process).waitFor()).contains("exit=0 last=true lines=4096");
     }
 }

@@ -296,7 +296,7 @@ public class JBangSupportTest {
                 false);
 
         assertPowerShellCommand(command,
-                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' '-Dname=my value' '--cp=C:\\my tools\\foo.jar' 'run' 'hello world' '\\\"say \\\\\\\"hi\\\\\\\"\\\"' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' '\"-Dname=my value\"' '\"--cp=C:\\my tools\\foo.jar\"' 'run' '\"hello world\"' '\"say \"\"hi\"\"\"' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
@@ -314,22 +314,22 @@ public class JBangSupportTest {
                 "C:\\tools\\jbang.ps1", Map.of(), List.of(), List.of("it's", "a 'quoted' arg"), true, false);
 
         assertPowerShellCommand(command,
-                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\tools\\jbang.ps1' 'it''s' 'a ''quoted'' arg' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\tools\\jbang.ps1' 'it''s' '\"a ''quoted'' arg\"' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
     public void shouldEncodeNativeArgumentsForPowerShell() {
         List<String> command = JBangSupport.getJBangCommand(
                 "C:\\tools\\jbang.ps1", Map.of(), List.of(),
-                List.of("{\"id\": 1}", "", "C:\\path with space", "it\u2019s done", "a\\\"b"), true, false);
+                List.of("{\"id\": 1}", "", "C:\\path with space\\", "it\u2019s done", "a\\\"b"), true, false);
 
         String wrapper = decodePowerShellCommand(command);
 
-        Assertions.assertTrue(wrapper.contains("'{\\\"id\\\": 1}'"));
+        Assertions.assertTrue(wrapper.contains("'\"{\"\"id\"\": 1}\"'"));
         Assertions.assertTrue(wrapper.contains("'\"\"'"));
-        Assertions.assertTrue(wrapper.contains("'C:\\path with space'"));
-        Assertions.assertTrue(wrapper.contains("'it\u2019\u2019s done'"));
-        Assertions.assertTrue(wrapper.contains("'a\\\\\\\"b'"));
+        Assertions.assertTrue(wrapper.contains("'\"C:\\path with space\\\\\"'"));
+        Assertions.assertTrue(wrapper.contains("'\"it\u2019\u2019s done\"'"));
+        Assertions.assertTrue(wrapper.contains("'\"a\\\\\"\"b\"'"));
     }
 
     @Test
@@ -339,7 +339,7 @@ public class JBangSupportTest {
                 List.of("\u2018x\u2019 \u201ay\u201b"), true, false);
 
         Assertions.assertTrue(decodePowerShellCommand(command)
-                .contains("'\u2018\u2018x\u2019\u2019 \u201a\u201ay\u201b\u201b'"));
+                .contains("'\"\u2018\u2018x\u2019\u2019 \u201a\u201ay\u201b\u201b\"'"));
     }
 
     @Test
@@ -373,7 +373,8 @@ public class JBangSupportTest {
         Files.writeString(jbangScript, "& '" + javaExecutable.replace("'", "''") + "' '"
                 + argsJava.toString().replace("'", "''") + "' @args" + System.lineSeparator());
 
-        List<String> expectedArgs = List.of("{\"id\": 1}", "", "C:\\path with space", "it\u2019s done", "a\\\"b");
+        List<String> expectedArgs = List.of("{\"id\": 1}", "", "C:\\path with space\\", "it\u2019s done", "a\\\"b",
+                "{\"msg\":\"hello world\"}");
         List<String> command = JBangSupport.getJBangCommand(
                 jbangScript.toString(), Map.of(), List.of(), expectedArgs, true, false);
 
@@ -384,7 +385,53 @@ public class JBangSupportTest {
                 + "1:" + expectedArgs.get(1) + lineSeparator
                 + "2:" + expectedArgs.get(2) + lineSeparator
                 + "3:true" + lineSeparator
-                + "4:" + expectedArgs.get(4) + lineSeparator, output);
+                + "4:" + expectedArgs.get(4) + lineSeparator
+                + "5:" + expectedArgs.get(5) + lineSeparator, output);
+    }
+
+    @Test
+    public void shouldPassQuotesToRealScriptOnWindows() throws Exception {
+        Assumptions.assumeTrue(ProcessLauncher.IS_OS_WINDOWS && !ProcessLauncher.IS_OS_CYGWIN);
+        JBangSupport jbang = JBangSupport.jbang();
+        Path script = Files.writeString(tempDir.resolve("PrintArgs.java"), """
+                public class PrintArgs {
+                    public static void main(String[] args) {
+                        System.out.println("[" + String.join("][", args) + "]");
+                    }
+                }
+                """);
+
+        String output = jbang.run(script.toString(), "{\"id\": 1}", "{\"msg\":\"hello world\"}", "a&b", "last").getOutput();
+
+        Assertions.assertTrue(output.contains("[{\"id\": 1}][{\"msg\":\"hello world\"}][a&b][last]"), output);
+    }
+
+    @Test
+    public void shouldUseCmdWrapperForQuotesInArguments() throws IOException {
+        Path ps1 = createExecutable("both", "jbang.ps1", "ps1");
+        Path cmd = createExecutable("both", "jbang.cmd", "cmd");
+
+        List<String> command = JBangSupport.getJBangCommand(
+                ps1.toString(), Map.of(), List.of(), List.of("run", "{\"a\":\"b&c\"}", "C:\\tmp"), true, false);
+        Assertions.assertEquals("cmd.exe", command.get(0));
+        Assertions.assertTrue(command.get(2).contains(cmd.toString()));
+        Assertions.assertTrue(command.get(2).contains(" run \"{\"\"a\"\":\"\"b&c\"\"}\" C:\\tmp"), command.get(2));
+
+        // no quotes in the value of the argument
+        Assertions.assertEquals("powershell.exe", JBangSupport.getJBangCommand(
+                ps1.toString(), Map.of(), List.of(), List.of("run", "\"hello world\""), true, false).get(0));
+    }
+
+    @Test
+    public void shouldPassSpecialCharactersThroughShell() throws IOException, InterruptedException {
+        Assumptions.assumeFalse(ProcessLauncher.IS_OS_WINDOWS);
+        Path executable = createExecutable("tools", "jbang", "#!/bin/sh\nprintf '[%s]' \"$@\"\n");
+        Files.setPosixFilePermissions(executable, PosixFilePermissions.fromString("rwx------"));
+
+        List<String> args = List.of("<foo>Hello</foo>", "Hello;echo", "a&b", "{a,b}", "{\"a\":1,\"b\":2}",
+                "$HOME", "`id`", "it's", "*", "a\\b", "foo=bar");
+        Assertions.assertEquals("[" + String.join("][", args) + "]", run(JBangSupport.getJBangCommand(
+                executable.toString(), Map.of(), List.of(), args, false, false)));
     }
 
     @Test
