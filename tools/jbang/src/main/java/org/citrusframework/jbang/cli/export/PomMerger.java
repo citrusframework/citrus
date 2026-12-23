@@ -91,12 +91,12 @@ public class PomMerger {
     }
 
     private void mergeBom() {
-        Element dependencyManagement = findDirectChild(project, "dependencyManagement");
-        Element dependencies = dependencyManagement == null ? null : findDirectChild(dependencyManagement, "dependencies");
+        Element dependencyManagement = directChild(project, "dependencyManagement");
+        Element dependencies = dependencyManagement == null ? null : directChild(dependencyManagement, "dependencies");
         if (dependencies != null) {
-            for (Element dependency : findDirectChildren(dependencies, "dependency")) {
-                if (CITRUS_GROUP.equals(childText(dependency, "groupId"))
-                        && BOM_ARTIFACT.equals(childText(dependency, "artifactId"))) {
+            for (Element dependency : directChildren(dependencies, "dependency")) {
+                if (CITRUS_GROUP.equals(directText(dependency, "groupId"))
+                        && BOM_ARTIFACT.equals(directText(dependency, "artifactId"))) {
                     summaryLines.add("- dependencyManagement: %s:%s (already present, skipped)"
                             .formatted(CITRUS_GROUP, BOM_ARTIFACT));
                     return;
@@ -122,12 +122,12 @@ public class PomMerger {
     }
 
     private void mergeQuarkusBom() {
-        Element dependencyManagement = findDirectChild(project, "dependencyManagement");
-        Element dependencies = dependencyManagement == null ? null : findDirectChild(dependencyManagement, "dependencies");
+        Element dependencyManagement = directChild(project, "dependencyManagement");
+        Element dependencies = dependencyManagement == null ? null : directChild(dependencyManagement, "dependencies");
         if (dependencies != null) {
-            for (Element dependency : findDirectChildren(dependencies, "dependency")) {
-                if (QUARKUS_GROUP.equals(childText(dependency, "groupId"))
-                        && QUARKUS_BOM_ARTIFACT.equals(childText(dependency, "artifactId"))) {
+            for (Element dependency : directChildren(dependencies, "dependency")) {
+                if (QUARKUS_GROUP.equals(directText(dependency, "groupId"))
+                        && QUARKUS_BOM_ARTIFACT.equals(directText(dependency, "artifactId"))) {
                     summaryLines.add("- dependencyManagement: %s:%s (already present, skipped)"
                             .formatted(QUARKUS_GROUP, QUARKUS_BOM_ARTIFACT));
                     return;
@@ -152,8 +152,8 @@ public class PomMerger {
     }
 
     private void mergeProperties() {
-        Element properties = findDirectChild(project, "properties");
-        if (properties != null && findDirectChild(properties, "citrus.version") != null) {
+        Element properties = directChild(project, "properties");
+        if (properties != null && directChild(properties, "citrus.version") != null) {
             return;
         }
         if (properties == null) {
@@ -167,11 +167,11 @@ public class PomMerger {
     }
 
     private void mergeDependencies() {
-        Element dependencies = findDirectChild(project, "dependencies");
+        Element dependencies = directChild(project, "dependencies");
         Set<String> existing = new LinkedHashSet<>();
         if (dependencies != null) {
-            for (Element dependency : findDirectChildren(dependencies, "dependency")) {
-                existing.add(childText(dependency, "groupId") + ":" + childText(dependency, "artifactId"));
+            for (Element dependency : directChildren(dependencies, "dependency")) {
+                existing.add(directText(dependency, "groupId") + ":" + directText(dependency, "artifactId"));
             }
         }
 
@@ -197,11 +197,11 @@ public class PomMerger {
     }
 
     private void mergeFailsafePlugin() {
-        Element build = findDirectChild(project, "build");
-        Element plugins = build == null ? null : findDirectChild(build, "plugins");
+        Element build = directChild(project, "build");
+        Element plugins = build == null ? null : directChild(build, "plugins");
         if (plugins != null) {
-            for (Element plugin : findDirectChildren(plugins, "plugin")) {
-                if (FAILSAFE_ARTIFACT.equals(childText(plugin, "artifactId"))) {
+            for (Element plugin : directChildren(plugins, "plugin")) {
+                if (FAILSAFE_ARTIFACT.equals(directText(plugin, "artifactId"))) {
                     failsafeAlreadyPresent = true;
                     summaryLines.add("- plugin: %s (already present, skipped)".formatted(FAILSAFE_ARTIFACT));
                     return;
@@ -224,11 +224,11 @@ public class PomMerger {
     }
 
     private void mergeQuarkusPlugin() {
-        Element build = findDirectChild(project, "build");
-        Element plugins = build == null ? null : findDirectChild(build, "plugins");
+        Element build = directChild(project, "build");
+        Element plugins = build == null ? null : directChild(build, "plugins");
         if (plugins != null) {
-            for (Element plugin : findDirectChildren(plugins, "plugin")) {
-                if (QUARKUS_PLUGIN_ARTIFACT.equals(childText(plugin, "artifactId"))) {
+            for (Element plugin : directChildren(plugins, "plugin")) {
+                if (QUARKUS_PLUGIN_ARTIFACT.equals(directText(plugin, "artifactId"))) {
                     summaryLines.add("- plugin: %s (already present, skipped)".formatted(QUARKUS_PLUGIN_ARTIFACT));
                     return;
                 }
@@ -248,7 +248,7 @@ public class PomMerger {
         changed = true;
     }
 
-    public Element createFailsafePlugin(String indentation) {
+    private Element createFailsafePlugin(String indentation) {
         Element plugin = createElement("plugin");
         addTextElement(plugin, "groupId", "org.apache.maven.plugins", indentation + "  ");
         addTextElement(plugin, "artifactId", FAILSAFE_ARTIFACT, indentation + "  ");
@@ -394,32 +394,8 @@ public class PomMerger {
         return node != null && node.getNodeType() == Node.TEXT_NODE && node.getTextContent().isBlank();
     }
 
-    private Element findDirectChild(Element parent, String name) {
-        for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
-            if (child.getNodeType() == Node.ELEMENT_NODE && name.equals(localName(child))) {
-                return (Element) child;
-            }
-        }
-        return null;
-    }
-
-    private List<Element> findDirectChildren(Element parent, String name) {
-        List<Element> result = new ArrayList<>();
-        for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
-            if (child.getNodeType() == Node.ELEMENT_NODE && name.equals(localName(child))) {
-                result.add((Element) child);
-            }
-        }
-        return result;
-    }
-
     private static String localName(Node node) {
         return node.getLocalName() != null ? node.getLocalName() : node.getNodeName();
-    }
-
-    private String childText(Element parent, String childName) {
-        Element child = findDirectChild(parent, childName);
-        return child == null ? "" : child.getTextContent().trim();
     }
 
     public static ExistingPom inspect(String pomContent) {

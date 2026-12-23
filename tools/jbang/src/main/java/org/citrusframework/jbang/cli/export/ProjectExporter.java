@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -874,6 +875,26 @@ public class ProjectExporter {
     }
 
     private record PlannedFile(Path target, byte[] content, String displayPath) {
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof PlannedFile that)) {
+                return false;
+            }
+            return target.equals(that.target)
+                    && Arrays.equals(content, that.content)
+                    && displayPath.equals(that.displayPath);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = target.hashCode();
+            result = 31 * result + Arrays.hashCode(content);
+            result = 31 * result + displayPath.hashCode();
+            return result;
+        }
     }
 
     private record Gav(String groupId, String artifactId, String version) {
