@@ -16,6 +16,7 @@
 
 package org.citrusframework.playwright.actions;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,6 +59,16 @@ class ContextActionTest {
         new ContextAction.Builder().newContext("admin").storageState("target/state.json").build().execute(context);
 
         assertTrue(browser.getContextAliases().contains("admin"));
+    }
+
+    @Test
+    void shouldPreserveConfiguredStorageStatePathString() {
+        ContextAction action = new ContextAction.Builder()
+                .newContext("admin")
+                .storageState("target//state.json")
+                .build();
+
+        assertEquals("target//state.json", action.getStorageStatePath());
     }
 
     @Test

@@ -16,6 +16,8 @@
 
 package org.citrusframework.camel.cli;
 
+import java.nio.file.Paths;
+
 import org.citrusframework.jbang.ProcessLauncher;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -86,7 +88,8 @@ public class CamelCliSettingsTest {
         ProcessLauncher launcher = CamelCliSettings.createLauncher();
 
         Assertions.assertTrue(launcher instanceof CamelLauncherSupport);
-        Assertions.assertEquals("/opt/custom/bin/java", ((CamelLauncherSupport) launcher).getJavaCommand());
+        Assertions.assertEquals(Paths.get("/opt/custom/bin/java").toAbsolutePath().toString(),
+                ((CamelLauncherSupport) launcher).getJavaCommand());
     }
 
     @Test
