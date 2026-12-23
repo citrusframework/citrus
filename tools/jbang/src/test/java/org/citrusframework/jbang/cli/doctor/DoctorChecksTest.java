@@ -26,6 +26,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 public class DoctorChecksTest {
@@ -262,6 +264,8 @@ public class DoctorChecksTest {
     }
 
     @Test
+    @EnabledOnOs({ OS.LINUX, OS.MAC })
+    // Unix Docker Desktop/Xdg socket candidates are intentionally omitted on Windows by DoctorChecks.
     public void shouldTryDockerDesktopSocketWhenDefaultUnreachable(@TempDir Path homeDir) {
         String desktopSocket = "unix://" + homeDir.resolve(".docker/run/docker.sock");
         DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", Map.of(), homeDir), silentRunner(),
@@ -276,6 +280,8 @@ public class DoctorChecksTest {
     }
 
     @Test
+    @EnabledOnOs({ OS.LINUX, OS.MAC })
+    // Unix XDG_RUNTIME_DIR socket resolution is intentionally omitted on Windows by DoctorChecks.
     public void shouldTryXdgRuntimeDirSocketWhenOtherSocketsUnreachable(@TempDir Path runtimeDir) {
         String xdgSocket = "unix://" + runtimeDir.resolve("docker.sock");
         Map<String, String> variables = Map.of("XDG_RUNTIME_DIR", runtimeDir.toString());
