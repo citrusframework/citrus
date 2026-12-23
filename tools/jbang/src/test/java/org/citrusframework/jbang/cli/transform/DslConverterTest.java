@@ -219,6 +219,7 @@ public class DslConverterTest {
         Assertions.assertTrue(DslConverter.isTemplateSource("<template name=\"t\"/>", "xml"));
         Assertions.assertTrue(DslConverter.isTestSource("name: x\nactions: []\n", "yaml"));
         Assertions.assertFalse(DslConverter.isTestSource("server:\n  port: 8080\n", "yaml"));
+        Assertions.assertFalse(DslConverter.isTestSource("name: my-app\ndescription: Helm chart\nauthor: team\nstatus: active\n", "yaml"));
         Assertions.assertTrue(DslConverter.isTemplateSource("globalContext: false\nname: t\n", "yaml"));
     }
 }

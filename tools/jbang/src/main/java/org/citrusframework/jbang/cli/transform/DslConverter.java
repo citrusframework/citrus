@@ -172,8 +172,8 @@ public final class DslConverter {
             if (!(loaded instanceof Map<?, ?> map)) {
                 return false;
             }
-            for (String key : List.of("testSuite", "name", "actions", "description", "variables", "endpoints",
-                    "configuration", "finally", "parameters", "globalContext", "author", "status")) {
+            for (String key : List.of("actions", "testSuite", "endpoints", "variables",
+                    "parameters", "globalContext", "finally")) {
                 if (findRaw(map, key) != null) {
                     return true;
                 }
@@ -725,8 +725,8 @@ public final class DslConverter {
 
         Object script = remaining.get("script");
         if ("variable".equals(localName) && script != null) {
-            Element valueElement = createElement(document, element, "value", null);
-            Element scriptElement = createElement(document, valueElement, "script", null);
+            Element valueElement = createElement(document, element, "value");
+            Element scriptElement = createElement(document, valueElement, "script");
             if (script instanceof Map<?, ?> scriptMap) {
                 fillSimpleContent(scriptElement, scriptMap);
             } else {
@@ -752,18 +752,18 @@ public final class DslConverter {
 
             if ("message".equals(localName) && "headers".equals(key)) {
                 ElementDef headersDef = type.element("headers");
-                Element headersElement = createElement(document, element, "headers", headersDef);
+                Element headersElement = createElement(document, element, "headers");
                 if (headerIgnoreCase != null) {
                     headersElement.setAttribute("ignore-case", scalarText(headerIgnoreCase));
                 }
                 ElementDef headerDef = headersDef.complexType().element("header");
                 if (value instanceof List<?> list) {
                     for (Object item : list) {
-                        fillValue(document, createElement(document, headersElement, "header", headerDef),
+                        fillValue(document, createElement(document, headersElement, "header"),
                                 headerDef, item);
                     }
                 } else if (value instanceof Map<?, ?> map) {
-                    fillValue(document, createElement(document, headersElement, "header", headerDef),
+                    fillValue(document, createElement(document, headersElement, "header"),
                             headerDef, map);
                 }
                 wroteHeaders = true;
@@ -773,10 +773,10 @@ public final class DslConverter {
             if (("header".equals(localName) && "data".equals(key))) {
                 String text = scalarText(value);
                 if (looksLikeXml(text)) {
-                    Element fragment = createElement(document, element, "fragment", type.element("fragment"));
+                    Element fragment = createElement(document, element, "fragment");
                     appendInnerXml(document, fragment, text);
                 } else {
-                    Element data = createElement(document, element, "data", type.element("data"));
+                    Element data = createElement(document, element, "data");
                     data.setTextContent(text);
                 }
                 continue;
@@ -784,25 +784,25 @@ public final class DslConverter {
 
             if ("body".equals(localName) && ("script".equals(key) || "builder".equals(key))) {
                 ElementDef builderDef = type.element("builder");
-                Element builder = createElement(document, element, "builder", builderDef);
+                Element builder = createElement(document, element, "builder");
                 fillValue(document, builder, builderDef, value);
                 continue;
             }
 
             if ("ant".equals(localName) && "propertyFile".equals(key)) {
-                Element propertiesElement = createElement(document, element, "properties", null);
+                Element propertiesElement = createElement(document, element, "properties");
                 propertiesElement.setAttribute("file", scalarText(value));
                 continue;
             }
 
             if ("ant".equals(localName) && "properties".equals(key)) {
-                Element propertiesElement = createElement(document, element, "properties", null);
+                Element propertiesElement = createElement(document, element, "properties");
                 writePropertyEntries(document, propertiesElement, value);
                 continue;
             }
 
             if ("wait-for".equals(localName) && "action".equals(key)) {
-                Element action = createElement(document, element, "action", type.element("action"));
+                Element action = createElement(document, element, "action");
                 fillActionContainer(document, action, value);
                 continue;
             }
@@ -815,34 +815,34 @@ public final class DslConverter {
             }
             ComplexType childType = childDef.complexType();
             if (childType != null && "TestActions".equals(childType.name)) {
-                Element childElement = createElement(document, element, childDef.name, childDef);
+                Element childElement = createElement(document, element, childDef.name);
                 fillTestActions(document, childElement, value);
                 continue;
             }
             if (childDef.name.equals("properties") && isWrapper(childDef, localName)) {
-                Element propertiesElement = createElement(document, element, "properties", childDef);
+                Element propertiesElement = createElement(document, element, "properties");
                 writePropertyEntries(document, propertiesElement, value);
                 continue;
             }
             if (childDef.repeated && value instanceof List<?> items) {
                 for (Object item : items) {
-                    Element childElement = createElement(document, element, childDef.name, childDef);
+                    Element childElement = createElement(document, element, childDef.name);
                     fillValue(document, childElement, childDef, item);
                 }
                 continue;
             }
             if (isWrapper(childDef, localName)) {
-                Element wrapper = createElement(document, element, childDef.name, childDef);
+                Element wrapper = createElement(document, element, childDef.name);
                 writeWrapper(document, wrapper, childDef, value);
                 continue;
             }
 
-            Element childElement = createElement(document, element, childDef.name, childDef);
+            Element childElement = createElement(document, element, childDef.name);
             fillValue(document, childElement, childDef, value);
         }
 
         if (headerIgnoreCase != null && !wroteHeaders) {
-            Element headersElement = createElement(document, element, "headers", type.element("headers"));
+            Element headersElement = createElement(document, element, "headers");
             headersElement.setAttribute("ignore-case", scalarText(headerIgnoreCase));
         }
     }
@@ -894,11 +894,11 @@ public final class DslConverter {
         ElementDef innerDef = wrapperType.elements.get(0);
         if (value instanceof List<?> list) {
             for (Object item : list) {
-                Element inner = createElement(document, wrapper, innerDef.name, innerDef);
+                Element inner = createElement(document, wrapper, innerDef.name);
                 fillValue(document, inner, innerDef, item);
             }
         } else if (value instanceof Map<?, ?>) {
-            Element inner = createElement(document, wrapper, innerDef.name, innerDef);
+            Element inner = createElement(document, wrapper, innerDef.name);
             fillValue(document, inner, innerDef, value);
         }
     }
@@ -927,7 +927,7 @@ public final class DslConverter {
             if (type != null && type.elements.size() == 1) {
                 ElementDef innerDef = type.elements.get(0);
                 for (Object item : list) {
-                    Element inner = createElement(document, element, innerDef.name, innerDef);
+                    Element inner = createElement(document, element, innerDef.name);
                     fillValue(document, inner, innerDef, item);
                 }
                 return;
@@ -1000,7 +1000,7 @@ public final class DslConverter {
 
         if (typedKey != null) {
             if (typedDef != null) {
-                Element typed = createElement(document, container, typedDef.name, typedDef);
+                Element typed = createElement(document, container, typedDef.name);
                 Object typedValue = entry.remove(typedKey);
                 Object name = entry.get("name");
                 if (name != null) {
@@ -1015,7 +1015,7 @@ public final class DslConverter {
             return;
         }
 
-        Element endpoint = createElement(document, container, "endpoint", endpointDef);
+        Element endpoint = createElement(document, container, "endpoint");
         @SuppressWarnings("unchecked")
         Map<Object, Object> endpointMap = (Map<Object, Object>) (Map<?, ?>) entry;
         fillElement(document, endpoint, endpointDef.complexType(), endpointMap, "endpoint");
@@ -1096,7 +1096,7 @@ public final class DslConverter {
             String normalized = camel(String.valueOf(entry.getKey()));
             String xmlName = xmlActionName(normalized);
             ElementDef def = XsdModel.INSTANCE.actionElement(xmlName);
-            Element action = createElement(document, container, xmlName, def);
+            Element action = createElement(document, container, xmlName);
             Object content = entry.getValue();
             fillActionValue(document, action, def, content);
         }
@@ -1130,15 +1130,15 @@ public final class DslConverter {
             String key = camel(String.valueOf(entry.getKey()));
             Object value = entry.getValue();
             if (value instanceof Map<?, ?> childMap) {
-                Element child = createElement(document, element, camelToKebab(key), null);
+                Element child = createElement(document, element, camelToKebab(key));
                 fillGeneric(document, child, childMap);
             } else if (value instanceof List<?> list) {
                 for (Object item : list) {
                     if (item instanceof Map<?, ?> childMap) {
-                        Element child = createElement(document, element, camelToKebab(key), null);
+                        Element child = createElement(document, element, camelToKebab(key));
                         fillGeneric(document, child, childMap);
                     } else {
-                        Element child = createElement(document, element, camelToKebab(key), null);
+                        Element child = createElement(document, element, camelToKebab(key));
                         child.setTextContent(scalarText(item));
                     }
                 }
@@ -1169,7 +1169,7 @@ public final class DslConverter {
     private static void writeFlatProperties(Document document, Element target, Object value) {
         if (value instanceof Map<?, ?> map) {
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                Element property = createElement(document, target, "property", null);
+                Element property = createElement(document, target, "property");
                 property.setAttribute("name", String.valueOf(entry.getKey()));
                 if (entry.getValue() != null) {
                     property.setAttribute("value", scalarText(entry.getValue()));
@@ -1181,7 +1181,7 @@ public final class DslConverter {
     private static void writePropertyEntries(Document document, Element target, Object value) {
         if (value instanceof Map<?, ?> map) {
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                Element property = createElement(document, target, "property", null);
+                Element property = createElement(document, target, "property");
                 property.setAttribute("name", String.valueOf(entry.getKey()));
                 if (entry.getValue() != null) {
                     property.setAttribute("value", scalarText(entry.getValue()));
@@ -1190,7 +1190,7 @@ public final class DslConverter {
         } else if (value instanceof List<?> list) {
             for (Object item : list) {
                 if (item instanceof Map<?, ?> itemMap) {
-                    Element property = createElement(document, target, "property", null);
+                    Element property = createElement(document, target, "property");
                     Object name = findRaw(itemMap, "name");
                     Object val = findRaw(itemMap, "value");
                     if (name != null) {
@@ -1204,7 +1204,7 @@ public final class DslConverter {
         }
     }
 
-    private static Element createElement(Document document, Element parent, String name, ElementDef def) {
+    private static Element createElement(Document document, Element parent, String name) {
         Element element = document.createElementNS(TEST_NS, name);
         parent.appendChild(element);
         return element;
