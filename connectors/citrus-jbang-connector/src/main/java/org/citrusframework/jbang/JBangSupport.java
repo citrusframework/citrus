@@ -341,7 +341,11 @@ public class JBangSupport implements ProcessLauncher {
     }
 
     private static Path getInstalledExecutable(Path jBangHome) {
-        return jBangHome.resolve("bin").resolve(IS_OS_WINDOWS && !IS_OS_CYGWIN ? "jbang.cmd" : "jbang");
+        return getInstalledExecutable(jBangHome, IS_OS_WINDOWS, IS_OS_CYGWIN);
+    }
+
+    static Path getInstalledExecutable(Path jBangHome, boolean windows, boolean cygwin) {
+        return jBangHome.resolve("bin").resolve(windows && !cygwin ? "jbang.ps1" : "jbang");
     }
 
     private ProcessAndOutput getVersion() {
@@ -366,9 +370,33 @@ public class JBangSupport implements ProcessLauncher {
      * @return JBang command with given arguments.
      */
     private static List<String> jBang(Map<String, String> systemProperties, List<String> classpathEntries, List<String> args) {
+        return getJBangCommand(getJBangExecutable(), systemProperties, classpathEntries, args, IS_OS_WINDOWS, IS_OS_CYGWIN);
+    }
+
+    static List<String> getJBangCommand(String jBangExecutable, Map<String, String> systemProperties,
+            List<String> classpathEntries, List<String> args, boolean windows, boolean cygwin) {
+        if (windows && !cygwin && jBangExecutable.toLowerCase(Locale.ENGLISH).endsWith(".ps1")) {
+            List<String> arguments = new ArrayList<>();
+            systemProperties.forEach((key, value) -> arguments.add("-D%s=%s".formatted(key, value)));
+            classpathEntries.forEach(entry -> arguments.add("--cp=%s".formatted(entry)));
+            arguments.addAll(args);
+
+            List<String> command = new ArrayList<>();
+            command.add("powershell.exe");
+            command.add("-NoLogo");
+            command.add("-NoProfile");
+            command.add("-NonInteractive");
+            command.add("-ExecutionPolicy");
+            command.add("Bypass");
+            command.add("-File");
+            command.add(jBangExecutable);
+            command.addAll(arguments);
+            return command;
+        }
+
         String jBangArgs = getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
                 + args.stream().map(JBangSupport::quoteArg).collect(Collectors.joining(" "));
-        return getCommand(getJBangExecutable(), jBangArgs, IS_OS_WINDOWS, IS_OS_CYGWIN);
+        return getCommand(jBangExecutable, jBangArgs, windows, cygwin);
     }
 
     /**

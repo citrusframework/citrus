@@ -84,4 +84,23 @@ class ProcessAndOutputTest {
         assertThat(processAndOutput.waitFor()).isEqualTo("firstsecond" + System.lineSeparator());
         assertThat(processAndOutput.getOutput()).isEqualTo("firstsecond" + System.lineSeparator());
     }
+
+    @Test
+    public void drainsLargeProcessOutputWithoutBlockingProcessExit() throws Exception {
+        Process process = new ProcessBuilder("sh", "-c",
+                "i=0; while [ $i -lt 20000 ]; do printf 'line %05d\\n' $i; i=$((i+1)); done")
+                .start();
+        try {
+            ProcessAndOutput processAndOutput = new ProcessAndOutput(process);
+
+            assertThat(process.waitFor(5, TimeUnit.SECONDS)).isTrue();
+
+            String output = processAndOutput.getOutput();
+            assertThat(output).startsWith("line 00000" + System.lineSeparator());
+            assertThat(output).endsWith("line 19999" + System.lineSeparator());
+            assertThat(output.lines().count()).isEqualTo(20000);
+        } finally {
+            process.destroyForcibly();
+        }
+    }
 }

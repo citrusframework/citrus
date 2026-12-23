@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -217,6 +218,7 @@ public class JBangSupportTest {
         Assertions.assertEquals("jbang.jar", Files.readString(bin.resolve("jbang.jar")));
         Assertions.assertEquals("jbang", Files.readString(bin.resolve("jbang")));
         Assertions.assertEquals("jbang.cmd", Files.readString(bin.resolve("jbang.cmd")));
+        Assertions.assertEquals("jbang.ps1", Files.readString(bin.resolve("jbang.ps1")));
     }
 
     @Test
@@ -241,6 +243,57 @@ public class JBangSupportTest {
         // repairs the incomplete installation
         JBangSupport.unzip(createJBangZip(), tempDir);
         Assertions.assertTrue(JBangSupport.isInstalled(home));
+    }
+
+    @Test
+    public void shouldUsePowerShellWrapperOnWindows() {
+        Path jbangHome = tempDir.resolve("jbang");
+
+        Assertions.assertEquals(
+                jbangHome.resolve("bin/jbang.ps1"),
+                JBangSupport.getInstalledExecutable(jbangHome, true, false));
+        Assertions.assertEquals(
+                jbangHome.resolve("bin/jbang"),
+                JBangSupport.getInstalledExecutable(jbangHome, true, true));
+        Assertions.assertEquals(
+                jbangHome.resolve("bin/jbang"),
+                JBangSupport.getInstalledExecutable(jbangHome, false, false));
+    }
+
+    @Test
+    public void shouldBuildRawPowerShellCommandOnWindows() {
+        Map<String, String> systemProperties = new LinkedHashMap<>();
+        systemProperties.put("name", "my value");
+        List<String> args = List.of("run", "hello world", "\"say \\\"hi\\\"\"");
+        List<String> expected = new ArrayList<>(List.of(
+                "powershell.exe",
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "C:\\my tools\\jbang.ps1",
+                "-Dname=my value",
+                "--cp=C:\\my tools\\foo.jar",
+                "run",
+                "hello world",
+                "\"say \\\"hi\\\"\""));
+        Assertions.assertEquals(expected, JBangSupport.getJBangCommand(
+                "C:\\my tools\\jbang.ps1",
+                systemProperties,
+                List.of("C:\\my tools\\foo.jar"),
+                args,
+                true,
+                false));
+    }
+
+    @Test
+    public void shouldKeepCmdWrapperForConfiguredCommandScript() {
+        Assertions.assertEquals(
+                List.of("cmd.exe", "/c", "C:\\tools\\jbang.cmd version"),
+                JBangSupport.getJBangCommand(
+                        "C:\\tools\\jbang.cmd", Map.of(), List.of(), List.of("version"), true, false));
     }
 
     private Path createExecutable(String directory, String name, String content) throws IOException {
@@ -269,7 +322,7 @@ public class JBangSupportTest {
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
             out.putNextEntry(new ZipEntry("jbang/"));
             out.putNextEntry(new ZipEntry("jbang/bin/"));
-            for (String name : List.of("jbang.jar", "jbang", "jbang.cmd")) {
+            for (String name : List.of("jbang.jar", "jbang", "jbang.cmd", "jbang.ps1")) {
                 out.putNextEntry(new ZipEntry("jbang/bin/" + name));
                 out.write(name.getBytes());
             }
