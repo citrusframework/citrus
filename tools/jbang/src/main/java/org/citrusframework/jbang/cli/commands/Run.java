@@ -377,7 +377,8 @@ public class Run extends CitrusCommand {
     }
 
     String resolveLoggingLevel(ConfigStore store) {
-        return store.resolve(ConfigKeys.LOGGING_LEVEL, loggingLevel, "info");
+        return ConfigKeys.normalize(ConfigKeys.LOGGING_LEVEL,
+                store.resolve(ConfigKeys.LOGGING_LEVEL, loggingLevel, "info"));
     }
 
     List<String> resolveRepositories(ConfigStore store) {

@@ -90,13 +90,7 @@ public class Init extends CitrusCommand {
     }
 
     int call() throws Exception {
-        String resolvedFile;
-        try {
-            resolvedFile = resolveFileName();
-        } catch (ConfigException | IllegalArgumentException e) {
-            printer().println("Error: %s".formatted(e.getMessage()));
-            return 1;
-        }
+        String resolvedFile = resolveFileName();
 
         String ext = FileUtils.getFileExtension(resolvedFile);
         try (InputStream is = ClassLoaderHelper.getClassLoader().getResourceAsStream("templates/" + ext + ".tmpl")) {
