@@ -24,6 +24,7 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -33,6 +34,7 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -384,6 +386,15 @@ public class JBangSupport implements ProcessLauncher {
             classpathEntries.forEach(entry -> arguments.add("--cp=%s".formatted(entry)));
             arguments.addAll(args);
 
+            StringBuilder wrapper = new StringBuilder("try { & ").append(quotePowerShellArgument(path));
+            for (String argument : arguments) {
+                wrapper.append(' ').append(quotePowerShellArgument(argument));
+            }
+            wrapper.append(" } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+
+            String encodedCommand = Base64.getEncoder().encodeToString(
+                    wrapper.toString().getBytes(StandardCharsets.UTF_16LE));
+
             List<String> command = new ArrayList<>();
             command.add("powershell.exe");
             command.add("-NoLogo");
@@ -391,15 +402,18 @@ public class JBangSupport implements ProcessLauncher {
             command.add("-NonInteractive");
             command.add("-ExecutionPolicy");
             command.add("Bypass");
-            command.add("-File");
-            command.add(path);
-            command.addAll(arguments);
+            command.add("-EncodedCommand");
+            command.add(encodedCommand);
             return command;
         }
 
         String jBangArgs = getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
                 + args.stream().map(JBangSupport::quoteArg).collect(Collectors.joining(" "));
         return getCommand(jBangExecutable, jBangArgs, windows, cygwin);
+    }
+
+    private static String quotePowerShellArgument(String argument) {
+        return "'" + argument.replace("'", "''") + "'";
     }
 
     /**

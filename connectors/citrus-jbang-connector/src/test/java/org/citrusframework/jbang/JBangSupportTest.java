@@ -17,12 +17,14 @@
 package org.citrusframework.jbang;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -265,36 +267,34 @@ public class JBangSupportTest {
         Map<String, String> systemProperties = new LinkedHashMap<>();
         systemProperties.put("name", "my value");
         List<String> args = List.of("run", "hello world", "\"say \\\"hi\\\"\"");
-        List<String> expected = new ArrayList<>(List.of(
-                "powershell.exe",
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                "C:\\my tools\\jbang.ps1",
-                "-Dname=my value",
-                "--cp=C:\\my tools\\foo.jar",
-                "run",
-                "hello world",
-                "\"say \\\"hi\\\"\""));
-        Assertions.assertEquals(expected, JBangSupport.getJBangCommand(
+        List<String> command = JBangSupport.getJBangCommand(
                 "C:\\my tools\\jbang.ps1",
                 systemProperties,
                 List.of("C:\\my tools\\foo.jar"),
                 args,
                 true,
-                false));
+                false);
+
+        assertPowerShellCommand(command,
+                "try { & 'C:\\my tools\\jbang.ps1' '-Dname=my value' '--cp=C:\\my tools\\foo.jar' 'run' 'hello world' '\"say \\\"hi\\\"\"' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
     public void shouldBuildPowerShellCommandForQuotedExecutablePath() {
-        Assertions.assertEquals(
-                List.of("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                        "-File", "C:\\my tools\\jbang.ps1", "version"),
-                JBangSupport.getJBangCommand(
-                        "\"C:\\my tools\\jbang.ps1\"", Map.of(), List.of(), List.of("version"), true, false));
+        List<String> command = JBangSupport.getJBangCommand(
+                "\"C:\\my tools\\jbang.ps1\"", Map.of(), List.of(), List.of("version"), true, false);
+
+        assertPowerShellCommand(command,
+                "try { & 'C:\\my tools\\jbang.ps1' 'version' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+    }
+
+    @Test
+    public void shouldEscapeSingleQuotesInPowerShellArguments() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(), List.of("it's", "a 'quoted' arg"), true, false);
+
+        assertPowerShellCommand(command,
+                "try { & 'C:\\tools\\jbang.ps1' 'it''s' 'a ''quoted'' arg' } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
     }
 
     @Test
@@ -303,6 +303,14 @@ public class JBangSupportTest {
                 List.of("cmd.exe", "/c", "C:\\tools\\jbang.cmd version"),
                 JBangSupport.getJBangCommand(
                         "C:\\tools\\jbang.cmd", Map.of(), List.of(), List.of("version"), true, false));
+    }
+
+    private static void assertPowerShellCommand(List<String> command, String expectedWrapper) {
+        Assertions.assertEquals(
+                List.of("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"),
+                command.subList(0, command.size() - 1));
+        Assertions.assertEquals(expectedWrapper,
+                new String(Base64.getDecoder().decode(command.get(command.size() - 1)), StandardCharsets.UTF_16LE));
     }
 
     private Path createExecutable(String directory, String name, String content) throws IOException {
