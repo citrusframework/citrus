@@ -50,9 +50,9 @@ public class Overview extends CitrusCommand {
     @Option(name = "format", defaultValue = "table", description = "Output format: table (default), json or markdown")
     String format = "table";
 
-    @Option(name = "recursive", defaultValue = "true", optionalValue = true, fallbackValue = "true",
+    @Option(name = "recursive", defaultValue = "true", hasValue = true,
             description = "Scan subdirectories (default: true)")
-    String recursive = "true";
+    boolean recursive = true;
 
     @Arguments(description = "Directory or test file to scan (default: current directory)", paramLabel = "<directory>")
     List<String> paths;
@@ -70,10 +70,11 @@ public class Overview extends CitrusCommand {
 
     @Override
     public CitrusJBangMain getMain() {
-        if (super.getMain() == null) {
-            setMain(parent);
+        CitrusJBangMain main = super.getMain();
+        if (main == null) {
+            main = parent;
         }
-        return super.getMain();
+        return main == null ? new CitrusJBangMain() : main;
     }
 
     @Override
@@ -86,10 +87,6 @@ public class Overview extends CitrusCommand {
         }
     }
 
-    private boolean isBoolean(String token) {
-        return "true".equalsIgnoreCase(token) || "false".equalsIgnoreCase(token);
-    }
-
     int overview() throws Exception {
         String selectedFormat = json ? "json" : markdown ? "markdown"
                 : format == null ? "table" : format.trim().toLowerCase(Locale.ROOT);
@@ -99,24 +96,12 @@ public class Overview extends CitrusCommand {
                     "Unsupported output format '%s'. Use one of: table, json, markdown".formatted(format));
         }
 
-        boolean recursiveScan = !"false".equalsIgnoreCase(recursive);
-        List<String> resolvedPaths = paths == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(paths);
-        if (resolvedPaths.size() > 1 || (resolvedPaths.size() == 1 && !java.nio.file.Files.exists(Paths.get(resolvedPaths.getFirst()))
-                && isBoolean(resolvedPaths.getFirst()))) {
-            java.util.Iterator<String> iterator = resolvedPaths.iterator();
-            while (iterator.hasNext()) {
-                String token = iterator.next();
-                if (isBoolean(token) && !java.nio.file.Files.exists(Paths.get(token))) {
-                    recursiveScan = Boolean.parseBoolean(token);
-                    iterator.remove();
-                }
-            }
-        }
+        List<String> resolvedPaths = paths == null ? List.of() : paths;
         if (resolvedPaths.size() > 1) {
             throw new IllegalArgumentException("Only one directory or test file can be scanned at a time");
         }
         Path directory = resolvedPaths.isEmpty() ? Paths.get(".") : Paths.get(resolvedPaths.getFirst());
-        TestSuiteOverview overview = new TestSuiteScanner().scan(directory, recursiveScan);
+        TestSuiteOverview overview = new TestSuiteScanner().scan(directory, recursive);
         printer().println(new OverviewRenderer().render(overview, selectedFormat));
         return 0;
     }

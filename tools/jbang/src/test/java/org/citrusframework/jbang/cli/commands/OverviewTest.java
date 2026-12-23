@@ -138,6 +138,28 @@ public class OverviewTest extends CommandTest {
         main = createCitrusJBangMain();
         main.execute("overview", "--recursive", "false", tempDir.toString(), "--format", "json");
         Assertions.assertEquals(4, JsonSupport.json().readTree(printer.getOutput()).path("totalTestFiles").asInt());
+
+        printer = new org.citrusframework.jbang.cli.StringPrinter();
+        main = createCitrusJBangMain();
+        main.execute("overview", tempDir.toString(), "--recursive=false", "--format", "json");
+        Assertions.assertEquals(4, JsonSupport.json().readTree(printer.getOutput()).path("totalTestFiles").asInt());
+    }
+
+    @Test
+    public void shouldScanDirectoryNamedLikeBoolean() throws Exception {
+        Path directory = tempDir.resolve("true");
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve("sample.citrus.it.yaml"), """
+                name: sample
+                actions:
+                  - echo:
+                      message: hello
+                """);
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("overview", directory.toString(), "--format", "json");
+
+        Assertions.assertEquals(1, JsonSupport.json().readTree(printer.getOutput()).path("totalTestFiles").asInt());
     }
 
     @Test

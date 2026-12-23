@@ -845,12 +845,6 @@ public class TestSuiteScanner {
         if (lower.equals("activemq")) {
             return "JMS endpoints";
         }
-        if (lower.equals("ws") || lower.equals("wss")) {
-            return "WebSocket clients";
-        }
-        if (lower.equals("http")) {
-            return "HTTP clients";
-        }
         if (lower.equals("kafka") || lower.equals("jms") || lower.equals("camel") || lower.equals("direct")
                 || lower.equals("channel") || lower.equals("vertx") || lower.equals("ftp") || lower.equals("sftp")
                 || lower.equals("scp") || lower.equals("grpc") || lower.equals("mail") || lower.equals("ssh")
