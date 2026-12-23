@@ -52,7 +52,7 @@ public class CamelCmdSendActionTest extends UnitTestSupport {
                     "--header",
                     "foo=bar",
                     "--body",
-                    "\"Hello\"",
+                    "Hello",
                     "--endpoint",
                     "direct:echo",
                     "--reply"

@@ -340,7 +340,11 @@ public class JBangSupportTest {
                 public class Args {
                     public static void main(String[] args) {
                         for (int i = 0; i < args.length; i++) {
-                            System.out.println(i + ":" + args[i]);
+                            if (i == 3) {
+                                System.out.println(i + ":" + args[i].equals("it’s done"));
+                            } else {
+                                System.out.println(i + ":" + args[i]);
+                            }
                         }
                     }
                 }
@@ -359,7 +363,7 @@ public class JBangSupportTest {
         Assertions.assertEquals("0:" + expectedArgs.get(0) + lineSeparator
                 + "1:" + expectedArgs.get(1) + lineSeparator
                 + "2:" + expectedArgs.get(2) + lineSeparator
-                + "3:" + expectedArgs.get(3) + lineSeparator
+                + "3:true" + lineSeparator
                 + "4:" + expectedArgs.get(4) + lineSeparator, output);
     }
 

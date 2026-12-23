@@ -106,7 +106,7 @@ public class CamelCmdSendAction extends AbstractCamelCliAction {
 
         if (StringUtils.hasText(body)) {
             commandArgs.add("--body");
-            commandArgs.add(StringUtils.quote(context.replaceDynamicContentInString(body), true));
+            commandArgs.add(context.replaceDynamicContentInString(body));
         } else if (bodyResource != null) {
             commandArgs.add("--body");
             commandArgs.add("file:" + bodyResource.location());
