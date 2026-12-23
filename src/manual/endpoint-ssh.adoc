@@ -88,6 +88,21 @@ public SshClient sshClient() {
 </beans>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: SshClientTest
+endpoints:
+  - ssh:
+      client:
+        name: "sshClient"
+        host: "localhost"
+        port: 9072
+        user: "roland"
+        privateKeyPath: "classpath:org/citrusframework/ssh/test_user.priv"
+        strictHostChecking: false
+----
+
 NOTE: Similar to the other Citrus modules (http, soap), a Citrus SSH server and client is configured in Citrus Spring application context.
 There is a dedicated *ssh* namespace available for all ssh Citrus components.
 The namespace declaration goes into the Spring XML bean configuration top-level element as usual.
@@ -140,9 +155,25 @@ public SshClient sshClient() {
        host="localhost"/>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: SshClientAuthenticationTest
+endpoints:
+  - ssh:
+      client:
+        name: "sshClient"
+        host: "localhost"
+        port: 9072
+        user: "roland"
+        password: "secret"
+        preferredAuthentications: "password,publickey"
+----
+
 Once defines as client component in the Spring application context test cases can reference the client in every send test action.
 
-[source,xml]
+.Spring XML
+[source,xml,indent=0,role="primary"]
 ----
 <send endpoint="sshClient">
   <message>
@@ -166,6 +197,32 @@ Once defines as client component in the Spring application context test cases ca
     </payload>
   </message>
 </receive>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: SshClientSendReceiveTest
+actions:
+  - send:
+      endpoint: "sshClient"
+      message:
+        body:
+          data: |
+            <ssh-request xmlns="http://www.citrusframework.org/schema/ssh/message">
+              <command>shutdown</command>
+              <stdin>input</stdin>
+            </ssh-request>
+  - receive:
+      endpoint: "sshClient"
+      message:
+        body:
+          data: |
+            <ssh-response xmlns="http://www.citrusframework.org/schema/ssh/message">
+              <stdout>Hello Citrus</stdout>
+              <stderr/>
+              <exit>0</exit>
+            </ssh-response>
 ----
 
 As you can see we use usual send and receive test actions. The XML SSH representation helps us to specify the request and response data for validation. This way you can call SSH commands against an external SSH server and validate the response data.
@@ -228,6 +285,21 @@ public SshServer sshServer() {
 </beans>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: SshServerTest
+endpoints:
+  - ssh:
+      server:
+        name: "sshServer"
+        port: 9072
+        user: "roland"
+        allowedKeyPath: "classpath:org/citrusframework/ssh/test_user_pub.pem"
+        endpointAdapter: "sshEndpointAdapter"
+        autoStart: true
+----
+
 The *endpoint-adapter* is the handler which receives the SSH request as messages (in the request format described above). Endpoint adapter implementations are fully described in link:#http-rest-server[http-server]All adapters described there are supported in SSH server module, too.
 
 The `&lt;citrus-ssh:server&gt;` supports the following attributes:
@@ -247,7 +319,8 @@ endpoint-adapter:: Bean reference to an endpoint adapter which processes the inc
 
 Once the SSH server component is added to the Spring application context with a proper endpoint adapter like the MessageChannel forwarding adapter we can receive incoming requests in a test case and provide a respone message for the client.
 
-[source,xml]
+.Spring XML
+[source,xml,indent=0,role="primary"]
 ----
 <receive endpoint="sshServer">
   <message>
@@ -270,4 +343,29 @@ Once the SSH server component is added to the Spring application context with a 
     </payload>
   </message>
 </send>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: SshServerReceiveSendTest
+actions:
+  - receive:
+      endpoint: "sshServer"
+      message:
+        body:
+          data: |
+            <ssh-request xmlns="http://www.citrusframework.org/schema/ssh/message">
+              <command>shutdown</command>
+              <stdin>input</stdin>
+            </ssh-request>
+  - send:
+      endpoint: "sshServer"
+      message:
+        body:
+          data: |
+            <ssh-response xmlns="http://www.citrusframework.org/schema/ssh/message">
+              <stdout>Hello Citrus</stdout>
+              <exit>0</exit>
+            </ssh-response>
 ----
