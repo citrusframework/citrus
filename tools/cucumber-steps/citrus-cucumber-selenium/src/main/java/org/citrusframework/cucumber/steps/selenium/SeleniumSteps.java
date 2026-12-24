@@ -201,7 +201,7 @@ public class SeleniumSteps {
             if (propertyEntry.getKey().equals("styles") || propertyEntry.getKey().equals("style")) {
                 String[] propertyExpressions = propertyEntry.getValue().split(";");
                 for (String propertyExpression : propertyExpressions) {
-                    String[] keyValue = propertyExpression.split("=");
+                    String[] keyValue = propertyExpression.split("=", 2);
                     elementBuilder.style(keyValue[0].trim(), VariableUtils.cutOffDoubleQuotes(keyValue[1].trim()));
                 }
             }
@@ -209,7 +209,7 @@ public class SeleniumSteps {
             if (propertyEntry.getKey().equals("attributes") || propertyEntry.getKey().equals("attribute")) {
                 String[] propertyExpressions = propertyEntry.getValue().split(",");
                 for (String propertyExpression : propertyExpressions) {
-                    String[] keyValue = propertyExpression.split("=");
+                    String[] keyValue = propertyExpression.split("=", 2);
                     elementBuilder.attribute(keyValue[0].trim(), VariableUtils.cutOffDoubleQuotes(keyValue[1].trim()));
                 }
             }
