@@ -7,6 +7,7 @@ The JBang tool support in Citrus is described in more detail in https://citrusfr
 Running Citrus via JBang does not require any project setup which is a fantastic match for fast prototyping of integration tests.
 The JBang command will automatically set up everything you need to run the Citrus test.
 This means you can run your test case sources directly from your command line.
+To check YAML and XML files before running them, see <<tools-lint,Citrus lint>>.
 
 To initialize a test you can run the script `citrus@citrusframework/citrus` with the `init` command as follows:
 

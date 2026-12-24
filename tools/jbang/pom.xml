@@ -22,6 +22,11 @@
     </dependency>
     <dependency>
       <groupId>org.citrusframework</groupId>
+      <artifactId>citrus-lint</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.citrusframework</groupId>
       <artifactId>citrus-main</artifactId>
       <version>${project.version}</version>
     </dependency>
@@ -158,6 +163,13 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.aesh</groupId>
+              <artifactId>aesh-processor</artifactId>
+              <version>${aesh.version}</version>
+            </path>
+          </annotationProcessorPaths>
           <compilerArgs combine.children="append">
             <arg>-AaeshRegistryClass=org.citrusframework.jbang.cli._AeshMetadataRegistry</arg>
           </compilerArgs>

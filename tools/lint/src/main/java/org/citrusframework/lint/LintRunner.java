@@ -1,0 +1,159 @@
+/*
+ * Copyright the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.citrusframework.lint;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+
+import org.citrusframework.lint.analysis.Discovery;
+import org.citrusframework.lint.analysis.State;
+import org.citrusframework.lint.analysis.SuiteAnalysis;
+import org.citrusframework.lint.analysis.TemplateAnalysis;
+import org.citrusframework.lint.catalog.CatalogBundle;
+import org.citrusframework.lint.catalog.CatalogLoader;
+import org.citrusframework.lint.model.Diagnostic;
+import org.citrusframework.lint.model.Diagnostic.Location;
+import org.citrusframework.lint.model.DslFile;
+import org.citrusframework.lint.model.Source;
+import org.citrusframework.lint.model.Span;
+import org.citrusframework.lint.report.Results;
+import org.citrusframework.lint.rules.Rule;
+
+/** The shared entry point for local, offline DSL analysis. */
+public final class LintRunner {
+    private final ClassLoader loader;
+
+    public LintRunner() {
+        this(LintRunner.class.getClassLoader());
+    }
+
+    LintRunner(ClassLoader loader) {
+        this.loader = loader;
+    }
+
+    public LintResult run(LintRequest request) {
+        var issues = new ArrayList<Diagnostic>();
+        Map<Path, Source.Format> formats = Map.of();
+        var base = canonicalBase(request.base());
+        var inputs = new LintRequest(base, request.sources(), request.resourceRoots(), request.externalVariables(),
+                request.externalEndpoints(), request.failOnError(), request.failOnWarning());
+        try {
+            var seed = State.seed(inputs);
+            var assets = loadCatalog();
+            var inventory = Discovery.scan(inputs, assets);
+            formats = inventory.formats();
+            issues.addAll(inventory.issues());
+            var templates = TemplateAnalysis.build(inventory, assets);
+            issues.addAll(templates.issues());
+            for (var file : inventory.files().values()) {
+                if (file.kind() != DslFile.Kind.TEMPLATE) {
+                    try {
+                        issues.addAll(SuiteAnalysis.check(file, seed, templates, assets));
+                    } catch (RuntimeException e) {
+                        issues.add(Diagnostic.at(Rule.LINT_INTERNAL, file.path(), "Cannot analyze test"));
+                    }
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            issues.add(Diagnostic.at(Rule.LINT_INPUT, base, "Invalid lint input or blank external allowance"));
+        } catch (IOException e) {
+            issues.add(Diagnostic.at(Rule.LINT_CATALOG, base, "Cannot load bundled Citrus lint catalog"));
+        } catch (UncheckedIOException | SecurityException e) {
+            issues.add(Diagnostic.at(Rule.LINT_IO, base, "Cannot read lint input"));
+        } catch (RuntimeException e) {
+            issues.add(Diagnostic.at(Rule.LINT_INTERNAL, base, "Cannot complete lint analysis"));
+        }
+
+        preferSpecificRules(issues);
+        return Results.finish(inputs, formats, issues.stream().map(issue -> relative(base, issue)).toList());
+    }
+
+    private static Path canonicalBase(Path base) {
+        try {
+            return base.toRealPath();
+        } catch (IOException | SecurityException e) {
+            // Discovery handles missing implicit roots and reports failures for explicit inputs.
+            return base.toAbsolutePath();
+        }
+    }
+
+    private CatalogBundle loadCatalog() throws IOException {
+        try (var stream = loader.getResourceAsStream("META-INF/citrus-lint/version.txt")) {
+            if (stream == null) {
+                throw new IOException("Missing lint catalog version");
+            }
+            return CatalogLoader.load(loader, new String(stream.readAllBytes(), StandardCharsets.UTF_8).strip());
+        } catch (RuntimeException e) {
+            throw new IOException("Cannot load lint catalog", e);
+        }
+    }
+
+    private static void preferSpecificRules(List<Diagnostic> issues) {
+        record Start(Path path, int offset) {
+            Start(Diagnostic issue) {
+                this(issue.path(), issue.span().start());
+            }
+        }
+        var specific = new HashSet<Start>();
+        for (var issue : issues) {
+            switch (issue.rule()) {
+                case DSL_ROOT_ERROR, ACTION_UNKNOWN, CONTAINER_UNKNOWN, ENDPOINT_TYPE_UNKNOWN,
+                     FUNCTION_UNKNOWN, MATCHER_UNKNOWN -> specific.add(new Start(issue));
+                default -> { }
+            }
+        }
+        issues.removeIf(issue -> (issue.rule() == Rule.DSL_SCHEMA_ERROR || issue.rule() == Rule.XML_SCHEMA_ERROR)
+                && specific.contains(new Start(issue)));
+    }
+
+    // Parser and schema validator exceptions can include input snippets and localized messages.
+    private static String safeMessage(Diagnostic issue) {
+        return switch (issue.rule()) {
+            case DSL_PARSE_ERROR -> issue.message().startsWith("Duplicate YAML key:")
+                    ? "Duplicate YAML key" : "Cannot parse Citrus DSL document";
+            case DSL_SCHEMA_ERROR, XML_SCHEMA_ERROR -> {
+                String message = issue.message();
+                if (message.equals("Expected a template name or file")
+                        || message.startsWith("Invalid value for endpoint property '")
+                        || message.startsWith("Conflicting spellings for '")) {
+                    yield message;
+                }
+                yield "Element or value does not conform to the Citrus schema";
+            }
+            case LINT_INTERNAL -> "Cannot complete lint analysis";
+            case LINT_CATALOG -> "Cannot load bundled Citrus lint catalog";
+            default -> issue.message();
+        };
+    }
+
+    private static Diagnostic relative(Path base, Diagnostic issue) {
+        return new Diagnostic(issue.rule(), relative(base, issue.location()), safeMessage(issue), issue.hint(),
+                issue.related().stream().map(location -> relative(base, location)).toList());
+    }
+
+    private static Location relative(Path base, Location location) {
+        var span = location.span();
+        var path = base.getFileSystem().getPath(Results.displayPath(base, span.path()));
+        return new Location(new Span(path, span.start(), span.end()), location.start(), location.end());
+    }
+}

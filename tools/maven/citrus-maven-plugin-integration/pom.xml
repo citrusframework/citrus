@@ -81,7 +81,26 @@
         <groupId>org.citrusframework.mvn</groupId>
         <artifactId>citrus-maven-plugin</artifactId>
         <version>${project.version}</version>
+        <configuration>
+          <sources>
+            <source>../../../runtime/citrus-yaml/src/test/resources/org/citrusframework/yaml/actions/echo.citrus.it.yaml</source>
+            <source>../../../runtime/citrus-yaml/src/test/resources/org/citrusframework/yaml/container/sequential.citrus.it.yaml</source>
+            <source>../../../runtime/citrus-yaml/src/test/resources/org/citrusframework/yaml/container/conditional.citrus.it.yaml</source>
+            <source>../../../runtime/citrus-yaml/src/test/resources/org/citrusframework/yaml/container/parallel.citrus.it.yaml</source>
+            <source>../../../runtime/citrus-xml/src/test/resources/org/citrusframework/xml/actions/echo.citrus.it.xml</source>
+            <source>../../../runtime/citrus-xml/src/test/resources/org/citrusframework/xml/container/sequential.citrus.it.xml</source>
+            <source>../../../runtime/citrus-xml/src/test/resources/org/citrusframework/xml/container/conditional.citrus.it.xml</source>
+            <source>../../../runtime/citrus-xml/src/test/resources/org/citrusframework/xml/container/parallel.citrus.it.xml</source>
+          </sources>
+        </configuration>
         <executions>
+          <execution>
+            <id>lint-citrus-runtime-tests</id>
+            <phase>test-compile</phase>
+            <goals>
+              <goal>lint</goal>
+            </goals>
+          </execution>
           <execution>
             <id>generate-tests-junit4</id>
             <phase>pre-integration-test</phase>
@@ -178,6 +197,38 @@
             <version>${maven.surefire.plugin.version}</version>
           </dependency>
         </dependencies>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-invoker-plugin</artifactId>
+        <version>3.9.0</version>
+        <dependencies>
+          <!-- Invoker's default Groovy cannot read Java 25 bytecode. -->
+          <dependency>
+            <groupId>org.apache.groovy</groupId>
+            <artifactId>groovy</artifactId>
+            <version>${groovy.version}</version>
+          </dependency>
+        </dependencies>
+        <configuration>
+          <skipInvocation>${skip.integration.tests}</skipInvocation>
+          <skipInstallation>${skip.integration.tests}</skipInstallation>
+          <extraArtifacts>
+            <extraArtifact>org.citrusframework.mvn:citrus-maven-plugin:${project.version}:maven-plugin</extraArtifact>
+          </extraArtifacts>
+          <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+          <failIfNoProjects>true</failIfNoProjects>
+          <cloneClean>true</cloneClean>
+          <postBuildHookScript>../../../src/it/verify</postBuildHookScript>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>install</goal>
+              <goal>run</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
       <!-- Do not deploy this module to Maven central -->
       <plugin>

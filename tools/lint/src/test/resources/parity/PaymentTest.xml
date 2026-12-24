@@ -1,0 +1,26 @@
+<test name="payment">
+  <description>Wait for a payment confirmation</description>
+
+  <actions>
+    <echo>
+      <message>Starting checkout</message>
+    </echo>
+
+    <echo>
+      <message>Preparing payment</message>
+    </echo>
+
+    <echo>
+      <message>Submitting payment</message>
+    </echo>
+
+    <echo>
+      <message>Waiting for confirmation</message>
+    </echo>
+
+    <receive
+      timeout="5000"
+      endpoint=
+       "paymentEndpoint"/>
+  </actions>
+</test>

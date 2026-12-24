@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.github.victools.jsonschema.generator.Option;
 import org.apache.camel.catalog.DefaultCamelCatalog;
 import org.citrusframework.CitrusVersion;
@@ -188,8 +189,11 @@ public class Catalog {
         Map<String, Function> functions = new DefaultFunctionLibrary().getMembers();
         for (Map.Entry<String, Function> function : functions.entrySet()) {
             JsonNode jsonSchema;
+            JsonNode invocation = null;
             if (function.getValue() instanceof ParameterizedFunction<?> parameterizedFunction) {
-                jsonSchema = CitrusSchemaGenerator.generateSchema(parameterizedFunction.getParameters().getClass(), Option.INLINE_ALL_SCHEMAS);
+                Class<?> parameters = parameterizedFunction.getParameters().getClass();
+                jsonSchema = CitrusSchemaGenerator.generateSchema(parameters, Option.INLINE_ALL_SCHEMAS);
+                invocation = InvocationSchema.from(parameters);
             } else {
                 jsonSchema = CitrusSchemaGenerator.generateSchema(function.getValue().getClass(), Option.INLINE_ALL_SCHEMAS);
             }
@@ -206,7 +210,7 @@ public class Catalog {
                             module,
                             StringUtils.convertFirstCharToUpperCase(function.getKey()),
                             description,
-                            jsonSchema));
+                            jsonSchema, List.of(), invocation));
         }
 
         return catalog;
@@ -353,8 +357,15 @@ public class Catalog {
         String title,
         String description,
         JsonNode propertiesSchema,
-        List<TestVariableEntry> testVariables
+        List<TestVariableEntry> testVariables,
+        @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode invocation
     ){
+        public CatalogEntry(String kind, String version, String name, String group,
+                            String module, String title, String description,
+                            JsonNode propertiesSchema, List<TestVariableEntry> testVariables) {
+            this(kind, version, name, group, module, title, description, propertiesSchema, testVariables, null);
+        }
+
         public CatalogEntry(String kind, String version, String name, String group,
                             String module, String title, String description,
                             JsonNode propertiesSchema) {
