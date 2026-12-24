@@ -123,6 +123,54 @@ class SuiteAnalysisTest {
                 """));
     }
 
+    @Test
+    void readsActionOutputsAfterExtractionAndResolvesSegmentPaths() {
+        assertEquals(List.of("variable-undefined"), check("""
+                <test name="outputs"><actions>
+                  <soap><receive-response><extract><header name="id" variable="token"/></extract></receive-response></soap>
+                  <receive endpoint="direct:in">
+                    <validate path="$.name" value="@variable('name')@"/>
+                    <extract><body path="//order" variable="${order}"/></extract>
+                  </receive>
+                  <kubernetes><execute><list-pods>
+                    <validate path="$.id" value="@variable('pod')@"/>
+                  </list-pods></execute></kubernetes>
+                  <transform variable="result"/>
+                  <echo><message>${token} ${name} ${pod} ${order.jsonPath($.id)} ${result.xpath(//item)} ${missing.xpath(//id)}</message></echo>
+                </actions></test>
+                """));
+    }
+
+    @Test
+    void modelsServerSettingsAndSeleniumOutputsOnlyForProducers() {
+        assertEquals(List.of("variable-undefined", "variable-undefined"), check("""
+                name: outputs
+                endpoints:
+                  - http: {server: {name: probe, autoStart: true}}
+                  - http: {client: {name: client}}
+                actions:
+                  - selenium: {javascript: {variable: heading}}
+                  - selenium: {cookies: {command: read, variable: cookie}}
+                  - selenium: {extract: {value: title, variable: title}}
+                  - selenium: {cookies: {command: verify, variable: other}}
+                  - echo: {message: "${probe.port} ${probe.url} ${heading} ${cookie} ${title} ${client.port} ${other}"}
+                """));
+    }
+
+    @Test
+    void defersRegisteredCleanupAndExposesTimerIndexInBody() {
+        assertEquals(List.of("variable-possibly-undefined"), check("""
+                name: timing
+                actions:
+                  - doFinally:
+                      actions: [{echo: {message: "${late}"}}]
+                  - timer:
+                      id: ticks
+                      actions: [{echo: {message: "${ticks-index}"}}]
+                  - createVariables: {variables: {late: done}}
+                """));
+    }
+
     private List<String> check(String text) {
         boolean xml = text.startsWith("<");
         var source = new Source(Path.of("test"), xml ? Source.Format.XML : Source.Format.YAML, text);

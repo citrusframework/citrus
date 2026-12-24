@@ -49,7 +49,7 @@ public final class TemplateAnalysis implements Flow.Calls {
         for (var path : paths) {
             var file = inventory.files().get(path);
             var template = (Template) file.root();
-            var reader = new Operations(file.source());
+            var reader = new Operations(file.source(), inventory.propertyNames());
             var body = template.actions().stream().flatMap(action -> reader.read(action, assets).stream()).toList();
 
             var defaults = TemplateSummary.defaults(template, reader, assets);

@@ -47,6 +47,56 @@ class LintRunnerTest {
     }
 
     @Test
+    void loadsOnlyLocalPropertyNamesAtTheLoadAction() throws IOException {
+        Path resources = Files.createDirectories(base.resolve("src/test/resources"));
+        Files.writeString(resources.resolve("local.properties"), "color=blue");
+        Path source = Files.writeString(resources.resolve("Order.citrus.yaml"), """
+                name: Order
+                actions:
+                  - echo: {message: "${color}"}
+                  - load: {properties: {file: 'classpath:local.properties'}}
+                  - echo: {message: "${color}"}
+                """);
+        var result = runner.run(LintRequest.defaults(base));
+        assertEquals(List.of(3), result.diagnostics().stream().map(Diagnostic::line).toList(), result::toString);
+        Files.writeString(resources.resolve("LoadTest.xml"), """
+                <test name="load"><actions>
+                  <load><properties file="classpath:local.properties"/></load>
+                  <echo message="${color}"/>
+                </actions></test>
+                """);
+        assertEquals(1, runner.run(LintRequest.defaults(base)).errors());
+        Files.writeString(base.resolve("outside.properties"), "color=red");
+        Files.writeString(source, Files.readString(source).replace("local.properties", "../../../outside.properties"));
+        assertEquals(2, runner.run(LintRequest.defaults(base)).errors());
+    }
+
+    @Test
+    void resolvesOnlyKnownUriSchemesAndLocalEndpointBuilders() throws IOException {
+        var resources = Files.createDirectories(base.resolve("src/test/resources"));
+        var registrations = Files.createDirectories(resources.resolve("META-INF/citrus/endpoint/builder"));
+        Files.writeString(registrations.resolve("custom"), "type=example.Builder");
+        String yaml = """
+                name: test
+                endpoints:
+                  - name: foo
+                    custom: {beanName: bar}
+                actions:
+                  - createEndpoint: {name: inbox, type: 'direct:orders'}
+                """;
+        var nested = Files.createDirectory(resources.resolve("nested"));
+        var file = Files.writeString(nested.resolve("Order.citrus.yaml"), yaml);
+        assertEquals(PASS, runner.run(request(List.of(file))).outcome());
+        var result = runner.run(LintRequest.defaults(base));
+        assertEquals(PASS, result.outcome(), result::toString);
+        var other = Files.createDirectories(base.resolve("other"));
+        Files.writeString(other.resolve("Another.citrus.yaml"), yaml.replace("direct:", "typo:"));
+        var invalid = runner.run(request(List.of(resources, other)));
+        assertEquals(List.of(Rule.ENDPOINT_TYPE_UNKNOWN, Rule.ENDPOINT_TYPE_UNKNOWN),
+                invalid.diagnostics().stream().map(Diagnostic::rule).toList(), invalid::toString);
+    }
+
+    @Test
     @ResourceLock(Resources.LOCALE)
     void rendersIdenticalResultsAcrossInputOrder() throws IOException {
         var broken = Files.writeString(base.resolve("broken.yml"), "name: [sensitive");

@@ -22,6 +22,12 @@
     <direct>
       <synchronous name="syncOrders" queue="order.reply" auto-create-queue="true" polling-interval="1000"/>
     </direct>
+    <sftp>
+      <server name="files" timeout="1000"/>
+    </sftp>
+    <rmi>
+      <server name="news" binding="newsService" remote-interfaces="example.NewsService"/>
+    </rmi>
   </endpoints>
   <actions>
     <async>
@@ -35,5 +41,42 @@
     <playwright browser="playwrightBrowser">
       <start browser-type="chromium"/>
     </playwright>
+    <camel><cli><run><integration name="demo" port="0" file="route.yaml"/></run></cli></camel>
+    <camel><cli><watch integration="demo" auto-remove="true"/></cli></camel>
+    <camel><cli><unwatch integration="demo"/></cli></camel>
+    <kubernetes client="cluster">
+      <delete-service name="orders" result='{"success":true}'>
+        <validate path="$.success" value="true"/>
+      </delete-service>
+    </kubernetes>
+    <selenium>
+      <alert accept="true"><text>Confirm</text><alert-input>yes</alert-input></alert>
+    </selenium>
+    <selenium><open-window name="details" type="window"/></selenium>
+    <selenium>
+      <find>
+        <element css-selector=".save" direction="below">
+          <shadow-root id="host"/>
+          <relative-to css-selector=".toolbar"/>
+        </element>
+      </find>
+    </selenium>
+    <http client="client">
+      <send-request>
+        <POST path="/orders" context-path="/shop">
+          <cookie name="session" value="abc" path="/" domain="example.org" max-age="3600" secure="true" http-only="true"/>
+          <body><data>order</data></body>
+        </POST>
+      </send-request>
+    </http>
+    <http client="client">
+      <receive-response>
+        <selector><element name="id" value="123"/></selector>
+        <response status="200">
+          <body><data>ok</data></body>
+          <cookie name="session" value="abc"/>
+        </response>
+      </receive-response>
+    </http>
   </actions>
 </test>

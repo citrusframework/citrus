@@ -2,6 +2,10 @@ name: DoFinallyTest
 author: Christoph
 status: FINAL
 description: Sample test in YAML
+# Cleanup also runs if the main action fails before assigning user.
+variables:
+  - name: user
+    value: guest
 actions:
   - doFinally:
       actions:

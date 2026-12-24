@@ -5,8 +5,6 @@ runtime/citrus-testng/src/test/resources/org/citrusframework/testng/integration/
 # Invalid connector and endpoint actions used in rejection tests
 connectors/citrus-docker/src/test/resources/org/citrusframework/docker/xml/docker-unknown.citrus.it.xml
 connectors/citrus-docker/src/test/resources/org/citrusframework/docker/yaml/docker-unknown.citrus.it.yaml
-connectors/citrus-kubernetes/src/test/resources/org/citrusframework/kubernetes/xml/delete-service-invalid.citrus.it.xml
-connectors/citrus-kubernetes/src/test/resources/org/citrusframework/kubernetes/yaml/delete-service-invalid.citrus.it.yaml
 connectors/citrus-openapi/src/test/resources/org/citrusframework/openapi/xml/openapi-client-missing-client.citrus.it.xml
 connectors/citrus-openapi/src/test/resources/org/citrusframework/openapi/xml/openapi-client-multi-operation.citrus.it.xml
 connectors/citrus-openapi/src/test/resources/org/citrusframework/openapi/xml/openapi-server-missing-server.citrus.it.xml

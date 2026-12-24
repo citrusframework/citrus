@@ -19,6 +19,7 @@ package org.citrusframework.lint.analysis;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -30,6 +31,7 @@ import org.citrusframework.lint.analysis.Operation.Write;
 import org.citrusframework.lint.catalog.CatalogBundle;
 import org.citrusframework.lint.model.ActionNode;
 import org.citrusframework.lint.model.Source;
+import org.citrusframework.lint.model.Span;
 import org.citrusframework.lint.model.ValueNode;
 import org.citrusframework.lint.rules.ComponentRules;
 import org.citrusframework.lint.rules.FunctionRules;
@@ -38,6 +40,9 @@ import static org.citrusframework.lint.rules.ComponentRules.literal;
 
 /** Extract ordered operations without executing actions, resolving beans or opening resources. */
 public final class Operations {
+    private static final Pattern CAPTURE = Pattern.compile("@variable\\(('?)([a-zA-Z_0-9.-]+)\\1\\)@");
+    private static final Pattern TARGET = Pattern.compile("\\$\\{([^{}]+)}");
+    private static final Set<String> SOAP_OPERATIONS = Set.of("send-request", "receive-request", "send-response", "receive-response");
     private static final Pattern URI = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:");
     private static final Set<String> LOOPS = Set.of("iterate", "repeat", "repeat-on-error");
     private static final Set<String> INPUTS = Set.of("message", "condition", "until", "times", "seconds",
@@ -46,7 +51,14 @@ public final class Operations {
     private final ComponentRules components;
     private final FunctionRules functions;
 
+    private final Map<Span, List<String>> propertyNames;
+
     public Operations(Source source) {
+        this(source, Map.of());
+    }
+
+    public Operations(Source source, Map<Span, List<String>> propertyNames) {
+        this.propertyNames = propertyNames;
         components = new ComponentRules(source);
         functions = new FunctionRules(source);
     }
@@ -74,6 +86,10 @@ public final class Operations {
                 for (var part : field.children()) {
                     collectExtracts(part, assets, result, extracts);
                 }
+            } else if (node.kind().equals("soap") && SOAP_OPERATIONS.contains(field.key())) {
+                for (var part : field.entries("extract")) {
+                    collectExtracts(part, assets, result, extracts);
+                }
             } else if (loop && (field.key().equals("until") || field.key().equals("condition"))) {
                 condition.addAll(inputs(field, assets));
             } else if (INPUTS.contains(field.key())) {
@@ -82,13 +98,37 @@ public final class Operations {
         }
 
         boolean invalid = node.invalid() || failed(result);
+        for (var target : extracts) {
+            var wrapped = TARGET.matcher(target.text());
+            String name = wrapped.matches() ? wrapped.group(1) : target.text();
+            if (literal(name)) {
+                result.add(new Write(name, target.span(), false, invalid));
+            }
+        }
         switch (node.kind()) {
             case "create-variables" -> node.entries("variables").forEach(entry ->
                     result.addAll(assignment(entry, assets, node.invalid())));
             case "create-endpoint" -> endpointName(node.values(), 0).filter(name -> literal(name.text()))
-                    .ifPresent(name -> result.add(new Write(name.text(), name.span(), true, invalid)));
-            case "send", "receive" -> extracts.forEach(name ->
-                    result.add(new Write(name.text(), name.span(), false, invalid)));
+                    .ifPresent(name -> {
+                        result.add(new Write(name.text(), name.span(), true, invalid));
+                        if (node.field("http").flatMap(http -> http.field("server")).isPresent()) {
+                            result.add(new Write(name.text() + ".port", name.span(), false, invalid));
+                            result.add(new Write(name.text() + ".url", name.span(), false, invalid));
+                        }
+                    });
+            case "load" -> propertyNames.getOrDefault(node.span(), List.of()).forEach(name ->
+                    result.add(new Write(name, node.span(), false, invalid)));
+            case "transform" -> target(node.field("variable"), result, invalid);
+            case "selenium" -> {
+                for (var action : node.values()) {
+                    if (action.key().equals("javascript") || action.key().equals("extract")
+                            || action.key().equals("cookies") && action.text("command").equals("read")) {
+                        target(action.field("variable"), result, invalid);
+                    }
+                }
+            }
+            case "receive" -> captures(node.values(), result, invalid);
+            case "kubernetes" -> node.entries("execute").forEach(command -> captures(command.children(), result, invalid));
             case "apply-template" -> {
                 var bindings = new LinkedHashMap<String, List<Operation>>();
                 for (var entry : node.entries("parameters")) {
@@ -125,6 +165,25 @@ public final class Operations {
         return List.copyOf(result);
     }
 
+    private static void target(Optional<ValueNode> variable, List<Operation> result, boolean invalid) {
+        variable.filter(name -> literal(name.text())).ifPresent(name ->
+                result.add(new Write(name.text(), name.span(), false, invalid)));
+    }
+
+    private static void captures(List<ValueNode> fields, List<Operation> result, boolean invalid) {
+        for (var field : fields) {
+            if (field.key().equals("validate")) {
+                var entries = field.field("value").isPresent() ? List.of(field) : field.children();
+                for (var entry : entries) {
+                    var capture = CAPTURE.matcher(entry.text("value"));
+                    if (capture.matches()) {
+                        result.add(new Write(capture.group(2), entry.span(), false, invalid));
+                    }
+                }
+            }
+        }
+    }
+
     private void collectExtracts(ValueNode part, CatalogBundle assets, List<Operation> inputs, List<ValueNode> outputs) {
         String input = switch (part.key()) {
             case "header" -> "name";
@@ -138,7 +197,7 @@ public final class Operations {
         var entries = part.field("variable").isPresent() ? List.of(part) : part.children();
         for (var entry : entries) {
             entry.field(input).ifPresent(value -> scanScalar(value, assets, inputs));
-            entry.field("variable").filter(name -> literal(name.text())).ifPresent(outputs::add);
+            entry.field("variable").ifPresent(outputs::add);
         }
     }
 

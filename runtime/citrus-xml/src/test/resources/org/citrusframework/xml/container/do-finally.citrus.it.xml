@@ -18,6 +18,10 @@
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
   <description>Sample test in XML</description>
+  <!-- Cleanup also runs if the main action fails before assigning user. -->
+  <variables>
+    <variable name="user" value="guest"/>
+  </variables>
   <actions>
     <finally>
       <actions>

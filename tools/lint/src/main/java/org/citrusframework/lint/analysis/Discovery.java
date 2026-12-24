@@ -16,12 +16,15 @@
 
 package org.citrusframework.lint.analysis;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.StringReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
@@ -34,6 +37,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -85,6 +89,8 @@ public final class Discovery {
 
     private final LintRequest request;
     private final Path base;
+    private final Map<Span, List<String>> propertyNames = new HashMap<>();
+    private final Map<Path, Set<String>> builders = new HashMap<>();
     private final Set<Path> roots = new TreeSet<>();
     private final Map<Path, Format> formats = new TreeMap<>();
     private final Map<Path, Parsed> parsed = new TreeMap<>();
@@ -144,7 +150,7 @@ public final class Discovery {
             }
         });
         var graph = TemplateGraph.build(base, files, resolve(files), issues);
-        return new Inventory(formats, files, issues, graph);
+        return new Inventory(formats, files, issues, graph, propertyNames);
     }
 
     private void root(Path path) {
@@ -293,9 +299,84 @@ public final class Discovery {
         issues.add(Diagnostic.at(Rule.LINT_IO, path, "Cannot read lint input"));
     }
 
+    private Path resourceRoot(Path path) {
+        Path nearest = null;
+        for (Path root = path.getParent(); root != null; root = root.getParent()) {
+            if (roots.contains(root)) {
+                if (root.endsWith("src/test/resources")) {
+                    return root;
+                }
+                if (nearest == null) {
+                    nearest = root;
+                }
+            }
+        }
+        return nearest;
+    }
+
+    // Read only registration metadata in the owning classpath root. Never instantiate project code.
+    private Set<String> endpointBuilders(Path path) throws IOException {
+        Path root = resourceRoot(path);
+        if (root == null) {
+            return Set.of();
+        }
+        if (builders.containsKey(root)) {
+            return builders.get(root);
+        }
+        Path directory = root.resolve("META-INF/citrus/endpoint/builder");
+        var names = new HashSet<String>();
+        if (Files.isDirectory(directory) && directory.toRealPath().startsWith(root)) {
+            try (var entries = Files.newDirectoryStream(directory)) {
+                for (Path entry : entries) {
+                    if (Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)
+                            && !readProperties(entry).getProperty("type", "").isBlank()) {
+                        names.add(entry.getFileName().toString());
+                    }
+                }
+            }
+        }
+        builders.put(root, Set.copyOf(names));
+        return builders.get(root);
+    }
+
+    private static Properties readProperties(Path path) throws IOException {
+        try (var input = Files.newInputStream(path)) {
+            byte[] bytes = input.readNBytes(LIMITS.bytes());
+            if (input.read() != -1) {
+                throw new IOException("Property resource exceeds lint size limit");
+            }
+            var properties = new Properties();
+            properties.load(new ByteArrayInputStream(bytes));
+            return properties;
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid property resource", e);
+        }
+    }
+
+    private void loadProperties(Span action, String file) {
+        Path root = resourceRoot(action.path());
+        if (root == null || !file.startsWith("classpath:") || !file.endsWith(".properties")
+                || file.contains("${") || FUNCTION.matcher(file).find()) {
+            return;
+        }
+        try {
+            Path candidate = root.resolve(file.substring("classpath:".length()).replaceFirst("^/+", "")).normalize();
+            if (!candidate.startsWith(root) || !Files.isRegularFile(candidate)) {
+                return;
+            }
+            Path real = candidate.toRealPath();
+            if (real.startsWith(root)) {
+                propertyNames.put(action, readProperties(real).stringPropertyNames().stream().sorted().toList());
+            }
+        } catch (IOException | InvalidPathException e) {
+            issues.add(Diagnostic.at(Rule.LINT_IO, parsed.get(action.path()).source(),
+                    action, "Cannot inspect property resource"));
+        }
+    }
+
     private void parse(Path path, Format format) {
         try {
-            Source source = LIMITS.read(path, format);
+            Source source = LIMITS.read(path, format, endpointBuilders(path));
             Parsed document = format == Format.XML ? XmlParser.parse(source, LIMITS) : YamlParser.parse(source, LIMITS);
             parsed.put(path, document);
             document.root().ifPresent(this::discover);
@@ -344,6 +425,12 @@ public final class Discovery {
     }
 
     private void action(MarkedNode node) {
+        if (node.name().equals("load")) {
+            Stream.concat(node.fields().stream(), node.items().stream())
+                    .filter(child -> child.name().equals("properties")).findFirst()
+                    .flatMap(properties -> properties.field("file"))
+                    .ifPresent(file -> loadProperties(node.keySpan(), file.text()));
+        }
         if (!YamlSpelling.property(node.name()).equals("applyTemplate")) {
             discover(node);
             return;
@@ -471,6 +558,11 @@ public final class Discovery {
             }
             var caller = files.get(call.span().path());
             boolean file = call.reference().name().equals("file");
+            var bindings = request.bindings().get(caller.path());
+            if (!file && bindings != null && bindings.templates().contains(call.reference().text())) {
+                // The harness provides this named template. Its call arguments are still analyzed.
+                continue;
+            }
             var targets = file ? call.targets() : names.getOrDefault(call.reference().text(), List.of());
             if (targets.size() == 1) {
                 var target = files.get(targets.getFirst());

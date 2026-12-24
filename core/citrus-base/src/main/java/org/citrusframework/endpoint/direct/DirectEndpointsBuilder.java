@@ -66,6 +66,7 @@ public class DirectEndpointsBuilder implements EndpointBuilder<Endpoint>, Refere
         this.queueName = queueName;
     }
 
+    @SchemaProperty(description = "Alias for the queue name.")
     @XmlAttribute(name = "queue-name")
     public void setQueueName(String queueName) {
         this.queueName = queueName;

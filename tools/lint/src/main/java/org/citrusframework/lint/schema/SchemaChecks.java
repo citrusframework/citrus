@@ -204,6 +204,14 @@ public final class SchemaChecks {
                 continue;
             }
             var node = marks.lookup(error.getInstanceLocation(), error.getProperty());
+            var location = error.getInstanceLocation();
+            int size = location.getNameCount();
+            if ("additionalProperties".equals(error.getKeyword()) && size >= 2
+                    && "endpoints".equals(location.getElement(size - 2))
+                    && source.hasEndpointBuilder(node.name()) && node.kind() == MarkedNode.Kind.MAPPING) {
+                // The generated catalog cannot carry schemas for project-local endpoint builders.
+                continue;
+            }
             Span span = "additionalProperties".equals(error.getKeyword()) ? node.keySpan() : node.span();
             String message = error.getMessage();
             if ((node.name().equals("applyTemplate") || node.name().equals("apply-template"))

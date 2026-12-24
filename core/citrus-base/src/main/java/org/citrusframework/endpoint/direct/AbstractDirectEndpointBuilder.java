@@ -69,6 +69,7 @@ public abstract class AbstractDirectEndpointBuilder<T extends DirectEndpoint, B 
         queue(queueName);
     }
 
+    @SchemaProperty(description = "Alias for the queue name.")
     @XmlAttribute(name = "queue-name")
     public void setQueueName(String queueName) {
         queue(queueName);
