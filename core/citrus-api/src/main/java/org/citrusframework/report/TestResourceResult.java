@@ -120,7 +120,10 @@ public class TestResourceResult {
         addYamlBlockProperty(builder, "error", getError());
         addYamlBlockProperty(builder, "outputTail", getOutputTail());
         addYamlProperty(builder, "outputFile", getOutputFile());
-        addYamlProperty(builder, "path", getPath());
+        if (nonNull(getPath())) {
+            // same style as the path of the test action, so both paths are equal when the report is read
+            builder.withPropertyEscaped("path", getPath());
+        }
 
         return builder.toString();
     }
