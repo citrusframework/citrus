@@ -114,8 +114,8 @@ public class TestActionResult {
     public String toJson() {
         var builder = new JsonStringBuilder()
                 .withObject()
-                .withProperty("name", name)
-                .withProperty("path", path);
+                .withPropertyEscaped("name", name)
+                .withPropertyEscaped("path", path);
 
         if (nonNull(error)) {
             builder.withPropertyEscaped("error", error);
@@ -171,8 +171,8 @@ public class TestActionResult {
 
     public String toYaml() {
         var builder = new YamlStringBuilder()
-                .withProperty("name", name)
-                .withProperty("path", path);
+                .withPropertyEscaped("name", name)
+                .withPropertyEscaped("path", path);
 
         if (nonNull(error)) {
             builder.withPropertyBlockStyle("error", error);

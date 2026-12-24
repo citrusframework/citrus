@@ -51,6 +51,16 @@ public interface YamlNodeStringBuilder {
         return this;
     }
 
+    /**
+     * Adds a text property as double-quoted scalar and escapes the value. In contrast to the block style the value is
+     * kept as is, without an additional line break at the end. A null value is written as the text "null".
+     */
+    default YamlNodeStringBuilder withPropertyEscaped(String name, String value) {
+        applyIndent();
+        getBuilder().append(name).append(": \"").append(ReportText.escapeJson(String.valueOf(value))).append("\"\n");
+        return this;
+    }
+
     default YamlNodeStringBuilder withProperty(String name, long value) {
         applyIndent();
         getBuilder().append(name).append(": ").append(value).append("\n");
@@ -69,11 +79,11 @@ public interface YamlNodeStringBuilder {
         return this;
     }
 
+    /**
+     * Adds the given items as a list of objects with a name and a value property.
+     */
     default YamlNodeStringBuilder withProperties(Map<String, Object> items) {
-        items.forEach((key, value) -> {
-            withProperty("name", key);
-            withProperty("value", String.valueOf(value));
-        });
+        withArray().withProperties(items).closeArray();
         return this;
     }
 

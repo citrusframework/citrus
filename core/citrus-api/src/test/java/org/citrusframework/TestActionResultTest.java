@@ -27,6 +27,8 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -462,5 +464,48 @@ public class TestActionResultTest {
     public void toYamlWithoutValidationFields() {
         assertThat(new TestActionResult("echo", "given.1.echo").toYaml())
                 .doesNotContain("expected").doesNotContain("actual").doesNotContain("validator");
+    }
+
+    @Test
+    public void specialCharactersInNamesCanBeParsed() {
+        String name = "echo \"a, b\" C:\\dir\n\u0001";
+        String header = "X-\"Quoted\"\\";
+        TestActionResult result = new TestActionResult(name, "actions.0." + name);
+        var message = mock(Message.class);
+        when(message.getHeaders()).thenReturn(Map.of(header, "foo"));
+        when(message.getPayload(String.class)).thenReturn("Hello");
+        result.setMessage(message);
+
+        JsonNode json = JsonMapper.shared().readTree(result.toJson());
+        assertThat(json.at("/name").asString()).isEqualTo(name);
+        assertThat(json.at("/path").asString()).isEqualTo("actions.0." + name);
+        assertThat(json.at("/message/headers").valueStream().map(node -> node.get("name").asString())).contains(header);
+
+        Map<String, Object> yaml = new Yaml().load(result.toYaml());
+        assertThat(yaml).containsEntry("name", name).containsEntry("path", "actions.0." + name);
+        assertThat(result.toYaml()).contains("- name: \"X-\\\"Quoted\\\"\\\\\"\n");
+    }
+
+    @Test
+    public void headerValuesCanBeParsedAsYaml() {
+        Map<String, Object> headers = new LinkedHashMap<>();
+        headers.put("path", "C:\\temp");
+        headers.put("regex", "\\d+");
+        headers.put("quoted", "say \"hi\"");
+        headers.put("multiline", "first \"line\"\nsecond line\r\n");
+        headers.put("object", List.of("a \"b\"", "c\nd"));
+        headers.put("number", 5);
+        headers.put("missing", null);
+        var message = mock(Message.class);
+        when(message.getHeaders()).thenReturn(headers);
+        when(message.getPayload(String.class)).thenReturn("Hello");
+
+        TestActionResult result = new TestActionResult("send", "actions.0.send");
+        result.setMessage(message);
+
+        JsonNode yaml = JsonMapper.shared().valueToTree(new Yaml().load(result.toYaml()));
+        JsonNode json = JsonMapper.shared().readTree(result.toJson());
+        assertThat(yaml.at("/message/headers").size()).isEqualTo(headers.size());
+        assertThat(yaml.at("/message/headers")).isEqualTo(json.at("/message/headers"));
     }
 }

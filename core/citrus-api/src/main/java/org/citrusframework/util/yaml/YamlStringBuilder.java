@@ -16,6 +16,8 @@
 
 package org.citrusframework.util.yaml;
 
+import org.citrusframework.report.ReportText;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -175,21 +177,20 @@ public class YamlStringBuilder  implements YamlNodeStringBuilder {
         public YamlNodeStringBuilder withProperties(Map<String, Object> items) {
             items.forEach((key, value) -> {
                 parent.applyIndent();
-                builder.append("- name: \"").append(key).append("\"\n");
+                builder.append("- name: \"").append(ReportText.escapeJson(String.valueOf(key))).append("\"\n");
                 applyIndent();
-                if (value instanceof String stringValue && stringValue.contains("\"")) {
-                    builder.append("value: |\n");
-                    applyIndent();
-                    builder.append("  ").append(value).append("\n");
-                } else {
-                    builder.append("value: \"").append(value).append("\"\n");
-                }
+                builder.append("value: \"").append(ReportText.escapeJson(String.valueOf(value))).append("\"\n");
             });
             return this;
         }
 
         @Override
         public YamlArrayBuilder withProperty(String name, String value) {
+            return this;
+        }
+
+        @Override
+        public YamlArrayBuilder withPropertyEscaped(String name, String value) {
             return this;
         }
 

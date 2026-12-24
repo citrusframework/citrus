@@ -55,7 +55,6 @@ import org.citrusframework.report.TestListener;
 import org.citrusframework.report.TestResourceResult;
 import org.citrusframework.report.TestResults;
 import org.citrusframework.util.TestUtils;
-import org.citrusframework.util.json.JsonNodeStringBuilder;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
@@ -965,14 +964,14 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         public String toJson() {
-            JsonNodeStringBuilder builder = new JsonStringBuilder().withArray();
-
-            entries.values()
-                    .stream()
-                    .map(ReportEntry::toJson)
-                    .forEach(builder::append);
-
-            return builder.closeArray().toString();
+            return new JsonStringBuilder()
+                    .withArray()
+                    .append(entries.values()
+                            .stream()
+                            .map(ReportEntry::toJson)
+                            .collect(Collectors.joining(",")))
+                    .closeArray()
+                    .toString();
         }
 
         public String toYaml() {
@@ -1090,7 +1089,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new JsonStringBuilder()
                 .withObject()
-                    .withProperty("name", name)
+                    .withPropertyEscaped("name", name)
                     .withProperty("result").append(Optional.ofNullable(result).map(TestResult::toJson).orElse("{}"));
 
             if (!integrations.isEmpty()) {
@@ -1144,7 +1143,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> integrations = List.copyOf(this.integrations);
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new YamlStringBuilder()
-                .withProperty("name", name)
+                .withPropertyEscaped("name", name)
                 .withObject("result").append(Optional.ofNullable(result).map(TestResult::toYaml).orElse("{}")).closeObject();
 
             if (!integrations.isEmpty()) {

@@ -32,8 +32,11 @@ public interface JsonNodeStringBuilder {
 
     JsonNodeStringBuilder withProperty(String name, String value);
 
+    /**
+     * Adds a text property and escapes the value for JSON. A null value is written as the text "null".
+     */
     default JsonNodeStringBuilder withPropertyEscaped(String name, String value) {
-        return withProperty(name, ReportText.escapeJson(value));
+        return withProperty(name, ReportText.escapeJson(String.valueOf(value)));
     }
 
     JsonNodeStringBuilder withProperty(String name, long value);
@@ -47,7 +50,7 @@ public interface JsonNodeStringBuilder {
     default JsonNodeStringBuilder withArray(Map<String, Object> items) {
         JsonNodeStringBuilder builder = withArray();
         items.forEach((key, value) -> builder.withObject()
-                .withProperty("name", key)
+                .withPropertyEscaped("name", key)
                 .withPropertyEscaped("value", String.valueOf(value))
                 .closeObject());
         builder.closeArray();
