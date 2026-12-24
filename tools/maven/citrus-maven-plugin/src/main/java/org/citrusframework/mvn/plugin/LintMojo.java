@@ -17,9 +17,17 @@
 package org.citrusframework.mvn.plugin;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -28,7 +36,9 @@ import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.citrusframework.lint.LintRequest;
+import org.citrusframework.lint.LintResult;
 import org.citrusframework.lint.LintRunner;
+import org.citrusframework.lint.report.Results;
 import org.citrusframework.lint.report.TextReport;
 
 /** Validate Citrus YAML and XML tests without running them. */
@@ -40,6 +50,18 @@ public class LintMojo extends AbstractMojo {
     /** Files or directories to analyze. Defaults to src/test/resources. */
     @Parameter
     List<String> sources = List.of();
+
+    /** Discover all src/test/resources directories under this root instead of specifying sources. */
+    @Parameter
+    File testSourceTree;
+
+    /** Exact paths relative to the analysis root to omit from directory discovery. */
+    @Parameter
+    File excludesFile;
+
+    /** Known error lines from a previous lint report. Unmatched entries fail the build. */
+    @Parameter
+    File baselineFile;
 
     /** Additional local directories for template resolution. */
     @Parameter
@@ -71,16 +93,21 @@ public class LintMojo extends AbstractMojo {
             return;
         }
 
-        LintRequest request;
+        LintResult result;
         try {
-            request = new LintRequest(basedir.toPath(), sources.stream().map(Path::of).toList(),
+            Path base = (testSourceTree == null ? basedir : testSourceTree).toPath().toRealPath();
+            var inputs = testSourceTree == null ? sources.stream().map(Path::of).toList() : discover(base);
+            var request = new LintRequest(base, inputs,
                     resourceRoots.stream().map(Path::of).toList(), externalVariables, externalEndpoints,
                     failOnError, failOnWarning);
-        } catch (InvalidPathException e) {
-            throw new MojoExecutionException("Invalid Citrus lint path", e);
+            result = new LintRunner().run(request, exclusions(base));
+            if (baselineFile != null && result.outcome() != LintResult.Outcome.INCOMPLETE) {
+                result = compare(request, result);
+            }
+        } catch (IOException | InvalidPathException e) {
+            throw new MojoExecutionException("Invalid Citrus lint input: " + e.getMessage(), e);
         }
 
-        var result = new LintRunner().run(request);
         for (var line : TextReport.lines(result)) {
             switch (line.level()) {
                 case INFO -> getLog().info(line.text());
@@ -93,5 +120,69 @@ public class LintMojo extends AbstractMojo {
             case INCOMPLETE -> throw new MojoExecutionException("Citrus lint could not complete");
             case PASS -> { }
         }
+    }
+
+    private List<Path> discover(Path base) throws IOException {
+        if (!sources.isEmpty()) {
+            throw new IOException("Use either sources or testSourceTree");
+        }
+        var directories = new ArrayList<Path>();
+        Files.walkFileTree(base, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attributes) {
+                String name = dir.getFileName().toString();
+                if (!dir.equals(base) && (name.startsWith(".") || name.equals("target"))) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                if (dir.endsWith("src/test/resources")) {
+                    directories.add(dir);
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        if (directories.isEmpty()) {
+            throw new IOException("No test resource directories under " + base);
+        }
+        getLog().info("Scanning " + directories.size() + " test resource directories");
+        return directories.stream().sorted().toList();
+    }
+
+    private Set<Path> exclusions(Path base) throws IOException {
+        var paths = new LinkedHashSet<Path>();
+        if (excludesFile != null) {
+            for (String entry : entries(excludesFile)) {
+                Path file = base.resolve(entry).toRealPath();
+                if (!file.startsWith(base) || !Files.isRegularFile(file) || !paths.add(file)) {
+                    throw new IOException("Invalid or duplicate lint exclusion: " + entry);
+                }
+            }
+            getLog().info("Excluding " + paths.size() + " files from discovery");
+        }
+        return paths;
+    }
+
+    private static Set<String> entries(File file) throws IOException {
+        var entries = new LinkedHashSet<String>();
+        for (String line : Files.readAllLines(file.toPath())) {
+            if (!line.isBlank() && !line.stripLeading().startsWith("#") && !entries.add(line)) {
+                throw new IOException("Duplicate entry in " + file + ": " + line);
+            }
+        }
+        return entries;
+    }
+
+    private LintResult compare(LintRequest request, LintResult result) throws IOException, MojoFailureException {
+        var known = entries(baselineFile);
+        int count = known.size();
+        var remaining = result.diagnostics().stream()
+                .filter(issue -> !known.remove(TextReport.diagnostic(issue).text()))
+                .toList();
+        if (!known.isEmpty()) {
+            known.forEach(line -> getLog().error("Stale lint baseline entry: " + line));
+            throw new MojoFailureException("Update the Citrus lint baseline");
+        }
+        getLog().info("Matched " + count + " known findings in " + baselineFile.getName());
+        return Results.finish(request, result.yamlFiles(), result.xmlFiles(), remaining);
     }
 }

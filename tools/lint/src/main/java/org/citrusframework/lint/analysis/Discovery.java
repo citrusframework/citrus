@@ -94,13 +94,20 @@ public final class Discovery {
     private final List<Call> calls = new ArrayList<>();
     private final List<Diagnostic> issues = new ArrayList<>();
 
-    private Discovery(LintRequest request) {
+    private final Set<Path> excluded;
+
+    private Discovery(LintRequest request, Set<Path> excluded) {
+        this.excluded = Set.copyOf(excluded);
         this.request = request;
         base = request.base().toAbsolutePath();
     }
 
     public static Inventory scan(LintRequest request, CatalogBundle assets) {
-        return new Discovery(request).scan(assets);
+        return scan(request, assets, Set.of());
+    }
+
+    public static Inventory scan(LintRequest request, CatalogBundle assets, Set<Path> excluded) {
+        return new Discovery(request, excluded).scan(assets);
     }
 
     private Inventory scan(CatalogBundle assets) {
@@ -182,7 +189,7 @@ public final class Discovery {
                 if (format(path) != null && (attributes.isRegularFile() || attributes.isSymbolicLink())) {
                     try {
                         Path real = path.toRealPath();
-                        if (real.startsWith(directory) && Files.isRegularFile(real) && format(real) != null
+                        if (!excluded.contains(real) && real.startsWith(directory) && Files.isRegularFile(real) && format(real) != null
                                 && (matches(path) || !formats.containsKey(real) && probe(real))) {
                             select(real, matches(path));
                         }

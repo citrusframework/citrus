@@ -98,4 +98,34 @@ class LintMojoTest {
         assertDoesNotThrow(mojo::execute);
         verify(log).info(contains("Analyzing 2 YAML and 0 XML"));
     }
+
+    @Test
+    void scansModulesAndChecksExactExceptions(@TempDir Path base) throws Exception {
+        var mojo = new LintMojo();
+        var log = mock(Log.class);
+        mojo.setLog(log);
+        mojo.basedir = base.toFile();
+        mojo.testSourceTree = base.toFile();
+        Path first = Files.createDirectories(base.resolve("one/src/test/resources"));
+        Path second = Files.createDirectories(base.resolve("two/src/test/resources"));
+        Files.writeString(first.resolve("BadTest.xml"), "<");
+        Files.writeString(Files.createDirectories(base.resolve("target/copy/src/test/resources")).resolve("BadTest.xml"), "<");
+        Files.writeString(second.resolve("GoodTest.xml"), "<test name='ok'><actions/></test>");
+        String yaml = "name: Order\nactions:\n  - echo:\n      message: '${id}'\n";
+        Files.writeString(first.resolve("Order.citrus.yaml"), yaml);
+        mojo.excludesFile = Files.writeString(base.resolve("exclude"), "# invalid\none/src/test/resources/BadTest.xml").toFile();
+        assertThrows(MojoFailureException.class, mojo::execute);
+        verify(log).info(contains("Analyzing 1 YAML and 1 XML"));
+        var lines = org.mockito.ArgumentCaptor.forClass(CharSequence.class);
+        verify(log).error(lines.capture());
+        mojo.baselineFile = Files.writeString(base.resolve("baseline"), lines.getValue()).toFile();
+        assertDoesNotThrow(mojo::execute);
+        Path another = Files.writeString(second.resolve("Order.citrus.yaml"), yaml);
+        assertThrows(MojoFailureException.class, mojo::execute);
+        Files.delete(another);
+        Files.delete(first.resolve("Order.citrus.yaml"));
+        assertThrows(MojoFailureException.class, mojo::execute);
+        Files.delete(first.resolve("BadTest.xml"));
+        assertThrows(MojoExecutionException.class, mojo::execute);
+    }
 }

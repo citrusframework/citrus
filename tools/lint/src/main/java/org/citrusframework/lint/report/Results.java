@@ -34,6 +34,11 @@ public final class Results {
     }
 
     public static LintResult finish(LintRequest request, Map<Path, Source.Format> inventory, List<Diagnostic> findings) {
+        return finish(request, Collections.frequency(inventory.values(), Source.Format.YAML),
+                Collections.frequency(inventory.values(), Source.Format.XML), findings);
+    }
+
+    public static LintResult finish(LintRequest request, int yaml, int xml, List<Diagnostic> findings) {
         var diagnostics = findings.stream().distinct().sorted(order(request.base())).toList();
         int errors = 0;
         int warnings = 0;
@@ -52,9 +57,7 @@ public final class Results {
         } else if ((request.failOnError() && errors > 0) || (request.failOnWarning() && warnings > 0)) {
             outcome = Outcome.FINDINGS;
         }
-        return new LintResult(outcome, diagnostics, errors, warnings,
-                Collections.frequency(inventory.values(), Source.Format.YAML),
-                Collections.frequency(inventory.values(), Source.Format.XML));
+        return new LintResult(outcome, diagnostics, errors, warnings, yaml, xml);
     }
 
     public static String displayPath(Path base, Path path) {

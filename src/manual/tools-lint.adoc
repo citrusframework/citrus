@@ -55,8 +55,25 @@ The last command skips only lint.
 Use `-Dcitrus.plugin.skip=true` to skip all Citrus plugin goals that honor the shared switch.
 
 In the Citrus repository, `tools/maven/citrus-maven-plugin-integration` binds `lint-citrus-runtime-tests` to `test-compile`.
-It lists eight files explicitly, covering echo, sequential, conditional and parallel actions in both YAML and XML.
-This keeps intentionally invalid test fixtures out of the check and makes a missing example fail the build.
+It uses `testSourceTree` at the repository root to find every `src/test/resources` directory, including those in nested Maven projects.
+New YAML and XML DSL tests and templates participate automatically.
+The scan skips hidden directories and Maven `target` trees while locating resource directories.
+Use either `testSourceTree` or `sources`. With `testSourceTree`, the selected tree is the base for reports, exclusions and classpath lookup roots.
+
+The integration module declares endpoint names provided by the test harness in `externalEndpoints`.
+It also uses two optional UTF-8 files. Both accept blank lines and comments starting with `#`.
+
+* `excludesFile` points to `lint-excludes.txt`. Each entry names one file relative to the tree.
+The list identifies intentionally invalid fixtures and non-DSL inputs such as Spring bean documents that match a test filename pattern.
+Missing files fail the build. Referenced templates are still checked.
+* `baselineFile` points to `lint-baseline.txt`. Each entry matches one reported diagnostic exactly, including path, line, column, severity, rule and message, without Maven's log prefix.
+These files are still analyzed. The baseline records known limitations such as runtime variables and differences between schemas and runtime loaders.
+New findings use the configured thresholds. Remove a baseline entry when its finding is fixed.
+Unmatched entries and incomplete analysis fail the build.
+
+To check the repository after installing the plugin, run
+`./mvnw -pl tools/maven/citrus-maven-plugin-integration test-compile`.
+The log reports the number of resource directories, excluded files, YAML and XML inputs, and matched baseline entries.
 
 === Select files and declare external names
 

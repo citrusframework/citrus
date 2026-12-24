@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.citrusframework.lint.LintResult;
+import org.citrusframework.lint.model.Diagnostic;
 import org.citrusframework.lint.rules.Rule.Severity;
 
 public final class TextReport {
@@ -35,15 +36,19 @@ public final class TextReport {
         lines.add(new Line(Level.INFO, "Analyzing " + result.yamlFiles() + " YAML and " + result.xmlFiles() + " XML test files"));
         lines.add(new Line(Level.INFO, "Validating Citrus DSL semantics"));
         for (var issue : result.diagnostics()) {
-            boolean warning = issue.severity() == Severity.WARNING;
-            var path = issue.path().toString().replace(issue.path().getFileSystem().getSeparator(), "/");
-            var text = path + ":[" + issue.line() + "," + issue.column() + "] " + (warning ? "warning" : "error")
-                    + " [" + issue.rule().id() + "] " + issue.message();
-            lines.add(new Line(warning ? Level.WARN : Level.ERROR, text.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")));
+            lines.add(diagnostic(issue));
         }
         lines.add(new Line(Level.INFO, "Analyzed " + (result.yamlFiles() + result.xmlFiles()) + " files"));
         String suffix = result.outcome() == LintResult.Outcome.INCOMPLETE ? " (incomplete)" : "";
         lines.add(new Line(Level.INFO, result.errors() + " errors, " + result.warnings() + " warnings" + suffix));
         return List.copyOf(lines);
+    }
+
+    public static Line diagnostic(Diagnostic issue) {
+        boolean warning = issue.severity() == Severity.WARNING;
+        var path = issue.path().toString().replace(issue.path().getFileSystem().getSeparator(), "/");
+        var text = path + ":[" + issue.line() + "," + issue.column() + "] " + (warning ? "warning" : "error")
+                + " [" + issue.rule().id() + "] " + issue.message();
+        return new Line(warning ? Level.WARN : Level.ERROR, text.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " "));
     }
 }

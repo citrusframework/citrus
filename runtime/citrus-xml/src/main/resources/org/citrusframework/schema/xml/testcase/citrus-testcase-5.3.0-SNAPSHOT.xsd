@@ -151,8 +151,16 @@
 
   <xs:group name="SingleTestElements">
     <xs:sequence>
-      <xs:element name="variables" type="tns:VariablesType" minOccurs="0"/>
-      <xs:element name="endpoints" type="tns:TestEndpoints" minOccurs="0"/>
+      <xs:choice minOccurs="0">
+        <xs:sequence>
+          <xs:element name="variables" type="tns:VariablesType"/>
+          <xs:element name="endpoints" type="tns:TestEndpoints" minOccurs="0"/>
+        </xs:sequence>
+        <xs:sequence>
+          <xs:element name="endpoints" type="tns:TestEndpoints"/>
+          <xs:element name="variables" type="tns:VariablesType" minOccurs="0"/>
+        </xs:sequence>
+      </xs:choice>
       <xs:element name="configuration" type="tns:TestConfiguration" minOccurs="0"/>
       <xs:element name="actions" type="tns:TestActions" minOccurs="0"/>
       <xs:element name="finally" type="tns:TestActions" minOccurs="0"/>
@@ -229,6 +237,7 @@
         <xs:element name="ftp" type="tns:FtpEndpoints"/>
         <xs:element name="scp" type="tns:ScpEndpoints"/>
         <xs:element name="sftp" type="tns:SftpEndpoints"/>
+        <xs:element name="graphql" type="tns:GraphQlEndpoints"/>
         <xs:element name="http" type="tns:HttpEndpoints"/>
         <xs:element name="jms" type="tns:JmsEndpoints"/>
         <xs:element name="jmx" type="tns:JmxEndpoints"/>
@@ -714,6 +723,79 @@
           <xs:attribute name="endpoint-adapter" type="xs:string"/>
           <xs:attribute name="interceptors" type="xs:string"/>
           <xs:attribute name="debug-logging" type="xs:boolean"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="GraphQlEndpoints">
+    <xs:choice>
+      <xs:element name="client">
+        <xs:complexType>
+          <xs:attribute name="authentication" type="xs:string"/>
+          <xs:attribute name="binary-media-types" type="xs:string"/>
+          <xs:attribute name="charset" type="xs:string"/>
+          <xs:attribute name="content-type" type="xs:string"/>
+          <xs:attribute name="correlator" type="xs:string"/>
+          <xs:attribute name="default-accept-header" type="xs:boolean"/>
+          <xs:attribute name="disable-redirect-handling" type="xs:boolean"/>
+          <xs:attribute name="endpoint-resolver" type="xs:string"/>
+          <xs:attribute name="error-handler" type="xs:string"/>
+          <xs:attribute name="error-handling-strategy" type="xs:string"/>
+          <xs:attribute name="handle-cookies" type="xs:boolean"/>
+          <xs:attribute name="header-mapper" type="xs:string"/>
+          <xs:attribute name="interceptor" type="xs:string"/>
+          <xs:attribute name="interceptors" type="xs:string"/>
+          <xs:attribute name="message-converter" type="xs:string"/>
+          <xs:attribute name="name" type="xs:ID" use="required"/>
+          <xs:attribute name="path" type="xs:string"/>
+          <xs:attribute name="polling-interval" type="xs:long"/>
+          <xs:attribute name="request-factory" type="xs:string"/>
+          <xs:attribute name="request-method" type="xs:string"/>
+          <xs:attribute name="request-url" type="xs:string"/>
+          <xs:attribute name="rest-client" type="xs:string"/>
+          <xs:attribute name="schema" type="xs:string"/>
+          <xs:attribute name="secured-connection" type="xs:string"/>
+          <xs:attribute name="strict" type="xs:boolean"/>
+          <xs:attribute name="timeout" type="xs:long"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="server">
+        <xs:complexType>
+          <xs:attribute name="authentication" type="xs:string"/>
+          <xs:attribute name="auto-start" type="xs:boolean"/>
+          <xs:attribute name="binary-media-types" type="xs:string"/>
+          <xs:attribute name="connector" type="xs:string"/>
+          <xs:attribute name="connectors" type="xs:string"/>
+          <xs:attribute name="context-config-location" type="xs:string"/>
+          <xs:attribute name="context-path" type="xs:string"/>
+          <xs:attribute name="debug-logging" type="xs:boolean"/>
+          <xs:attribute name="default-status" type="xs:string"/>
+          <xs:attribute name="endpoint-adapter" type="xs:string"/>
+          <xs:attribute name="filter-mappings" type="xs:string"/>
+          <xs:attribute name="filters" type="xs:string"/>
+          <xs:attribute name="handle-attribute-headers" type="xs:boolean"/>
+          <xs:attribute name="handle-cookies" type="xs:boolean"/>
+          <xs:attribute name="interceptor" type="xs:string"/>
+          <xs:attribute name="interceptors" type="xs:string"/>
+          <xs:attribute name="message-converter" type="xs:string"/>
+          <xs:attribute name="name" type="xs:ID" use="required"/>
+          <xs:attribute name="path" type="xs:string"/>
+          <xs:attribute name="port" type="xs:long"/>
+          <xs:attribute name="remove-semicolon-path-content" type="xs:boolean"/>
+          <xs:attribute name="resource-base" type="xs:string"/>
+          <xs:attribute name="response-cache-size" type="xs:long"/>
+          <xs:attribute name="root-parent-context" type="xs:boolean"/>
+          <xs:attribute name="schema" type="xs:string"/>
+          <xs:attribute name="secure-port" type="xs:long"/>
+          <xs:attribute name="secured-connection" type="xs:string"/>
+          <xs:attribute name="security-handler" type="xs:string"/>
+          <xs:attribute name="servlet-handler" type="xs:string"/>
+          <xs:attribute name="servlet-mapping-path" type="xs:string"/>
+          <xs:attribute name="servlet-name" type="xs:string"/>
+          <xs:attribute name="strict" type="xs:boolean"/>
+          <xs:attribute name="timeout" type="xs:long"/>
+          <xs:attribute name="use-default-filters" type="xs:boolean"/>
         </xs:complexType>
       </xs:element>
     </xs:choice>
@@ -1593,6 +1675,8 @@
         <xs:element ref="tns:purge-channels"/>
         <xs:element ref="tns:groovy"/>
         <xs:element ref="tns:http"/>
+        <xs:element ref="tns:graphql"/>
+        <xs:element ref="tns:grpc"/>
         <xs:element ref="tns:openapi"/>
         <xs:element ref="tns:soap"/>
         <xs:element ref="tns:camel"/>
@@ -1881,6 +1965,7 @@
             <xs:element name="ftp" type="tns:FtpEndpoints"/>
             <xs:element name="scp" type="tns:ScpEndpoints"/>
             <xs:element name="sftp" type="tns:SftpEndpoints"/>
+            <xs:element name="graphql" type="tns:GraphQlEndpoints"/>
             <xs:element name="http" type="tns:HttpEndpoints"/>
             <xs:element name="jms" type="tns:JmsEndpoints"/>
             <xs:element name="jmx" type="tns:JmxEndpoints"/>
