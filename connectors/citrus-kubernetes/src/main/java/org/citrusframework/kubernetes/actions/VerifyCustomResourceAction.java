@@ -135,12 +135,16 @@ public class VerifyCustomResourceAction extends AbstractKubernetesAction {
                     .withName(name)
                     .get();
 
-            if (resource.getStatus() != null) {
+            if (resource != null && resource.getStatus() != null) {
                 return verifyResourceStatus(KubernetesSupport.json().convertValue(resource, Map.class), condition) ? resource : null;
             }
         } else {
             GenericKubernetesResource resource = KubernetesSupport.getResource(getKubernetesClient(), namespace(context),
                     getCrdContext(context), name);
+
+            if (resource == null) {
+                return null;
+            }
 
             return verifyResourceStatus(resource.getAdditionalProperties(), condition) ? resource : null;
         }
