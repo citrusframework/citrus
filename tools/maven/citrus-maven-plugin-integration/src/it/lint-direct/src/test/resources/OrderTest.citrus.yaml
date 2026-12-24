@@ -1,0 +1,4 @@
+name: OrderTest
+actions:
+  - echo:
+      message: "${orderId}"

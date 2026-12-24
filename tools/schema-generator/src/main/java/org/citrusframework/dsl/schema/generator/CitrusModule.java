@@ -55,7 +55,12 @@ import org.citrusframework.api.yaml.ExamplesProvider;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.dsl.schema.Catalog;
+import org.citrusframework.dsl.schema.TestActions;
 import org.citrusframework.util.StringUtils;
+import org.citrusframework.yaml.actions.ApplyTemplate;
+import org.citrusframework.yaml.actions.Receive;
+import org.citrusframework.yaml.actions.script.ScriptDefinitionType;
+import org.citrusframework.yaml.container.Template;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.BooleanNode;
@@ -133,6 +138,12 @@ public class CitrusModule implements Module {
     }
 
     private void resolveTypeAttribute(ObjectNode schemaNode, TypeScope scope, SchemaGenerationContext schemaGenerationContext) {
+        if (scope.getType().getErasedType() == ApplyTemplate.class) {
+            ArrayNode alternatives = schemaNode.putArray("anyOf");
+            alternatives.addObject().putArray("required").add("name");
+            alternatives.addObject().putArray("required").add("file");
+        }
+
         SchemaType schemaType = scope.getContext().getTypeAnnotationConsideringHierarchy(scope.getType(), SchemaType.class);
         if (schemaType == null) {
             return;
@@ -220,7 +231,7 @@ public class CitrusModule implements Module {
         }
 
         if (resolvedType.toString().startsWith("java.util.Map") ||
-                resolvedType.toString().equals("org.citrusframework.yaml.actions.script.ScriptDefinitionType") ||
+                resolvedType.getErasedType() == ScriptDefinitionType.class ||
                 resolvedType.toString().endsWith("BrowserBuilder") ||
                 resolvedType.toString().endsWith("EndpointBuilder") ||
                 resolvedType.toString().endsWith("EndpointsBuilder") ||
@@ -335,13 +346,24 @@ public class CitrusModule implements Module {
         return defaultValue;
     }
 
-    private boolean resolveRequired(MemberScope<?, ?> member){
+    private boolean resolveRequired(MemberScope<?, ?> member) {
+        Class<?> owner = member.getDeclaringType().getErasedType();
+        if ((owner == ApplyTemplate.class && "name".equals(member.getName()))
+                || (owner == Receive.class && "message".equals(member.getName()))
+                || (owner == Template.Parameter.class && "value".equals(member.getName()))) {
+            return false;
+        }
+
         return this.getSchemaPropertyAnnotation(member)
                 .map(SchemaProperty::required)
                 .orElse(Boolean.FALSE);
     }
 
-    private boolean resolveIgnore(MemberScope<?, ?> member){
+    private boolean resolveIgnore(MemberScope<?, ?> member) {
+        // The YAML loader also accepts setValue as an alias for setContent.
+        if (member.getDeclaringType().getErasedType() == ScriptDefinitionType.class && "value".equals(member.getName())) {
+            return false;
+        }
         return this.getSchemaPropertyAnnotation(member)
                 .map(schema -> schema.ignore() || ignoreFilter.test(schema))
                 .orElse(Boolean.TRUE);
@@ -506,6 +528,10 @@ public class CitrusModule implements Module {
 
         @Override
         public MethodScope createMethodScope(ResolvedMethod method, MemberScope.DeclarationDetails declarationDetails) {
+            // Use the same aggregate action definitions as the test root instead of the runtime supplier.
+            if (method.getDeclaringType().getErasedType() == Template.class && "setActions".equals(method.getName())) {
+                return new MethodScopeWrapper(method, declarationDetails, this, resolve(List.class, TestActions.class), "actions");
+            }
             return new CitrusModule.MethodScopeWrapper(method, declarationDetails, this);
         }
     }

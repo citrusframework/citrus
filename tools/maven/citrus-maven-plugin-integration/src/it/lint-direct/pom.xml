@@ -1,0 +1,24 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.citrusframework.it</groupId>
+  <artifactId>lint-direct</artifactId>
+  <version>1.0</version>
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+  </properties>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.citrusframework.mvn</groupId>
+        <artifactId>citrus-maven-plugin</artifactId>
+        <version>@project.version@</version>
+        <configuration>
+          <externalVariables>
+            <variable>orderId</variable>
+          </externalVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

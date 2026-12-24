@@ -1,0 +1,136 @@
+/*
+ * Copyright the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.citrusframework.lint.analysis;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.citrusframework.lint.LintRequest;
+import org.citrusframework.lint.catalog.CatalogBundle;
+import org.citrusframework.lint.catalog.CatalogLoader;
+import org.citrusframework.lint.model.DslFile;
+import org.citrusframework.lint.model.Source;
+import org.citrusframework.lint.parser.Limits;
+import org.citrusframework.lint.parser.Lowering;
+import org.citrusframework.lint.parser.XmlParser;
+import org.citrusframework.lint.parser.YamlParser;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SuiteAnalysisTest {
+    private static CatalogBundle assets;
+
+    @BeforeAll
+    static void load() throws IOException {
+        var loader = SuiteAnalysisTest.class.getClassLoader();
+        try (var input = loader.getResourceAsStream("META-INF/citrus-lint/version.txt")) {
+            assets = CatalogLoader.load(loader, new String(input.readAllBytes(), StandardCharsets.UTF_8).strip());
+        }
+    }
+
+    @Test
+    void isolatesTestVariablesAndModelsCleanup() {
+        String suite = """
+                test-suite:
+                  name: suite
+                  before-all: %s
+                  before-each: %s
+                  after-all: %s
+                  tests:
+                    - name: A
+                      actions: %s
+                    - name: B
+                      actions: [{echo: {message: "${id}"}}]
+                """;
+        String write = "[{create-variables: {variables: {id: value}}}]";
+        String read = "[{echo: {message: \"${id}\"}}]";
+        assertAll(
+                () -> assertEquals(List.of("variable-undefined"), check(suite.formatted("[]", "[]", "[]", write))),
+                () -> assertTrue(check(suite.formatted(write, "[]", read, "[]")).isEmpty()),
+                () -> assertEquals(List.of("variable-undefined"), check(suite.formatted("[]", write, read, "[]"))),
+                () -> assertEquals(List.of("variable-possibly-undefined"), check("""
+                        name: standalone
+                        actions:
+                          - echo: {message: "${citrus.test.id}"}
+                          - create-variables: {variables: {id: value}}
+                        finally:
+                          - echo: {message: "${id}"}
+                        """)));
+    }
+
+    @Test
+    void initializesBeforeHooksAndKeepsCleanupOnFailurePaths() {
+        assertEquals(List.of("variable-possibly-undefined"), check("""
+                <test-suite name="suite">
+                  <before-all>
+                    <echo><message>${citrus.test.name} ${citrus.test.package}</message></echo>
+                    <create-variables><variable name="id" value="file"/></create-variables>
+                  </before-all>
+                  <before-each><echo><message>${local} ${citrus.test.id}</message></echo></before-each>
+                  <after-each><echo><message>${id} ${late}</message></echo></after-each>
+                  <tests>
+                    <test name="A">
+                      <variables>
+                        <variable name="id" value="override"/>
+                        <variable name="local" value="${id}"/>
+                      </variables>
+                      <actions>
+                        <echo><message>${local}</message></echo>
+                        <create-variables><variable name="late" value="done"/></create-variables>
+                      </actions>
+                    </test>
+                  </tests>
+                </test-suite>
+                """));
+    }
+
+    @Test
+    void distinguishesFileAndSiblingEndpoints() {
+        assertEquals(List.of("endpoint-possibly-unresolved"), check("""
+                test-suite:
+                  name: suite
+                  before-all:
+                    - create-endpoint: {direct: {name: shared}}
+                  tests:
+                    - name: A
+                      endpoints: [{direct: {asynchronous: {name: orders}}}]
+                      actions:
+                        - receive: {endpoint: orders}
+                    - name: B
+                      actions:
+                        - receive: {endpoint: shared}
+                        - receive: {endpoint: orders}
+                """));
+    }
+
+    private List<String> check(String text) {
+        boolean xml = text.startsWith("<");
+        var source = new Source(Path.of("test"), xml ? Source.Format.XML : Source.Format.YAML, text);
+        var parsed = xml ? XmlParser.parse(source, Limits.defaults()) : YamlParser.parse(source, Limits.defaults());
+        var kind = text.contains("test-suite") ? DslFile.Kind.SUITE : DslFile.Kind.TEST;
+        var file = Lowering.lower(source, parsed, kind, List.of());
+        var seed = State.seed(LintRequest.defaults(Path.of(".")));
+        return SuiteAnalysis.check(file, seed, (call, state) -> { throw new AssertionError(); }, assets)
+                .stream().map(d -> d.rule().id()).toList();
+    }
+}

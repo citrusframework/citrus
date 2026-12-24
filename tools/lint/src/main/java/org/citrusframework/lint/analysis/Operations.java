@@ -1,0 +1,198 @@
+/*
+ * Copyright the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.citrusframework.lint.analysis;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.citrusframework.lint.analysis.Operation.Branch;
+import org.citrusframework.lint.analysis.Operation.Finding;
+import org.citrusframework.lint.analysis.Operation.Read;
+import org.citrusframework.lint.analysis.Operation.Write;
+import org.citrusframework.lint.catalog.CatalogBundle;
+import org.citrusframework.lint.model.ActionNode;
+import org.citrusframework.lint.model.Source;
+import org.citrusframework.lint.model.ValueNode;
+import org.citrusframework.lint.rules.ComponentRules;
+import org.citrusframework.lint.rules.FunctionRules;
+
+import static org.citrusframework.lint.rules.ComponentRules.literal;
+
+/** Extract ordered operations without executing actions, resolving beans or opening resources. */
+public final class Operations {
+    private static final Pattern URI = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:");
+    private static final Set<String> LOOPS = Set.of("iterate", "repeat", "repeat-on-error");
+    private static final Set<String> INPUTS = Set.of("message", "condition", "until", "times", "seconds",
+            "milliseconds", "timeout", "wait", "interval", "file", "path", "selector", "select", "validate",
+            "properties", "uri", "statements", "source", "value", "args", "command", "url", "data");
+    private final ComponentRules components;
+    private final FunctionRules functions;
+
+    public Operations(Source source) {
+        components = new ComponentRules(source);
+        functions = new FunctionRules(source);
+    }
+
+    public List<Operation> read(ActionNode node, CatalogBundle assets) {
+        var result = new ArrayList<Operation>();
+        var findings = components.check(node, assets);
+        for (var issue : findings) {
+            result.add(new Finding(issue));
+            switch (issue.rule()) {
+                case ACTION_UNKNOWN, CONTAINER_UNKNOWN, LINT_CATALOG -> { return List.copyOf(result); }
+                default -> { }
+            }
+        }
+        boolean loop = LOOPS.contains(node.kind());
+        var condition = new ArrayList<Operation>();
+        var extracts = new ArrayList<ValueNode>();
+        for (var field : node.values()) {
+            if (field.key().equals("endpoint") && Set.of("send", "receive", "expect-timeout").contains(node.kind())) {
+                result.addAll(inputs(field, assets));
+                if (literal(field.text()) && !URI.matcher(field.text()).find()) {
+                    result.add(new Read(field.text(), field.span(), true));
+                }
+            } else if (field.key().equals("extract") && (node.kind().equals("send") || node.kind().equals("receive"))) {
+                for (var part : field.children()) {
+                    collectExtracts(part, assets, result, extracts);
+                }
+            } else if (loop && (field.key().equals("until") || field.key().equals("condition"))) {
+                condition.addAll(inputs(field, assets));
+            } else if (INPUTS.contains(field.key())) {
+                result.addAll(inputs(field, assets));
+            }
+        }
+
+        boolean invalid = node.invalid() || failed(result);
+        switch (node.kind()) {
+            case "create-variables" -> node.entries("variables").forEach(entry ->
+                    result.addAll(assignment(entry, assets, node.invalid())));
+            case "create-endpoint" -> endpointName(node.values(), 0).filter(name -> literal(name.text()))
+                    .ifPresent(name -> result.add(new Write(name.text(), name.span(), true, invalid)));
+            case "send", "receive" -> extracts.forEach(name ->
+                    result.add(new Write(name.text(), name.span(), false, invalid)));
+            case "apply-template" -> {
+                var bindings = new LinkedHashMap<String, List<Operation>>();
+                for (var entry : node.entries("parameters")) {
+                    if (entry.field("value").isEmpty()) {
+                        continue;
+                    }
+                    var assignment = variable(entry, assets);
+                    if (literal(entry.text("name"))) {
+                        assignment.stream().filter(Finding.class::isInstance).forEach(result::add);
+                        bindings.put(entry.text("name"), assignment.stream().filter(op -> !(op instanceof Finding)).toList());
+                    } else {
+                        result.addAll(assignment);
+                    }
+                }
+                result.add(new Operation.Call(node, bindings));
+            }
+            case "testcontainers" -> node.entries("start").forEach(start -> components.startVariables(start.key())
+                    .forEach(name -> result.add(new Write(name, start.keySpan(), false, invalid))));
+            default -> { }
+        }
+        if (!node.groups().isEmpty() || loop) {
+            var groups = new ArrayList<Branch>();
+            for (var group : node.groups()) {
+                if (node.kind().equals("parallel")) {
+                    group.actions().forEach(action -> groups.add(new Branch(group.name(), read(action, assets))));
+                } else {
+                    groups.add(new Branch(group.name(), group.actions().stream()
+                            .flatMap(action -> read(action, assets).stream()).toList()));
+                }
+            }
+            String index = loop && node.text("index").isBlank() ? "i" : node.text("index");
+            result.add(new Operation.Group(node, groups, index, condition));
+        }
+        return List.copyOf(result);
+    }
+
+    private void collectExtracts(ValueNode part, CatalogBundle assets, List<Operation> inputs, List<ValueNode> outputs) {
+        String input = switch (part.key()) {
+            case "header" -> "name";
+            case "body" -> "path";
+            default -> null;
+        };
+        if (input == null) {
+            return;
+        }
+        // XML has one entry per element, YAML groups entries by extraction kind.
+        var entries = part.field("variable").isPresent() ? List.of(part) : part.children();
+        for (var entry : entries) {
+            entry.field(input).ifPresent(value -> scanScalar(value, assets, inputs));
+            entry.field("variable").filter(name -> literal(name.text())).ifPresent(outputs::add);
+        }
+    }
+
+    public List<Operation> endpoint(ValueNode entry, CatalogBundle assets) {
+        // XML group elements occupy the declaration slot directly. YAML uses an anonymous list item.
+        var fields = entry.key().isEmpty() || entry.key().equals("endpoint") ? entry.children() : List.of(entry);
+        return read(new ActionNode("create-endpoint", fields, List.of(), entry.keySpan(), false), assets);
+    }
+
+    private static Optional<ValueNode> endpointName(List<ValueNode> fields, int depth) {
+        var name = fields.stream().filter(field -> field.key().equals("name")).findFirst();
+        if (name.isPresent() || depth == 2) {
+            return name;
+        }
+        return fields.stream().filter(field -> !field.key().equals("properties"))
+                .flatMap(field -> endpointName(field.children(), depth + 1).stream()).findFirst();
+    }
+
+    public List<Operation> variable(ValueNode entry, CatalogBundle assets) {
+        return assignment(entry, assets, false);
+    }
+
+    private List<Operation> assignment(ValueNode entry, CatalogBundle assets, boolean invalid) {
+        var result = new ArrayList<Operation>();
+        entry.field("value").ifPresent(value -> result.addAll(inputs(value, assets)));
+        entry.field("name").filter(name -> literal(name.text())).ifPresent(name ->
+                result.add(new Write(name.text(), name.span(), false, invalid || failed(result))));
+        return List.copyOf(result);
+    }
+
+    private static boolean failed(List<Operation> items) {
+        return items.stream().anyMatch(Finding.class::isInstance);
+    }
+
+    public List<Operation> inputs(ValueNode value, CatalogBundle assets) {
+        var result = new ArrayList<Operation>();
+        scan(value, assets, result);
+        return List.copyOf(result);
+    }
+
+    private void scan(ValueNode value, CatalogBundle assets, List<Operation> result) {
+        switch (value.key()) {
+            case "script", "description", "actor", "validator", "type", "schema", "name", "ref" -> { return; }
+            default -> { }
+        }
+        scanScalar(value, assets, result);
+        value.children().forEach(child -> scan(child, assets, result));
+    }
+
+    private void scanScalar(ValueNode value, CatalogBundle assets, List<Operation> result) {
+        if (!value.text().isEmpty()) {
+            Expressions.variables(value).forEach(variable -> result.add(new Read(variable.name(), variable.span(), false)));
+            Expressions.scan(value).forEach(expression ->
+                    functions.check(expression, assets).forEach(issue -> result.add(new Finding(issue))));
+        }
+    }
+}

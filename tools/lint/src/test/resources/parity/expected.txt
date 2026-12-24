@@ -1,0 +1,6 @@
+Analyzing 1 YAML and 1 XML test files
+Validating Citrus DSL semantics
+src/test/resources/OrderTest.citrus.yaml:[12,18] error [variable-undefined] Undefined variable 'orderNumber'
+src/test/resources/PaymentTest.xml:[24,9] error [endpoint-unresolved] Unresolved endpoint 'paymentEndpoint'
+Analyzed 2 files
+2 errors, 0 warnings

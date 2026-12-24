@@ -226,10 +226,19 @@
           }
         }
       },
-      "required": [
-        "name"
-      ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "file"
+          ]
+        }
+      ]
     }
   },
   "camel": {
@@ -1870,6 +1879,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -2404,6 +2417,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -2693,6 +2710,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -8904,6 +8925,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -9287,6 +9312,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -9603,6 +9632,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -9976,6 +10009,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -10199,6 +10236,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -10659,6 +10700,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -11216,6 +11261,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -11705,6 +11754,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -12335,6 +12388,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -12485,6 +12542,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -12891,6 +12952,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -13297,6 +13362,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -13703,6 +13772,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -14109,6 +14182,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -14515,6 +14592,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -14921,6 +15002,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -15327,6 +15412,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -15863,6 +15952,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -16301,6 +16394,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -16550,6 +16647,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -16956,6 +17057,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -17362,6 +17467,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -17768,6 +17877,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -18174,6 +18287,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -18580,6 +18697,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -18986,6 +19107,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -19392,6 +19517,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -19916,6 +20045,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -22929,6 +23062,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -28253,6 +28390,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -28997,6 +29138,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -29060,8 +29205,7 @@
         }
       },
       "required": [
-        "endpoint",
-        "message"
+        "endpoint"
       ],
       "additionalProperties": false
     }
@@ -31714,6 +31858,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -32643,6 +32791,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -33160,6 +33312,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -33541,6 +33697,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -33799,6 +33959,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -34279,6 +34443,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -34720,6 +34888,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,

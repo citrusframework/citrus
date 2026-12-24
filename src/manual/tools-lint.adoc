@@ -1,0 +1,120 @@
+[[tools-lint]]
+== Citrus lint
+
+Use `lint` to check YAML and XML tests, suites and templates before running them.
+For example, from the project root, check the test resources with <<runtime-jbang,JBang>>.
+
+[source,shell]
+----
+jbang citrus@citrusframework/citrus lint src/test/resources
+----
+
+Each finding gives the file, line, column, severity and rule.
+For example, check where the test defines `orderNumber` before the reference on line 12.
+
+[source,text]
+----
+src/test/resources/OrderTest.citrus.yaml:[12,18] error [variable-undefined] Undefined variable 'orderNumber'
+----
+
+Lint uses bundled schemas and catalogs of built-in components.
+It checks syntax, action and function names, variable and endpoint references, and template dependencies.
+It does not run tests, load project classes, resolve Spring beans or fetch remote resources.
+Maven and JBang may need network access to cache the tools and dependencies on first use.
+Once cached, you can run the Maven goal offline with `mvn -o citrus:lint`.
+
+=== Bind lint to Maven
+
+Define `citrus.version` in your project and add this plugin under `build/plugins`.
+The execution runs lint during test compilation and leaves Java compilation unchanged.
+
+[source,xml]
+----
+<plugin>
+  <groupId>org.citrusframework.mvn</groupId>
+  <artifactId>citrus-maven-plugin</artifactId>
+  <version>${citrus.version}</version>
+  <executions>
+    <execution>
+      <id>lint-citrus-tests</id>
+      <phase>test-compile</phase>
+      <goals><goal>lint</goal></goals>
+    </execution>
+  </executions>
+</plugin>
+----
+
+[source,shell]
+----
+mvn test-compile
+mvn citrus:lint
+mvn test-compile -Dcitrus.lint.skip=true
+----
+
+The last command skips only lint.
+Use `-Dcitrus.plugin.skip=true` to skip all Citrus plugin goals that honor the shared switch.
+
+In the Citrus repository, `tools/maven/citrus-maven-plugin-integration` binds `lint-citrus-runtime-tests` to `test-compile`.
+It lists eight files explicitly, covering echo, sequential, conditional and parallel actions in both YAML and XML.
+This keeps intentionally invalid test fixtures out of the check and makes a missing example fail the build.
+
+=== Select files and declare external names
+
+Paths are relative to the Maven module directory or the CLI working directory.
+With no paths, lint scans `src/test/resources`. An absent default directory or an empty directory succeeds with zero files.
+An explicitly supplied missing path fails.
+
+Directories can contain unrelated resources. Lint checks Citrus filenames such as `*.citrus.it.yaml` and `*Test.xml` even when malformed.
+It also recognizes DSL content in other files, including flat YAML mappings with both `name` and `actions`.
+An unrelated mapping with these keys can look like a test. Narrow the scan to specific files or directories if needed.
+Pass a file explicitly when broken syntax prevents discovery.
+For a YAML template that looks like a test and has no incoming file reference, use the `.citrus.template.yaml` suffix.
+Lint also accepts `.yml`.
+
+Suppose your application supplies a variable called `region` and endpoints whose names start with `payments-`.
+Add this configuration at plugin level so both direct and lifecycle invocations use it.
+
+[source,xml]
+----
+<configuration>
+  <sources><source>src/test/resources/orders</source></sources>
+  <resourceRoots><resourceRoot>shared/templates</resourceRoot></resourceRoots>
+  <externalVariables><externalVariable>region</externalVariable></externalVariables>
+  <externalEndpoints><externalEndpoint>payments-*</externalEndpoint></externalEndpoints>
+</configuration>
+----
+
+Use the equivalent CLI options below. Repeat options to add names or local template roots.
+
+[source,shell]
+----
+jbang citrus@citrusframework/citrus lint --resource-root shared/templates \
+  --external-variable region --external-endpoint 'payments-*' src/test/resources/orders
+----
+
+Variable names match exactly. Endpoint patterns match the entire name, are case-sensitive and support only `*` as a wildcard for zero or more characters.
+Blank entries are invalid. These settings cannot register custom actions, endpoint types, functions or matchers.
+
+=== Choose when to fail
+
+By default errors fail the check and warnings are reported.
+Set `-Dcitrus.lint.failOnWarning=true` or `--fail-on-warning=true` to fail on warnings too.
+The two switches act independently. With only warning failure enabled, errors alone do not fail the check.
+
+For a project using custom components, first collect all findings without failing on either severity.
+
+[source,shell]
+----
+mvn citrus:lint -Dcitrus.lint.failOnError=false -Dcitrus.lint.failOnWarning=false
+jbang citrus@citrusframework/citrus lint --fail-on-error=false --fail-on-warning=false
+----
+
+[cols="1,3,2",options="header"]
+|===
+|CLI exit code |Meaning |Maven result
+|0 |Analysis completed and no enabled threshold was reached. |Success
+|1 |Findings reached an enabled threshold. |Build failure
+|2 |Invalid options, input, I/O or catalog problems prevented completion. |Execution error
+|===
+
+Incomplete checks always fail. A missing template referenced by a readable test is a DSL finding.

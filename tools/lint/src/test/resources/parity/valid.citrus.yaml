@@ -1,0 +1,4 @@
+name: valid
+actions:
+  - echo:
+      message: Hello
