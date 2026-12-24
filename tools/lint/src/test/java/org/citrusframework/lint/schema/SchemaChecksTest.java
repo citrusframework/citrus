@@ -68,6 +68,16 @@ class SchemaChecksTest {
     }
 
     @Test
+    void acceptsGraphQlAndGrpcXmlActions() throws IOException {
+        for (var endpoint : List.of("graphql", "grpc")) {
+            var dir = Path.of(System.getProperty("basedir", "."), "../../endpoints/citrus-" + endpoint,
+                    "src/test/resources/org/citrusframework", endpoint, "integration");
+            example(dir, endpoint + "-xml.citrus.it.xml", Kind.TEST);
+            assertTrue(assets.isXmlAction(endpoint));
+        }
+    }
+
+    @Test
     void rejectsMalformedQuotedIntegers() {
         for (String value : List.of("5.0", "1e2", "1_0", "none")) {
             check("name: t\nactions: [{iterate: {step: '" + value + "', times: 1, actions: []}}]", Kind.TEST);

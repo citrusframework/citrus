@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.citrusframework.lint.analysis.Discovery;
 import org.citrusframework.lint.analysis.State;
@@ -52,6 +53,11 @@ public final class LintRunner {
     }
 
     public LintResult run(LintRequest request) {
+        return run(request, Set.of());
+    }
+
+    /** Exclude canonical files from directory discovery. Explicit and referenced inputs remain mandatory. */
+    public LintResult run(LintRequest request, Set<Path> excluded) {
         var issues = new ArrayList<Diagnostic>();
         Map<Path, Source.Format> formats = Map.of();
         var base = canonicalBase(request.base());
@@ -60,7 +66,7 @@ public final class LintRunner {
         try {
             var seed = State.seed(inputs);
             var assets = loadCatalog();
-            var inventory = Discovery.scan(inputs, assets);
+            var inventory = Discovery.scan(inputs, assets, excluded);
             formats = inventory.formats();
             issues.addAll(inventory.issues());
             var templates = TemplateAnalysis.build(inventory, assets);
