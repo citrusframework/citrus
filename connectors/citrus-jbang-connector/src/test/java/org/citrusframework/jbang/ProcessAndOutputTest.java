@@ -16,11 +16,13 @@
 
 package org.citrusframework.jbang;
 
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -198,5 +200,31 @@ class ProcessAndOutputTest {
                 "-cp", System.getProperty("java.class.path"), main.toString()).redirectErrorStream(true).start();
 
         assertThat(new ProcessAndOutput(process).waitFor()).contains("exit=0 last=true lines=4096");
+    }
+
+    @Test
+    public void readsSpilledOutputInChunksUntilEndOfStream() throws Exception {
+        // the process closes its output, but is still running, so the output is read in chunks to the end
+        Process process = new ProcessBuilder("sh", "-c",
+                "i=0; while [ $i -lt 5000 ]; do echo line $i; i=$((i+1)); done; exec >&- 2>&-; sleep 60").start();
+        try {
+            List<String> lines = new CopyOnWriteArrayList<>();
+            ProcessAndOutput processAndOutput = new ProcessAndOutput(process, line -> lines.add(line.trim()));
+
+            await().atMost(30, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS).until(() -> {
+                processAndOutput.getOutput();
+                return lines.size() == 5000;
+            });
+            String output = processAndOutput.getOutput();
+            assertThat(process.isAlive()).isTrue();
+            assertThat(lines).isEqualTo(IntStream.range(0, 5000).mapToObj(i -> "line " + i).toList());
+
+            // no output is lost or added after the end of the stream
+            process.destroyForcibly().waitFor();
+            assertThat(processAndOutput.getOutput()).isEqualTo(output);
+            assertThat(lines).hasSize(5000);
+        } finally {
+            process.destroyForcibly();
+        }
     }
 }

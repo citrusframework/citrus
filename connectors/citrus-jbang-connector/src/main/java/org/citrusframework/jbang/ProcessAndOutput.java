@@ -53,8 +53,6 @@ public class ProcessAndOutput {
 
     private BufferedReader reader;
 
-    private static final String END_OF_STREAM = new String();
-
     private final boolean pipeBacked;
     private final SpoolingLineBuffer outputLines = new SpoolingLineBuffer();
     private boolean pipeOutputDrained;
@@ -220,7 +218,7 @@ public class ProcessAndOutput {
         String line;
         StringBuilder builder = new StringBuilder();
         try {
-            while ((line = outputLines.take()) != END_OF_STREAM) {
+            while ((line = outputLines.take()) != null) {
                 builder.append(line).append(System.lineSeparator());
                 if (outputListener != null) {
                     outputListener.handle(line + System.lineSeparator());
@@ -250,10 +248,6 @@ public class ProcessAndOutput {
         StringBuilder builder = new StringBuilder();
         try {
             while (read <= maxRead && (line = outputLines.poll()) != null) {
-                if (line == END_OF_STREAM) {
-                    pipeOutputDrained = true;
-                    break;
-                }
                 builder.append(line).append(System.lineSeparator());
                 if (outputListener != null) {
                     outputListener.handle(line + System.lineSeparator());
@@ -267,7 +261,8 @@ public class ProcessAndOutput {
         if (!builder.isEmpty()) {
             output += builder.toString().stripTrailing();
         }
-        if (pipeOutputDrained) {
+        if (outputLines.isDrained()) {
+            pipeOutputDrained = true;
             outputLines.close();
         }
         checkPipeReadError();
@@ -339,14 +334,23 @@ public class ProcessAndOutput {
             notifyAll();
         }
 
+        /**
+         * Returns the next line or {@code null} when no line is available at the moment.
+         */
         synchronized String poll() throws IOException {
-            String line = nextLine();
-            if (line != null) {
-                return line;
-            }
-            return finished ? END_OF_STREAM : null;
+            return nextLine();
         }
 
+        /**
+         * Checks that the end of the process output has been reached and all lines have been read.
+         */
+        synchronized boolean isDrained() {
+            return finished && memory.isEmpty() && readSpilledLines == spilledLines;
+        }
+
+        /**
+         * Waits for the next line. Returns {@code null} when the end of the process output has been reached.
+         */
         synchronized String take() throws IOException, InterruptedException {
             while (true) {
                 String line = nextLine();
@@ -354,7 +358,7 @@ public class ProcessAndOutput {
                     return line;
                 }
                 if (finished) {
-                    return END_OF_STREAM;
+                    return null;
                 }
                 wait();
             }
@@ -376,6 +380,10 @@ public class ProcessAndOutput {
                 if (line != null) {
                     readSpilledLines++;
                     return line;
+                }
+                if (spillWriter == null) {
+                    // writing has failed or finished, so missing lines never show up in the file
+                    readSpilledLines = spilledLines;
                 }
             }
             return memory.pollFirst();

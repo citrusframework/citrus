@@ -65,6 +65,17 @@ public class CamelLauncherSupportTest {
     }
 
     @Test
+    public void shouldKeepMessageBodyAsSingleArgument() {
+        CamelLauncherSupport launcher = new CamelLauncherSupport(CAMEL_CLI_JAR);
+
+        String body = "{\"greeting\": \"Hello World; <foo> & $bar\"}";
+        List<String> command = launcher.buildCommand("cmd", List.of("send", "--body", body, "--reply"));
+
+        // no shell is involved, so the body must neither be split nor quoted
+        Assertions.assertEquals(List.of("cmd", "send", "--body", body, "--reply"), command.subList(3, command.size()));
+    }
+
+    @Test
     public void shouldBuildCommandWithNoArgs() {
         CamelLauncherSupport launcher = new CamelLauncherSupport(CAMEL_CLI_JAR);
 
