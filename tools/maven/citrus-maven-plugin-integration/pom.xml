@@ -84,7 +84,8 @@
         <configuration>
           <testSourceTree>${project.basedir}/../../..</testSourceTree>
           <excludesFile>${project.basedir}/lint-excludes.txt</excludesFile>
-          <baselineFile>${project.basedir}/lint-baseline.txt</baselineFile>
+          <bindingsFile>${project.basedir}/lint-bindings.txt</bindingsFile>
+          <failOnWarning>true</failOnWarning>
           <!-- Endpoint beans supplied by the Java and Spring test harnesses. -->
           <externalEndpoints>
             <externalEndpoint>advancedMailClient</externalEndpoint>

@@ -131,7 +131,7 @@ final class SourceMap {
                 }
             }
         }
-        return direct;
+        return direct.isMissingNode() ? shape.path("additionalProperties") : direct;
     }
 
     private JsonNode resolve(JsonNode shape) {
@@ -148,6 +148,9 @@ final class SourceMap {
             return JSON.nullNode();
         }
         String type = shape.path("type").asString("");
+        if ("boolean".equals(type) && ("true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text))) {
+            return JSON.booleanNode(Boolean.parseBoolean(text));
+        }
         if ("integer".equals(type) && node.tag().endsWith(":str") && text.matches("[+-]?[0-9]+")) {
             return JSON.numberNode(new BigDecimal(text));
         }

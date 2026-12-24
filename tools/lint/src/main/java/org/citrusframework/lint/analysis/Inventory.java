@@ -25,13 +25,15 @@ import java.util.TreeMap;
 import org.citrusframework.lint.model.Diagnostic;
 import org.citrusframework.lint.model.DslFile;
 import org.citrusframework.lint.model.Source;
+import org.citrusframework.lint.model.Span;
 
 /** Formats include failed selections. Only usable documents have a model. */
 public record Inventory(Map<Path, Source.Format> formats, Map<Path, DslFile> files,
-                        List<Diagnostic> issues, TemplateGraph graph) {
+                        List<Diagnostic> issues, TemplateGraph graph, Map<Span, List<String>> propertyNames) {
     public Inventory {
         formats = Collections.unmodifiableMap(new TreeMap<>(formats));
         files = Collections.unmodifiableMap(new TreeMap<>(files));
         issues = List.copyOf(issues);
+        propertyNames = Map.copyOf(propertyNames);
     }
 }

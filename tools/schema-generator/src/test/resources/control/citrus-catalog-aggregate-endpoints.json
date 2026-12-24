@@ -735,6 +735,11 @@
           "title": "Queue",
           "description": "The queue name."
         },
+        "queueName": {
+          "type": "string",
+          "title": "QueueName",
+          "description": "Alias for the queue name."
+        },
         "timeout": {
           "type": "integer",
           "title": "Timeout",
@@ -3163,6 +3168,11 @@
           "type": "string",
           "title": "Queue",
           "description": "The queue name."
+        },
+        "queueName": {
+          "type": "string",
+          "title": "QueueName",
+          "description": "Alias for the queue name."
         },
         "timeout": {
           "type": "integer",

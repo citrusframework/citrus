@@ -132,10 +132,12 @@ public final class ComponentRules {
         var type = node.field("type");
         if (type.isPresent()) {
             var value = type.get();
-            String name = value.text();
-            if (literal(name) && !endpoints.has(name)) {
+            String raw = value.text();
+            int separator = raw.indexOf(':');
+            String name = separator > 0 && separator < raw.length() - 1 ? raw.substring(0, separator) : raw;
+            if (literal(name) && !endpoints.has(name) && !source.hasEndpointBuilder(name)) {
                 findings.add(Diagnostic.at(Rule.ENDPOINT_TYPE_UNKNOWN, source, value.span(),
-                        "Unknown endpoint type '" + name + "'"));
+                        "Unknown endpoint type '" + raw + "'"));
             } else if (endpoints.has(name)) {
                 var schema = endpoints.path(name).path("propertiesSchema").path("properties");
                 node.entries("properties").forEach(entry -> entry.field("value").ifPresent(valueNode ->
@@ -148,7 +150,7 @@ public final class ComponentRules {
                 continue;
             }
             String name = group.key().equals("web-socket") ? "websocket" : group.key();
-            if (!endpoints.has(name)) {
+            if (!endpoints.has(name) && !source.hasEndpointBuilder(name)) {
                 findings.add(Diagnostic.at(Rule.ENDPOINT_TYPE_UNKNOWN, source, group.keySpan(),
                         "Unknown endpoint type '" + name + "'"));
             }

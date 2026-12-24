@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.citrusframework.lint.analysis.Discovery;
+import org.citrusframework.lint.analysis.Operations;
 import org.citrusframework.lint.analysis.State;
 import org.citrusframework.lint.analysis.SuiteAnalysis;
 import org.citrusframework.lint.analysis.TemplateAnalysis;
@@ -62,7 +63,7 @@ public final class LintRunner {
         Map<Path, Source.Format> formats = Map.of();
         var base = canonicalBase(request.base());
         var inputs = new LintRequest(base, request.sources(), request.resourceRoots(), request.externalVariables(),
-                request.externalEndpoints(), request.failOnError(), request.failOnWarning());
+                request.externalEndpoints(), request.failOnError(), request.failOnWarning(), request.bindings());
         try {
             var seed = State.seed(inputs);
             var assets = loadCatalog();
@@ -74,7 +75,15 @@ public final class LintRunner {
             for (var file : inventory.files().values()) {
                 if (file.kind() != DslFile.Kind.TEMPLATE) {
                     try {
-                        issues.addAll(SuiteAnalysis.check(file, seed, templates, assets));
+                        var initial = seed;
+                        var bindings = inputs.bindings().get(file.path());
+                        if (bindings != null) {
+                            for (String variable : bindings.variables()) {
+                                initial = initial.define(variable, false);
+                            }
+                        }
+                        issues.addAll(SuiteAnalysis.check(file, initial, templates, assets,
+                                new Operations(file.source(), inventory.propertyNames())));
                     } catch (RuntimeException e) {
                         issues.add(Diagnostic.at(Rule.LINT_INTERNAL, file.path(), "Cannot analyze test"));
                     }

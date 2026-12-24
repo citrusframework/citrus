@@ -21,6 +21,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import org.citrusframework.lint.model.Source;
 
@@ -37,13 +38,17 @@ public record Limits(int bytes, int depth, int aliases, int expandedNodes) {
     }
 
     public Source read(Path path, Source.Format format) throws IOException {
+        return read(path, format, Set.of());
+    }
+
+    public Source read(Path path, Source.Format format, Set<String> endpointBuilders) throws IOException {
         try (var input = Files.newInputStream(path)) {
             byte[] data = input.readNBytes(bytes);
             if (input.read() != -1) {
                 throw new SizeLimitException(bytes);
             }
             String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data)).toString();
-            return new Source(path, format, text);
+            return new Source(path, format, text, endpointBuilders);
         }
     }
 

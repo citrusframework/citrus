@@ -164,6 +164,14 @@ public final class Flow {
             case "parallel" -> parallel(group, input, calls);
             case "iterate", "repeat", "repeat-on-error" -> loop(group, input, calls);
             case "async" -> detached(group, input, calls);
+            case "timer" -> {
+                String id = group.node().text("id");
+                State tick = id.isBlank() ? input : input.define(id + "-index", false);
+                var result = run(actions(group), tick, calls);
+                yield Boolean.parseBoolean(group.node().text("fork"))
+                        ? new Result(State.merge(List.of(input, result.exit())), List.of(input), result.issues(), result.pending())
+                        : result;
+            }
             default -> run(actions(group), input, calls);
         };
     }

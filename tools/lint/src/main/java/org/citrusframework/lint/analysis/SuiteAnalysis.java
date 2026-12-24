@@ -34,15 +34,20 @@ public final class SuiteAnalysis {
     private final CatalogBundle assets;
     private final List<Diagnostic> issues = new ArrayList<>();
 
-    private SuiteAnalysis(DslFile file, Flow.Calls calls, CatalogBundle assets) {
+    private SuiteAnalysis(DslFile file, Flow.Calls calls, CatalogBundle assets, Operations operations) {
         flow = new Flow(file.source());
-        operations = new Operations(file.source());
+        this.operations = operations;
         this.calls = calls;
         this.assets = assets;
     }
 
     public static List<Diagnostic> check(DslFile file, State seed, Flow.Calls calls, CatalogBundle assets) {
-        var analysis = new SuiteAnalysis(file, calls, assets);
+        return check(file, seed, calls, assets, new Operations(file.source()));
+    }
+
+    public static List<Diagnostic> check(DslFile file, State seed, Flow.Calls calls, CatalogBundle assets,
+                                         Operations operations) {
+        var analysis = new SuiteAnalysis(file, calls, assets, operations);
         var initial = seed.define("citrus.test.name", false).define("citrus.test.package", false);
         if (file.root() instanceof Suite suite) {
             var snapshot = analysis.run(suite.beforeAll(), initial).exit();
@@ -67,8 +72,17 @@ public final class SuiteAnalysis {
         issues.addAll(ready.issues());
 
         var setup = run(before, ready.exit());
-        var body = run(test.actions(), setup.exit());
-        var cleanup = run(test.cleanup(), joinExits(setup, body));
+        // A top-level finally container registers its actions for test cleanup.
+        var actions = new ArrayList<ActionNode>();
+        var deferred = new ArrayList<ActionNode>(test.cleanup());
+        for (var action : test.actions()) {
+            switch (action.kind()) {
+                case "finally", "do-finally" -> deferred.add(action);
+                default -> actions.add(action);
+            }
+        }
+        var body = run(actions, setup.exit());
+        var cleanup = run(deferred, joinExits(setup, body));
         return run(after, joinExits(cleanup)).exit();
     }
 

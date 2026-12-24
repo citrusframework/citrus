@@ -26,6 +26,7 @@ import org.citrusframework.lint.model.Span;
 import org.citrusframework.lint.model.ValueNode;
 
 public final class Expressions {
+    private static final Pattern SEGMENT = Pattern.compile("\\.(?:xpath|jsonPath)\\(");
     private static final Pattern CALL = Pattern.compile("citrus:([a-zA-Z_][a-zA-Z_0-9.-]*)\\(");
 
     private Expressions() {
@@ -72,6 +73,10 @@ public final class Expressions {
                     var name = text.substring(i + 2, end);
                     if (name.contains("citrus:")) {
                         continue;
+                    }
+                    var segment = SEGMENT.matcher(name);
+                    if (name.endsWith(")") && segment.find() && segment.start() > 0) {
+                        name = name.substring(0, segment.start());
                     }
                     parts.add(new Expression.Variable(name, span(value, i, end + 1)));
                     i = end;

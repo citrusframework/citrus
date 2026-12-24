@@ -57,7 +57,20 @@
     </xs:restriction>
   </xs:simpleType>
 
-  <xs:complexType name="MessageType">
+  <xs:complexType name="SelectorType">
+    <xs:sequence>
+      <xs:element name="element" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence/>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="value" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:group name="MessageHeaders">
     <xs:sequence>
       <xs:element name="headers" minOccurs="0">
         <xs:complexType>
@@ -90,7 +103,12 @@
           <xs:attribute name="ignore-case" type="xs:boolean"/>
         </xs:complexType>
       </xs:element>
-      <xs:element name="body" minOccurs="0">
+    </xs:sequence>
+  </xs:group>
+
+  <xs:group name="MessageBody">
+    <xs:sequence>
+      <xs:element name="body">
         <xs:complexType>
           <xs:sequence>
             <xs:element name="builder" type="tns:ScriptType" minOccurs="0"/>
@@ -112,6 +130,11 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
+    </xs:sequence>
+  </xs:group>
+
+  <xs:group name="MessageExpressions">
+    <xs:sequence>
       <xs:element name="expression" minOccurs="0" maxOccurs="unbounded">
         <xs:complexType>
           <xs:sequence/>
@@ -120,12 +143,24 @@
         </xs:complexType>
       </xs:element>
     </xs:sequence>
+  </xs:group>
+
+  <xs:attributeGroup name="MessageAttributes">
     <xs:attribute name="data-dictionary" type="xs:string"/>
     <xs:attribute name="schema-validation" type="xs:boolean"/>
     <xs:attribute name="schema" type="xs:string"/>
     <xs:attribute name="schema-repository" type="xs:string"/>
     <xs:attribute name="name" type="xs:string"/>
     <xs:attribute name="type" type="xs:string"/>
+  </xs:attributeGroup>
+
+  <xs:complexType name="MessageType">
+    <xs:sequence>
+      <xs:group ref="tns:MessageHeaders"/>
+      <xs:group ref="tns:MessageBody" minOccurs="0"/>
+      <xs:group ref="tns:MessageExpressions"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="tns:MessageAttributes"/>
   </xs:complexType>
 
   <xs:complexType name="VariablesType">
@@ -681,6 +716,7 @@
               </xs:documentation>
             </xs:annotation>
           </xs:attribute>
+          <xs:attribute name="timeout" type="xs:string"/>
           <xs:attribute name="auto-connect" type="xs:boolean"/>
           <xs:attribute name="auto-login" type="xs:boolean"/>
           <xs:attribute name="host-key-path" type="xs:string">
@@ -1391,7 +1427,7 @@
           <xs:attribute name="host" type="xs:string"/>
           <xs:attribute name="port" type="xs:string"/>
           <xs:attribute name="binding" type="xs:string" use="required"/>
-          <xs:attribute name="interface" type="xs:string" use="required"/>
+          <xs:attribute name="remote-interfaces" type="xs:string" use="required"/>
           <xs:attribute name="create-registry" type="xs:boolean"/>
           <xs:attribute name="auto-start" type="xs:boolean"/>
           <xs:attribute name="timeout" type="xs:string"/>
@@ -1831,20 +1867,7 @@
   <xs:complexType name="Receive">
     <xs:sequence>
       <xs:element name="description" type="xs:string" minOccurs="0"/>
-      <xs:element name="selector" minOccurs="0">
-        <xs:complexType>
-          <xs:sequence>
-            <xs:element name="element" minOccurs="0" maxOccurs="unbounded">
-              <xs:complexType>
-                <xs:sequence/>
-                <xs:attribute name="name" type="xs:string" use="required"/>
-                <xs:attribute name="value" type="xs:string" use="required"/>
-              </xs:complexType>
-            </xs:element>
-            <xs:element name="value" type="xs:string" minOccurs="0"/>
-          </xs:sequence>
-        </xs:complexType>
-      </xs:element>
+      <xs:element name="selector" type="tns:SelectorType" minOccurs="0"/>
       <xs:element name="message" type="tns:MessageType" minOccurs="0"/>
       <xs:element name="ignore" minOccurs="0" maxOccurs="unbounded">
         <xs:complexType>
@@ -2061,20 +2084,7 @@
 
   <xs:complexType name="PurgeEndpoint">
     <xs:sequence>
-      <xs:element name="selector" minOccurs="0">
-        <xs:complexType>
-          <xs:sequence>
-            <xs:element name="element" minOccurs="0" maxOccurs="unbounded">
-              <xs:complexType>
-                <xs:sequence/>
-                <xs:attribute name="name" type="xs:string" use="required"/>
-                <xs:attribute name="value" type="xs:string" use="required"/>
-              </xs:complexType>
-            </xs:element>
-            <xs:element name="value" type="xs:string" minOccurs="0"/>
-          </xs:sequence>
-        </xs:complexType>
-      </xs:element>
+      <xs:element name="selector" type="tns:SelectorType" minOccurs="0"/>
       <xs:element name="endpoint" minOccurs="0" maxOccurs="unbounded">
         <xs:complexType>
           <xs:sequence/>
@@ -2091,20 +2101,7 @@
 
   <xs:complexType name="ExpectTimeout">
     <xs:sequence>
-      <xs:element name="selector" minOccurs="0">
-        <xs:complexType>
-          <xs:sequence>
-            <xs:element name="element" minOccurs="0" maxOccurs="unbounded">
-              <xs:complexType>
-                <xs:sequence/>
-                <xs:attribute name="name" type="xs:string" use="required"/>
-                <xs:attribute name="value" type="xs:string" use="required"/>
-              </xs:complexType>
-            </xs:element>
-            <xs:element name="value" type="xs:string" minOccurs="0"/>
-          </xs:sequence>
-        </xs:complexType>
-      </xs:element>
+      <xs:element name="selector" type="tns:SelectorType" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute name="endpoint" type="xs:string" use="required"/>
     <xs:attribute name="select" type="xs:string"/>
@@ -2728,6 +2725,17 @@
           </xs:annotation>
           <xs:complexType>
             <xs:choice>
+              <xs:element name="watch">
+                <xs:complexType>
+                  <xs:attribute name="integration" type="xs:string" use="required"/>
+                  <xs:attribute name="auto-remove" type="xs:boolean"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="unwatch">
+                <xs:complexType>
+                  <xs:attribute name="integration" type="xs:string"/>
+                </xs:complexType>
+              </xs:element>
               <xs:element name="cmd">
                 <xs:complexType>
                   <xs:choice>
@@ -2972,6 +2980,7 @@
                           <xs:element name="source" type="xs:string" minOccurs="0"/>
                         </xs:sequence>
                         <xs:attribute name="name" type="xs:string"/>
+                        <xs:attribute name="port" type="xs:int"/>
                         <xs:attribute name="file" type="xs:string"/>
                       </xs:complexType>
                     </xs:element>
@@ -3175,6 +3184,17 @@
           </xs:annotation>
           <xs:complexType>
             <xs:choice>
+              <xs:element name="watch">
+                <xs:complexType>
+                  <xs:attribute name="integration" type="xs:string" use="required"/>
+                  <xs:attribute name="auto-remove" type="xs:boolean"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="unwatch">
+                <xs:complexType>
+                  <xs:attribute name="integration" type="xs:string"/>
+                </xs:complexType>
+              </xs:element>
               <xs:element name="cmd">
                 <xs:complexType>
                   <xs:choice>
@@ -3419,6 +3439,7 @@
                           <xs:element name="source" type="xs:string" minOccurs="0"/>
                         </xs:sequence>
                         <xs:attribute name="name" type="xs:string"/>
+                        <xs:attribute name="port" type="xs:int"/>
                         <xs:attribute name="file" type="xs:string"/>
                       </xs:complexType>
                     </xs:element>
@@ -3660,7 +3681,7 @@
         <xs:element name="receive-request">
           <xs:complexType>
             <xs:sequence>
-              <xs:element name="selector" type="xs:string" minOccurs="0"/>
+              <xs:element name="selector" type="tns:SelectorType" minOccurs="0"/>
               <xs:choice>
                 <xs:element name="GET" type="tns:HttpRequest"/>
                 <xs:element name="POST" type="tns:HttpRequest"/>
@@ -3685,7 +3706,7 @@
         <xs:element name="receive-response">
           <xs:complexType>
             <xs:sequence>
-              <xs:element name="selector" type="xs:string" minOccurs="0"/>
+              <xs:element name="selector" type="tns:SelectorType" minOccurs="0"/>
               <xs:element name="response" type="tns:HttpResponse"/>
               <xs:element name="validate" minOccurs="0" maxOccurs="unbounded" type="tns:Validate"/>
               <xs:element name="extract" minOccurs="0" maxOccurs="unbounded" type="tns:Extract"/>
@@ -3732,9 +3753,32 @@
     <xs:attribute name="server" type="xs:string"/>
   </xs:complexType>
 
+  <xs:complexType name="HttpCookie">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="value" type="xs:string" use="required"/>
+    <xs:attribute name="max-age" type="xs:int"/>
+    <xs:attribute name="path" type="xs:string"/>
+    <xs:attribute name="domain" type="xs:string"/>
+    <xs:attribute name="secure" type="xs:boolean"/>
+    <xs:attribute name="http-only" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="HttpMessage">
+    <xs:sequence>
+      <xs:group ref="tns:MessageHeaders"/>
+      <xs:element name="cookie" type="tns:HttpCookie" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:sequence minOccurs="0">
+        <xs:group ref="tns:MessageBody"/>
+        <xs:element name="cookie" type="tns:HttpCookie" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:group ref="tns:MessageExpressions"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="tns:MessageAttributes"/>
+  </xs:complexType>
+
   <xs:complexType name="HttpRequest">
     <xs:complexContent>
-      <xs:extension base="tns:MessageType">
+      <xs:extension base="tns:HttpMessage">
         <xs:sequence>
           <xs:element name="param" minOccurs="0" maxOccurs="unbounded">
             <xs:complexType>
@@ -3744,6 +3788,7 @@
             </xs:complexType>
           </xs:element>
         </xs:sequence>
+        <xs:attribute name="context-path" type="xs:string"/>
         <xs:attribute name="path" type="xs:string"/>
         <xs:attribute name="content-type" type="xs:string"/>
         <xs:attribute name="accept" type="xs:string"/>
@@ -3754,7 +3799,7 @@
 
   <xs:complexType name="HttpResponse">
     <xs:complexContent>
-      <xs:extension base="tns:MessageType">
+      <xs:extension base="tns:HttpMessage">
         <xs:attribute name="status" type="xs:string"/>
         <xs:attribute name="reason-phrase" type="xs:string"/>
         <xs:attribute name="version" type="xs:string"/>
@@ -4497,6 +4542,15 @@
         </xs:element>
         <xs:element name="delete-service">
           <xs:complexType>
+            <xs:sequence>
+              <xs:element name="validate" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="path" type="xs:string" use="required"/>
+                  <xs:attribute name="value" type="xs:string"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="result" type="xs:string"/>
             <xs:attribute name="name" use="required" type="xs:string"/>
           </xs:complexType>
         </xs:element>
@@ -5692,7 +5746,7 @@
           <xs:complexType>
             <xs:sequence>
               <xs:element name="element" type="tns:WebElementType"/>
-              <xs:element name="validate">
+              <xs:element name="validate" minOccurs="0">
                 <xs:complexType>
                   <xs:sequence>
                     <xs:element name="attributes" minOccurs="0">
@@ -5967,6 +6021,7 @@
 
         <xs:element name="open-window">
           <xs:complexType>
+            <xs:attribute name="type" type="xs:string"/>
             <xs:attribute name="name" type="xs:string" use="required"/>
           </xs:complexType>
         </xs:element>
@@ -6002,7 +6057,9 @@
           <xs:complexType>
             <xs:sequence>
               <xs:element name="text" type="xs:string" minOccurs="0"/>
+              <xs:element name="alert-input" type="xs:string" minOccurs="0"/>
             </xs:sequence>
+            <xs:attribute name="input" type="xs:string"/>
             <xs:attribute name="text" type="xs:string"/>
             <xs:attribute name="accept" type="xs:boolean" use="required"/>
           </xs:complexType>
@@ -6020,7 +6077,10 @@
           <xs:attribute name="value" type="xs:string" use="required"/>
         </xs:complexType>
       </xs:element>
+      <xs:element name="shadow-root" type="tns:WebElementType" minOccurs="0"/>
+      <xs:element name="relative-to" type="tns:WebElementType" minOccurs="0"/>
     </xs:sequence>
+    <xs:attribute name="direction" type="xs:string"/>
     <xs:attribute name="id" type="xs:string"/>
     <xs:attribute name="name" type="xs:string"/>
     <xs:attribute name="tag-name" type="xs:string"/>

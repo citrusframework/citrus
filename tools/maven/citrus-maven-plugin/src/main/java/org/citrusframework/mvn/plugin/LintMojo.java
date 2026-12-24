@@ -25,8 +25,10 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.apache.maven.plugin.AbstractMojo;
@@ -58,6 +60,10 @@ public class LintMojo extends AbstractMojo {
     /** Exact paths relative to the analysis root to omit from directory discovery. */
     @Parameter
     File excludesFile;
+
+    /** Source-specific variable and named template inputs provided by the test harness. */
+    @Parameter
+    File bindingsFile;
 
     /** Known error lines from a previous lint report. Unmatched entries fail the build. */
     @Parameter
@@ -99,7 +105,7 @@ public class LintMojo extends AbstractMojo {
             var inputs = testSourceTree == null ? sources.stream().map(Path::of).toList() : discover(base);
             var request = new LintRequest(base, inputs,
                     resourceRoots.stream().map(Path::of).toList(), externalVariables, externalEndpoints,
-                    failOnError, failOnWarning);
+                    failOnError, failOnWarning, bindings(base));
             result = new LintRunner().run(request, exclusions(base));
             if (baselineFile != null && result.outcome() != LintResult.Outcome.INCOMPLETE) {
                 result = compare(request, result);
@@ -146,6 +152,35 @@ public class LintMojo extends AbstractMojo {
         }
         getLog().info("Scanning " + directories.size() + " test resource directories");
         return directories.stream().sorted().toList();
+    }
+
+    private Map<Path, LintRequest.Bindings> bindings(Path base) throws IOException {
+        var inputs = new LinkedHashMap<Path, LintRequest.Bindings>();
+        if (bindingsFile == null) {
+            return inputs;
+        }
+        for (String entry : entries(bindingsFile)) {
+            String[] fields = entry.strip().split("\\s+");
+            Path source = base.resolve(fields[0]).toRealPath();
+            if (fields.length < 2 || !source.startsWith(base) || !Files.isRegularFile(source) || inputs.containsKey(source)) {
+                throw new IOException("Invalid or duplicate lint binding source: " + fields[0]);
+            }
+            var variables = new LinkedHashSet<String>();
+            var templates = new LinkedHashSet<String>();
+            for (int i = 1; i < fields.length; i++) {
+                String[] binding = fields[i].split(":", 2);
+                var names = switch (binding[0]) {
+                    case "variable" -> variables;
+                    case "template" -> templates;
+                    default -> throw new IOException("Unknown lint binding: " + fields[i]);
+                };
+                if (binding.length != 2 || binding[1].isBlank() || !names.add(binding[1])) {
+                    throw new IOException("Invalid or duplicate lint binding: " + fields[i]);
+                }
+            }
+            inputs.put(source, new LintRequest.Bindings(variables, templates));
+        }
+        return inputs;
     }
 
     private Set<Path> exclusions(Path base) throws IOException {

@@ -36,6 +36,33 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 class LintMojoTest {
     @Test
+    void limitsHarnessBindingsToTheirDeclaredSource(@TempDir Path base) throws IOException {
+        var mojo = new LintMojo();
+        mojo.basedir = base.toFile();
+        Path dir = Files.createDirectories(base.resolve("src/test/resources"));
+        String yaml = """
+                name: test
+                actions:
+                  - applyTemplate:
+                      name: print
+                      parameters:
+                        - {name: text, value: "${greeting}"}
+                """;
+        Path first = Files.writeString(dir.resolve("One.citrus.yaml"), yaml);
+        assertThrows(MojoFailureException.class, mojo::execute);
+        mojo.bindingsFile = Files.writeString(base.resolve("bindings"),
+                "src/test/resources/One.citrus.yaml variable:greeting template:print").toFile();
+        assertDoesNotThrow(mojo::execute);
+        Files.writeString(first, yaml.replace("greeting", "typo"));
+        assertThrows(MojoFailureException.class, mojo::execute);
+        Files.writeString(first, yaml);
+        Files.writeString(dir.resolve("Two.citrus.yaml"), yaml);
+        assertThrows(MojoFailureException.class, mojo::execute);
+        Files.writeString(mojo.bindingsFile.toPath(), "src/test/resources/One.citrus.yaml unknown:foo");
+        assertThrows(MojoExecutionException.class, mojo::execute);
+    }
+
+    @Test
     void mapsOutcomesAndHonorsBothSkipFlags(@TempDir Path base) throws IOException {
         var mojo = new LintMojo();
         var log = mock(Log.class);

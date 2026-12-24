@@ -68,6 +68,39 @@ class SchemaChecksTest {
     }
 
     @Test
+    void acceptsRuntimeYamlBindings() {
+        check("""
+                name: bindings
+                endpoints:
+                  - direct: {name: inbox, queue-name: incoming, auto-create-queue: true}
+                  - rmi: {server: {name: service, remote-interfaces: example.Service, create-registry: true}}
+                  - rmi: {client: {name: caller, host: localhost, port: 2199}}
+                actions:
+                  - jbang: {command: version, args: [{value: "--verbose"}]}
+                  - testcontainers: {compose: {down: {}}}
+                  - purgeQueues: {queue: incoming}
+                  - sql: {dataSource: db, statements: [{statement: query}], ignoreErrors: "true"}
+                  - http: {client: client, sendRequest: {fork: "false", GET: {}}}
+                  - createEndpoint: {type: direct, properties: {queue-name: incoming, timeout: 2000}}
+                """, Kind.TEST);
+        assertTrue(issues.isEmpty(), issues::toString);
+    }
+
+    @Test
+    void rejectsInvalidRuntimeYamlBindings() {
+        for (var field : List.of(
+                "actions: [{jbang: {args: [{name: flag}]}}]",
+                "actions: [{jbang: {systemProperties: [{value: x}]}}]",
+                "actions: [{sql: {dataSource: db, statements: [{statement: query}], ignoreErrors: 'invalid'}}]",
+                "actions: [{createEndpoint: {type: direct, properties: {timeout: [1]}}}]",
+                "actions: []\nendpoints: [{rmi: {client: {bad: value}}}]",
+                "actions: []\nendpoints: [{direct: {queue-typo: incoming}}]")) {
+            check("name: t\n" + field, Kind.TEST);
+            assertTrue(issues.stream().anyMatch(issue -> issue.rule().id().equals("dsl-schema-error")), field);
+        }
+    }
+
+    @Test
     void acceptsGraphQlAndGrpcXmlActions() throws IOException {
         for (var endpoint : List.of("graphql", "grpc")) {
             var dir = Path.of(System.getProperty("basedir", "."), "../../endpoints/citrus-" + endpoint,

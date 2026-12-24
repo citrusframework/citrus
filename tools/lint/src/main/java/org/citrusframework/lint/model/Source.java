@@ -19,6 +19,7 @@ package org.citrusframework.lint.model;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 /** Original document and its line index. Locations can outlive the source buffer. */
@@ -33,7 +34,18 @@ public final class Source {
     private final String text;
     private final int[] lineStarts;
 
+    private final Set<String> endpointBuilders;
+
+    public boolean hasEndpointBuilder(String name) {
+        return endpointBuilders.contains(name);
+    }
+
     public Source(Path path, Format format, String text) {
+        this(path, format, text, Set.of());
+    }
+
+    public Source(Path path, Format format, String text, Set<String> endpointBuilders) {
+        this.endpointBuilders = Set.copyOf(endpointBuilders);
         this.path = Objects.requireNonNull(path);
         this.format = Objects.requireNonNull(format);
         this.text = Objects.requireNonNull(text);
