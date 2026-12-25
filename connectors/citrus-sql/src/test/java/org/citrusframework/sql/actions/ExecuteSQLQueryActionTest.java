@@ -254,6 +254,25 @@ public class ExecuteSQLQueryActionTest extends UnitTestSupport {
     }
 
     @Test
+    public void testExtractToVariablesUpperCaseResultColumnNames() {
+        reset(jdbcTemplate);
+
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("ID", "5");
+        resultMap.put("STATUS", "in_progress");
+
+        when(jdbcTemplate.queryForList(DB_STMT_1)).thenReturn(Collections.singletonList(resultMap));
+
+        executeSQLQueryAction.statements(Collections.singletonList(DB_STMT_1));
+        executeSQLQueryAction.extract("id", "orderId");
+        executeSQLQueryAction.extract("status", "orderStatus");
+        executeSQLQueryAction.build().execute(context);
+
+        Assertions.assertEquals("5", context.getVariable("${orderId}"));
+        Assertions.assertEquals("in_progress", context.getVariable("${orderStatus}"));
+    }
+
+    @Test
     public void testExtractToVariablesUnknownColumnMapping() {
         Assertions.assertThrows(CitrusRuntimeException.class, () -> {
             String sql = DB_STMT_1;
@@ -302,6 +321,22 @@ public class ExecuteSQLQueryActionTest extends UnitTestSupport {
         executeSQLQueryAction.statements(Collections.singletonList(sql));
         executeSQLQueryAction.validate("ORDERTYPE", "small");
         executeSQLQueryAction.validate("STATUS", "in_progress");
+        executeSQLQueryAction.build().execute(context);
+    }
+
+    @Test
+    public void testResultSetValidationUpperCaseResultColumnNames() {
+        reset(jdbcTemplate);
+
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("ID", "5");
+        resultMap.put("STATUS", "in_progress");
+
+        when(jdbcTemplate.queryForList(DB_STMT_1)).thenReturn(Collections.singletonList(resultMap));
+
+        executeSQLQueryAction.statements(Collections.singletonList(DB_STMT_1));
+        executeSQLQueryAction.validate("id", "5");
+        executeSQLQueryAction.validate("status", "in_progress");
         executeSQLQueryAction.build().execute(context);
     }
 
