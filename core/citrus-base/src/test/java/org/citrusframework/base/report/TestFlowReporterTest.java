@@ -24,7 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -404,7 +404,7 @@ public class TestFlowReporterTest {
         metaInfo.setAuthor("theAuthor");
         metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
 
-        Map<String, Object> parameters = new HashMap<>();
+        Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("foo", "bar");
         parameters.put("baz", "baz");
 
@@ -435,12 +435,12 @@ public class TestFlowReporterTest {
               "className": "FooTest",
               "parameters": [
                 {
-                  "name": "baz",
-                  "value": "baz"
-                },
-                {
                   "name": "foo",
                   "value": "bar"
+                },
+                {
+                  "name": "baz",
+                  "value": "baz"
                 }
               ],
               "result": "SUCCESS",
@@ -1212,7 +1212,7 @@ public class TestFlowReporterTest {
         metaInfo.setAuthor("theAuthor");
         metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
 
-        Map<String, Object> parameters = new HashMap<>();
+        Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("foo", "bar");
         parameters.put("baz", "baz");
 
@@ -1240,10 +1240,10 @@ public class TestFlowReporterTest {
             name: "fooTest"
             className: "FooTest"
             parameters:
-              - name: "baz"
-                value: "baz"
               - name: "foo"
                 value: "bar"
+              - name: "baz"
+                value: "baz"
             result: "SUCCESS"
             duration: 2000
           actions:
