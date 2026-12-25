@@ -48,7 +48,6 @@ import org.citrusframework.api.container.AfterTest;
 import org.citrusframework.api.container.BeforeTest;
 import org.citrusframework.base.report.TestFlowReportLocation;
 import org.citrusframework.base.report.TestFlowReporter;
-import org.citrusframework.container.Template;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointBuilder;
@@ -308,8 +307,6 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             TestAction nested = null;
             if (current instanceof TestActionContainer container) {
                 nested = container.getFailedAction();
-            } else if (current instanceof Template template) {
-                nested = template.getFailedAction();
             }
             if (nested == null || nested == current) {
                 break;

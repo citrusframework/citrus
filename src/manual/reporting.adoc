@@ -397,6 +397,9 @@ entry per iteration in `iterations` instead, and each iteration lists only the t
 iteration that stops at a failed test action ends with this action. The numbers in the `path` of the nested test actions
 continue across the iterations.
 
+A template holds the test actions that it has executed in `actions`, too. When one of them fails, `failedAction` names this
+test action and not the template.
+
 A failed `receive` action adds three optional properties wherever it appears in the flow, including nested actions and iterations:
 
 * `expected` - the payload of the control message.
