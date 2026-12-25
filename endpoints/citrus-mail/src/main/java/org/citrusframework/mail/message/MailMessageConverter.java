@@ -358,7 +358,18 @@ public class MailMessageConverter implements MessageConverter<MimeMailMessage, M
         final String charsetPrefix = "charset=";
         if (org.apache.commons.lang3.StringUtils.contains(contentType, charsetPrefix)) {
             String charsetName = org.apache.commons.lang3.StringUtils.substringAfter(contentType, charsetPrefix);
-            return org.apache.commons.lang3.StringUtils.substringBefore(charsetName, ";");
+            charsetName = org.apache.commons.lang3.StringUtils.strip(org.apache.commons.lang3.StringUtils.substringBefore(charsetName, ";"));
+            if (charsetName.length() > 1
+                    && ((charsetName.startsWith("\"") && charsetName.endsWith("\""))
+                    || (charsetName.startsWith("'") && charsetName.endsWith("'")))) {
+                charsetName = charsetName.substring(1, charsetName.length() - 1).trim();
+            }
+
+            if (org.apache.commons.lang3.StringUtils.isBlank(charsetName)) {
+                return CitrusSettings.getFileEncoding();
+            }
+
+            return charsetName;
         } else {
             return CitrusSettings.getFileEncoding();
         }

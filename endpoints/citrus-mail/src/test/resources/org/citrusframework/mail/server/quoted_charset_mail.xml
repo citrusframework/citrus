@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<mail-message xmlns="http://www.citrusframework.org/schema/mail/message">
+  <from>foo@mail.com</from>
+  <to>bar@mail.com</to>
+  <subject>Quoted Charset Testmail</subject>
+  <body>
+    <contentType>text/plain; charset="UTF-8"</contentType>
+    <content>Lorem ipsum dolor sit amet, consectetur adipisici elit, sed eiusmod tempor incidunt ut labore et dolore magna aliqua.</content>
+    <attachments>
+      <attachment>
+        <contentType>text/html; charset="UTF-8"</contentType>
+        <content>&lt;html&gt;
+&lt;head&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;h1&gt;HTML Attachment&lt;/h1&gt;
+&lt;/body&gt;
+&lt;/html&gt;</content>
+        <fileName>index.html</fileName>
+      </attachment>
+    </attachments>
+  </body>
+</mail-message>
