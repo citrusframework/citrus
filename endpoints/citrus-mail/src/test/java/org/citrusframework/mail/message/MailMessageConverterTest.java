@@ -37,4 +37,21 @@ public class MailMessageConverterTest {
         assertEquals(CitrusSettings.getFileEncoding(), parseCharsetFromContentType("text/plain"));
         assertEquals(CitrusSettings.getFileEncoding(), parseCharsetFromContentType("text/plain   ;    "));
     }
+
+    @Test
+    public void testParseCharsetFromContentTypeQuotedValues() {
+        assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain; charset=\"UTF-8\""));
+        assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain;charset=\"UTF-8\""));
+        assertEquals(StandardCharsets.ISO_8859_1.name(), parseCharsetFromContentType("text/*; charset=\"ISO-8859-1\""));
+        assertEquals(StandardCharsets.ISO_8859_1.name(), parseCharsetFromContentType("*/*;     charset=\"ISO-8859-1\""));
+        assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain; charset=\" UTF-8 \""));
+    }
+
+    @Test
+    public void testParseCharsetFromContentTypePaddedValues() {
+        assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain; charset= UTF-8 "));
+        assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain; charset=UTF-8 ;"));
+        assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain; charset=UTF-8 ; level=1"));
+        assertEquals(CitrusSettings.getFileEncoding(), parseCharsetFromContentType("text/plain; charset=\"\""));
+    }
 }

@@ -119,6 +119,36 @@ class MailClientTest extends AbstractUnitTest {
 
     }
 
+    @Test
+    void testSendMultipartMailMessageObjectWithQuotedCharset() throws Exception {
+        MailRequest mailRequest = (MailRequest) new MailMarshaller().unmarshal(
+                new StreamSource(
+                    Resources.create("quoted_charset_mail.xml", MailServer.class).getInputStream()
+                )
+        );
+
+        doAnswer(invocation -> {
+            MimeMessage mimeMessage = (MimeMessage) invocation.getArguments()[0];
+            Assertions.assertEquals("foo@mail.com", getAddresses(mimeMessage.getFrom()));
+            Assertions.assertEquals("bar@mail.com", getAddresses(mimeMessage.getRecipients(Message.RecipientType.TO)));
+            Assertions.assertEquals("Quoted Charset Testmail", mimeMessage.getSubject());
+            Assertions.assertEquals(MimeMultipart.class, mimeMessage.getContent().getClass());
+
+            MimeMultipart multipart = (MimeMultipart) mimeMessage.getContent();
+
+            Assertions.assertEquals(2L, multipart.getCount());
+            Assertions.assertTrue(multipart.getContentType().startsWith("multipart/mixed"));
+            Assertions.assertTrue(((MimeMultipart) multipart.getBodyPart(0).getContent()).getBodyPart(0).getContentType().startsWith("text/plain"));
+            Assertions.assertEquals("Lorem ipsum dolor sit amet, consectetur adipisici elit, sed eiusmod tempor incidunt ut labore et dolore magna aliqua.", ((MimeMultipart) multipart.getBodyPart(0).getContent()).getBodyPart(0).getContent().toString());
+            Assertions.assertEquals("index.html", multipart.getBodyPart(1).getFileName());
+            Assertions.assertEquals("attachment", multipart.getBodyPart(1).getDisposition());
+            Assertions.assertEquals("<html><head></head><body><h1>HTMLAttachment</h1></body></html>", multipart.getBodyPart(1).getContent().toString().replaceAll("\\s", ""));
+            return null;
+        }).when(mailSenderMock).send(any(MimeMessage.class));
+
+        fixture.send(new DefaultMessage(mailRequest), context);
+    }
+
     private String getAddresses(Address[] addressList) {
         StringBuilder builder = new StringBuilder();
 
