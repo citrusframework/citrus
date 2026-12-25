@@ -23,13 +23,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActionSourceLocations;
-import org.citrusframework.actions.AbstractTestAction;
 import org.citrusframework.api.container.ApplyTemplateBuilder;
 import org.citrusframework.api.container.TemplateLoader;
 import org.citrusframework.context.TestContext;
@@ -60,10 +58,7 @@ import org.slf4j.LoggerFactory;
  *
  * @since 2007
  */
-public class Template extends AbstractTestAction {
-
-    /** List of actions to be executed */
-    private final List<TestActionBuilder<?>> actions;
+public class Template extends AbstractActionContainer {
 
     private final String templateName;
 
@@ -73,8 +68,8 @@ public class Template extends AbstractTestAction {
     /** Should variables effect the global variables scope? */
     private final boolean globalContext;
 
-    /** First nested action that failed during the last execution, if any */
-    private TestAction failedAction;
+    /** Test context of the last execution, the nested actions run in it */
+    private volatile TestContext executionContext;
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(Template.class);
@@ -86,27 +81,20 @@ public class Template extends AbstractTestAction {
     public Template(AbstractTemplateBuilder<? extends Template, ?> builder) {
         super(Optional.ofNullable(builder.templateName)
                 .map(name  -> "template:" + name)
-                .orElse("template"), builder);
+                .orElse("template"), builder, builder.actions);
 
         this.templateName = builder.templateName;
-        this.actions = builder.actions;
         this.parameter = builder.parameter;
         this.globalContext = builder.globalContext;
     }
 
     @Override
     public void doExecute(TestContext context) {
-        failedAction = null;
         logger.debug("Executing template '{}' with {} embedded actions", getTemplateName(), actions.size());
 
-        TestContext innerContext;
-
         //decide whether to use global test context or not
-        if (globalContext) {
-            innerContext = context;
-        } else {
-            innerContext = TestContextFactory.copyOf(context);
-        }
+        TestContext innerContext = globalContext ? context : TestContextFactory.copyOf(context);
+        executionContext = innerContext;
 
         for (Entry<String, String> entry : parameter.entrySet()) {
             String param = entry.getKey();
@@ -123,18 +111,17 @@ public class Template extends AbstractTestAction {
         }
 
         for (TestActionBuilder<?> action: actions) {
-            TestAction testAction = TestActionSourceLocations.build(action);
-            try {
-                testAction.execute(innerContext);
-            } catch (RuntimeException | Error e) {
-                if (failedAction == null) {
-                    failedAction = testAction;
-                }
-                throw e;
-            }
+            executeAction(TestActionSourceLocations.build(action), innerContext);
         }
 
         logger.info("Template '{}' was executed successfully", getTemplateName());
+    }
+
+    @Override
+    public boolean isDone(TestContext context) {
+        // nested actions may need variables that only exist in the context of the template
+        TestContext innerContext = executionContext;
+        return super.isDone(innerContext != null ? innerContext : context);
     }
 
     /**
@@ -154,14 +141,6 @@ public class Template extends AbstractTestAction {
     }
 
     /**
-     * Gets the actions.
-     * @return the actions
-     */
-    public List<TestAction> getActions() {
-        return actions.stream().map(action -> TestActionSourceLocations.build(action)).collect(Collectors.toList());
-    }
-
-    /**
      * Gets the list of action builders.
      * @return the action builders.
      */
@@ -171,14 +150,6 @@ public class Template extends AbstractTestAction {
 
     public String getTemplateName() {
         return templateName;
-    }
-
-    /**
-     * Gets the first nested action that failed during the last execution, if any.
-     * @return the failed nested action or null
-     */
-    public TestAction getFailedAction() {
-        return failedAction;
     }
 
     /**

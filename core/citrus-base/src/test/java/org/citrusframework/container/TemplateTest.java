@@ -18,10 +18,14 @@ package org.citrusframework.container;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.citrusframework.TestAction;
+import org.citrusframework.TestActor;
 import org.citrusframework.base.UnitTestSupport;
 import org.citrusframework.actions.EchoAction;
+import org.citrusframework.actions.FailAction;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -109,5 +113,56 @@ public class TemplateTest extends UnitTestSupport {
         }
 
         Assertions.fail("Missing CitrusRuntimeException due to unknown parameter");
+    }
+
+    @Test
+    public void shouldWaitForAsyncActionsWithContextOfTemplate() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
+        TestAction blocking = ctx -> {
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        // the condition needs a parameter that only exists in the context of the template
+        Template template = new Template.Builder()
+                .parameter("run", "true")
+                .globalContext(false)
+                .actions(new Conditional.Builder()
+                        .when("${run} = true")
+                        .actions(new Async.Builder().actions(blocking).successAction(ctx -> finished.countDown()))
+                        .build())
+                .build();
+        template.execute(context);
+
+        Assertions.assertFalse(template.isDone(context));
+
+        release.countDown();
+        Assertions.assertTrue(finished.await(10, TimeUnit.SECONDS));
+        long end = System.currentTimeMillis() + 10_000;
+        while (!template.isDone(context) && System.currentTimeMillis() < end) {
+            Thread.sleep(10);
+        }
+        Assertions.assertTrue(template.isDone(context));
+    }
+
+    @Test
+    public void shouldKeepBuilderPropertiesAndFailedAction() {
+        TestActor actor = new TestActor();
+        FailAction fail = new FailAction.Builder().build();
+        Template template = new Template.Builder()
+                .templateName("broken")
+                .description("Some template")
+                .actor(actor)
+                .actions(fail)
+                .build();
+
+        Assertions.assertEquals("template:broken", template.getName());
+        Assertions.assertEquals("Some template", template.getDescription());
+        Assertions.assertSame(actor, template.getActor());
+        Assertions.assertThrows(CitrusRuntimeException.class, () -> template.execute(context));
+        Assertions.assertSame(fail, template.getFailedAction());
     }
 }
