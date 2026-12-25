@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import jakarta.annotation.Nonnull;
@@ -59,7 +60,7 @@ public final class TestResult {
     /**
      * Optional test parameters
      */
-    private final Map<String, Object> parameters = new HashMap<>();
+    private final Map<String, Object> parameters = new LinkedHashMap<>();
 
     /**
      * Failure cause
@@ -205,6 +206,11 @@ public final class TestResult {
     @Nullable
     public String getFailureStack() {
         return failureStack;
+    }
+
+    public TestResult withFailureStack(String failureStack) {
+        this.failureStack = failureStack;
+        return this;
     }
 
     @Nullable
