@@ -63,7 +63,7 @@ public class StringParameter implements ParameterizedValidationMatcher.ControlPa
         return value;
     }
 
-    @SchemaProperty(required = true, description = "The expected control value.")
+    @SchemaProperty(position = 0, required = true, description = "The expected control value.")
     public void setValue(String value) {
         this.value = value;
     }

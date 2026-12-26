@@ -162,7 +162,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return length;
         }
 
-        @SchemaProperty(required = true, description = "Defines the length of the generated string.")
+        @SchemaProperty(position = 0, required = true, description = "Defines the length of the generated string.")
         public void setLength(int length) {
             this.length = length;
         }
@@ -171,6 +171,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return includeNumbers;
         }
 
+        @SchemaProperty(position = 2, description = "When enabled the generated string includes numbers.")
         public void setIncludeNumbers(boolean includeNumbers) {
             this.includeNumbers = includeNumbers;
         }
@@ -179,7 +180,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return minNumberOfLetters;
         }
 
-        @SchemaProperty(description = "Number of letters that must be part of the generated string.")
+        @SchemaProperty(position = 3, description = "Number of letters that must be part of the generated string.")
         public void setMinNumberOfLetters(int minNumberOfLetters) {
             this.minNumberOfLetters = minNumberOfLetters;
         }
@@ -188,7 +189,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return notationMethod;
         }
 
-        @SchemaProperty(description = "The notation method to use.")
+        @SchemaProperty(position = 1, description = "The notation method to use.")
         public void setNotationMethod(NotationMethod notationMethod) {
             this.notationMethod = notationMethod;
         }

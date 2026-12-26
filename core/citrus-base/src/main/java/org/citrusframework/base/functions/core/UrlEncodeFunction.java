@@ -70,7 +70,7 @@ public class UrlEncodeFunction implements ParameterizedFunction<UrlEncodeFunctio
             return value;
         }
 
-        @SchemaProperty(required = true, description = "The value to perform substring.")
+        @SchemaProperty(position = 0, required = true, description = "The value to perform substring.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -79,7 +79,7 @@ public class UrlEncodeFunction implements ParameterizedFunction<UrlEncodeFunctio
             return charset;
         }
 
-        @SchemaProperty(description = "Optional charset used to decode.", defaultValue = "UTF-8")
+        @SchemaProperty(position = 1, description = "Optional charset used to decode.", defaultValue = "UTF-8")
         public void setCharset(String charset) {
             this.charset = charset;
         }

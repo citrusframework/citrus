@@ -99,7 +99,7 @@ public class ServiceClusterIpFunction implements ParameterizedFunction<ServiceCl
             return serviceName;
         }
 
-        @SchemaProperty(required = true, description = "The Kubernetes service name.")
+        @SchemaProperty(position = 0, required = true, description = "The Kubernetes service name.")
         public void setServiceName(String serviceName) {
             this.serviceName = serviceName;
         }
@@ -108,7 +108,7 @@ public class ServiceClusterIpFunction implements ParameterizedFunction<ServiceCl
             return namespace;
         }
 
-        @SchemaProperty(description = "The Kubernetes namespace.")
+        @SchemaProperty(position = 1, description = "The Kubernetes namespace.")
         public void setNamespace(String namespace) {
             this.namespace = namespace;
         }

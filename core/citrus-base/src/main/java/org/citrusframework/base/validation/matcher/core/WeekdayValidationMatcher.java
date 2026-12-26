@@ -156,7 +156,7 @@ public class WeekdayValidationMatcher implements ParameterizedValidationMatcher<
             return weekday;
         }
 
-        @SchemaProperty(required = true, description = "The expected weekday.")
+        @SchemaProperty(position = 0, required = true, description = "The expected weekday.")
         public void setWeekday(Weekday weekday) {
             this.weekday = weekday;
         }
@@ -165,7 +165,7 @@ public class WeekdayValidationMatcher implements ParameterizedValidationMatcher<
             return dateFormat;
         }
 
-        @SchemaProperty(description = "The date format string.", defaultValue = "dd.MM.yyyy")
+        @SchemaProperty(position = 1, description = "The date format string.", defaultValue = "dd.MM.yyyy")
         public void setDateFormat(String dateFormat) {
             this.dateFormat = dateFormat;
         }

@@ -289,10 +289,8 @@ public class JsonPatchFunction implements ParameterizedFunction<JsonPatchFunctio
             return operation;
         }
 
-        @SchemaProperty(
-            required = true,
-            description = "JSON Patch operation type. One of: add, remove, replace, move, copy."
-        )
+        @SchemaProperty(position = 0, required = true,
+            description = "JSON Patch operation type. One of: add, remove, replace, move, copy.")
         public void setOperation(String operation) {
             this.operation = operation;
         }
@@ -301,10 +299,8 @@ public class JsonPatchFunction implements ParameterizedFunction<JsonPatchFunctio
             return path;
         }
 
-        @SchemaProperty(
-            required = true,
-            description = "JSONPath expression to the target element (e.g. '$.items[0].name')."
-        )
+        @SchemaProperty(position = 1, required = true,
+            description = "JSONPath expression to the target element (e.g. '$.items[0].name').")
         public void setPath(String path) {
             this.path = path;
         }
@@ -313,9 +309,7 @@ public class JsonPatchFunction implements ParameterizedFunction<JsonPatchFunctio
             return value;
         }
 
-        @SchemaProperty(
-            description = "Value for add/replace operations, or source path for move/copy operations."
-        )
+        @SchemaProperty(position = 2, description = "Value for add/replace operations, or source path for move/copy operations.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -364,7 +358,7 @@ public class JsonPatchFunction implements ParameterizedFunction<JsonPatchFunctio
             return source;
         }
 
-        @SchemaProperty(required = true, description = "The JSON source content to be patched as inline data.")
+        @SchemaProperty(position = 0, required = true, description = "The JSON source content to be patched as inline data.")
         public void setSource(String source) {
             this.source = source;
         }
@@ -373,10 +367,8 @@ public class JsonPatchFunction implements ParameterizedFunction<JsonPatchFunctio
             return operations;
         }
 
-        @SchemaProperty(
-            required = true,
-            description = "List of JSON Patch operations (add, remove, replace, move, copy) applied to the source JSON."
-        )
+        @SchemaProperty(position = 1, required = true,
+            description = "List of JSON Patch operations (add, remove, replace, move, copy) applied to the source JSON.")
         public void setOperations(List<PatchOperation> operations) {
             this.operations.clear();
             if (operations != null) {

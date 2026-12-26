@@ -68,7 +68,7 @@ public class XpathFunction implements ParameterizedFunction<XpathFunction.Parame
             return source;
         }
 
-        @SchemaProperty(required = true, description = "The XML source as inline data.")
+        @SchemaProperty(position = 0, required = true, description = "The XML source as inline data.")
         public void setSource(String source) {
             this.source = source;
         }
@@ -77,7 +77,7 @@ public class XpathFunction implements ParameterizedFunction<XpathFunction.Parame
             return expression;
         }
 
-        @SchemaProperty(description = "The XPath expression to evaluate.")
+        @SchemaProperty(position = 1, description = "The XPath expression to evaluate.")
         public void setExpression(String expression) {
             this.expression = expression;
         }

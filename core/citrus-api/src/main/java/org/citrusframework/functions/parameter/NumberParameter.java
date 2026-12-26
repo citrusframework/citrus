@@ -51,7 +51,7 @@ public class NumberParameter implements ParameterizedFunction.FunctionParameters
         return value;
     }
 
-    @SchemaProperty(required = true, description = "The numeric value to evaluate.")
+    @SchemaProperty(position = 0, required = true, description = "The numeric value to evaluate.")
     public void setValue(double value) {
         this.value = String.valueOf(value);
     }

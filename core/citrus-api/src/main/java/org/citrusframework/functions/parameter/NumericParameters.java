@@ -46,7 +46,7 @@ public class NumericParameters implements ParameterizedFunction.FunctionParamete
         return values;
     }
 
-    @SchemaProperty(required = true, description = "The list of values to evaluate. " +
+    @SchemaProperty(position = 0, required = true, description = "The list of values to evaluate. " +
             "Must be numeric values or test variables that evaluate to numeric values.")
     public void setValues(List<String> values) {
         this.values.addAll(values);

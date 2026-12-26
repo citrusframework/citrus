@@ -373,6 +373,11 @@ public class CitrusModule implements Module {
             }
         }
 
+        this.getSchemaPropertyAnnotation(member)
+                .map(SchemaProperty::position)
+                .filter(position -> position >= 0)
+                .ifPresent(position -> jsonSchemaAttributesNode.put("x-position", position));
+
         Set<String> examples = new HashSet<>();
         this.getSchemaPropertyAnnotation(member)
                 .map(SchemaProperty::examples)

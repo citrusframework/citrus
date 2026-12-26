@@ -11,7 +11,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "@isUUIDv4()@",
+    "example": "@isUUIDv4()@"
   },
   "dateRange": {
     "kind": "testValidationMatcher",
@@ -25,26 +27,30 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "dateFormat": {
-          "type": "string",
-          "title": "DateFormat",
-          "description": "The date format string.",
-          "default": "yyyy-MM-dd"
-        },
         "dateFrom": {
           "type": "string",
           "title": "DateFrom",
-          "description": "The expected data range start value."
+          "description": "The expected data range start value.",
+          "x-position": 0
         },
         "dateTo": {
           "type": "string",
           "title": "DateTo",
-          "description": "The expected data range end value."
+          "description": "The expected data range end value.",
+          "x-position": 1
+        },
+        "dateFormat": {
+          "type": "string",
+          "title": "DateFormat",
+          "description": "The date format string.",
+          "default": "yyyy-MM-dd",
+          "x-position": 2
         },
         "lenient": {
           "type": "boolean",
           "title": "Lenient",
-          "description": "Parse dates leniently, rolling impossible dates over into the next month. Overrides the global citrus.validation.matcher.date.lenient setting."
+          "description": "Parse dates leniently, rolling impossible dates over into the next month. Overrides the global citrus.validation.matcher.date.lenient setting.",
+          "x-position": 3
         }
       },
       "required": [
@@ -52,7 +58,9 @@
         "dateTo"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@dateRange(dateFrom, dateTo, dateFormat, lenient)@",
+    "example": "@dateRange('2025-01-01', '2025-01-01', 'dd.MM.yyyy', false)@"
   },
   "lowerThan": {
     "kind": "testValidationMatcher",
@@ -69,14 +77,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@lowerThan(value)@",
+    "example": "@lowerThan(1)@"
   },
   "matchesDatePattern": {
     "kind": "testValidationMatcher",
@@ -93,19 +104,23 @@
         "dateFormat": {
           "type": "string",
           "title": "DateFormat",
-          "description": "The date format string."
+          "description": "The date format string.",
+          "x-position": 0
         },
         "lenient": {
           "type": "boolean",
           "title": "Lenient",
-          "description": "Parse dates leniently, rolling impossible dates over into the next month. Overrides the global citrus.validation.matcher.date.lenient setting."
+          "description": "Parse dates leniently, rolling impossible dates over into the next month. Overrides the global citrus.validation.matcher.date.lenient setting.",
+          "x-position": 1
         }
       },
       "required": [
         "dateFormat"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@matchesDatePattern(dateFormat, lenient)@",
+    "example": "@matchesDatePattern('dd.MM.yyyy', false)@"
   },
   "isWeekday": {
     "kind": "testValidationMatcher",
@@ -119,12 +134,6 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "dateFormat": {
-          "type": "string",
-          "title": "DateFormat",
-          "description": "The date format string.",
-          "default": "dd.MM.yyyy"
-        },
         "weekday": {
           "type": "string",
           "enum": [
@@ -137,14 +146,24 @@
             "SUNDAY"
           ],
           "title": "Weekday",
-          "description": "The expected weekday."
+          "description": "The expected weekday.",
+          "x-position": 0
+        },
+        "dateFormat": {
+          "type": "string",
+          "title": "DateFormat",
+          "description": "The date format string.",
+          "default": "dd.MM.yyyy",
+          "x-position": 1
         }
       },
       "required": [
         "weekday"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@isWeekday(weekday, dateFormat)@",
+    "example": "@isWeekday('MONDAY', 'dd.MM.yyyy')@"
   },
   "empty": {
     "kind": "testValidationMatcher",
@@ -158,7 +177,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "@empty()@",
+    "example": "@empty()@"
   },
   "allOf": {
     "kind": "testValidationMatcher",
@@ -171,8 +192,25 @@
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
+      "properties": {
+        "expressions": {
+          "title": "Expressions",
+          "description": "The two or more nested validation matcher expressions to combine, e.g. startsWith('hello'), endsWith('world').",
+          "x-position": 0,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-position": 0
+          }
+        }
+      },
+      "required": [
+        "expressions"
+      ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@allOf(matcher1, matcher2, ...)@",
+    "example": "@allOf(startsWith('hello'), endsWith('world'))@"
   },
   "not": {
     "kind": "testValidationMatcher",
@@ -185,8 +223,25 @@
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
+      "properties": {
+        "expressions": {
+          "title": "Expressions",
+          "description": "Exactly one nested validation matcher expression to negate, e.g. contains('error').",
+          "x-position": 0,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-position": 0
+          }
+        }
+      },
+      "required": [
+        "expressions"
+      ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@not(matcher)@",
+    "example": "@not(contains('error'))@"
   },
   "lowerThanOrEqualTo": {
     "kind": "testValidationMatcher",
@@ -203,14 +258,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@lowerThanOrEqualTo(value)@",
+    "example": "@lowerThanOrEqualTo(1)@"
   },
   "trim": {
     "kind": "testValidationMatcher",
@@ -227,14 +285,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@trim(value)@",
+    "example": "@trim('sample')@"
   },
   "ignoreNewLine": {
     "kind": "testValidationMatcher",
@@ -251,14 +312,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@ignoreNewLine(value)@",
+    "example": "@ignoreNewLine('sample')@"
   },
   "isNumber": {
     "kind": "testValidationMatcher",
@@ -272,7 +336,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "@isNumber()@",
+    "example": "@isNumber()@"
   },
   "ignore": {
     "kind": "testValidationMatcher",
@@ -286,7 +352,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "@ignore()@",
+    "example": "@ignore()@"
   },
   "assertj": {
     "kind": "testValidationMatcher",
@@ -300,22 +368,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "expression": {
-          "type": "string",
-          "title": "Expression",
-          "description": "The AssertJ assertion chain to apply, e.g. asInt().isBetween(1, 10)."
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to verify instead of the received value."
+          "description": "The value to verify instead of the received value.",
+          "x-position": 0
+        },
+        "expression": {
+          "type": "string",
+          "title": "Expression",
+          "description": "The AssertJ assertion chain to apply, e.g. asInt().isBetween(1, 10).",
+          "x-position": 1
         }
       },
       "required": [
         "expression"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@assertj(expression)@ or @assertj(value, expression)@",
+    "example": "@assertj(asInt().isBetween(1, 10))@ or @assertj('7', 'asInt().isBetween(1, 10)')@"
   },
   "equalsIgnoreCase": {
     "kind": "testValidationMatcher",
@@ -332,14 +404,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@equalsIgnoreCase(value)@",
+    "example": "@equalsIgnoreCase('sample')@"
   },
   "hasLength": {
     "kind": "testValidationMatcher",
@@ -356,14 +431,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@hasLength(value)@",
+    "example": "@hasLength('sample')@"
   },
   "greaterThan": {
     "kind": "testValidationMatcher",
@@ -380,14 +458,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@greaterThan(value)@",
+    "example": "@greaterThan(1)@"
   },
   "notNull": {
     "kind": "testValidationMatcher",
@@ -401,7 +482,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "@notNull()@",
+    "example": "@notNull()@"
   },
   "matchesXml": {
     "kind": "testValidationMatcher",
@@ -418,14 +501,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@matchesXml(value)@",
+    "example": "@matchesXml('sample')@"
   },
   "greaterThanOrEqualTo": {
     "kind": "testValidationMatcher",
@@ -442,14 +528,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@greaterThanOrEqualTo(value)@",
+    "example": "@greaterThanOrEqualTo(1)@"
   },
   "anyOf": {
     "kind": "testValidationMatcher",
@@ -462,8 +551,25 @@
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
+      "properties": {
+        "expressions": {
+          "title": "Expressions",
+          "description": "The two or more nested validation matcher expressions to combine, e.g. equalsIgnoreCase('ok'), equalsIgnoreCase('success').",
+          "x-position": 0,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-position": 0
+          }
+        }
+      },
+      "required": [
+        "expressions"
+      ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@anyOf(matcher1, matcher2, ...)@",
+    "example": "@anyOf(equalsIgnoreCase('ok'), equalsIgnoreCase('success'))@"
   },
   "containsIgnoreCase": {
     "kind": "testValidationMatcher",
@@ -480,14 +586,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@containsIgnoreCase(value)@",
+    "example": "@containsIgnoreCase('sample')@"
   },
   "trimAllWhitespaces": {
     "kind": "testValidationMatcher",
@@ -504,14 +613,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@trimAllWhitespaces(value)@",
+    "example": "@trimAllWhitespaces('sample')@"
   },
   "assertThat": {
     "kind": "testValidationMatcher",
@@ -525,22 +637,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "expression": {
-          "type": "string",
-          "title": "Expression",
-          "description": "The Hamcrest expression to evaluate."
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to verify."
+          "description": "The value to verify.",
+          "x-position": 0
+        },
+        "expression": {
+          "type": "string",
+          "title": "Expression",
+          "description": "The Hamcrest expression to evaluate.",
+          "x-position": 1
         }
       },
       "required": [
         "expression"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@assertThat(expression)@ or @assertThat(value, expression)@",
+    "example": "@assertThat(startsWith('OK'))@ or @assertThat('OK', startsWith('OK'))@"
   },
   "matches": {
     "kind": "testValidationMatcher",
@@ -557,14 +673,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@matches(value)@",
+    "example": "@matches('sample')@"
   },
   "contains": {
     "kind": "testValidationMatcher",
@@ -581,14 +700,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@contains(value)@",
+    "example": "@contains('sample')@"
   },
   "null": {
     "kind": "testValidationMatcher",
@@ -602,7 +724,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "@null()@",
+    "example": "@null()@"
   },
   "endsWith": {
     "kind": "testValidationMatcher",
@@ -619,14 +743,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@endsWith(value)@",
+    "example": "@endsWith('sample')@"
   },
   "variable": {
     "kind": "testValidationMatcher",
@@ -643,14 +770,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@variable(value)@",
+    "example": "@variable('sample')@"
   },
   "notEmpty": {
     "kind": "testValidationMatcher",
@@ -664,7 +794,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "@notEmpty()@",
+    "example": "@notEmpty()@"
   },
   "startsWith": {
     "kind": "testValidationMatcher",
@@ -681,13 +813,16 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The expected control value."
+          "description": "The expected control value.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "@startsWith(value)@",
+    "example": "@startsWith('sample')@"
   }
 }

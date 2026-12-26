@@ -120,7 +120,7 @@ public class ChangeDateFunction implements ParameterizedFunction<ChangeDateFunct
             return value;
         }
 
-        @SchemaProperty(required = true, description = "The value to evaluate.")
+        @SchemaProperty(position = 0, required = true, description = "The value to evaluate.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -129,7 +129,7 @@ public class ChangeDateFunction implements ParameterizedFunction<ChangeDateFunct
             return offset;
         }
 
-        @SchemaProperty(description = "The date offset.")
+        @SchemaProperty(position = 1, description = "The date offset.")
         public void setOffset(String offset) {
             this.offset = offset;
         }
@@ -138,7 +138,7 @@ public class ChangeDateFunction implements ParameterizedFunction<ChangeDateFunct
             return dateFormat;
         }
 
-        @SchemaProperty(description = "The date format string.")
+        @SchemaProperty(position = 2, description = "The date format string.")
         public void setDateFormat(String dateFormat) {
             this.dateFormat = dateFormat;
         }

@@ -200,6 +200,99 @@ public class CitrusSchemaGeneratorTest {
     }
 
     @Test
+    public void verifyFunctionAndMatcherArgumentOrderAndSyntax() throws IOException {
+        JsonNode functions = readCatalog("citrus-catalog-aggregate-functions.json");
+        assertCatalogMetadata(functions);
+        assertProperties(functions.path("changeDate"), "value", "offset", "dateFormat");
+        assertCatalogEntry(functions.path("changeDate"),
+                "citrus:changeDate(value, offset, dateFormat)",
+                "citrus:changeDate('01.01.2025', '+1d', 'dd.MM.yyyy')");
+        assertProperties(functions.path("randomString"), "length", "notationMethod", "includeNumbers", "minNumberOfLetters");
+        assertProperties(functions.path("randomNumberGenerator"), "decimalPlaces", "minValue", "maxValue", "excludeMin", "excludeMax", "multiple", "formatPattern");
+        assertProperties(functions.path("jsonPatch").path("propertiesSchema").path("properties").path("operations").path("items"),
+                "operation", "path", "value");
+        assertCatalogEntry(functions.path("jsonPatch"),
+                "citrus:jsonPatch(source, operation, path, value, ...)",
+                "citrus:jsonPatch('{\"name\":\"old\"}', 'replace', '$.name', 'new')");
+
+        JsonNode matchers = readCatalog("citrus-catalog-aggregate-validation-matcher.json");
+        assertCatalogMetadata(matchers);
+        assertProperties(matchers.path("assertThat"), "value", "expression");
+        assertCatalogEntry(matchers.path("assertThat"),
+                "@assertThat(expression)@ or @assertThat(value, expression)@",
+                "@assertThat(startsWith('OK'))@ or @assertThat('OK', startsWith('OK'))@");
+        assertProperties(matchers.path("assertj"), "value", "expression");
+        assertProperties(matchers.path("allOf"), "expressions");
+        assertProperties(matchers.path("anyOf"), "expressions");
+        assertProperties(matchers.path("not"), "expressions");
+        assertProperties(matchers.path("dateRange"), "dateFrom", "dateTo", "dateFormat", "lenient");
+        assertCatalogEntry(matchers.path("dateRange"),
+                "@dateRange(dateFrom, dateTo, dateFormat, lenient)@",
+                "@dateRange('2025-01-01', '2025-01-01', 'dd.MM.yyyy', false)@");
+        assertProperties(matchers.path("matchesDatePattern"), "dateFormat", "lenient");
+        assertCatalogEntry(matchers.path("matchesDatePattern"),
+                "@matchesDatePattern(dateFormat, lenient)@",
+                "@matchesDatePattern('dd.MM.yyyy', false)@");
+        assertCatalogEntry(matchers.path("allOf"),
+                "@allOf(matcher1, matcher2, ...)@",
+                "@allOf(startsWith('hello'), endsWith('world'))@");
+        assertCatalogEntry(matchers.path("not"),
+                "@not(matcher)@",
+                "@not(contains('error'))@");
+    }
+
+    private void assertCatalogMetadata(JsonNode catalog) {
+        catalog.properties().forEach(entry -> {
+            JsonNode value = entry.getValue();
+            Assertions.assertFalse(value.path("syntax").asString("").isBlank(), entry.getKey() + " missing syntax");
+            Assertions.assertFalse(value.path("example").asString("").isBlank(), entry.getKey() + " missing example");
+            assertPositionedProperties(value.path("propertiesSchema"), entry.getKey());
+        });
+    }
+
+    private void assertPositionedProperties(JsonNode schema, String path) {
+        JsonNode properties = schema.path("properties");
+        if (properties.isObject()) {
+            int position = 0;
+            for (Map.Entry<String, JsonNode> property : properties.properties()) {
+                String propertyPath = path + "." + property.getKey();
+                JsonNode propertySchema = property.getValue();
+                Assertions.assertTrue(propertySchema.has("x-position"), propertyPath + " missing x-position");
+                Assertions.assertEquals(position++, propertySchema.path("x-position").asInt(), propertyPath + " position");
+                assertPositionedProperties(propertySchema, propertyPath);
+            }
+        }
+        JsonNode items = schema.path("items");
+        if (items.isObject()) {
+            assertPositionedProperties(items, path + "[]");
+        }
+    }
+
+    private JsonNode readCatalog(String fileName) throws IOException {
+        return JsonSupport.json().readTree(FileUtils.readToString(
+                Resources.create(CATALOG_DIR.resolve(fileName).toString())));
+    }
+
+    private void assertProperties(JsonNode entryOrSchema, String... expected) {
+        JsonNode schema = entryOrSchema.has("propertiesSchema")
+                ? entryOrSchema.path("propertiesSchema") : entryOrSchema;
+        JsonNode properties = schema.path("properties");
+        List<String> names = new ArrayList<>();
+        properties.properties().forEach(property -> names.add(property.getKey()));
+        Assertions.assertEquals(List.of(expected), names);
+        for (int i = 0; i < expected.length; i++) {
+            JsonNode property = properties.path(expected[i]);
+            Assertions.assertTrue(property.has("x-position"), expected[i] + " missing x-position");
+            Assertions.assertEquals(i, property.path("x-position").asInt());
+        }
+    }
+
+    private void assertCatalogEntry(JsonNode entry, String syntax, String example) {
+        Assertions.assertEquals(syntax, entry.path("syntax").asString());
+        Assertions.assertEquals(example, entry.path("example").asString());
+    }
+
+    @Test
     public void verifyBeanDefinitionsInConfiguration() {
         assertValidTestCase("""
                 {
@@ -408,9 +501,12 @@ public class CitrusSchemaGeneratorTest {
     }
 
     private void verifyGeneratedFile(String fileName) throws IOException {
-        Message generated = new DefaultMessage(FileUtils.readToString(Resources.create(CATALOG_DIR.resolve(fileName).toString())));
-        Message control = new DefaultMessage(FileUtils.readToString(Resources.create("control/" + fileName)));
-        validator.validateMessage(generated, control, context, new JsonMessageValidationContext());
+        JsonNode generated = JsonSupport.json().readTree(FileUtils.readToString(Resources.create(CATALOG_DIR.resolve(fileName).toString())));
+        String controlContent = FileUtils.readToString(Resources.create("control/" + fileName))
+                .replace("${citrus.version}", CitrusVersion.version())
+                .replace("${camel.version}", new DefaultCamelCatalog().getCatalogVersion());
+        JsonNode control = JsonSupport.json().readTree(controlContent);
+        Assertions.assertEquals(control, generated, "Generated catalog " + fileName + " differs from control");
     }
 
     private void assertRequiredProperties(JsonNode catalog, String action, String... requiredProperties) {

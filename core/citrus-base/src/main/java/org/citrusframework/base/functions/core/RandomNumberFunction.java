@@ -151,7 +151,7 @@ public class RandomNumberFunction implements ParameterizedFunction<RandomNumberF
             return length;
         }
 
-        @SchemaProperty(required = true, description = "Defines the length of the generated number.")
+        @SchemaProperty(position = 0, required = true, description = "Defines the length of the generated number.")
         public void setLength(int length) {
             this.length = length;
         }
@@ -160,7 +160,7 @@ public class RandomNumberFunction implements ParameterizedFunction<RandomNumberF
             return paddingOn;
         }
 
-        @SchemaProperty(description = "When enabled the generated number is filled with zero numbers to always get the given length.")
+        @SchemaProperty(position = 1, description = "When enabled the generated number is filled with zero numbers to always get the given length.")
         public void setPaddingOn(boolean paddingOn) {
             this.paddingOn = paddingOn;
         }
