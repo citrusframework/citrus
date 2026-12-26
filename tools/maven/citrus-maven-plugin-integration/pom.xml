@@ -81,7 +81,96 @@
         <groupId>org.citrusframework.mvn</groupId>
         <artifactId>citrus-maven-plugin</artifactId>
         <version>${project.version}</version>
+        <configuration>
+          <testSourceTree>${project.basedir}/../../..</testSourceTree>
+          <excludesFile>${project.basedir}/lint-excludes.txt</excludesFile>
+          <bindingsFile>${project.basedir}/lint-bindings.txt</bindingsFile>
+          <failOnWarning>true</failOnWarning>
+          <!-- Endpoint beans supplied by the Java and Spring test harnesses. -->
+          <externalEndpoints>
+            <externalEndpoint>advancedMailClient</externalEndpoint>
+            <externalEndpoint>advancedMailServer</externalEndpoint>
+            <externalEndpoint>binaryEndpoint</externalEndpoint>
+            <externalEndpoint>camelHelloEndpoint</externalEndpoint>
+            <externalEndpoint>camelNewsEndpoint</externalEndpoint>
+            <externalEndpoint>camelNewsFeedEndpoint</externalEndpoint>
+            <externalEndpoint>camelNewsStatusEndpoint</externalEndpoint>
+            <externalEndpoint>channelRequestSender</externalEndpoint>
+            <externalEndpoint>channelResponseReceiver</externalEndpoint>
+            <externalEndpoint>dummyMessageReceiver</externalEndpoint>
+            <externalEndpoint>echoHttpClient</externalEndpoint>
+            <externalEndpoint>echoHttpServer</externalEndpoint>
+            <externalEndpoint>echoSoap12Client</externalEndpoint>
+            <externalEndpoint>echoSoap12Server</externalEndpoint>
+            <externalEndpoint>echoSoapClient</externalEndpoint>
+            <externalEndpoint>echoSoapServer</externalEndpoint>
+            <externalEndpoint>ftpClient</externalEndpoint>
+            <externalEndpoint>ftpClient2</externalEndpoint>
+            <externalEndpoint>ftpServer</externalEndpoint>
+            <externalEndpoint>ftpServer2</externalEndpoint>
+            <externalEndpoint>gzipEndpoint</externalEndpoint>
+            <externalEndpoint>helloEndpoint</externalEndpoint>
+            <externalEndpoint>helloHttpClient</externalEndpoint>
+            <externalEndpoint>helloJmsEndpoint</externalEndpoint>
+            <externalEndpoint>helloKafkaEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceChannelEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceChannelSyncEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceJmsEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceJmsSyncEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceJmsTopicDurableSubscriberEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceJmsTopicEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceJmsTopicSubscriberEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceResponseChannelEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceResponseJmsEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceResponseSoapJmsEndpoint</externalEndpoint>
+            <externalEndpoint>helloServiceSoapJmsEndpoint</externalEndpoint>
+            <externalEndpoint>helloSoapClient</externalEndpoint>
+            <externalEndpoint>helloSoapFaultClient</externalEndpoint>
+            <externalEndpoint>helloSoapServiceJmsEndpoint</externalEndpoint>
+            <externalEndpoint>helloSoapServiceResponseJmsEndpoint</externalEndpoint>
+            <externalEndpoint>helloTopicRequestReceiver</externalEndpoint>
+            <externalEndpoint>helloTopicRequestSender</externalEndpoint>
+            <externalEndpoint>jmxClient</externalEndpoint>
+            <externalEndpoint>jmxHelloClient</externalEndpoint>
+            <externalEndpoint>jmxHelloServer</externalEndpoint>
+            <externalEndpoint>k8sClient</externalEndpoint>
+            <externalEndpoint>rmiHelloClient2499</externalEndpoint>
+            <externalEndpoint>rmiHelloServer2499</externalEndpoint>
+            <externalEndpoint>rmiNewsClient2499</externalEndpoint>
+            <externalEndpoint>rmiNewsServer2499</externalEndpoint>
+            <externalEndpoint>rmiNewsServer2599</externalEndpoint>
+            <externalEndpoint>simpleMailClient</externalEndpoint>
+            <externalEndpoint>simpleMailServer</externalEndpoint>
+            <externalEndpoint>soapRequestEndpoint</externalEndpoint>
+            <externalEndpoint>soapResponseEndpoint</externalEndpoint>
+            <externalEndpoint>sshClient</externalEndpoint>
+            <externalEndpoint>sshClientWithWrongKey</externalEndpoint>
+            <externalEndpoint>sshClientWithWrongUser</externalEndpoint>
+            <externalEndpoint>sshServer</externalEndpoint>
+            <externalEndpoint>statusEndpoint</externalEndpoint>
+            <externalEndpoint>syncGetDateRequestReceiver</externalEndpoint>
+            <externalEndpoint>syncGetDateRequestSender</externalEndpoint>
+            <externalEndpoint>syncJmsTopicEndpoint</externalEndpoint>
+            <externalEndpoint>syncJmsTopicSubscriberEndpoint</externalEndpoint>
+            <externalEndpoint>testMessageReceiver</externalEndpoint>
+            <externalEndpoint>testMessageSender</externalEndpoint>
+            <externalEndpoint>vertxHelloEndpoint</externalEndpoint>
+            <externalEndpoint>vertxNewsEndpoint</externalEndpoint>
+            <externalEndpoint>vertxReplyEndpoint</externalEndpoint>
+            <externalEndpoint>webSocketClient1</externalEndpoint>
+            <externalEndpoint>webSocketClient2</externalEndpoint>
+            <externalEndpoint>webSocketEndpoint1</externalEndpoint>
+            <externalEndpoint>webSocketEndpoint2</externalEndpoint>
+          </externalEndpoints>
+        </configuration>
         <executions>
+          <execution>
+            <id>lint-citrus-runtime-tests</id>
+            <phase>test-compile</phase>
+            <goals>
+              <goal>lint</goal>
+            </goals>
+          </execution>
           <execution>
             <id>generate-tests-junit4</id>
             <phase>pre-integration-test</phase>
@@ -178,6 +267,38 @@
             <version>${maven.surefire.plugin.version}</version>
           </dependency>
         </dependencies>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-invoker-plugin</artifactId>
+        <version>3.9.0</version>
+        <dependencies>
+          <!-- Invoker's default Groovy cannot read Java 25 bytecode. -->
+          <dependency>
+            <groupId>org.apache.groovy</groupId>
+            <artifactId>groovy</artifactId>
+            <version>${groovy.version}</version>
+          </dependency>
+        </dependencies>
+        <configuration>
+          <skipInvocation>${skip.integration.tests}</skipInvocation>
+          <skipInstallation>${skip.integration.tests}</skipInstallation>
+          <extraArtifacts>
+            <extraArtifact>org.citrusframework.mvn:citrus-maven-plugin:${project.version}:maven-plugin</extraArtifact>
+          </extraArtifacts>
+          <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+          <failIfNoProjects>true</failIfNoProjects>
+          <cloneClean>true</cloneClean>
+          <postBuildHookScript>../../../src/it/verify</postBuildHookScript>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>install</goal>
+              <goal>run</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
       <!-- Do not deploy this module to Maven central -->
       <plugin>

@@ -35,6 +35,25 @@ public class RandomStringFunctionTest extends UnitTestSupport {
     private final RandomStringFunction function = new RandomStringFunction();
 
     @Test
+    void configureChecksPositionalLimitsWithoutGeneratingStrings() {
+        var parameters = function.getParameters();
+        parameters.configure(List.of("0"), context);
+        Assertions.assertEquals(0, parameters.getLength());
+        parameters.configure(List.of("2147483647", "unknown", "notBoolean", "-2147483648"), context);
+        Assertions.assertEquals(Integer.MAX_VALUE, parameters.getLength());
+        Assertions.assertEquals(RandomStringFunction.NotationMethod.MIXED, parameters.getNotationMethod());
+        Assertions.assertFalse(parameters.isIncludeNumbers());
+        Assertions.assertEquals(Integer.MIN_VALUE, parameters.getMinNumberOfLetters());
+
+        Assertions.assertAll(
+                () -> assertThrows(InvalidFunctionUsageException.class, () -> parameters.configure(List.of(), context)),
+                () -> assertThrows(InvalidFunctionUsageException.class, () -> parameters.configure(List.of("-1"), context)),
+                () -> assertThrows(InvalidFunctionUsageException.class, () -> parameters.configure(List.of("1", "MIXED", "true", "0", "5"), context)),
+                () -> assertThrows(NumberFormatException.class, () -> parameters.configure(List.of("2147483648"), context)),
+                () -> assertThrows(NumberFormatException.class, () -> parameters.configure(List.of("1", "MIXED", "true", "-2147483649"), context)));
+    }
+
+    @Test
     public void testZeroLength() {
         Assertions.assertEquals("", function.execute(singletonList("0"), context));
     }

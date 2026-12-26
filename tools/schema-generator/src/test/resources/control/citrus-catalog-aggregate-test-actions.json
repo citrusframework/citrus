@@ -226,10 +226,19 @@
           }
         }
       },
-      "required": [
-        "name"
-      ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "file"
+          ]
+        }
+      ]
     }
   },
   "camel": {
@@ -1870,6 +1879,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -2404,6 +2417,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -2693,6 +2710,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -3307,6 +3328,7 @@
           },
           "$comment": "group:generic"
         },
+        "rmi": {},
         "scp": {},
         "selenium": {},
         "sftp": {},
@@ -6812,6 +6834,216 @@
             {
               "type": "object",
               "properties": {
+                "rmi": {
+                  "type": "object",
+                  "properties": {
+                    "client": {},
+                    "server": {}
+                  },
+                  "additionalProperties": false,
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "client": {
+                              "type": "object",
+                              "properties": {
+                                "binding": {
+                                  "type": "string",
+                                  "title": "Binding",
+                                  "description": "Sets the binding."
+                                },
+                                "correlator": {
+                                  "type": "string",
+                                  "title": "Correlator",
+                                  "description": "Sets the message correlator."
+                                },
+                                "host": {
+                                  "type": "string",
+                                  "title": "Host",
+                                  "description": "Sets the server host."
+                                },
+                                "messageConverter": {
+                                  "type": "string",
+                                  "title": "MessageConverter",
+                                  "description": "Sets the message converter."
+                                },
+                                "method": {
+                                  "type": "string",
+                                  "title": "Method",
+                                  "description": "Sets the method."
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "title": "Name",
+                                  "description": "The name of the endpoint."
+                                },
+                                "pollingInterval": {
+                                  "type": "integer",
+                                  "title": "PollingInterval",
+                                  "description": "Sets the polling interval."
+                                },
+                                "port": {
+                                  "type": "integer",
+                                  "title": "Port",
+                                  "description": "Sets the server port."
+                                },
+                                "serverUrl": {
+                                  "type": "string",
+                                  "title": "ServerUrl",
+                                  "description": "Sets the server url."
+                                },
+                                "timeout": {
+                                  "type": "integer",
+                                  "title": "Timeout",
+                                  "description": "Sets the default timeout."
+                                }
+                              },
+                              "additionalProperties": false,
+                              "title": "Client",
+                              "description": "Sets the Rmi client endpoint."
+                            }
+                          },
+                          "required": [
+                            "client"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "server": {
+                              "type": "object",
+                              "properties": {
+                                "autoStart": {
+                                  "type": "boolean",
+                                  "title": "AutoStart",
+                                  "description": "When enabled the server is automatically started after creation."
+                                },
+                                "binding": {
+                                  "type": "string",
+                                  "title": "Binding",
+                                  "description": "Sets the service binding name in the RMI registry."
+                                },
+                                "correlator": {
+                                  "type": "string",
+                                  "title": "Correlator",
+                                  "description": "Sets the message correlator."
+                                },
+                                "createRegistry": {
+                                  "type": "boolean",
+                                  "title": "CreateRegistry",
+                                  "description": "Controls whether the RMI server creates a local registry when none is provided."
+                                },
+                                "debugLogging": {
+                                  "type": "boolean",
+                                  "title": "DebugLogging",
+                                  "description": "When enabled the server prints debug logging output.",
+                                  "$comment": "group:advanced"
+                                },
+                                "endpointAdapter": {
+                                  "type": "string",
+                                  "title": "EndpointAdapter",
+                                  "description": "Sets a custom endpoint adapter to handle requests.",
+                                  "$comment": "group:advanced"
+                                },
+                                "host": {
+                                  "type": "string",
+                                  "title": "Host",
+                                  "description": "Sets the RMI service registry host."
+                                },
+                                "marshaller": {
+                                  "type": "string",
+                                  "title": "Marshaller",
+                                  "description": "Sets the RMI message marshaller as a bean reference."
+                                },
+                                "messageConverter": {
+                                  "type": "string",
+                                  "title": "MessageConverter",
+                                  "description": "Sets the message converter."
+                                },
+                                "method": {
+                                  "type": "string",
+                                  "title": "Method",
+                                  "description": "Sets the remote method name."
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "title": "Name",
+                                  "description": "The name of the endpoint."
+                                },
+                                "pollingInterval": {
+                                  "type": "integer",
+                                  "title": "PollingInterval",
+                                  "description": "Sets the polling interval."
+                                },
+                                "port": {
+                                  "type": "integer",
+                                  "title": "Port",
+                                  "description": "Sets the RMI service registry port."
+                                },
+                                "registry": {
+                                  "type": "string",
+                                  "title": "Registry",
+                                  "description": "Sets the RMI service registry as a bean reference."
+                                },
+                                "remoteInterfaces": {
+                                  "type": "string",
+                                  "title": "RemoteInterfaces",
+                                  "description": "List of remote interfaces as fully qualified class names, separated by commas."
+                                },
+                                "serverUrl": {
+                                  "type": "string",
+                                  "title": "ServerUrl",
+                                  "description": "Sets the RMI server URL, including host, port, and service binding."
+                                },
+                                "timeout": {
+                                  "type": "integer",
+                                  "title": "Timeout",
+                                  "description": "The server timeout.",
+                                  "default": 5000
+                                }
+                              },
+                              "additionalProperties": false,
+                              "title": "Server",
+                              "description": "Sets the Rmi server endpoint."
+                            }
+                          },
+                          "required": [
+                            "server"
+                          ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "required": [
+                                  "client"
+                                ]
+                              },
+                              {
+                                "required": [
+                                  "server"
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "title": "RMI",
+                  "description": "RMI client and server endpoints."
+                }
+              },
+              "required": [
+                "rmi"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
                 "vertx": {
                   "type": "object",
                   "properties": {
@@ -7015,6 +7247,11 @@
                           "title": "Queue",
                           "description": "The queue name."
                         },
+                        "queueName": {
+                          "type": "string",
+                          "title": "QueueName",
+                          "description": "Alias for the queue name."
+                        },
                         "timeout": {
                           "type": "integer",
                           "title": "Timeout",
@@ -7039,6 +7276,11 @@
                       "type": "string",
                       "title": "Queue",
                       "description": "The queue name."
+                    },
+                    "queueName": {
+                      "type": "string",
+                      "title": "QueueName",
+                      "description": "Alias for the queue name."
                     },
                     "synchronous": {
                       "type": "object",
@@ -7068,6 +7310,11 @@
                           "type": "string",
                           "title": "Queue",
                           "description": "The queue name."
+                        },
+                        "queueName": {
+                          "type": "string",
+                          "title": "QueueName",
+                          "description": "Alias for the queue name."
                         },
                         "timeout": {
                           "type": "integer",
@@ -7988,6 +8235,11 @@
                   },
                   {
                     "required": [
+                      "rmi"
+                    ]
+                  },
+                  {
+                    "required": [
                       "vertx"
                     ]
                   },
@@ -8904,6 +9156,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -9287,6 +9543,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -9603,6 +9863,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -9976,6 +10240,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -10199,6 +10467,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -10659,6 +10931,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -11216,6 +11492,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -11705,6 +11985,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -12335,6 +12619,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -12485,6 +12773,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -12891,6 +13183,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -13297,6 +13593,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -13703,6 +14003,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -14109,6 +14413,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -14515,6 +14823,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -14921,6 +15233,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -15327,6 +15643,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -15863,6 +16183,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -16301,6 +16625,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -16550,6 +16878,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -16956,6 +17288,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -17362,6 +17698,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -17768,6 +18108,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -18174,6 +18518,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -18580,6 +18928,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -18986,6 +19338,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -19392,6 +19748,10 @@
                                       "title": "Type",
                                       "description": "The script type.",
                                       "default": "groovy"
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "title": "Value"
                                     }
                                   },
                                   "additionalProperties": false,
@@ -19916,6 +20276,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -20235,7 +20599,8 @@
             "properties": {
               "name": {
                 "type": "string",
-                "title": "Name"
+                "title": "Name",
+                "description": "Optional name for a named argument."
               },
               "value": {
                 "type": "string",
@@ -20243,7 +20608,6 @@
               }
             },
             "required": [
-              "name",
               "value"
             ],
             "additionalProperties": false
@@ -22929,6 +23293,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -28048,9 +28416,6 @@
           "description": "Request timeout while consuming messages from the queue."
         }
       },
-      "required": [
-        "connectionFactory"
-      ],
       "additionalProperties": false
     }
   },
@@ -28253,6 +28618,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -28997,6 +29366,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -29060,8 +29433,7 @@
         }
       },
       "required": [
-        "endpoint",
-        "message"
+        "endpoint"
       ],
       "additionalProperties": false
     }
@@ -31714,6 +32086,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -32643,6 +33019,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -33160,6 +33540,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -33541,6 +33925,10 @@
                     "title": "Type",
                     "description": "The script type.",
                     "default": "groovy"
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value"
                   }
                 },
                 "additionalProperties": false,
@@ -33799,6 +34187,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -34279,6 +34671,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -34720,6 +35116,10 @@
                               "title": "Type",
                               "description": "The script type.",
                               "default": "groovy"
+                            },
+                            "value": {
+                              "type": "string",
+                              "title": "Value"
                             }
                           },
                           "additionalProperties": false,
@@ -35286,9 +35686,6 @@
           "description": "Container name of the Compose stack to stop."
         }
       },
-      "required": [
-        "name"
-      ],
       "additionalProperties": false
     }
   },

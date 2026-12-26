@@ -43,6 +43,7 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.util.FileUtils;
 import org.citrusframework.util.StringUtils;
+import org.citrusframework.yaml.container.Template;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -105,6 +106,10 @@ public class CitrusSchemaGenerator {
             allowMultiTestRoot(jsonSchema);
             allowNameValueMapShorthand(jsonSchema);
             writeFile(versionWorkingDir, "citrus-testcase.json", jsonSchema.toString());
+
+            JsonNode templateSchema = generateSchema(Template.class, new Catalog(), Option.DEFINITIONS_FOR_ALL_OBJECTS);
+            allowNameValueMapShorthand(templateSchema);
+            writeFile(versionWorkingDir, "citrus-template.json", templateSchema.toString());
 
             String xsdSchema = FileUtils.readToString(Resources.fromClasspath("org/citrusframework/schema/xml/testcase/citrus-testcase.xsd"));
             writeFile(versionWorkingDir, "citrus-testcase.xsd", xsdSchema);

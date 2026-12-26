@@ -98,32 +98,32 @@
                 <expression path="//GetDateResponseMessage/MessageHeader/ConversationId" value="${conversationId}"/>
               </message>
             </send>
-            <receive endpoint="syncGetDateRequestSender" timeout="5000">
-              <selector>
-                <element name="citrus_message_id" value="${syncRequestCorrelatorId}"/>
-              </selector>
-              <message>
-                <headers>
-                  <header name="Operation" value="${operation}"/>
-                  <header name="ConversationId" value="${conversationId}"/>
-                </headers>
-                <body>
-                  <data><![CDATA[<GetDateResponseMessage>
-                                <MessageHeader>
-                                    <ConversationId>_</ConversationId>
-                                    <Timestamp>citrus:currentDate()</Timestamp>
-                                </MessageHeader>
-                                <MessageBody>
-                                    <Value>citrus:currentDate()</Value>
-                                </MessageBody>
-                            </GetDateResponseMessage>]]></data>
-                </body>
-                <expression path="//GetDateResponseMessage/MessageHeader/ConversationId" value="${conversationId}"/>
-              </message>
-            </receive>
           </actions>
         </sequential>
       </actions>
     </parallel>
+    <receive endpoint="syncGetDateRequestSender" timeout="5000">
+      <selector>
+        <element name="citrus_message_id" value="${syncRequestCorrelatorId}"/>
+      </selector>
+      <message>
+        <headers>
+          <header name="Operation" value="${operation}"/>
+          <header name="ConversationId" value="${conversationId}"/>
+        </headers>
+        <body>
+          <data><![CDATA[<GetDateResponseMessage>
+                        <MessageHeader>
+                            <ConversationId>_</ConversationId>
+                            <Timestamp>citrus:currentDate()</Timestamp>
+                        </MessageHeader>
+                        <MessageBody>
+                            <Value>citrus:currentDate()</Value>
+                        </MessageBody>
+                    </GetDateResponseMessage>]]></data>
+        </body>
+        <expression path="//GetDateResponseMessage/MessageHeader/ConversationId" value="${conversationId}"/>
+      </message>
+    </receive>
   </actions>
 </test>

@@ -17,6 +17,7 @@
 package org.citrusframework.dsl.schema.generator;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,10 +26,17 @@ import java.util.Map;
 
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import org.apache.camel.catalog.DefaultCamelCatalog;
 import org.citrusframework.CitrusVersion;
+import org.citrusframework.base.functions.core.RandomStringFunction;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
+import org.citrusframework.dsl.schema.InvocationSchema;
+import org.citrusframework.exceptions.InvalidFunctionUsageException;
+import org.citrusframework.functions.FunctionInvocation;
+import org.citrusframework.functions.FunctionInvocation.Argument;
 import org.citrusframework.json.schema.SimpleJsonSchema;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
@@ -41,6 +49,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 import static org.citrusframework.dsl.schema.generator.TestFileSupport.deleteRecursively;
 
@@ -82,6 +91,108 @@ public class CitrusSchemaGeneratorTest {
         testCaseSchema.initialize();
     }
 
+    @FunctionInvocation({@Argument(name = "a", schema = "{}"), @Argument(name = "b", schema = "{}", required = true)})
+    private static class RequiredAfterOptional {}
+
+    @FunctionInvocation({@Argument(name = "a", schema = "{}"), @Argument(name = "a", schema = "{}")})
+    private static class DuplicateName {}
+
+    @FunctionInvocation(@Argument(name = " ", schema = "{}"))
+    private static class BlankName {}
+
+    @FunctionInvocation({@Argument(name = "a", schema = "{}", variadic = true), @Argument(name = "b", schema = "{}")})
+    private static class NonFinalVariadic {}
+
+    @FunctionInvocation(@Argument(name = "a", schema = "{\"minimum\":0}", defaultJson = "-1"))
+    private static class InvalidDefault {}
+
+    @FunctionInvocation(@Argument(name = "a", schema = "{}", defaultJson = "bad"))
+    private static class MalformedDefault {}
+
+    @Test
+    void acceptsReceiveValidationWithoutMessage() {
+        assertValidTestCase("""
+                {"name":"t","actions":[{"receive":{"endpoint":"direct:in",
+                  "validate":[{"script":{"type":"groovy","value":"assert true"}}]}}]}
+                """);
+        assertInvalidTestCase("""
+                {"name":"t","actions":[{"receive":{"endpoint":"direct:in",
+                  "validate":[{"script":{"value":{}}}]}}]}
+                """);
+        assertInvalidTestCase("""
+                {"name":"t","actions":[{"receive":{"validate":[]}}]}
+                """);
+    }
+
+    @Test
+    void rejectsContradictoryInvocationMetadata() {
+        for (Class<?> type : List.of(RequiredAfterOptional.class, DuplicateName.class, BlankName.class,
+                NonFinalVariadic.class, InvalidDefault.class, MalformedDefault.class)) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> InvocationSchema.from(type), type.getName());
+        }
+    }
+
+    @Test
+    void randomStringInvocationMatchesConfigure() throws IOException {
+        JsonNode functions = JsonSupport.json().readTree(
+                Files.readString(CATALOG_DIR.resolve("citrus-catalog-aggregate-functions.json")));
+        Assertions.assertFalse(functions.required("average").has("invocation"));
+        JsonNode args = functions.required("randomString").path("invocation").path("parameters");
+        Assertions.assertEquals(4, args.size());
+        Assertions.assertEquals("length", args.get(0).path("name").asString());
+        Assertions.assertTrue(args.get(0).required("required").asBoolean());
+        Assertions.assertEquals(0, args.get(0).path("schema").path("minimum").asInt(-1));
+        var parameters = new RandomStringFunction.Parameters();
+        parameters.configure(List.of("2147483647", "unknown", "notBoolean", "-2147483648"), context);
+        Assertions.assertEquals(parameters.getLength(), args.get(0).path("schema").path("maximum").asInt());
+        for (int i = 1; i < args.size(); i++) {
+            Assertions.assertFalse(args.get(i).required("required").asBoolean());
+        }
+        Assertions.assertEquals(parameters.getNotationMethod().name(), args.get(1).path("default").asString());
+        Assertions.assertEquals("string", args.get(1).path("schema").path("type").asString());
+        Assertions.assertEquals("string", args.get(2).path("schema").path("type").asString());
+        Assertions.assertEquals(parameters.getMinNumberOfLetters(), args.get(3).path("schema").path("minimum").asInt());
+        Assertions.assertEquals(Integer.MAX_VALUE, args.get(3).path("schema").path("maximum").asInt());
+
+        var registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_7);
+        var cases = List.of(List.<String>of(), List.of("0"), List.of("-1"), List.of("2147483648"),
+                List.of("1", "unknown"), List.of("1", "MIXED", "notBoolean"),
+                List.of("2147483647", "unknown", "notBoolean", "-2147483648"),
+                List.of("1", "MIXED", "true", "2147483647"),
+                List.of("1", "MIXED", "true", "-2147483649"),
+                List.of("1", "MIXED", "true", "0", "5"));
+        Assertions.assertAll(cases.stream().map(tokens -> () ->
+                Assertions.assertEquals(configureAccepts(tokens), invocationAccepts(registry, args, tokens), tokens.toString())));
+    }
+
+    private boolean configureAccepts(List<String> tokens) {
+        try {
+            new RandomStringFunction.Parameters().configure(tokens, context);
+            return true;
+        } catch (InvalidFunctionUsageException | NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private boolean invocationAccepts(SchemaRegistry registry, JsonNode args, List<String> tokens) {
+        long minimum = args.valueStream().filter(arg -> arg.required("required").asBoolean()).count();
+        boolean variadic = args.get(args.size() - 1).path("variadic").asBoolean(false);
+        if (tokens.size() < minimum || (!variadic && tokens.size() > args.size())) {
+            return false;
+        }
+        for (int i = 0; i < tokens.size(); i++) {
+            JsonNode schema = args.get(Math.min(i, args.size() - 1)).required("schema");
+            // Preserve overflow values so the generated bounds decide whether they are valid.
+            JsonNode value = schema.required("type").asString().equals("integer")
+                    ? JsonNodeFactory.instance.numberNode(new BigInteger(tokens.get(i)))
+                    : JsonNodeFactory.instance.stringNode(tokens.get(i));
+            if (!registry.getSchema(schema).validate(value).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @Test
     public void verifyOnlyVersionedCatalogCopies() {
         Assertions.assertFalse(Files.exists(Path.of("target/schema/citrus/index.json")),
@@ -96,11 +207,69 @@ public class CitrusSchemaGeneratorTest {
         JsonNode index = JsonSupport.json().readTree(
                 FileUtils.readToString(Resources.create("target/schema/index.json")));
 
+        JsonNode versioned = JsonSupport.json().readTree(Files.readString(CATALOG_DIR.resolve("index.json")));
+        Assertions.assertEquals("citrus-template.json", versioned.at("/schemas/citrus-template/file").asString());
+        for (String section : List.of("catalogs", "schemas")) {
+            for (JsonNode entry : versioned.required(section)) {
+                Path target = CATALOG_DIR.resolve(entry.required("file").asString());
+                Assertions.assertTrue(Files.isRegularFile(target), "Missing file " + target);
+            }
+        }
+
         for (JsonNode definition : index.path("definitions")) {
             Path target = Path.of("target/schema").resolve(definition.path("fileName").asString());
             Assertions.assertTrue(Files.exists(target),
                     "Catalog index entry does not resolve: " + target);
         }
+    }
+
+    @Test
+    void acceptsFileOnlyTemplateAndNamedInputs() {
+        String application = """
+                {"name":"ApplyTemplateTest","actions":[{"applyTemplate":%s}]}
+                """;
+        Assertions.assertAll(
+                () -> assertValidTestCase(application.formatted("""
+                        {"file":"classpath:org/citrusframework/yaml/template.yaml",
+                         "parameters":[{"name":"message","value":"Citrus rocks!"}]}
+                        """)),
+                () -> assertValidTestCase(application.formatted("""
+                        {"name":"echo","file":"template.yaml"}
+                        """)),
+                () -> assertValidTestCase(application.formatted("""
+                        {"name":"echo"}
+                        """)),
+                () -> assertInvalidTestCase(application.formatted("{}")),
+                () -> assertInvalidTestCase(application.formatted("""
+                        {"name":"echo","parameters":[{"name":"message"}]}
+                        """)),
+                () -> assertInvalidTestCase(application.formatted("""
+                        {"file":"template.yaml","unknown":true}
+                        """)),
+                () -> {
+                    var template = new SimpleJsonSchema(Resources.create(CATALOG_DIR.resolve("citrus-template.json").toString()));
+                    template.initialize();
+                    var schema = template.getSchema();
+                    Assertions.assertTrue(schema.validate("""
+                            {"name":"echo","description":"Sample template in YAML","parameters":[{"name":"message"}],
+                             "actions":[{"echo":{"message":"${message}"}}]}
+                            """, InputFormat.JSON).isEmpty());
+                    Assertions.assertTrue(schema.validate("""
+                            {"name":"echo","actions":[]}
+                            """, InputFormat.JSON).isEmpty());
+                    Assertions.assertFalse(schema.validate("""
+                            {"name":"echo","parameters":[{"value":"oops"}],"actions":[]}
+                            """, InputFormat.JSON).isEmpty());
+                    Assertions.assertFalse(schema.validate("""
+                            {"name":"echo","actions":[{"sequential":{"actions":[{"unknown":{}}]}}]}
+                            """, InputFormat.JSON).isEmpty());
+                    Assertions.assertFalse(schema.validate("""
+                            {"name":"echo","actions":[{"unknown":{}}]}
+                            """, InputFormat.JSON).isEmpty());
+                    Assertions.assertFalse(schema.validate("""
+                            {"test-suite":{"tests":[{"name":"test"}]}}
+                            """, InputFormat.JSON).isEmpty());
+                });
     }
 
     @Test

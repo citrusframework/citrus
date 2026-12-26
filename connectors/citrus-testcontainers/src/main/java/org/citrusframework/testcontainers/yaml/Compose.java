@@ -311,7 +311,7 @@ public class Compose extends AbstractTestcontainersAction.Builder<AbstractTestco
             return name;
         }
 
-        @SchemaProperty(required = true, description = "Container name of the Compose stack to stop.")
+        @SchemaProperty(description = "Container name of the Compose stack to stop.")
         public void setName(String name) {
             this.name = name;
         }

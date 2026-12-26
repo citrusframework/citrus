@@ -23,6 +23,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.InvalidFunctionUsageException;
+import org.citrusframework.functions.FunctionInvocation;
+import org.citrusframework.functions.FunctionInvocation.Argument;
 import org.citrusframework.functions.ParameterizedFunction;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
@@ -121,6 +123,12 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
         MIXED, UPPERCASE, LOWERCASE
     }
 
+    @FunctionInvocation({
+            @Argument(name = "length", required = true, schema = "{\"type\":\"integer\",\"minimum\":0,\"maximum\":2147483647}"),
+            @Argument(name = "notationMethod", defaultJson = "\"MIXED\"", schema = "{\"type\":\"string\"}"),
+            @Argument(name = "includeNumbers", schema = "{\"type\":\"string\"}"),
+            @Argument(name = "minNumberOfLetters", schema = "{\"type\":\"integer\",\"minimum\":-2147483648,\"maximum\":2147483647}")
+    })
     public static class Parameters implements ParameterizedFunction.FunctionParameters {
 
         private int length;
