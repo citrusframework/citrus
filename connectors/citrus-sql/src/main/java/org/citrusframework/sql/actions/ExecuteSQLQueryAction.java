@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import javax.sql.DataSource;
@@ -174,10 +175,10 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
             throws CitrusRuntimeException {
         for (Entry<String, String> variableEntry : extractVariables.entrySet()) {
             String columnName = variableEntry.getKey();
-            if (columnValuesMap.containsKey(columnName.toLowerCase())) {
-                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toLowerCase())));
-            } else if (columnValuesMap.containsKey(columnName.toUpperCase())) {
-                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toUpperCase())));
+            if (columnValuesMap.containsKey(columnName.toLowerCase(Locale.ROOT))) {
+                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toLowerCase(Locale.ROOT))));
+            } else if (columnValuesMap.containsKey(columnName.toUpperCase(Locale.ROOT))) {
+                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toUpperCase(Locale.ROOT))));
             } else {
                 throw new CitrusRuntimeException("Failed to create variables from database values! " +
                         "Unable to find column '" + columnName + "' in database result set");
@@ -317,10 +318,10 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
         for (Entry<String, List<String>> controlEntry : controlResultSet.entrySet()) {
             String columnName = controlEntry.getKey();
 
-            if (columnValuesMap.containsKey(columnName.toLowerCase())) {
-                columnName = columnName.toLowerCase();
-            } else if (columnValuesMap.containsKey(columnName.toUpperCase())) {
-                columnName = columnName.toUpperCase();
+            if (columnValuesMap.containsKey(columnName.toLowerCase(Locale.ROOT))) {
+                columnName = columnName.toLowerCase(Locale.ROOT);
+            } else if (columnValuesMap.containsKey(columnName.toUpperCase(Locale.ROOT))) {
+                columnName = columnName.toUpperCase(Locale.ROOT);
             } else if (!columnValuesMap.containsKey(columnName)) {
                 throw new CitrusRuntimeException("Could not find column '" + columnName + "' in SQL result set");
             }
@@ -350,7 +351,7 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
      * @param statement The statement which is to be validated.
      */
     protected void validateSqlStatement(String statement) {
-        String trimmedStatement = statement.toLowerCase().trim();
+        String trimmedStatement = statement.toLowerCase(Locale.ROOT).trim();
         if (!(trimmedStatement.startsWith("select") || trimmedStatement.startsWith("with"))) {
             throw new CitrusRuntimeException("Missing SELECT or WITH keyword in statement: " + trimmedStatement);
         }
