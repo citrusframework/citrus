@@ -143,3 +143,40 @@ jbang citrus@citrusframework/citrus lint --fail-on-error=false --fail-on-warning
 |===
 
 Incomplete checks always fail. A missing template referenced by a readable test is a DSL finding.
+
+=== Lint rules
+
+Each finding names one of the rules below.
+The default severity determines how lint reports and fails on the finding.
+Operational rules mean analysis could not complete, so they always fail the check.
+
+[cols="1,4,1",options="header"]
+|===
+|Rule |Detects |Default severity
+|`dsl-parse-error` |Malformed YAML or XML, duplicate YAML key, or input exceeds parser limits. |error
+|`dsl-schema-error` |YAML test or template violates the bundled JSON schema or endpoint property constraints. |error
+|`xml-schema-error` |XML test, suite, or template violates the bundled XSD or endpoint property constraints. |error
+|`dsl-root-error` |Wrong document root, misplaced suite hook, or foreign XML action namespace. |error
+|`action-unknown` |Action name is not a known Citrus action or container. |error
+|`container-unknown` |Container name is not a known Citrus container. |error
+|`endpoint-type-unknown` |Endpoint type is not in the bundled catalog or a local endpoint builder. |error
+|`function-unknown` |Function name in a `citrus:` expression is not known. |error
+|`matcher-unknown` |Validation matcher in `@matcher(...)` is not known. |error
+|`variable-undefined` |Variable is read without a guaranteed definition. |error
+|`variable-use-before-declaration` |Variable is read before a later declaration. |error
+|`endpoint-unresolved` |Endpoint reference has no definition or matching external endpoint pattern. |error
+|`endpoint-use-before-declaration` |Endpoint is used before a later `create-endpoint` declaration. |error
+|`function-arity` |Function receives too few or too many arguments. |error
+|`function-argument` |Literal function argument does not match the parameter schema. |error
+|`template-unresolved` |Template reference cannot be resolved. |error
+|`template-ambiguous` |Template reference matches more than one template. |error
+|`template-parameter-missing` |Required template parameter is missing at the call site. |error
+|`template-cycle` |Template calls form a cycle. |error
+|`variable-duplicate` |Same variable is declared more than once. |warning
+|`variable-possibly-undefined` |Variable is defined on only some paths to a read. |warning
+|`endpoint-possibly-unresolved` |Endpoint is defined on only some paths to a read. |warning
+|`lint-input` |Input path is invalid or an external variable or endpoint allowance is blank. |operational
+|`lint-io` |Input, property resource, or lint file cannot be read. |operational
+|`lint-catalog` |Bundled lint schemas or catalogs cannot be loaded. |operational
+|`lint-internal` |Parser or analysis fails unexpectedly. |operational
+|===
