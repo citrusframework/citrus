@@ -122,6 +122,31 @@ jbang app install --name citrus4 citrus@citrusframework/citrus/v4.10.3
 citrus4 run my.citrus.it.yaml
 ----
 
+When Citrus invokes JBang programmatically (for example through the Maven agent plugin or the JBang connector), the application identifier defaults to `citrus@citrusframework/citrus`.
+You can override it with the `citrus.jbang.app` system property or the `CITRUS_JBANG_APP` environment variable to point at a specific release tag:
+
+.Use a 4.x release tag in the JBang connector
+[source,shell]
+----
+-Dcitrus.jbang.app=citrus@citrusframework/citrus/v4.10.3
+----
+
+.Or set it as an environment variable
+[source,shell]
+----
+export CITRUS_JBANG_APP=citrus@citrusframework/citrus/v4.10.3
+----
+
+This is particularly useful for Apache Camel users running `camel test run`, which invokes Citrus through JBang internally.
+To use a specific Citrus 4.x version with the Camel test plugin, set the environment variable before running the command:
+
+.Run Camel tests with a specific Citrus 4.x version
+[source,shell]
+----
+export CITRUS_JBANG_APP=citrus@citrusframework/citrus/v4.10.3
+camel test run my-route.yaml
+----
+
 [[runtime-jbang-install]]
 === Install Citrus JBang app
 
