@@ -392,6 +392,11 @@ The report holds one entry per test with the following properties.
 
 The example shows the `outputFile` path relative to the project directory; a real report holds the absolute path.
 
+A container holds its nested test actions in `actions`. A loop such as `iterate`, `repeat` or `repeat-on-error` holds one
+entry per iteration in `iterations` instead, and each iteration lists only the test actions that it has executed. An
+iteration that stops at a failed test action ends with this action. The numbers in the `path` of the nested test actions
+continue across the iterations.
+
 A failed `receive` action adds three optional properties wherever it appears in the flow, including nested actions and iterations:
 
 * `expected` - the payload of the control message.
