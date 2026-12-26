@@ -117,6 +117,13 @@ public class PlainTextMessageValidator extends DefaultMessageValidator {
     }
 
     /**
+     * Gets the text from given position to the end, or an empty text when the position is beyond the end.
+     */
+    private static String remainingText(String text, int start) {
+        return start < text.length() ? text.substring(start) : "";
+    }
+
+    /**
      * Processes nested ignore statements in control value and replaces that ignore placeholder with the actual value at this position.
      * This way we can ignore words in a plaintext value.
      */
@@ -144,14 +151,14 @@ public class PlainTextMessageValidator extends DefaultMessageValidator {
                     actualValue = result.substring(ignoreMatcher.start(), end);
                 }
             } else {
-                actualValue = result.substring(ignoreMatcher.start());
+                actualValue = remainingText(result, ignoreMatcher.start());
                 Matcher whitespaceMatcher = whitespacePattern.matcher(actualValue);
                 if (whitespaceMatcher.find()) {
                     actualValue = actualValue.substring(0, whitespaceMatcher.start());
                 }
             }
 
-            control = ignoreMatcher.replaceFirst(actualValue);
+            control = ignoreMatcher.replaceFirst(Matcher.quoteReplacement(actualValue));
             ignoreMatcher = ignorePattern.matcher(control);
         }
 
@@ -172,7 +179,7 @@ public class PlainTextMessageValidator extends DefaultMessageValidator {
 
         Matcher variableMatcher = variablePattern.matcher(control);
         while (variableMatcher.find()) {
-            String actualValue = result.substring(variableMatcher.start());
+            String actualValue = remainingText(result, variableMatcher.start());
             Matcher whitespaceMatcher = whitespacePattern.matcher(actualValue);
             if (whitespaceMatcher.find()) {
                 actualValue = actualValue.substring(0, whitespaceMatcher.start());
@@ -205,7 +212,7 @@ public class PlainTextMessageValidator extends DefaultMessageValidator {
             Matcher matcher = pattern.matcher(control);
 
             while (matcher.find()) {
-                String actualValue = result.substring(matcher.start());
+                String actualValue = remainingText(result, matcher.start());
                 Matcher whitespaceMatcher = whitespacePattern.matcher(actualValue);
                 if (whitespaceMatcher.find()) {
                     actualValue = actualValue.substring(0, whitespaceMatcher.start());
