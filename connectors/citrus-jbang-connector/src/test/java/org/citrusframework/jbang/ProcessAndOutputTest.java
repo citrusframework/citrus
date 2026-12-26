@@ -189,6 +189,12 @@ class ProcessAndOutputTest {
                                 "i=0; while [ $i -lt 20000 ]; do echo line $i; i=$((i+1)); done").start();
                         ProcessAndOutput pao = new ProcessAndOutput(process);
                         int exitCode = process.waitFor();
+                        // lines read while the drainer is still adding new ones are not limited by the buffer size
+                        for (Thread thread : Thread.getAllStackTraces().keySet()) {
+                            if ("jbang-process-output-drainer".equals(thread.getName())) {
+                                thread.join();
+                            }
+                        }
                         String output = pao.getOutput();
                         System.out.println("exit=" + exitCode + " last=" + output.contains("line 19999")
                                 + " lines=" + output.lines().count());
