@@ -32,6 +32,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
@@ -44,6 +45,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -340,7 +342,7 @@ public class SpringXmlTestMigration {
             try (Stream<Path> files = Files.walk(sourcePath)) {
                 sourceFiles = files.filter(Files::isRegularFile)
                         .filter(file -> file.getFileName().toString().endsWith(XML_FILE_EXTENSION))
-                        .sorted()
+                        .sorted(Comparator.comparing(file -> sourcePath.relativize(file).toString().replace(File.separatorChar, '/')))
                         .toList();
             } catch (IOException e) {
                 throw new CitrusRuntimeException("Failed to read Spring XML test sources from directory: " + source, e);

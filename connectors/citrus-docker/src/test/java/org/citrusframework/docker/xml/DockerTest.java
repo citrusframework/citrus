@@ -138,6 +138,7 @@ public class DockerTest extends AbstractXmlActionTest {
 
     @Test
     public void shouldUseDefaultClientWhenNotConfigured() {
+        assertDockerAvailable();
         DockerClient boundClient = bindDockerClient();
 
         DockerExecuteAction action = loadDockerAction("docker-info-default-client.citrus.it.xml");

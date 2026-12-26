@@ -19,7 +19,6 @@ package org.citrusframework.catalog;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,7 +42,11 @@ public class CitrusCatalogDocs {
     public List<String> getDocsIndex(String version) throws IOException {
         String index = FileUtils.readToString(
                 Resources.fromClasspath(CITRUS_MANUAL_DOC + "/index.txt"), StandardCharsets.UTF_8);
-        return Arrays.asList(index.split("\n"));
+        return parseDocsIndex(index);
+    }
+
+    static List<String> parseDocsIndex(String index) {
+        return index.lines().filter(line -> !line.isBlank()).toList();
     }
 
     /**

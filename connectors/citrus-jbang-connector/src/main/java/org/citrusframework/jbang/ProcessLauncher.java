@@ -92,7 +92,17 @@ public interface ProcessLauncher {
 
             Process p = pBuilder.start();
             ProcessAndOutput pao = new ProcessAndOutput(p, outputListener);
-            pao.waitFor();
+            boolean completed = false;
+            try {
+                pao.waitFor();
+                completed = true;
+            } finally {
+                if (!completed) {
+                    // the caller gets no handle to stop the process
+                    pao.getDescendants().forEach(pid -> ProcessHandle.of(pid).ifPresent(ProcessHandle::destroy));
+                    p.destroy();
+                }
+            }
 
             if (logger.isDebugEnabled() && p.exitValue() != 0) {
                 logger.debug("Command failed: {}", String.join(" ", command));

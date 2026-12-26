@@ -110,6 +110,12 @@ public class TestSourceResolverTest {
     }
 
     @Test
+    public void normalizesPackageScanPathSeparators() {
+        Assertions.assertEquals("org/citrusframework/common/scan",
+                TestSourceResolver.normalizePackageScanPath("org\\citrusframework\\common\\scan", '\\'));
+    }
+
+    @Test
     public void resolvesFallbackEntry() {
         List<ResolvedTestSource> entries = TestSourceResolver.resolve(new Stub(), method);
 

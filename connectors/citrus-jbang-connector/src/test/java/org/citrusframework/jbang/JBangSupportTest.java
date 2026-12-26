@@ -17,11 +17,14 @@
 package org.citrusframework.jbang;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -217,6 +220,7 @@ public class JBangSupportTest {
         Assertions.assertEquals("jbang.jar", Files.readString(bin.resolve("jbang.jar")));
         Assertions.assertEquals("jbang", Files.readString(bin.resolve("jbang")));
         Assertions.assertEquals("jbang.cmd", Files.readString(bin.resolve("jbang.cmd")));
+        Assertions.assertEquals("jbang.ps1", Files.readString(bin.resolve("jbang.ps1")));
     }
 
     @Test
@@ -241,6 +245,213 @@ public class JBangSupportTest {
         // repairs the incomplete installation
         JBangSupport.unzip(createJBangZip(), tempDir);
         Assertions.assertTrue(JBangSupport.isInstalled(home));
+    }
+
+    @Test
+    public void shouldUsePowerShellWrapperOnWindows() {
+        Path jbangHome = tempDir.resolve("jbang");
+
+        Assertions.assertEquals(
+                jbangHome.resolve("bin/jbang.ps1"),
+                JBangSupport.getInstalledExecutable(jbangHome, true, false));
+        Assertions.assertEquals(
+                jbangHome.resolve("bin/jbang"),
+                JBangSupport.getInstalledExecutable(jbangHome, true, true));
+        Assertions.assertEquals(
+                jbangHome.resolve("bin/jbang"),
+                JBangSupport.getInstalledExecutable(jbangHome, false, false));
+    }
+
+    @Test
+    public void shouldFallbackToLegacyCmdWrapperOnWindows() throws IOException {
+        Path home = tempDir.resolve("jbang-legacy");
+        Path bin = Files.createDirectories(home.resolve("bin"));
+        Path cmd = Files.writeString(bin.resolve("jbang.cmd"), "cmd");
+
+        Assertions.assertEquals(cmd, JBangSupport.getInstalledExecutable(home, true, false));
+        Assertions.assertTrue(JBangSupport.isInstalled(home, true, false));
+    }
+
+    @Test
+    public void shouldPreferPowerShellWrapperWhenBothWindowsWrappersExist() throws IOException {
+        Path home = tempDir.resolve("jbang-both");
+        Path bin = Files.createDirectories(home.resolve("bin"));
+        Files.writeString(bin.resolve("jbang.cmd"), "cmd");
+        Path ps1 = Files.writeString(bin.resolve("jbang.ps1"), "ps1");
+
+        Assertions.assertEquals(ps1, JBangSupport.getInstalledExecutable(home, true, false));
+    }
+
+    @Test
+    public void shouldBuildRawPowerShellCommandOnWindows() {
+        Map<String, String> systemProperties = new LinkedHashMap<>();
+        systemProperties.put("name", "my value");
+        List<String> args = List.of("run", "hello world", "\"say \\\"hi\\\"\"");
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\my tools\\jbang.ps1",
+                systemProperties,
+                List.of("C:\\my tools\\foo.jar"),
+                args,
+                true,
+                false);
+
+        assertPowerShellCommand(command,
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' '\"-Dname=my value\"' '\"--cp=C:\\my tools\\foo.jar\"' 'run' '\"hello world\"' '\"say \"\"hi\"\"\"' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+    }
+
+    @Test
+    public void shouldBuildPowerShellCommandForQuotedExecutablePath() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "\"C:\\my tools\\jbang.ps1\"", Map.of(), List.of(), List.of("version"), true, false);
+
+        assertPowerShellCommand(command,
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\my tools\\jbang.ps1' 'version' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+    }
+
+    @Test
+    public void shouldEscapeSingleQuotesInPowerShellArguments() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(), List.of("it's", "a 'quoted' arg"), true, false);
+
+        assertPowerShellCommand(command,
+                "$global:ProgressPreference = 'SilentlyContinue'; try { & 'C:\\tools\\jbang.ps1' 'it''s' '\"a ''quoted'' arg\"' } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+    }
+
+    @Test
+    public void shouldEncodeNativeArgumentsForPowerShell() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(),
+                List.of("{\"id\": 1}", "", "C:\\path with space\\", "it\u2019s done", "a\\\"b"), true, false);
+
+        String wrapper = decodePowerShellCommand(command);
+
+        Assertions.assertTrue(wrapper.contains("'\"{\"\"id\"\": 1}\"'"));
+        Assertions.assertTrue(wrapper.contains("'\"\"'"));
+        Assertions.assertTrue(wrapper.contains("'\"C:\\path with space\\\\\"'"));
+        Assertions.assertTrue(wrapper.contains("'\"it\u2019\u2019s done\"'"));
+        Assertions.assertTrue(wrapper.contains("'\"a\\\\\"\"b\"'"));
+    }
+
+    @Test
+    public void shouldEscapeUnicodeQuotesInPowerShellArguments() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(),
+                List.of("\u2018x\u2019 \u201ay\u201b"), true, false);
+
+        Assertions.assertTrue(decodePowerShellCommand(command)
+                .contains("'\"\u2018\u2018x\u2019\u2019 \u201a\u201ay\u201b\u201b\"'"));
+    }
+
+    @Test
+    public void shouldReportPowerShellScriptErrors() {
+        List<String> command = JBangSupport.getJBangCommand(
+                "C:\\tools\\jbang.ps1", Map.of(), List.of(), List.of("version"), true, false);
+
+        Assertions.assertTrue(decodePowerShellCommand(command)
+                .contains("catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally {"));
+    }
+
+    @Test
+    public void shouldPassNativeArgumentsThroughPowerShellOnWindows() throws Exception {
+        Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("win"));
+        Path jbangScript = tempDir.resolve("jbang.ps1");
+        Path argsJava = tempDir.resolve("Args.java");
+        Files.writeString(argsJava, """
+                public class Args {
+                    public static void main(String[] args) {
+                        for (int i = 0; i < args.length; i++) {
+                            if (i == 3) {
+                                System.out.println(i + ":" + args[i].equals("it’s done"));
+                            } else {
+                                System.out.println(i + ":" + args[i]);
+                            }
+                        }
+                    }
+                }
+                """);
+        String javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java.exe").toString();
+        Files.writeString(jbangScript, "& '" + javaExecutable.replace("'", "''") + "' '"
+                + argsJava.toString().replace("'", "''") + "' @args" + System.lineSeparator());
+
+        List<String> expectedArgs = List.of("{\"id\": 1}", "", "C:\\path with space\\", "it\u2019s done", "a\\\"b",
+                "{\"msg\":\"hello world\"}");
+        List<String> command = JBangSupport.getJBangCommand(
+                jbangScript.toString(), Map.of(), List.of(), expectedArgs, true, false);
+
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        String output = new ProcessAndOutput(process).waitFor();
+        String lineSeparator = System.lineSeparator();
+        Assertions.assertEquals("0:" + expectedArgs.get(0) + lineSeparator
+                + "1:" + expectedArgs.get(1) + lineSeparator
+                + "2:" + expectedArgs.get(2) + lineSeparator
+                + "3:true" + lineSeparator
+                + "4:" + expectedArgs.get(4) + lineSeparator
+                + "5:" + expectedArgs.get(5) + lineSeparator, output);
+    }
+
+    @Test
+    public void shouldPassQuotesToRealScriptOnWindows() throws Exception {
+        Assumptions.assumeTrue(ProcessLauncher.IS_OS_WINDOWS && !ProcessLauncher.IS_OS_CYGWIN);
+        JBangSupport jbang = JBangSupport.jbang();
+        Path script = Files.writeString(tempDir.resolve("PrintArgs.java"), """
+                public class PrintArgs {
+                    public static void main(String[] args) {
+                        System.out.println("[" + String.join("][", args) + "]");
+                    }
+                }
+                """);
+
+        String output = jbang.run(script.toString(), "{\"id\": 1}", "{\"msg\":\"hello world\"}", "a&b", "last").getOutput();
+
+        Assertions.assertTrue(output.contains("[{\"id\": 1}][{\"msg\":\"hello world\"}][a&b][last]"), output);
+    }
+
+    @Test
+    public void shouldUseCmdWrapperForQuotesInArguments() throws IOException {
+        Path ps1 = createExecutable("both", "jbang.ps1", "ps1");
+        Path cmd = createExecutable("both", "jbang.cmd", "cmd");
+
+        List<String> command = JBangSupport.getJBangCommand(
+                ps1.toString(), Map.of(), List.of(), List.of("run", "{\"a\":\"b&c\"}", "C:\\tmp"), true, false);
+        Assertions.assertEquals("cmd.exe", command.get(0));
+        Assertions.assertTrue(command.get(2).contains(cmd.toString()));
+        Assertions.assertTrue(command.get(2).contains(" run \"{\"\"a\"\":\"\"b&c\"\"}\" C:\\tmp"), command.get(2));
+
+        // no quotes in the value of the argument
+        Assertions.assertEquals("powershell.exe", JBangSupport.getJBangCommand(
+                ps1.toString(), Map.of(), List.of(), List.of("run", "\"hello world\""), true, false).get(0));
+    }
+
+    @Test
+    public void shouldPassSpecialCharactersThroughShell() throws IOException, InterruptedException {
+        Assumptions.assumeFalse(ProcessLauncher.IS_OS_WINDOWS);
+        Path executable = createExecutable("tools", "jbang", "#!/bin/sh\nprintf '[%s]' \"$@\"\n");
+        Files.setPosixFilePermissions(executable, PosixFilePermissions.fromString("rwx------"));
+
+        List<String> args = List.of("<foo>Hello</foo>", "Hello;echo", "a&b", "{a,b}", "{\"a\":1,\"b\":2}",
+                "$HOME", "`id`", "it's", "*", "a\\b", "foo=bar");
+        Assertions.assertEquals("[" + String.join("][", args) + "]", run(JBangSupport.getJBangCommand(
+                executable.toString(), Map.of(), List.of(), args, false, false)));
+    }
+
+    @Test
+    public void shouldKeepCmdWrapperForConfiguredCommandScript() {
+        Assertions.assertEquals(
+                List.of("cmd.exe", "/c", "C:\\tools\\jbang.cmd version"),
+                JBangSupport.getJBangCommand(
+                        "C:\\tools\\jbang.cmd", Map.of(), List.of(), List.of("version"), true, false));
+    }
+
+    private static String decodePowerShellCommand(List<String> command) {
+        return new String(Base64.getDecoder().decode(command.get(command.size() - 1)), StandardCharsets.UTF_16LE);
+    }
+
+    private static void assertPowerShellCommand(List<String> command, String expectedWrapper) {
+        Assertions.assertEquals(
+                List.of("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"),
+                command.subList(0, command.size() - 1));
+        Assertions.assertEquals(expectedWrapper,
+                new String(Base64.getDecoder().decode(command.get(command.size() - 1)), StandardCharsets.UTF_16LE));
     }
 
     private Path createExecutable(String directory, String name, String content) throws IOException {
@@ -269,7 +480,7 @@ public class JBangSupportTest {
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
             out.putNextEntry(new ZipEntry("jbang/"));
             out.putNextEntry(new ZipEntry("jbang/bin/"));
-            for (String name : List.of("jbang.jar", "jbang", "jbang.cmd")) {
+            for (String name : List.of("jbang.jar", "jbang", "jbang.cmd", "jbang.ps1")) {
                 out.putNextEntry(new ZipEntry("jbang/bin/" + name));
                 out.write(name.getBytes());
             }
