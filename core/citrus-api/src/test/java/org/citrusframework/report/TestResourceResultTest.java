@@ -18,6 +18,7 @@ package org.citrusframework.report;
 
 import java.util.Map;
 
+import org.citrusframework.TestActionResult;
 import org.citrusframework.TestResource;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
@@ -218,5 +219,17 @@ public class TestResourceResultTest {
                 .contains("error: |\n  Unknown component: bogus\n")
                 .contains("outputFile: \"/tmp/kafka.log\"")
                 .contains("path: \"given.1.start\"");
+    }
+
+    @Test
+    public void yamlPathMatchesPathOfAction() {
+        String path = "actions.0.run \"it\"";
+        TestResourceResult resource = new TestResourceResult("kafka", "4242", "running", null, null, path);
+        TestActionResult action = new TestActionResult("run \"it\"", path);
+
+        Map<String, Object> resourceYaml = new Yaml().load(resource.toYaml());
+        Map<String, Object> actionYaml = new Yaml().load(action.toYaml());
+
+        assertThat(resourceYaml.get("path")).isEqualTo(path).isEqualTo(actionYaml.get("path"));
     }
 }

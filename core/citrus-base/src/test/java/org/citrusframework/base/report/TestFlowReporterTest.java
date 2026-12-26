@@ -24,7 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,6 +68,8 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -402,7 +404,7 @@ public class TestFlowReporterTest {
         metaInfo.setAuthor("theAuthor");
         metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
 
-        Map<String, Object> parameters = new HashMap<>();
+        Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("foo", "bar");
         parameters.put("baz", "baz");
 
@@ -433,12 +435,12 @@ public class TestFlowReporterTest {
               "className": "FooTest",
               "parameters": [
                 {
-                  "name": "baz",
-                  "value": "baz"
-                },
-                {
                   "name": "foo",
                   "value": "bar"
+                },
+                {
+                  "name": "baz",
+                  "value": "baz"
                 }
               ],
               "result": "SUCCESS",
@@ -520,6 +522,55 @@ public class TestFlowReporterTest {
             ]
           }
         ]""");
+    }
+
+    @Test
+    public void shouldWriteValidReportsForNamesAndErrorsWithQuotes() throws IOException {
+        withReportDirectory("flow-report-quoted-text", reportDirectory -> {
+            String testName = "row ([1] \"first, {second}\") \t\u0001";
+            String error = "expected \"first name\" but was \"Hello, big {world: [1, 2]}\" in \"C:\\\"\nsecond line";
+            TestResult result = TestResult.failed(testName, "FooTest", new CitrusRuntimeException(error));
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn(testName);
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(echo)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionStart(test, echo);
+            reporter.onTestActionFailed(test, echo, new CitrusRuntimeException(error));
+            reporter.onTestFailure(test, result.getCause());
+            reporter.generate(results);
+
+            List<Path> reportFiles = listReportFiles(reportDirectory).stream()
+                    .filter(path -> path.getFileName().toString().endsWith("-flow.json"))
+                    .toList();
+            assertThat(reportFiles).hasSize(1);
+
+            JsonNode fileReport = JsonMapper.shared().readTree(Files.readString(reportFiles.get(0)));
+            JsonNode report = JsonMapper.shared().readTree(reporter.getJsonReport());
+            for (JsonNode entry : List.of(fileReport.isArray() ? fileReport.get(0) : fileReport, report.get(0))) {
+                assertThat(entry.at("/name").asString()).isEqualTo(testName);
+                assertThat(entry.at("/result/name").asString()).isEqualTo(testName);
+                assertThat(entry.at("/result/errorMessage").asString()).isEqualTo(error);
+                assertThat(entry.at("/actions/0/error").asString()).isEqualTo(error);
+            }
+        });
+    }
+
+    @Test
+    public void shouldGetValidJsonReportForSeveralTests() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        reporter.getFlowReport().getOrCreateNew("firstTest");
+        reporter.getFlowReport().getOrCreateNew("secondTest");
+        reporter.getFlowReport().getOrCreateNew("thirdTest");
+
+        JsonNode report = JsonMapper.shared().readTree(reporter.getJsonReport());
+
+        assertThat(report.valueStream().map(entry -> entry.get("name").asString()))
+                .containsExactlyInAnyOrder("firstTest", "secondTest", "thirdTest");
     }
 
     @Test
@@ -1161,7 +1212,7 @@ public class TestFlowReporterTest {
         metaInfo.setAuthor("theAuthor");
         metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
 
-        Map<String, Object> parameters = new HashMap<>();
+        Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("foo", "bar");
         parameters.put("baz", "baz");
 
@@ -1189,10 +1240,10 @@ public class TestFlowReporterTest {
             name: "fooTest"
             className: "FooTest"
             parameters:
-              name: "baz"
-              value: "baz"
-              name: "foo"
-              value: "bar"
+              - name: "foo"
+                value: "bar"
+              - name: "baz"
+                value: "baz"
             result: "SUCCESS"
             duration: 2000
           actions:

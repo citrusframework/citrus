@@ -268,7 +268,7 @@ public class DefaultMultiTestRun implements MultiTestRun {
         DefaultTestCase afterAllResult = new DefaultTestCase();
         afterAllResult.setName(name + ".afterAll");
         identify(afterAllResult);
-        reportFailed(afterAllResult, failure, fileContext.getTestListeners(), failureLocation);
+        reportFailed(afterAllResult, failure, failureLocation);
 
         throw failure;
     }
@@ -321,18 +321,18 @@ public class DefaultMultiTestRun implements MultiTestRun {
         prepare(test);
 
         CitrusRuntimeException error = new CitrusRuntimeException("beforeAll of '%s' failed".formatted(name), beforeAllError);
-        reportFailed(test, error, fileContext.getTestListeners(), beforeAllLocation);
+        reportFailed(test, error, beforeAllLocation);
         return new TestCaseFailedException(error);
     }
 
     /**
      * Fires the test listener events of a failed test case that did not run any action.
      */
-    private void reportFailed(DefaultTestCase test, Throwable error, TestListeners listeners,
-                              TestSourceLocation sourceLocation) {
+    private void reportFailed(DefaultTestCase test, Throwable error, TestSourceLocation sourceLocation) {
+        TestListeners listeners = fileContext.getTestListeners();
         testCases.add(test);
         listeners.onTestStart(test);
-        test.fail(error);
+        test.fail(error, fileContext);
         if (sourceLocation != null) {
             test.getTestResult().withSourceLocation(sourceLocation);
         }

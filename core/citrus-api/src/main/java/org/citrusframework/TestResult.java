@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import jakarta.annotation.Nonnull;
@@ -59,7 +60,7 @@ public final class TestResult {
     /**
      * Optional test parameters
      */
-    private final Map<String, Object> parameters = new HashMap<>();
+    private final Map<String, Object> parameters = new LinkedHashMap<>();
 
     /**
      * Failure cause
@@ -205,6 +206,11 @@ public final class TestResult {
     @Nullable
     public String getFailureStack() {
         return failureStack;
+    }
+
+    public TestResult withFailureStack(String failureStack) {
+        this.failureStack = failureStack;
+        return this;
     }
 
     @Nullable
@@ -364,10 +370,10 @@ public final class TestResult {
     public String toJson() {
         var builder = new JsonStringBuilder()
                 .withObject()
-                .withProperty("name", testName);
+                .withPropertyEscaped("name", testName);
 
         if (className != null) {
-            builder.withProperty("className", className);
+            builder.withPropertyEscaped("className", className);
         }
 
         if (!parameters.isEmpty()) {
@@ -386,23 +392,23 @@ public final class TestResult {
         }
 
         if (failureStack != null) {
-            builder.withProperty("failureStack", failureStack);
+            builder.withPropertyEscaped("failureStack", failureStack);
         }
 
         if (failureType != null) {
-            builder.withProperty("failureType", failureType);
+            builder.withPropertyEscaped("failureType", failureType);
         }
 
         if (failedActionName != null && failedActionPath != null) {
             builder.withProperty("failedAction")
                     .withObject()
-                        .withProperty("name", failedActionName)
-                        .withProperty("path", failedActionPath)
+                        .withPropertyEscaped("name", failedActionName)
+                        .withPropertyEscaped("path", failedActionPath)
                     .closeObject();
         }
 
         if (sourceLocation != null) {
-            builder.withProperty("sourceLocation", sourceLocation.toString());
+            builder.withPropertyEscaped("sourceLocation", sourceLocation.toString());
         }
 
         if (nonNull(duration)) {
@@ -414,7 +420,7 @@ public final class TestResult {
 
     public String toYaml() {
         var builder = new YamlStringBuilder()
-                .withProperty("name", testName);
+                .withPropertyEscaped("name", testName);
 
         if (className != null) {
             builder.withProperty("className", className);
@@ -444,8 +450,8 @@ public final class TestResult {
 
         if (failedActionName != null && failedActionPath != null) {
             builder.withObject("failedAction")
-                    .withProperty("name", failedActionName)
-                    .withProperty("path", failedActionPath)
+                    .withPropertyEscaped("name", failedActionName)
+                    .withPropertyEscaped("path", failedActionPath)
                     .closeObject();
         }
 

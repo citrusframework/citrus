@@ -357,6 +357,9 @@ The report holds one entry per test with the following properties.
 
 * `name` - the name of the test.
 * `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action on the actual failure path. A nested failure absorbed by a container that ultimately succeeds is not selected.
+It also adds `failureType` with the class name of the exception and `failureStack` with its stack trace, including causes and suppressed exceptions. A stack trace of more than 64 KB is shortened in the middle.
+A test with parameters adds `parameters`, a list with the `name` and the `value` of each parameter. A value of more than 1024 characters is shortened.
+Secrets in `failureStack` and `parameters` are masked in the same way as in the log output.
 * `integrations` and `containers` - the integrations and the containers that the test started. Each section is present only when the test started at least one of them.
 * `beforeTest`, `actions`, `finally` and `afterTest` - the executed test actions. `actions` is always present, including when it is empty. The `beforeTest`, `finally` and `afterTest` sections are present only when they hold actions.
 
