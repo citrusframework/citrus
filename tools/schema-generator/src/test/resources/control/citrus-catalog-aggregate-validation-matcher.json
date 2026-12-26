@@ -60,7 +60,7 @@
       "additionalProperties": false
     },
     "syntax": "@dateRange(dateFrom, dateTo, dateFormat, lenient)@",
-    "example": "@dateRange('2025-01-01', '2025-01-01', 'dd.MM.yyyy', false)@"
+    "example": "@dateRange('01.01.2025', '31.12.2025', 'dd.MM.yyyy', false)@"
   },
   "lowerThan": {
     "kind": "testValidationMatcher",
@@ -162,8 +162,8 @@
       ],
       "additionalProperties": false
     },
-    "syntax": "@isWeekday(weekday, dateFormat)@",
-    "example": "@isWeekday('MONDAY', 'dd.MM.yyyy')@"
+    "syntax": "@isWeekday(weekday)@ or @isWeekday(weekday('dateFormat'))@",
+    "example": "@isWeekday(MONDAY('dd.MM.yyyy'))@"
   },
   "empty": {
     "kind": "testValidationMatcher",
@@ -441,7 +441,7 @@
       "additionalProperties": false
     },
     "syntax": "@hasLength(value)@",
-    "example": "@hasLength('sample')@"
+    "example": "@hasLength(6)@"
   },
   "greaterThan": {
     "kind": "testValidationMatcher",
@@ -511,7 +511,7 @@
       "additionalProperties": false
     },
     "syntax": "@matchesXml(value)@",
-    "example": "@matchesXml('sample')@"
+    "example": "@matchesXml('<root/>')@"
   },
   "greaterThanOrEqualTo": {
     "kind": "testValidationMatcher",
@@ -656,7 +656,7 @@
       "additionalProperties": false
     },
     "syntax": "@assertThat(expression)@ or @assertThat(value, expression)@",
-    "example": "@assertThat(startsWith('OK'))@ or @assertThat('OK', startsWith('OK'))@"
+    "example": "@assertThat(startsWith('OK'))@ or @assertThat('OK', 'startsWith(OK)')@"
   },
   "matches": {
     "kind": "testValidationMatcher",

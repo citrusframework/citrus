@@ -28,7 +28,7 @@
       "additionalProperties": false
     },
     "syntax": "citrus:average(values)",
-    "example": "citrus:average('value1', 'value2')"
+    "example": "citrus:average('1', '2')"
   },
   "cdataSection": {
     "kind": "testFunction",
@@ -121,7 +121,7 @@
       "additionalProperties": false
     },
     "syntax": "citrus:randomString(length, notationMethod, includeNumbers, minNumberOfLetters)",
-    "example": "citrus:randomString(10, 'MIXED', false, 0)"
+    "example": "citrus:randomString(10, 'MIXED', false, 10)"
   },
   "resolveExternalServiceUrl": {
     "kind": "testFunction",
@@ -271,7 +271,7 @@
       "additionalProperties": false
     },
     "syntax": "citrus:sum(values)",
-    "example": "citrus:sum('value1', 'value2')"
+    "example": "citrus:sum('1', '2')"
   },
   "urlEncode": {
     "kind": "testFunction",
@@ -489,7 +489,7 @@
       "additionalProperties": false
     },
     "syntax": "citrus:digestAuthHeader(username, password, realm, noncekey, method, uri, opaque, algorithm)",
-    "example": "citrus:digestAuthHeader('user', 'secret', 'realm', 'nonce', 'GET', '/path', 'opaque', 'MD5')"
+    "example": "citrus:digestAuthHeader('user', 'secret', 'realm', 'nonce', 'GET', '/path', 'opaque', 'md5')"
   },
   "xpath": {
     "kind": "testFunction",
@@ -1164,7 +1164,7 @@
       "additionalProperties": false
     },
     "syntax": "citrus:message(value)",
-    "example": "citrus:message('sample')"
+    "example": "citrus:message(myRequest.body())"
   },
   "env": {
     "kind": "testFunction",
@@ -1443,7 +1443,7 @@
       "additionalProperties": false
     },
     "syntax": "citrus:maximum(values)",
-    "example": "citrus:maximum('value1', 'value2')"
+    "example": "citrus:maximum('1', '2')"
   },
   "substringBefore": {
     "kind": "testFunction",
@@ -1508,6 +1508,6 @@
       "additionalProperties": false
     },
     "syntax": "citrus:minimum(values)",
-    "example": "citrus:minimum('value1', 'value2')"
+    "example": "citrus:minimum('1', '2')"
   }
 }

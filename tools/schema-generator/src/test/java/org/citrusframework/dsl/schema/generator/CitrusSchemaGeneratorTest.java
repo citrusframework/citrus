@@ -30,12 +30,8 @@ import org.citrusframework.CitrusVersion;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.json.schema.SimpleJsonSchema;
-import org.citrusframework.message.DefaultMessage;
-import org.citrusframework.message.Message;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.util.FileUtils;
-import org.citrusframework.validation.context.json.JsonMessageValidationContext;
-import org.citrusframework.validation.json.JsonTextMessageValidator;
 import org.citrusframework.yaml.actions.YamlTestActionBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +42,6 @@ import static org.citrusframework.dsl.schema.generator.TestFileSupport.deleteRec
 
 public class CitrusSchemaGeneratorTest {
 
-    private final JsonTextMessageValidator validator = new JsonTextMessageValidator();
     private static final String KNOWN_ACTION = "{\"echo\":{\"message\":\"Hello Citrus\"}}";
     private static final String UNKNOWN_ACTION = "{\"assert-log\":{\"message\":\"Unknown\"}}";
     private static final Path CATALOG_DIR = Path.of("target/schema/citrus", CitrusVersion.version());
@@ -220,7 +215,7 @@ public class CitrusSchemaGeneratorTest {
         assertProperties(matchers.path("assertThat"), "value", "expression");
         assertCatalogEntry(matchers.path("assertThat"),
                 "@assertThat(expression)@ or @assertThat(value, expression)@",
-                "@assertThat(startsWith('OK'))@ or @assertThat('OK', startsWith('OK'))@");
+                "@assertThat(startsWith('OK'))@ or @assertThat('OK', 'startsWith(OK)')@");
         assertProperties(matchers.path("assertj"), "value", "expression");
         assertProperties(matchers.path("allOf"), "expressions");
         assertProperties(matchers.path("anyOf"), "expressions");
@@ -228,7 +223,10 @@ public class CitrusSchemaGeneratorTest {
         assertProperties(matchers.path("dateRange"), "dateFrom", "dateTo", "dateFormat", "lenient");
         assertCatalogEntry(matchers.path("dateRange"),
                 "@dateRange(dateFrom, dateTo, dateFormat, lenient)@",
-                "@dateRange('2025-01-01', '2025-01-01', 'dd.MM.yyyy', false)@");
+                "@dateRange('01.01.2025', '31.12.2025', 'dd.MM.yyyy', false)@");
+        assertCatalogEntry(matchers.path("isWeekday"),
+                "@isWeekday(weekday)@ or @isWeekday(weekday('dateFormat'))@",
+                "@isWeekday(MONDAY('dd.MM.yyyy'))@");
         assertProperties(matchers.path("matchesDatePattern"), "dateFormat", "lenient");
         assertCatalogEntry(matchers.path("matchesDatePattern"),
                 "@matchesDatePattern(dateFormat, lenient)@",

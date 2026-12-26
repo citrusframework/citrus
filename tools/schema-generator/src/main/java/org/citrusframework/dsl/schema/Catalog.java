@@ -365,6 +365,7 @@ public class Catalog {
             case "allOf" -> "@allOf(matcher1, matcher2, ...)@";
             case "anyOf" -> "@anyOf(matcher1, matcher2, ...)@";
             case "not" -> "@not(matcher)@";
+            case "isWeekday" -> "@isWeekday(weekday)@ or @isWeekday(weekday('dateFormat'))@";
             default -> "@" + name + "(" + String.join(", ", propertyNames(jsonSchema)) + ")@";
         };
     }
@@ -375,6 +376,8 @@ public class Catalog {
             case "jsonPatch" -> "citrus:jsonPatch('{\"name\":\"old\"}', 'replace', '$.name', 'new')";
             case "jsonPath" -> "citrus:jsonPath('{\"name\":\"value\"}', '$.name')";
             case "xpath" -> "citrus:xpath('<root><item>value</item></root>', '/root/item')";
+            case "average", "maximum", "minimum", "sum" -> "citrus:" + name + "('1', '2')";
+            case "message" -> "citrus:message(myRequest.body())";
             case "resolveServiceUrl" -> "citrus:resolveServiceUrl('myService', '8080', 'true')";
             default -> "citrus:" + name + "(" + exampleArguments(jsonSchema) + ")";
         };
@@ -382,11 +385,15 @@ public class Catalog {
 
     private static String matcherExample(String name, JsonNode jsonSchema) {
         return switch (name) {
-            case "assertThat" -> "@assertThat(startsWith('OK'))@ or @assertThat('OK', startsWith('OK'))@";
+            case "assertThat" -> "@assertThat(startsWith('OK'))@ or @assertThat('OK', 'startsWith(OK)')@";
             case "assertj" -> "@assertj(asInt().isBetween(1, 10))@ or @assertj('7', 'asInt().isBetween(1, 10)')@";
             case "allOf" -> "@allOf(startsWith('hello'), endsWith('world'))@";
             case "anyOf" -> "@anyOf(equalsIgnoreCase('ok'), equalsIgnoreCase('success'))@";
             case "not" -> "@not(contains('error'))@";
+            case "dateRange" -> "@dateRange('01.01.2025', '31.12.2025', 'dd.MM.yyyy', false)@";
+            case "hasLength" -> "@hasLength(6)@";
+            case "isWeekday" -> "@isWeekday(MONDAY('dd.MM.yyyy'))@";
+            case "matchesXml" -> "@matchesXml('<root/>')@";
             default -> "@" + name + "(" + exampleArguments(jsonSchema) + ")@";
         };
     }
@@ -418,8 +425,6 @@ public class Catalog {
             case "regex" -> "'regex'";
             case "replacement" -> "'replacement'";
             case "filePath" -> "'classpath:file.txt'";
-            case "dateFrom", "dateTo" -> "'2025-01-01'";
-            case "weekday" -> "'MONDAY'";
             case "timeZone" -> "'UTC'";
             case "username" -> "'user'";
             case "password" -> "'secret'";
@@ -428,7 +433,7 @@ public class Catalog {
             case "method" -> "'GET'";
             case "uri" -> "'/path'";
             case "opaque" -> "'opaque'";
-            case "algorithm" -> "'MD5'";
+            case "algorithm" -> "'md5'";
             case "serviceName" -> "'myService'";
             case "servicePort" -> "8080";
             case "namespace" -> "'default'";
@@ -438,7 +443,7 @@ public class Catalog {
             case "beginIndex" -> "0";
             case "endIndex" -> "1";
             case "notationMethod" -> "'MIXED'";
-            case "minNumberOfLetters" -> "0";
+            case "minNumberOfLetters" -> "10";
             case "decimalPlaces" -> "2";
             case "minValue" -> "0";
             case "maxValue" -> "100";
