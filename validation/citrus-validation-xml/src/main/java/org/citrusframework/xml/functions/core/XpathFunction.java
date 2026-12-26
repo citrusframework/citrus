@@ -77,7 +77,7 @@ public class XpathFunction implements ParameterizedFunction<XpathFunction.Parame
             return expression;
         }
 
-        @SchemaProperty(position = 1, description = "The XPath expression to evaluate.")
+        @SchemaProperty(position = 1, required = true, description = "The XPath expression to evaluate.")
         public void setExpression(String expression) {
             this.expression = expression;
         }

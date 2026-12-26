@@ -199,8 +199,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -230,8 +229,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -558,8 +556,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },

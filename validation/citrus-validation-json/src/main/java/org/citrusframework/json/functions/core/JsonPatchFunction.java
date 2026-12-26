@@ -309,7 +309,8 @@ public class JsonPatchFunction implements ParameterizedFunction<JsonPatchFunctio
             return value;
         }
 
-        @SchemaProperty(position = 2, description = "Value for add/replace operations, or source path for move/copy operations.")
+        @SchemaProperty(position = 2, description = "Value for add/replace operations, or source path for move/copy operations. "
+            + "A call always passes this argument, use '' for remove operations.")
         public void setValue(String value) {
             this.value = value;
         }

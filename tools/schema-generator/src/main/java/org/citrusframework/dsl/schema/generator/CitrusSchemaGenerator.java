@@ -261,7 +261,7 @@ public class CitrusSchemaGenerator {
     /**
      * Array items inherit their parent's title and description from the schema generator. When
      * the items metadata is identical to the parent array it adds noise without information —
-     * strip it so the schema stays clean.
+     * strip it so the schema stays clean. The invocation position only applies to the array itself.
      */
     private static void stripRedundantArrayItemMetadata(JsonNode node) {
         if (node instanceof ObjectNode objectNode) {
@@ -270,6 +270,7 @@ public class CitrusSchemaGenerator {
                 if (items instanceof ObjectNode itemsNode) {
                     stripIfRedundant(objectNode, itemsNode, TITLE);
                     stripIfRedundant(objectNode, itemsNode, DESCRIPTION);
+                    itemsNode.remove(POSITION);
                 }
             }
             objectNode.properties().forEach(entry -> stripRedundantArrayItemMetadata(entry.getValue()));

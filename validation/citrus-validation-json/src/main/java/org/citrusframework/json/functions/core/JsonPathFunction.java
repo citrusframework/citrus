@@ -84,7 +84,7 @@ public class JsonPathFunction implements ParameterizedFunction<JsonPathFunction.
             return expression;
         }
 
-        @SchemaProperty(position = 1, description = "The JsonPath expression to evaluate.")
+        @SchemaProperty(position = 1, required = true, description = "The JsonPath expression to evaluate.")
         public void setExpression(String expression) {
             this.expression = expression;
         }

@@ -209,6 +209,11 @@ public class CitrusSchemaGeneratorTest {
         assertCatalogEntry(functions.path("jsonPatch"),
                 "citrus:jsonPatch(source, operation, path, value, ...)",
                 "citrus:jsonPatch('{\"name\":\"old\"}', 'replace', '$.name', 'new')");
+        assertCatalogEntry(functions.path("concat"),
+                "citrus:concat(value1, value2, ...)",
+                "citrus:concat('value1', 'value2')");
+        assertRequiredProperties(functions, "jsonPath", "expression", "source");
+        assertRequiredProperties(functions, "xpath", "expression", "source");
 
         JsonNode matchers = readCatalog("citrus-catalog-aggregate-validation-matcher.json");
         assertCatalogMetadata(matchers);
@@ -262,6 +267,7 @@ public class CitrusSchemaGeneratorTest {
         }
         JsonNode items = schema.path("items");
         if (items.isObject()) {
+            Assertions.assertFalse(items.has("x-position"), path + "[] must not have x-position");
             assertPositionedProperties(items, path + "[]");
         }
     }

@@ -351,10 +351,18 @@ public class Catalog {
         return names;
     }
 
+    private static String syntaxArguments(JsonNode jsonSchema) {
+        JsonNode properties = jsonSchema.path("properties");
+        return propertyNames(jsonSchema).stream()
+                .map(name -> "array".equals(properties.path(name).path("type").asString(""))
+                        ? "value1, value2, ..." : name)
+                .collect(Collectors.joining(", "));
+    }
+
     private static String functionSyntax(String name, JsonNode jsonSchema) {
         return switch (name) {
             case "jsonPatch" -> "citrus:jsonPatch(source, operation, path, value, ...)";
-            default -> "citrus:" + name + "(" + String.join(", ", propertyNames(jsonSchema)) + ")";
+            default -> "citrus:" + name + "(" + syntaxArguments(jsonSchema) + ")";
         };
     }
 
@@ -366,7 +374,7 @@ public class Catalog {
             case "anyOf" -> "@anyOf(matcher1, matcher2, ...)@";
             case "not" -> "@not(matcher)@";
             case "isWeekday" -> "@isWeekday(weekday)@ or @isWeekday(weekday('dateFormat'))@";
-            default -> "@" + name + "(" + String.join(", ", propertyNames(jsonSchema)) + ")@";
+            default -> "@" + name + "(" + syntaxArguments(jsonSchema) + ")@";
         };
     }
 

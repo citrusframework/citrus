@@ -17,8 +17,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -27,7 +26,7 @@
       ],
       "additionalProperties": false
     },
-    "syntax": "citrus:average(values)",
+    "syntax": "citrus:average(value1, value2, ...)",
     "example": "citrus:average('1', '2')"
   },
   "cdataSection": {
@@ -260,8 +259,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -270,7 +268,7 @@
       ],
       "additionalProperties": false
     },
-    "syntax": "citrus:sum(values)",
+    "syntax": "citrus:sum(value1, value2, ...)",
     "example": "citrus:sum('1', '2')"
   },
   "urlEncode": {
@@ -517,6 +515,7 @@
         }
       },
       "required": [
+        "expression",
         "source"
       ],
       "additionalProperties": false
@@ -681,8 +680,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -691,7 +689,7 @@
       ],
       "additionalProperties": false
     },
-    "syntax": "citrus:randomEnumValue(values)",
+    "syntax": "citrus:randomEnumValue(value1, value2, ...)",
     "example": "citrus:randomEnumValue('value1', 'value2')"
   },
   "escapeXml": {
@@ -812,7 +810,7 @@
               "value": {
                 "type": "string",
                 "title": "Value",
-                "description": "Value for add/replace operations, or source path for move/copy operations.",
+                "description": "Value for add/replace operations, or source path for move/copy operations. A call always passes this argument, use '' for remove operations.",
                 "x-position": 2
               }
             },
@@ -820,8 +818,7 @@
               "operation",
               "path"
             ],
-            "additionalProperties": false,
-            "x-position": 1
+            "additionalProperties": false
           }
         }
       },
@@ -1101,6 +1098,7 @@
         }
       },
       "required": [
+        "expression",
         "source"
       ],
       "additionalProperties": false
@@ -1126,8 +1124,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -1136,7 +1133,7 @@
       ],
       "additionalProperties": false
     },
-    "syntax": "citrus:concat(values)",
+    "syntax": "citrus:concat(value1, value2, ...)",
     "example": "citrus:concat('value1', 'value2')"
   },
   "message": {
@@ -1432,8 +1429,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -1442,7 +1438,7 @@
       ],
       "additionalProperties": false
     },
-    "syntax": "citrus:maximum(values)",
+    "syntax": "citrus:maximum(value1, value2, ...)",
     "example": "citrus:maximum('1', '2')"
   },
   "substringBefore": {
@@ -1497,8 +1493,7 @@
           "x-position": 0,
           "type": "array",
           "items": {
-            "type": "string",
-            "x-position": 0
+            "type": "string"
           }
         }
       },
@@ -1507,7 +1502,7 @@
       ],
       "additionalProperties": false
     },
-    "syntax": "citrus:minimum(values)",
+    "syntax": "citrus:minimum(value1, value2, ...)",
     "example": "citrus:minimum('1', '2')"
   }
 }
