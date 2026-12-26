@@ -79,7 +79,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
             return value;
         }
 
-        @SchemaProperty(required = true, description = "The value to perform substring.")
+        @SchemaProperty(position = 0, required = true, description = "The value to perform substring.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -88,7 +88,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
             return beginIndex;
         }
 
-        @SchemaProperty(required = true, description = "The substring begin index.")
+        @SchemaProperty(position = 1, required = true, description = "The substring begin index.")
         public void setBeginIndex(int beginIndex) {
             this.beginIndex = beginIndex;
         }
@@ -97,7 +97,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
             return endIndex;
         }
 
-        @SchemaProperty(description = "Optional substring end index.")
+        @SchemaProperty(position = 2, description = "Optional substring end index.")
         public void setEndIndex(int endIndex) {
             this.endIndex = endIndex;
         }

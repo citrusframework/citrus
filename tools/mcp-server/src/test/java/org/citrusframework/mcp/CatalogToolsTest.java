@@ -16,9 +16,11 @@
  */
 package org.citrusframework.mcp;
 
+import io.quarkiverse.mcp.server.ToolCallException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CatalogToolsTest {
 
@@ -182,6 +184,66 @@ class CatalogToolsTest {
 
         assertThat(result).isNotNull();
         assertThat(result.count()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldGetFunctionDetails() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentDetailResult result = tools.citrus_catalog_function("changeDate", null);
+
+        assertThat(result.name()).isEqualTo("changeDate");
+        assertThat(result.syntax()).isEqualTo("citrus:changeDate(value, offset, dateFormat)");
+        assertThat(result.example()).isEqualTo("citrus:changeDate('01.01.2025', '+1d', 'dd.MM.yyyy')");
+        assertThat(result.properties()).extracting(CatalogTools.PropertyInfo::name)
+                .containsExactly("value", "offset", "dateFormat");
+    }
+
+    @Test
+    void shouldGetFunctionsCatalogWithFilter() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentListResult all = tools.citrus_catalog_functions(null, null);
+        CatalogTools.ComponentListResult filtered = tools.citrus_catalog_functions("urlEncode", null);
+
+        assertThat(all.components()).hasSize(all.count())
+                .allSatisfy(function -> assertThat(function.syntax()).startsWith("citrus:"));
+        assertThat(all.components()).extracting(CatalogTools.ComponentDetailResult::name).isSorted();
+        assertThat(filtered.components()).extracting(CatalogTools.ComponentDetailResult::name).contains("urlEncode");
+        assertThat(filtered.count()).isLessThan(all.count());
+    }
+
+    @Test
+    void shouldGetValidationMatcherDetails() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentDetailResult result = tools.citrus_catalog_validation_matcher("dateRange", null);
+
+        assertThat(result.name()).isEqualTo("dateRange");
+        assertThat(result.syntax()).isEqualTo("@dateRange(dateFrom, dateTo, dateFormat, lenient)@");
+        assertThat(result.example()).isEqualTo("@dateRange('01.01.2025', '31.12.2025', 'dd.MM.yyyy', false)@");
+        assertThat(result.properties()).extracting(CatalogTools.PropertyInfo::name)
+                .containsExactly("dateFrom", "dateTo", "dateFormat", "lenient");
+    }
+
+    @Test
+    void shouldGetValidationMatchersCatalog() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentListResult result = tools.citrus_catalog_validation_matchers(null, null);
+
+        assertThat(result.components()).isNotEmpty().hasSize(result.count())
+                .allSatisfy(matcher -> assertThat(matcher.syntax()).startsWith("@"));
+    }
+
+    @Test
+    void shouldFailForUnknownFunctionOrValidationMatcher() {
+        CatalogTools tools = createTools();
+
+        assertThatThrownBy(() -> tools.citrus_catalog_function("unknown", null))
+                .isInstanceOf(ToolCallException.class).hasMessage("Function not found: unknown");
+        assertThatThrownBy(() -> tools.citrus_catalog_validation_matcher(" ", null))
+                .isInstanceOf(ToolCallException.class).hasMessage("Validation matcher name is required");
     }
 
     @Test

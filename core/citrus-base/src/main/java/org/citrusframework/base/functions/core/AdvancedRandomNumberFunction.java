@@ -24,11 +24,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
+import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.InvalidFunctionUsageException;
-import org.citrusframework.functions.Function;
+import org.citrusframework.functions.ParameterizedFunction;
 
 import static java.lang.String.format;
 
@@ -50,61 +51,152 @@ import static java.lang.String.format;
  * <p>
  */
 @SchemaType(description = "Generates a random number with configurable range, decimal places, bounds, multiples, and formatting.")
-public class AdvancedRandomNumberFunction implements Function {
+public class AdvancedRandomNumberFunction implements ParameterizedFunction<AdvancedRandomNumberFunction.Parameters> {
 
     private static final BigDecimal DEFAULT_MAX_VALUE = new BigDecimal(1000000);
     private static final BigDecimal DEFAULT_MIN_VALUE = DEFAULT_MAX_VALUE.negate();
 
-    public String execute(List<String> parameterList, TestContext context) {
-        if (parameterList == null) {
-            throw new InvalidFunctionUsageException("Function parameters must not be null.");
-        }
-
-        int decimalPlaces = getParameter(parameterList, 0, Integer.class, Integer::parseInt, 2);
-        if (decimalPlaces < 0) {
-            throw new InvalidFunctionUsageException(
-                "Decimal places must be a non-negative integer value.");
-        }
-
-        BigDecimal minValue = getParameter(parameterList, 1, BigDecimal.class, BigDecimal::new, DEFAULT_MIN_VALUE);
-        BigDecimal maxValue = getParameter(parameterList, 2, BigDecimal.class, BigDecimal::new, DEFAULT_MAX_VALUE);
-        if (minValue.compareTo(maxValue) > 0) {
-            throw new InvalidFunctionUsageException("Min value must be less than max value.");
-        }
-
-        boolean excludeMin = getParameter(parameterList, 3, Boolean.class, Boolean::parseBoolean, false);
-        boolean excludeMax = getParameter(parameterList, 4, Boolean.class, Boolean::parseBoolean, false);
-        BigDecimal multiple = getParameter(parameterList, 5, BigDecimal.class, BigDecimal::new, null);
-        String formatPattern =  getParameter(parameterList, 6, String.class, v->v, null);
-
-        BigDecimal randomValue =  getRandomNumber(decimalPlaces, minValue, maxValue, excludeMin, excludeMax, multiple);
-
-        return formatRandomNumber(randomValue, decimalPlaces, formatPattern);
+    @Override
+    public Parameters getParameters() {
+        return new Parameters();
     }
 
-    private <T> T getParameter(List<String> params, int index, Class<T> type,
-        java.util.function.Function<String, T> parser, T defaultValue) {
-        if (index < params.size()) {
-            String param = params.get(index);
-            return "null".equals(param) ? defaultValue
-                : parseParameter(index + 1, param, type, parser);
-        }
-        return defaultValue;
+    @Override
+    public String execute(Parameters parameters, TestContext context) {
+        BigDecimal randomValue = getRandomNumber(parameters.getDecimalPlaces(),
+                parameters.getMinValue(),
+                parameters.getMaxValue(),
+                parameters.isExcludeMin(),
+                parameters.isExcludeMax(),
+                parameters.getMultiple());
+
+        return formatRandomNumber(randomValue, parameters.getDecimalPlaces(), parameters.getFormatPattern());
     }
 
-    private <T> T parseParameter(int index, String text, Class<T> type,
-        java.util.function.Function<String, T> parseFunction) {
-        T value;
-        try {
-            value = parseFunction.apply(text);
-            if (value == null) {
-                throw new CitrusRuntimeException(
-                    "Text '%s' could not be parsed to '%s'. Resulting value is null".formatted(text, type.getSimpleName()));
+    /**
+     * Function parameters for the advanced random number function.
+     */
+    public static class Parameters implements ParameterizedFunction.FunctionParameters {
+
+        private int decimalPlaces = 2;
+        private BigDecimal minValue = DEFAULT_MIN_VALUE;
+        private BigDecimal maxValue = DEFAULT_MAX_VALUE;
+        private boolean excludeMin;
+        private boolean excludeMax;
+        private BigDecimal multiple;
+        private String formatPattern;
+
+        @Override
+        public void configure(List<String> parameterList, TestContext context) {
+            if (parameterList == null) {
+                throw new InvalidFunctionUsageException("Function parameters must not be null.");
             }
-            return value;
-        } catch (Exception e) {
-            throw new InvalidFunctionUsageException(
-                format("Invalid parameter at index %d. %s must be parsable to %s.", index, text, type.getSimpleName()));
+
+            decimalPlaces = getParameter(parameterList, 0, Integer.class, Integer::parseInt, 2);
+            if (decimalPlaces < 0) {
+                throw new InvalidFunctionUsageException(
+                    "Decimal places must be a non-negative integer value.");
+            }
+
+            minValue = getParameter(parameterList, 1, BigDecimal.class, BigDecimal::new, DEFAULT_MIN_VALUE);
+            maxValue = getParameter(parameterList, 2, BigDecimal.class, BigDecimal::new, DEFAULT_MAX_VALUE);
+            if (minValue.compareTo(maxValue) > 0) {
+                throw new InvalidFunctionUsageException("Min value must be less than max value.");
+            }
+
+            excludeMin = getParameter(parameterList, 3, Boolean.class, Boolean::parseBoolean, false);
+            excludeMax = getParameter(parameterList, 4, Boolean.class, Boolean::parseBoolean, false);
+            multiple = getParameter(parameterList, 5, BigDecimal.class, BigDecimal::new, null);
+            formatPattern = getParameter(parameterList, 6, String.class, v -> v, null);
+        }
+
+        private <T> T getParameter(List<String> params, int index, Class<T> type,
+            java.util.function.Function<String, T> parser, T defaultValue) {
+            if (index < params.size()) {
+                String param = params.get(index);
+                return "null".equals(param) ? defaultValue
+                    : parseParameter(index + 1, param, type, parser);
+            }
+            return defaultValue;
+        }
+
+        private <T> T parseParameter(int index, String text, Class<T> type,
+            java.util.function.Function<String, T> parseFunction) {
+            T value;
+            try {
+                value = parseFunction.apply(text);
+                if (value == null) {
+                    throw new CitrusRuntimeException(
+                        "Text '%s' could not be parsed to '%s'. Resulting value is null".formatted(text, type.getSimpleName()));
+                }
+                return value;
+            } catch (Exception e) {
+                throw new InvalidFunctionUsageException(
+                    format("Invalid parameter at index %d. %s must be parsable to %s.", index, text, type.getSimpleName()));
+            }
+        }
+
+        public int getDecimalPlaces() {
+            return decimalPlaces;
+        }
+
+        @SchemaProperty(position = 0, description = "The number of decimal places in the generated random number (default 2, 0 generates an integer).")
+        public void setDecimalPlaces(int decimalPlaces) {
+            this.decimalPlaces = decimalPlaces;
+        }
+
+        public BigDecimal getMinValue() {
+            return minValue;
+        }
+
+        @SchemaProperty(position = 1, description = "The minimum value for the generated random number.")
+        public void setMinValue(BigDecimal minValue) {
+            this.minValue = minValue;
+        }
+
+        public BigDecimal getMaxValue() {
+            return maxValue;
+        }
+
+        @SchemaProperty(position = 2, description = "The maximum value for the generated random number.")
+        public void setMaxValue(BigDecimal maxValue) {
+            this.maxValue = maxValue;
+        }
+
+        public boolean isExcludeMin() {
+            return excludeMin;
+        }
+
+        @SchemaProperty(position = 3, description = "When enabled the minimum value is excluded from the generated random number.")
+        public void setExcludeMin(boolean excludeMin) {
+            this.excludeMin = excludeMin;
+        }
+
+        public boolean isExcludeMax() {
+            return excludeMax;
+        }
+
+        @SchemaProperty(position = 4, description = "When enabled the maximum value is excluded from the generated random number.")
+        public void setExcludeMax(boolean excludeMax) {
+            this.excludeMax = excludeMax;
+        }
+
+        public BigDecimal getMultiple() {
+            return multiple;
+        }
+
+        @SchemaProperty(position = 5, description = "The generated number will be a multiple of this value.")
+        public void setMultiple(BigDecimal multiple) {
+            this.multiple = multiple;
+        }
+
+        public String getFormatPattern() {
+            return formatPattern;
+        }
+
+        @SchemaProperty(position = 6, description = "The format pattern for the returned string.")
+        public void setFormatPattern(String formatPattern) {
+            this.formatPattern = formatPattern;
         }
     }
 

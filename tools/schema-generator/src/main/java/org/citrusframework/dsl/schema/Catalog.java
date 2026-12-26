@@ -187,12 +187,7 @@ public class Catalog {
 
         Map<String, Function> functions = new DefaultFunctionLibrary().getMembers();
         for (Map.Entry<String, Function> function : functions.entrySet()) {
-            JsonNode jsonSchema;
-            if (function.getValue() instanceof ParameterizedFunction<?> parameterizedFunction) {
-                jsonSchema = CitrusSchemaGenerator.generateSchema(parameterizedFunction.getParameters().getClass(), Option.INLINE_ALL_SCHEMAS);
-            } else {
-                jsonSchema = CitrusSchemaGenerator.generateSchema(function.getValue().getClass(), Option.INLINE_ALL_SCHEMAS);
-            }
+            JsonNode jsonSchema = generateFunctionSchema(function.getValue());
 
             SchemaType schemaType = function.getValue().getClass().getAnnotation(SchemaType.class);
             String module = Optional.ofNullable(schemaType).map(SchemaType::module).filter(moduleName -> !moduleName.isBlank()).orElse("citrus-base");
@@ -206,7 +201,10 @@ public class Catalog {
                             module,
                             StringUtils.convertFirstCharToUpperCase(function.getKey()),
                             description,
-                            jsonSchema));
+                            jsonSchema,
+                            List.of(),
+                            functionSyntax(function.getKey(), jsonSchema),
+                            functionExample(function.getKey(), jsonSchema)));
         }
 
         return catalog;
@@ -236,7 +234,10 @@ public class Catalog {
                             module,
                             StringUtils.convertFirstCharToUpperCase(matcher.getKey()),
                             description,
-                            jsonSchema));
+                            jsonSchema,
+                            List.of(),
+                            matcherSyntax(matcher.getKey(), jsonSchema),
+                            matcherExample(matcher.getKey(), jsonSchema)));
         }
 
         return catalog;
@@ -333,6 +334,139 @@ public class Catalog {
         return result;
     }
 
+    private static JsonNode generateFunctionSchema(Function function) {
+        if (function instanceof ParameterizedFunction<?> parameterizedFunction) {
+            return CitrusSchemaGenerator.generateSchema(parameterizedFunction.getParameters().getClass(), Option.INLINE_ALL_SCHEMAS);
+        }
+
+        return CitrusSchemaGenerator.generateSchema(function.getClass(), Option.INLINE_ALL_SCHEMAS);
+    }
+
+    private static List<String> propertyNames(JsonNode jsonSchema) {
+        List<String> names = new ArrayList<>();
+        JsonNode properties = jsonSchema.path("properties");
+        if (properties.isObject()) {
+            properties.properties().forEach(entry -> names.add(entry.getKey()));
+        }
+        return names;
+    }
+
+    private static String syntaxArguments(JsonNode jsonSchema) {
+        JsonNode properties = jsonSchema.path("properties");
+        return propertyNames(jsonSchema).stream()
+                .map(name -> "array".equals(properties.path(name).path("type").asString(""))
+                        ? "value1, value2, ..." : name)
+                .collect(Collectors.joining(", "));
+    }
+
+    private static String functionSyntax(String name, JsonNode jsonSchema) {
+        return switch (name) {
+            case "jsonPatch" -> "citrus:jsonPatch(source, operation, path, value, ...)";
+            default -> "citrus:" + name + "(" + syntaxArguments(jsonSchema) + ")";
+        };
+    }
+
+    private static String matcherSyntax(String name, JsonNode jsonSchema) {
+        return switch (name) {
+            case "assertThat" -> "@assertThat(expression)@ or @assertThat(value, expression)@";
+            case "assertj" -> "@assertj(expression)@ or @assertj(value, expression)@";
+            case "allOf" -> "@allOf(matcher1, matcher2, ...)@";
+            case "anyOf" -> "@anyOf(matcher1, matcher2, ...)@";
+            case "not" -> "@not(matcher)@";
+            case "isWeekday" -> "@isWeekday(weekday)@ or @isWeekday(weekday('dateFormat'))@";
+            default -> "@" + name + "(" + syntaxArguments(jsonSchema) + ")@";
+        };
+    }
+
+    private static String functionExample(String name, JsonNode jsonSchema) {
+        return switch (name) {
+            case "changeDate" -> "citrus:changeDate('01.01.2025', '+1d', 'dd.MM.yyyy')";
+            case "jsonPatch" -> "citrus:jsonPatch('{\"name\":\"old\"}', 'replace', '$.name', 'new')";
+            case "jsonPath" -> "citrus:jsonPath('{\"name\":\"value\"}', '$.name')";
+            case "xpath" -> "citrus:xpath('<root><item>value</item></root>', '/root/item')";
+            case "average", "maximum", "minimum", "sum" -> "citrus:" + name + "('1', '2')";
+            case "message" -> "citrus:message(myRequest.body())";
+            case "resolveServiceUrl" -> "citrus:resolveServiceUrl('myService', '8080', 'true')";
+            default -> "citrus:" + name + "(" + exampleArguments(jsonSchema) + ")";
+        };
+    }
+
+    private static String matcherExample(String name, JsonNode jsonSchema) {
+        return switch (name) {
+            case "assertThat" -> "@assertThat(startsWith('OK'))@ or @assertThat('OK', 'startsWith(OK)')@";
+            case "assertj" -> "@assertj(asInt().isBetween(1, 10))@ or @assertj('7', 'asInt().isBetween(1, 10)')@";
+            case "allOf" -> "@allOf(startsWith('hello'), endsWith('world'))@";
+            case "anyOf" -> "@anyOf(equalsIgnoreCase('ok'), equalsIgnoreCase('success'))@";
+            case "not" -> "@not(contains('error'))@";
+            case "dateRange" -> "@dateRange('01.01.2025', '31.12.2025', 'dd.MM.yyyy', false)@";
+            case "hasLength" -> "@hasLength(6)@";
+            case "isWeekday" -> "@isWeekday(MONDAY('dd.MM.yyyy'))@";
+            case "matchesXml" -> "@matchesXml('<root/>')@";
+            default -> "@" + name + "(" + exampleArguments(jsonSchema) + ")@";
+        };
+    }
+
+    private static String exampleArguments(JsonNode jsonSchema) {
+        JsonNode properties = jsonSchema.path("properties");
+        List<String> arguments = new ArrayList<>();
+        for (String name : propertyNames(jsonSchema)) {
+            JsonNode property = properties.path(name);
+            if ("array".equals(property.path("type").asString(""))) {
+                arguments.add("'value1', 'value2'");
+            } else {
+                arguments.add(exampleValue(name, property));
+            }
+        }
+        return String.join(", ", arguments);
+    }
+
+    private static String exampleValue(String name, JsonNode property) {
+        return switch (name) {
+            case "offset" -> "'+1d'";
+            case "dateFormat" -> "'dd.MM.yyyy'";
+            case "charset" -> "'UTF-8'";
+            case "propertyName" -> "'property.name'";
+            case "defaultValue" -> "'default'";
+            case "expression" -> "'expression'";
+            case "source" -> "'source'";
+            case "searchString" -> "'search'";
+            case "regex" -> "'regex'";
+            case "replacement" -> "'replacement'";
+            case "filePath" -> "'classpath:file.txt'";
+            case "timeZone" -> "'UTC'";
+            case "username" -> "'user'";
+            case "password" -> "'secret'";
+            case "realm" -> "'realm'";
+            case "noncekey" -> "'nonce'";
+            case "method" -> "'GET'";
+            case "uri" -> "'/path'";
+            case "opaque" -> "'opaque'";
+            case "algorithm" -> "'md5'";
+            case "serviceName" -> "'myService'";
+            case "servicePort" -> "8080";
+            case "namespace" -> "'default'";
+            case "secure" -> "true";
+            case "base64", "useCharset", "paddingOn", "excludeMin", "excludeMax" -> "false";
+            case "length" -> "10";
+            case "beginIndex" -> "0";
+            case "endIndex" -> "1";
+            case "notationMethod" -> "'MIXED'";
+            case "minNumberOfLetters" -> "10";
+            case "decimalPlaces" -> "2";
+            case "minValue" -> "0";
+            case "maxValue" -> "100";
+            case "multiple" -> "1";
+            case "formatPattern" -> "'#.##'";
+            case "operation" -> "'add'";
+            case "path" -> "'$.path'";
+            default -> switch (property.path("type").asString("string")) {
+                case "boolean" -> "false";
+                case "integer", "number" -> "1";
+                default -> "'sample'";
+            };
+        };
+    }
+
     public record CatalogItem (
         String name,
         Class<?> type,
@@ -353,12 +487,20 @@ public class Catalog {
         String title,
         String description,
         JsonNode propertiesSchema,
-        List<TestVariableEntry> testVariables
+        List<TestVariableEntry> testVariables,
+        String syntax,
+        String example
     ){
         public CatalogEntry(String kind, String version, String name, String group,
                             String module, String title, String description,
                             JsonNode propertiesSchema) {
-            this(kind, version, name, group, module, title, description, propertiesSchema, List.of());
+            this(kind, version, name, group, module, title, description, propertiesSchema, List.of(), null, null);
+        }
+
+        public CatalogEntry(String kind, String version, String name, String group,
+                            String module, String title, String description,
+                            JsonNode propertiesSchema, List<TestVariableEntry> testVariables) {
+            this(kind, version, name, group, module, title, description, propertiesSchema, testVariables, null, null);
         }
     }
 }

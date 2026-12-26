@@ -133,7 +133,7 @@ public class HamcrestValidationMatcher implements ParameterizedValidationMatcher
             return expression;
         }
 
-        @SchemaProperty(required = true, description = "The Hamcrest expression to evaluate.")
+        @SchemaProperty(position = 1, required = true, description = "The Hamcrest expression to evaluate.")
         public void setExpression(String expression) {
             this.expression = expression;
         }
@@ -142,7 +142,7 @@ public class HamcrestValidationMatcher implements ParameterizedValidationMatcher
             return value;
         }
 
-        @SchemaProperty(description = "The value to verify.")
+        @SchemaProperty(position = 0, description = "The value to verify.")
         public void setValue(String value) {
             this.value = value;
         }

@@ -128,6 +128,15 @@ image:kaoto/endpoint-forms.png[endpoint-forms.png]
 
 The catalog also includes Citrus functions (for generating dynamic test data) and validation matchers (for flexible message validation).
 
+Each function and validation matcher entry in the catalog describes how to write the expression:
+
+* `syntax` shows the expression with its arguments in call order
+* `example` shows a complete sample expression
+* `x-position` on each argument in the `propertiesSchema` holds the zero-based position of the argument in the call
+
+Some validation matchers do not use a plain argument list. For example, `isWeekday` expects the date format nested in the weekday as in `@isWeekday(MONDAY('dd.MM.yyyy'))@`.
+Tools should follow the `syntax` in this case, because `x-position` only describes the order of the arguments.
+
 [[tools-kaoto-property-forms]]
 == Schema-Based Property Forms
 

@@ -170,7 +170,7 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             return dateFrom;
         }
 
-        @SchemaProperty(required = true, description = "The expected data range start value.")
+        @SchemaProperty(position = 0, required = true, description = "The expected data range start value.")
         public void setDateFrom(String dateFrom) {
             this.dateFrom = dateFrom;
         }
@@ -179,7 +179,7 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             return dateTo;
         }
 
-        @SchemaProperty(required = true, description = "The expected data range end value.")
+        @SchemaProperty(position = 1, required = true, description = "The expected data range end value.")
         public void setDateTo(String dateTo) {
             this.dateTo = dateTo;
         }
@@ -188,7 +188,7 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             return dateFormat;
         }
 
-        @SchemaProperty(description = "The date format string.", defaultValue = FALLBACK_DATE_PATTERN)
+        @SchemaProperty(position = 2, description = "The date format string.", defaultValue = FALLBACK_DATE_PATTERN)
         public void setDateFormat(String dateFormat) {
             this.dateFormat = dateFormat;
         }
@@ -197,7 +197,7 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             return lenient;
         }
 
-        @SchemaProperty(description = "Parse dates leniently, rolling impossible dates over into the next month. "
+        @SchemaProperty(position = 3, description = "Parse dates leniently, rolling impossible dates over into the next month. "
                 + "Overrides the global citrus.validation.matcher.date.lenient setting.")
         public void setLenient(Boolean lenient) {
             this.lenient = lenient;

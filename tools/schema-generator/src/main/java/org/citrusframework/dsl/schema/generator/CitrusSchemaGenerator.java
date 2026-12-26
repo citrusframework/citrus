@@ -22,9 +22,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.fasterxml.classmate.AnnotationConfiguration;
@@ -45,6 +47,7 @@ import org.citrusframework.util.FileUtils;
 import org.citrusframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -169,6 +172,7 @@ public class CitrusSchemaGenerator {
         useStrictTestActions(jsonSchema);
         addDefinitionDescriptions(jsonSchema, module);
         stripRedundantArrayItemMetadata(jsonSchema);
+        sortPropertiesByPosition(jsonSchema);
         return jsonSchema;
     }
 
@@ -257,7 +261,7 @@ public class CitrusSchemaGenerator {
     /**
      * Array items inherit their parent's title and description from the schema generator. When
      * the items metadata is identical to the parent array it adds noise without information —
-     * strip it so the schema stays clean.
+     * strip it so the schema stays clean. The invocation position only applies to the array itself.
      */
     private static void stripRedundantArrayItemMetadata(JsonNode node) {
         if (node instanceof ObjectNode objectNode) {
@@ -266,11 +270,36 @@ public class CitrusSchemaGenerator {
                 if (items instanceof ObjectNode itemsNode) {
                     stripIfRedundant(objectNode, itemsNode, TITLE);
                     stripIfRedundant(objectNode, itemsNode, DESCRIPTION);
+                    itemsNode.remove(POSITION);
                 }
             }
             objectNode.properties().forEach(entry -> stripRedundantArrayItemMetadata(entry.getValue()));
         } else if (node.isArray()) {
             node.forEach(CitrusSchemaGenerator::stripRedundantArrayItemMetadata);
+        }
+    }
+
+    private static final String POSITION = "x-position";
+
+    /**
+     * Orders schema properties by their annotated invocation position. Properties without a
+     * position keep their generated order after positioned properties.
+     */
+    private static void sortPropertiesByPosition(JsonNode node) {
+        if (node instanceof ObjectNode objectNode) {
+            if (objectNode.path(PROPERTIES) instanceof ObjectNode properties) {
+                List<Map.Entry<String, JsonNode>> entries = new ArrayList<>();
+                properties.properties().forEach(entries::add);
+                entries.sort(Comparator.comparingInt(entry -> entry.getValue().has(POSITION)
+                        ? entry.getValue().get(POSITION).asInt()
+                        : Integer.MAX_VALUE));
+                ObjectNode sorted = JsonNodeFactory.instance.objectNode();
+                entries.forEach(entry -> sorted.set(entry.getKey(), entry.getValue()));
+                objectNode.set(PROPERTIES, sorted);
+            }
+            objectNode.properties().forEach(entry -> sortPropertiesByPosition(entry.getValue()));
+        } else if (node.isArray()) {
+            node.forEach(CitrusSchemaGenerator::sortPropertiesByPosition);
         }
     }
 

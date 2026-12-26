@@ -106,7 +106,7 @@ public class ReadFileResourceFunction implements ParameterizedFunction<ReadFileR
             return filePath;
         }
 
-        @SchemaProperty(required = true, description = "The file path to read.")
+        @SchemaProperty(position = 0, required = true, description = "The file path to read.")
         public void setFilePath(String path) {
             this.filePath = path;
         }
@@ -115,7 +115,7 @@ public class ReadFileResourceFunction implements ParameterizedFunction<ReadFileR
             return base64;
         }
 
-        @SchemaProperty(description = "When enabled the read file content is converted into bas64.")
+        @SchemaProperty(position = 1, description = "When enabled the read file content is converted into bas64.")
         public void setBase64(boolean paddingOn) {
             this.base64 = paddingOn;
         }
@@ -124,7 +124,7 @@ public class ReadFileResourceFunction implements ParameterizedFunction<ReadFileR
             return useCharset;
         }
 
-        @SchemaProperty(advanced = true, description = "When enabled the charset to use is derived from the file path before converting into bas64.")
+        @SchemaProperty(position = 2, advanced = true, description = "When enabled the charset to use is derived from the file path before converting into bas64.")
         public void setUseCharset(boolean useCharset) {
             this.useCharset = useCharset;
         }

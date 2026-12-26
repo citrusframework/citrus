@@ -326,6 +326,16 @@ public class Doc extends CitrusCommand {
             printer().println();
         }
 
+        if (def.syntax() != null) {
+            printer().println("Syntax: " + def.syntax());
+        }
+        if (def.example() != null) {
+            printer().println("Example: " + def.example());
+        }
+        if (def.syntax() != null || def.example() != null) {
+            printer().println();
+        }
+
         if (def.module() != null) {
             printer().println("Maven dependency:");
             printer().printf("  <dependency>%n");
@@ -458,6 +468,12 @@ public class Doc extends CitrusCommand {
         result.put("module", def.module());
         result.put("title", def.title());
         result.put("description", def.description());
+        if (def.syntax() != null) {
+            result.put("syntax", def.syntax());
+        }
+        if (def.example() != null) {
+            result.put("example", def.example());
+        }
         result.put("properties", extractProperties(def));
 
         printer().println(JsonSupport.json().writerWithDefaultPrettyPrinter().writeValueAsString(result));
