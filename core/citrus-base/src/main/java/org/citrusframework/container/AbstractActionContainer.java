@@ -26,6 +26,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.Completable;
 import org.citrusframework.TestAction;
@@ -68,8 +69,15 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
     }
 
     protected AbstractActionContainer(String name, AbstractTestContainerBuilder<?, ?> builder) {
+        this(name, builder, builder.getActions());
+    }
+
+    /**
+     * Constructor for containers that are not built by a container builder.
+     */
+    protected AbstractActionContainer(String name, AbstractTestActionBuilder<?, ?> builder, List<TestActionBuilder<?>> actions) {
         super(name, builder);
-        actions = builder.getActions();
+        this.actions = actions;
     }
 
     /**
