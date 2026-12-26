@@ -320,8 +320,10 @@ public interface CodeAnalyzer {
     /**
      * Citrus component definition provides information about the component.
      * Components may be one of test actions, containers, endpoints, functions or validation matcher.
+     * Only functions and validation matchers provide the expression syntax and example.
      */
     record ComponentDefinition(String kind, String version, String name, String group, String module,
-                               String title, String description, JsonNode propertiesSchema) {
+                               String title, String description, JsonNode propertiesSchema,
+                               String syntax, String example) {
     }
 }

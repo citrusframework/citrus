@@ -17,9 +17,13 @@ package org.citrusframework.mcp;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
@@ -253,6 +257,56 @@ public class CatalogTools {
         }
     }
 
+    /**
+     * Tool to list available Citrus functions.
+     */
+    @Tool(description = "List available Citrus functions from the catalog. " +
+            "Returns name, description, arguments in call order, and the syntax and an example of the expression. " +
+            "Use filter to search by name.")
+    public ComponentListResult citrus_catalog_functions(
+            @ToolArg(required = false, description = "Filter functions by name, title or description (case-insensitive substring match)") String filter,
+            @ToolArg(required = false, description = "Citrus version to query. If not specified, uses the default catalog version.") String version) {
+
+        return listExpressions("functions", catalogService::getFunctions, filter, version);
+    }
+
+    /**
+     * Tool to get detailed information for a specific Citrus function.
+     */
+    @Tool(description = "Get detailed information for a Citrus function including the arguments in call order, " +
+            "and the syntax and an example of the expression.")
+    public ComponentDetailResult citrus_catalog_function(
+            @ToolArg(description = "Function name (e.g., changeDate, randomNumber, jsonPath)") String name,
+            @ToolArg(required = false, description = "Citrus version to query. If not specified, uses the default catalog version.") String version) {
+
+        return getExpression("Function", catalogService::getFunctions, name, version);
+    }
+
+    /**
+     * Tool to list available Citrus validation matchers.
+     */
+    @Tool(description = "List available Citrus validation matchers from the catalog. " +
+            "Returns name, description, arguments in call order, and the syntax and an example of the expression. " +
+            "Use filter to search by name.")
+    public ComponentListResult citrus_catalog_validation_matchers(
+            @ToolArg(required = false, description = "Filter validation matchers by name, title or description (case-insensitive substring match)") String filter,
+            @ToolArg(required = false, description = "Citrus version to query. If not specified, uses the default catalog version.") String version) {
+
+        return listExpressions("validation matchers", catalogService::getValidationMatcher, filter, version);
+    }
+
+    /**
+     * Tool to get detailed information for a specific Citrus validation matcher.
+     */
+    @Tool(description = "Get detailed information for a Citrus validation matcher including the arguments in call order, " +
+            "and the syntax and an example of the expression.")
+    public ComponentDetailResult citrus_catalog_validation_matcher(
+            @ToolArg(description = "Validation matcher name (e.g., dateRange, isNumber, startsWith)") String name,
+            @ToolArg(required = false, description = "Citrus version to query. If not specified, uses the default catalog version.") String version) {
+
+        return getExpression("Validation matcher", catalogService::getValidationMatcher, name, version);
+    }
+
     @Tool(description = "Get YAML DSL code examples for a Citrus component extracted from the documentation. " +
             "The kind is the Citrus component type such as action, endpoint, container, function, validationMatcher. " +
             "The name is the component name such as send, receive, http, kafka.")
@@ -279,6 +333,46 @@ public class CatalogTools {
             throw e;
         } catch (Throwable e) {
             throw new ToolCallException("Failed to get samples for %s/%s: %s".formatted(kind, name, e.getMessage()), e);
+        }
+    }
+
+    private ComponentListResult listExpressions(String label, Supplier<Map<String, CatalogService.ComponentDefinition>> definitions,
+                                                String filter, String version) {
+        try {
+            String citrusVersion = version != null && !version.isBlank() ? version : CitrusVersion.version();
+            catalogService.loadCatalog(citrusVersion);
+
+            List<ComponentDetailResult> results = definitions.get().values()
+                    .stream()
+                    .filter(def -> matchesFilter(def.name(), def.title(), def.description(), filter))
+                    .sorted(Comparator.comparing(CatalogService.ComponentDefinition::name))
+                    .map(this::toComponentDetailResult)
+                    .toList();
+
+            return new ComponentListResult(citrusVersion, results.size(), results);
+        } catch (Exception e) {
+            throw new ToolCallException("Failed to list %s: %s".formatted(label, e.getMessage()), e);
+        }
+    }
+
+    private ComponentDetailResult getExpression(String label, Supplier<Map<String, CatalogService.ComponentDefinition>> definitions,
+                                                String name, String version) {
+        if (name == null || name.isBlank()) {
+            throw new ToolCallException(label + " name is required");
+        }
+
+        try {
+            catalogService.loadCatalog(version);
+            CatalogService.ComponentDefinition definition = definitions.get().get(name);
+            if (definition == null) {
+                throw new ToolCallException("%s not found: %s".formatted(label, name));
+            }
+
+            return toComponentDetailResult(definition);
+        } catch (ToolCallException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ToolCallException("Failed to get %s %s: %s".formatted(label.toLowerCase(), name, e.getMessage()), e);
         }
     }
 
@@ -312,14 +406,18 @@ public class CatalogTools {
                 definition.module(),
                 definition.title(),
                 definition.description(),
-                properties);
+                properties,
+                definition.syntax(),
+                definition.example());
     }
 
     public record ComponentListResult(String version, int count, List<ComponentDetailResult> components) {
     }
 
     public record ComponentDetailResult(String name, String fullName, String version, String group, String module,
-                                        String title, String description, List<PropertyInfo> properties) {
+                                        String title, String description, List<PropertyInfo> properties,
+                                        @JsonInclude(JsonInclude.Include.NON_NULL) String syntax,
+                                        @JsonInclude(JsonInclude.Include.NON_NULL) String example) {
     }
 
     public record PropertyInfo(String name, String description, String type, boolean required,

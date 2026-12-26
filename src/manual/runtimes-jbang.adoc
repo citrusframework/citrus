@@ -106,6 +106,22 @@ Now you can just call `citrus` and create and run tests with Citrus JBang.
 citrus run my.citrus.it.yaml
 ----
 
+[[runtime-jbang-doc]]
+=== Show component documentation
+
+Use the `doc` command to show the documentation of a test action, endpoint, container, function or validation matcher.
+
+.Show a function
+[source,shell]
+----
+citrus doc function:changeDate
+----
+
+For functions and validation matchers the output includes the syntax and an example of the expression, for instance `citrus:changeDate(value, offset, dateFormat)`.
+The arguments are listed in the order in which the expression expects them.
+
+Use `--json` for machine-readable output and `--list` to list all available components.
+
 [[runtime-jbang-doctor]]
 === Diagnose your environment
 
