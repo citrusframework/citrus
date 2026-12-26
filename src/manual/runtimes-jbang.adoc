@@ -86,6 +86,42 @@ Total tests run: 1, Passes: 1, Failures: 0, Skips: 0
 ===============================================
 ----
 
+[[runtime-jbang-version]]
+=== Running a specific Citrus version
+
+By default, the `citrus@citrusframework/citrus` alias runs the JBang script from the `main` branch, which targets the current 5.x release line.
+
+To run a specific Citrus version, use the `-Dcitrus.jbang.version` system property:
+
+.Run with a specific Citrus 5.x version
+[source,shell]
+----
+jbang -Dcitrus.jbang.version=5.2.1 citrus@citrusframework/citrus run my.citrus.it.yaml
+----
+
+==== Running Citrus 4.x releases
+
+The JBang script on `main` is designed for Citrus 5.x and is not compatible with Citrus 4.x releases.
+To run a 4.x release, point JBang at the matching release tag so it uses the script that was shipped with that version:
+
+.Run with Citrus 4.10.3
+[source,shell]
+----
+jbang -Dcitrus.jbang.version=4.10.3 citrus@citrusframework/citrus/v4.10.3 run my.citrus.it.yaml
+----
+
+The tag syntax `citrus@citrusframework/citrus/v<version>` tells JBang to resolve the catalog from that Git tag instead of `main`.
+Every 4.x release tag contains a JBang script that matches its own package layout.
+
+You can also install a 4.x release as a local JBang app:
+
+.Install Citrus 4.10.3 as JBang app
+[source,shell]
+----
+jbang app install --name citrus4 citrus@citrusframework/citrus/v4.10.3
+citrus4 run my.citrus.it.yaml
+----
+
 [[runtime-jbang-install]]
 === Install Citrus JBang app
 
