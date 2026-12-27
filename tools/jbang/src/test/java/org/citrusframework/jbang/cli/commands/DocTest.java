@@ -86,6 +86,35 @@ public class DocTest extends CommandTest {
     }
 
     @Test
+    public void shouldShowFunctionSyntaxAndExample() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "function:changeDate");
+
+        Assertions.assertTrue(printer.getOutput().contains("Syntax: citrus:changeDate(value, offset, dateFormat)"));
+        Assertions.assertTrue(printer.getOutput().contains("Example: citrus:changeDate('01.01.2025', '+1d', 'dd.MM.yyyy')"));
+    }
+
+    @Test
+    public void shouldShowValidationMatcherSyntaxAndExampleAsJson() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--json", "validationMatcher:isWeekday");
+
+        JsonNode result = JsonSupport.json().readTree(printer.getOutput());
+        Assertions.assertEquals("@isWeekday(weekday)@ or @isWeekday(weekday('dateFormat'))@", result.path("syntax").asString());
+        Assertions.assertEquals("@isWeekday(MONDAY('dd.MM.yyyy'))@", result.path("example").asString());
+    }
+
+    @Test
+    public void shouldNotShowSyntaxForAction() {
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("doc", "--json", "print");
+
+        JsonNode result = JsonSupport.json().readTree(printer.getOutput());
+        Assertions.assertFalse(result.has("syntax"));
+        Assertions.assertFalse(result.has("example"));
+    }
+
+    @Test
     public void shouldFilterProperties() {
         CitrusJBangMain main = createCitrusJBangMain();
         main.execute("doc", "--filter", "message", "print");

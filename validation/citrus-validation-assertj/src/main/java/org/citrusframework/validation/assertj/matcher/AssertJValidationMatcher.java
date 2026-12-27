@@ -115,7 +115,7 @@ public class AssertJValidationMatcher implements ParameterizedValidationMatcher<
             return expression;
         }
 
-        @SchemaProperty(required = true, description = "The AssertJ assertion chain to apply, e.g. asInt().isBetween(1, 10).")
+        @SchemaProperty(position = 1, required = true, description = "The AssertJ assertion chain to apply, e.g. asInt().isBetween(1, 10).")
         public void setExpression(String expression) {
             this.expression = expression;
         }
@@ -124,7 +124,7 @@ public class AssertJValidationMatcher implements ParameterizedValidationMatcher<
             return value;
         }
 
-        @SchemaProperty(description = "The value to verify instead of the received value.")
+        @SchemaProperty(position = 0, description = "The value to verify instead of the received value.")
         public void setValue(String value) {
             this.value = value;
         }

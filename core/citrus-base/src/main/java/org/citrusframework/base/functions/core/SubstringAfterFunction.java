@@ -70,7 +70,7 @@ public class SubstringAfterFunction implements ParameterizedFunction<SubstringAf
             return value;
         }
 
-        @SchemaProperty(required = true, description = "The value to perform substring.")
+        @SchemaProperty(position = 0, required = true, description = "The value to perform substring.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -79,7 +79,7 @@ public class SubstringAfterFunction implements ParameterizedFunction<SubstringAf
             return searchString;
         }
 
-        @SchemaProperty(required = true, description = "Search string used to substring after the occurrence.")
+        @SchemaProperty(position = 1, required = true, description = "Search string used to substring after the occurrence.")
         public void setSearchString(String searchString) {
             this.searchString = searchString;
         }

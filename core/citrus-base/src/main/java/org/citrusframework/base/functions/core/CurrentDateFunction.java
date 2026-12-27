@@ -102,7 +102,7 @@ public class CurrentDateFunction implements ParameterizedFunction<CurrentDateFun
             return dateFormat;
         }
 
-        @SchemaProperty(description = "The date format string.")
+        @SchemaProperty(position = 0, description = "The date format string.")
         public void setDateFormat(String dateFormat) {
             this.dateFormat = dateFormat;
         }
@@ -111,7 +111,7 @@ public class CurrentDateFunction implements ParameterizedFunction<CurrentDateFun
             return offset;
         }
 
-        @SchemaProperty(description = "The date offset.")
+        @SchemaProperty(position = 1, description = "The date offset.")
         public void setOffset(String offset) {
             this.offset = offset;
         }
@@ -120,7 +120,7 @@ public class CurrentDateFunction implements ParameterizedFunction<CurrentDateFun
             return timeZone;
         }
 
-        @SchemaProperty(description = "The time zone.")
+        @SchemaProperty(position = 2, description = "The time zone.")
         public void setTimeZone(String timeZone) {
             this.timeZone = timeZone;
         }

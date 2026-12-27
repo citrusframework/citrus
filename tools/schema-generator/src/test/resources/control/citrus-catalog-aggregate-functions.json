@@ -14,6 +14,7 @@
         "values": {
           "title": "Values",
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
+          "x-position": 0,
           "type": "array",
           "items": {
             "type": "string"
@@ -24,7 +25,9 @@
         "values"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:average(value1, value2, ...)",
+    "example": "citrus:average('1', '2')"
   },
   "cdataSection": {
     "kind": "testFunction",
@@ -41,14 +44,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:cdataSection(value)",
+    "example": "citrus:cdataSection('sample')"
   },
   "unixTimestamp": {
     "kind": "testFunction",
@@ -62,7 +68,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:unixTimestamp()",
+    "example": "citrus:unixTimestamp()"
   },
   "randomString": {
     "kind": "testFunction",
@@ -79,12 +87,8 @@
         "length": {
           "type": "integer",
           "title": "Length",
-          "description": "Defines the length of the generated string."
-        },
-        "minNumberOfLetters": {
-          "type": "integer",
-          "title": "MinNumberOfLetters",
-          "description": "Number of letters that must be part of the generated string."
+          "description": "Defines the length of the generated string.",
+          "x-position": 0
         },
         "notationMethod": {
           "type": "string",
@@ -94,7 +98,20 @@
             "LOWERCASE"
           ],
           "title": "NotationMethod",
-          "description": "The notation method to use."
+          "description": "The notation method to use.",
+          "x-position": 1
+        },
+        "includeNumbers": {
+          "type": "boolean",
+          "title": "IncludeNumbers",
+          "description": "When enabled the generated string includes numbers.",
+          "x-position": 2
+        },
+        "minNumberOfLetters": {
+          "type": "integer",
+          "title": "MinNumberOfLetters",
+          "description": "Number of letters that must be part of the generated string.",
+          "x-position": 3
         }
       },
       "required": [
@@ -138,7 +155,9 @@
           }
         }
       ]
-    }
+    },
+    "syntax": "citrus:randomString(length, notationMethod, includeNumbers, minNumberOfLetters)",
+    "example": "citrus:randomString(10, 'MIXED', false, 10)"
   },
   "resolveExternalServiceUrl": {
     "kind": "testFunction",
@@ -152,22 +171,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "namespace": {
-          "type": "string",
-          "title": "Namespace",
-          "description": "The Kubernetes namespace."
-        },
         "serviceName": {
           "type": "string",
           "title": "ServiceName",
-          "description": "The Kubernetes service name."
+          "description": "The Kubernetes service name.",
+          "x-position": 0
+        },
+        "namespace": {
+          "type": "string",
+          "title": "Namespace",
+          "description": "The Kubernetes namespace.",
+          "x-position": 1
         }
       },
       "required": [
         "serviceName"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:resolveExternalServiceUrl(serviceName, namespace)",
+    "example": "citrus:resolveExternalServiceUrl('myService', 'default')"
   },
   "urlDecode": {
     "kind": "testFunction",
@@ -181,23 +204,27 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "charset": {
-          "type": "string",
-          "title": "Charset",
-          "description": "Optional charset used to decode.",
-          "default": "UTF-8"
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring."
+          "description": "The URL-encoded value to decode.",
+          "x-position": 0
+        },
+        "charset": {
+          "type": "string",
+          "title": "Charset",
+          "description": "Optional charset used to decode the URL-encoded value.",
+          "default": "UTF-8",
+          "x-position": 1
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:urlDecode(value, charset)",
+    "example": "citrus:urlDecode('sample', 'UTF-8')"
   },
   "localHostAddress": {
     "kind": "testFunction",
@@ -211,7 +238,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:localHostAddress()",
+    "example": "citrus:localHostAddress()"
   },
   "currentDate": {
     "kind": "testFunction",
@@ -228,21 +257,26 @@
         "dateFormat": {
           "type": "string",
           "title": "DateFormat",
-          "description": "The date format string."
+          "description": "The date format string.",
+          "x-position": 0
         },
         "offset": {
           "type": "string",
           "title": "Offset",
-          "description": "The date offset."
+          "description": "The date offset.",
+          "x-position": 1
         },
         "timeZone": {
           "type": "string",
           "title": "TimeZone",
-          "description": "The time zone."
+          "description": "The time zone.",
+          "x-position": 2
         }
       },
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:currentDate(dateFormat, offset, timeZone)",
+    "example": "citrus:currentDate('dd.MM.yyyy', '+1d', 'UTC')"
   },
   "sum": {
     "kind": "testFunction",
@@ -259,6 +293,7 @@
         "values": {
           "title": "Values",
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
+          "x-position": 0,
           "type": "array",
           "items": {
             "type": "string"
@@ -269,7 +304,9 @@
         "values"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:sum(value1, value2, ...)",
+    "example": "citrus:sum('1', '2')"
   },
   "urlEncode": {
     "kind": "testFunction",
@@ -283,23 +320,27 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "charset": {
-          "type": "string",
-          "title": "Charset",
-          "description": "Optional charset used to decode.",
-          "default": "UTF-8"
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring."
+          "description": "The value to URL-encode.",
+          "x-position": 0
+        },
+        "charset": {
+          "type": "string",
+          "title": "Charset",
+          "description": "Optional charset used to encode the value.",
+          "default": "UTF-8",
+          "x-position": 1
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:urlEncode(value, charset)",
+    "example": "citrus:urlEncode('sample', 'UTF-8')"
   },
   "substring": {
     "kind": "testFunction",
@@ -313,20 +354,23 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
+        "value": {
+          "type": "string",
+          "title": "Value",
+          "description": "The value to perform substring.",
+          "x-position": 0
+        },
         "beginIndex": {
           "type": "integer",
           "title": "BeginIndex",
-          "description": "The substring begin index."
+          "description": "The substring begin index.",
+          "x-position": 1
         },
         "endIndex": {
           "type": "integer",
           "title": "EndIndex",
-          "description": "Optional substring end index."
-        },
-        "value": {
-          "type": "string",
-          "title": "Value",
-          "description": "The value to perform substring."
+          "description": "Optional substring end index.",
+          "x-position": 2
         }
       },
       "required": [
@@ -334,7 +378,9 @@
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:substring(value, beginIndex, endIndex)",
+    "example": "citrus:substring('sample', 0, 1)"
   },
   "translate": {
     "kind": "testFunction",
@@ -348,20 +394,23 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
+        "value": {
+          "type": "string",
+          "title": "Value",
+          "description": "The value to evaluate.",
+          "x-position": 0
+        },
         "regex": {
           "type": "string",
           "title": "Regex",
-          "description": "The regular expression to evaluate."
+          "description": "The regular expression to evaluate.",
+          "x-position": 1
         },
         "replacement": {
           "type": "string",
           "title": "Replacement",
-          "description": "The transform replacement."
-        },
-        "value": {
-          "type": "string",
-          "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The transform replacement.",
+          "x-position": 2
         }
       },
       "required": [
@@ -370,7 +419,9 @@
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:translate(value, regex, replacement)",
+    "example": "citrus:translate('sample', 'regex', 'replacement')"
   },
   "escapeJson": {
     "kind": "testFunction",
@@ -387,14 +438,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:escapeJson(value)",
+    "example": "citrus:escapeJson('sample')"
   },
   "digestAuthHeader": {
     "kind": "testFunction",
@@ -408,45 +462,53 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "algorithm": {
+        "username": {
           "type": "string",
-          "title": "Algorithm",
-          "description": "The algorithm."
-        },
-        "method": {
-          "type": "string",
-          "title": "Method",
-          "description": "The method."
-        },
-        "noncekey": {
-          "type": "string",
-          "title": "Noncekey",
-          "description": "The noncekey."
-        },
-        "opaque": {
-          "type": "string",
-          "title": "Opaque",
-          "description": "The opaque."
+          "title": "Username",
+          "description": "The username.",
+          "x-position": 0
         },
         "password": {
           "type": "string",
           "title": "Password",
-          "description": "The password."
+          "description": "The password.",
+          "x-position": 1
         },
         "realm": {
           "type": "string",
           "title": "Realm",
-          "description": "The realm."
+          "description": "The realm.",
+          "x-position": 2
+        },
+        "noncekey": {
+          "type": "string",
+          "title": "Noncekey",
+          "description": "The noncekey.",
+          "x-position": 3
+        },
+        "method": {
+          "type": "string",
+          "title": "Method",
+          "description": "The method.",
+          "x-position": 4
         },
         "uri": {
           "type": "string",
           "title": "Uri",
-          "description": "The uri."
+          "description": "The uri.",
+          "x-position": 5
         },
-        "username": {
+        "opaque": {
           "type": "string",
-          "title": "Username",
-          "description": "The username."
+          "title": "Opaque",
+          "description": "The opaque.",
+          "x-position": 6
+        },
+        "algorithm": {
+          "type": "string",
+          "title": "Algorithm",
+          "description": "The algorithm.",
+          "x-position": 7
         }
       },
       "required": [
@@ -460,7 +522,9 @@
         "username"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:digestAuthHeader(username, password, realm, noncekey, method, uri, opaque, algorithm)",
+    "example": "citrus:digestAuthHeader('user', 'secret', 'realm', 'nonce', 'GET', '/path', 'opaque', 'md5')"
   },
   "xpath": {
     "kind": "testFunction",
@@ -474,22 +538,27 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "expression": {
-          "type": "string",
-          "title": "Expression",
-          "description": "The XPath expression to evaluate."
-        },
         "source": {
           "type": "string",
           "title": "Source",
-          "description": "The XML source as inline data."
+          "description": "The XML source as inline data.",
+          "x-position": 0
+        },
+        "expression": {
+          "type": "string",
+          "title": "Expression",
+          "description": "The XPath expression to evaluate.",
+          "x-position": 1
         }
       },
       "required": [
+        "expression",
         "source"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:xpath(source, expression)",
+    "example": "citrus:xpath('<root><item>value</item></root>', '/root/item')"
   },
   "resolveServiceUrl": {
     "kind": "testFunction",
@@ -503,20 +572,23 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "secure": {
-          "type": "boolean",
-          "title": "Secure",
-          "description": "When enabled use secure Http connection."
-        },
         "serviceName": {
           "type": "string",
           "title": "ServiceName",
-          "description": "The service name."
+          "description": "The service name.",
+          "x-position": 0
         },
         "servicePort": {
           "type": "integer",
           "title": "ServicePort",
-          "description": "The service port."
+          "description": "The service port.",
+          "x-position": 1
+        },
+        "secure": {
+          "type": "boolean",
+          "title": "Secure",
+          "description": "When enabled use secure Http connection.",
+          "x-position": 2
         }
       },
       "required": [
@@ -524,7 +596,9 @@
         "servicePort"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:resolveServiceUrl(serviceName, servicePort, secure)",
+    "example": "citrus:resolveServiceUrl('myService', '8080', 'true')"
   },
   "lowerCase": {
     "kind": "testFunction",
@@ -541,14 +615,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:lowerCase(value)",
+    "example": "citrus:lowerCase('sample')"
   },
   "randomNumber": {
     "kind": "testFunction",
@@ -565,19 +642,23 @@
         "length": {
           "type": "integer",
           "title": "Length",
-          "description": "Defines the length of the generated number."
+          "description": "Defines the length of the generated number.",
+          "x-position": 0
         },
         "paddingOn": {
           "type": "boolean",
           "title": "PaddingOn",
-          "description": "When enabled the generated number is filled with zero numbers to always get the given length."
+          "description": "When enabled the generated number is filled with zero numbers to always get the given length.",
+          "x-position": 1
         }
       },
       "required": [
         "length"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:randomNumber(length, paddingOn)",
+    "example": "citrus:randomNumber(10, false)"
   },
   "changeDate": {
     "kind": "testFunction",
@@ -591,27 +672,32 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "dateFormat": {
+        "value": {
           "type": "string",
-          "title": "DateFormat",
-          "description": "The date format string."
+          "title": "Value",
+          "description": "The value to evaluate.",
+          "x-position": 0
         },
         "offset": {
           "type": "string",
           "title": "Offset",
-          "description": "The date offset."
+          "description": "The date offset.",
+          "x-position": 1
         },
-        "value": {
+        "dateFormat": {
           "type": "string",
-          "title": "Value",
-          "description": "The value to evaluate."
+          "title": "DateFormat",
+          "description": "The date format string.",
+          "x-position": 2
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:changeDate(value, offset, dateFormat)",
+    "example": "citrus:changeDate('01.01.2025', '+1d', 'dd.MM.yyyy')"
   },
   "randomEnumValue": {
     "kind": "testFunction",
@@ -628,6 +714,7 @@
         "values": {
           "title": "Values",
           "description": "The list of values to evaluate.",
+          "x-position": 0,
           "type": "array",
           "items": {
             "type": "string"
@@ -638,7 +725,9 @@
         "values"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:randomEnumValue(value1, value2, ...)",
+    "example": "citrus:randomEnumValue('value1', 'value2')"
   },
   "escapeXml": {
     "kind": "testFunction",
@@ -655,14 +744,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:escapeXml(value)",
+    "example": "citrus:escapeXml('sample')"
   },
   "substringAfter": {
     "kind": "testFunction",
@@ -676,15 +768,17 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "searchString": {
-          "type": "string",
-          "title": "SearchString",
-          "description": "Search string used to substring after the occurrence."
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring."
+          "description": "The value to perform substring.",
+          "x-position": 0
+        },
+        "searchString": {
+          "type": "string",
+          "title": "SearchString",
+          "description": "Search string used to substring after the occurrence.",
+          "x-position": 1
         }
       },
       "required": [
@@ -692,7 +786,9 @@
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:substringAfter(value, searchString)",
+    "example": "citrus:substringAfter('sample', 'search')"
   },
   "randomUUID": {
     "kind": "testFunction",
@@ -706,7 +802,9 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:randomUUID()",
+    "example": "citrus:randomUUID()"
   },
   "jsonPatch": {
     "kind": "testFunction",
@@ -720,9 +818,16 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
+        "source": {
+          "type": "string",
+          "title": "Source",
+          "description": "The JSON source content to be patched as inline data.",
+          "x-position": 0
+        },
         "operations": {
           "title": "Operations",
           "description": "List of JSON Patch operations (add, remove, replace, move, copy) applied to the source JSON.",
+          "x-position": 1,
           "type": "array",
           "items": {
             "type": "object",
@@ -730,17 +835,20 @@
               "operation": {
                 "type": "string",
                 "title": "Operation",
-                "description": "JSON Patch operation type. One of: add, remove, replace, move, copy."
+                "description": "JSON Patch operation type. One of: add, remove, replace, move, copy.",
+                "x-position": 0
               },
               "path": {
                 "type": "string",
                 "title": "Path",
-                "description": "JSONPath expression to the target element (e.g. '$.items[0].name')."
+                "description": "JSONPath expression to the target element (e.g. '$.items[0].name').",
+                "x-position": 1
               },
               "value": {
                 "type": "string",
                 "title": "Value",
-                "description": "Value for add/replace operations, or source path for move/copy operations."
+                "description": "Value for add/replace operations, or source path for move/copy operations. A call always passes this argument, use '' for remove operations.",
+                "x-position": 2
               }
             },
             "required": [
@@ -749,11 +857,6 @@
             ],
             "additionalProperties": false
           }
-        },
-        "source": {
-          "type": "string",
-          "title": "Source",
-          "description": "The JSON source content to be patched as inline data."
         }
       },
       "required": [
@@ -761,7 +864,9 @@
         "source"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:jsonPatch(source, operation, path, value, ...)",
+    "example": "citrus:jsonPatch('{\"name\":\"old\"}', 'replace', '$.name', 'new')"
   },
   "floor": {
     "kind": "testFunction",
@@ -778,14 +883,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:floor(value)",
+    "example": "citrus:floor(1)"
   },
   "stringLength": {
     "kind": "testFunction",
@@ -802,14 +910,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:stringLength(value)",
+    "example": "citrus:stringLength('sample')"
   },
   "encodeBase64": {
     "kind": "testFunction",
@@ -823,23 +934,27 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "charset": {
-          "type": "string",
-          "title": "Charset",
-          "description": "Optional charset used to decode.",
-          "default": "UTF-8"
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring."
+          "description": "The value to encode as Base64.",
+          "x-position": 0
+        },
+        "charset": {
+          "type": "string",
+          "title": "Charset",
+          "description": "Optional charset used to encode the value.",
+          "default": "UTF-8",
+          "x-position": 1
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:encodeBase64(value, charset)",
+    "example": "citrus:encodeBase64('sample', 'UTF-8')"
   },
   "ceiling": {
     "kind": "testFunction",
@@ -856,14 +971,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:ceiling(value)",
+    "example": "citrus:ceiling(1)"
   },
   "envVar": {
     "kind": "testFunction",
@@ -877,22 +995,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "defaultValue": {
-          "type": "string",
-          "title": "DefaultValue",
-          "description": "The default value when environment variable is not set."
-        },
         "propertyName": {
           "type": "string",
           "title": "PropertyName",
-          "description": "The environment variable name."
+          "description": "The environment variable name.",
+          "x-position": 0
+        },
+        "defaultValue": {
+          "type": "string",
+          "title": "DefaultValue",
+          "description": "The default value when environment variable is not set.",
+          "x-position": 1
         }
       },
       "required": [
         "propertyName"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:envVar(propertyName, defaultValue)",
+    "example": "citrus:envVar('property.name', 'default')"
   },
   "randomNumberGenerator": {
     "kind": "testFunction",
@@ -905,8 +1027,54 @@
     "propertiesSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
+      "properties": {
+        "decimalPlaces": {
+          "type": "integer",
+          "title": "DecimalPlaces",
+          "description": "The number of decimal places in the generated random number (default 2, 0 generates an integer).",
+          "x-position": 0
+        },
+        "minValue": {
+          "type": "number",
+          "title": "MinValue",
+          "description": "The minimum value for the generated random number.",
+          "x-position": 1
+        },
+        "maxValue": {
+          "type": "number",
+          "title": "MaxValue",
+          "description": "The maximum value for the generated random number.",
+          "x-position": 2
+        },
+        "excludeMin": {
+          "type": "boolean",
+          "title": "ExcludeMin",
+          "description": "When enabled the minimum value is excluded from the generated random number.",
+          "x-position": 3
+        },
+        "excludeMax": {
+          "type": "boolean",
+          "title": "ExcludeMax",
+          "description": "When enabled the maximum value is excluded from the generated random number.",
+          "x-position": 4
+        },
+        "multiple": {
+          "type": "number",
+          "title": "Multiple",
+          "description": "The generated number will be a multiple of this value.",
+          "x-position": 5
+        },
+        "formatPattern": {
+          "type": "string",
+          "title": "FormatPattern",
+          "description": "The format pattern for the returned string.",
+          "x-position": 6
+        }
+      },
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:randomNumberGenerator(decimalPlaces, minValue, maxValue, excludeMin, excludeMax, multiple, formatPattern)",
+    "example": "citrus:randomNumberGenerator(2, 0, 100, false, false, 1, '#.##')"
   },
   "systemProperty": {
     "kind": "testFunction",
@@ -920,22 +1088,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "defaultValue": {
-          "type": "string",
-          "title": "DefaultValue",
-          "description": "The default value when system property is not set."
-        },
         "propertyName": {
           "type": "string",
           "title": "PropertyName",
-          "description": "The system property name."
+          "description": "The system property name.",
+          "x-position": 0
+        },
+        "defaultValue": {
+          "type": "string",
+          "title": "DefaultValue",
+          "description": "The default value when system property is not set.",
+          "x-position": 1
         }
       },
       "required": [
         "propertyName"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:systemProperty(propertyName, defaultValue)",
+    "example": "citrus:systemProperty('property.name', 'default')"
   },
   "jsonPath": {
     "kind": "testFunction",
@@ -949,22 +1121,27 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "expression": {
-          "type": "string",
-          "title": "Expression",
-          "description": "The JsonPath expression to evaluate."
-        },
         "source": {
           "type": "string",
           "title": "Source",
-          "description": "The Json source as inline data."
+          "description": "The Json source as inline data.",
+          "x-position": 0
+        },
+        "expression": {
+          "type": "string",
+          "title": "Expression",
+          "description": "The JsonPath expression to evaluate.",
+          "x-position": 1
         }
       },
       "required": [
+        "expression",
         "source"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:jsonPath(source, expression)",
+    "example": "citrus:jsonPath('{\"name\":\"value\"}', '$.name')"
   },
   "concat": {
     "kind": "testFunction",
@@ -981,6 +1158,7 @@
         "values": {
           "title": "Values",
           "description": "The list of values to evaluate.",
+          "x-position": 0,
           "type": "array",
           "items": {
             "type": "string"
@@ -991,7 +1169,9 @@
         "values"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:concat(value1, value2, ...)",
+    "example": "citrus:concat('value1', 'value2')"
   },
   "message": {
     "kind": "testFunction",
@@ -1008,14 +1188,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:message(value)",
+    "example": "citrus:message(myRequest.body())"
   },
   "env": {
     "kind": "testFunction",
@@ -1029,22 +1212,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "defaultValue": {
-          "type": "string",
-          "title": "DefaultValue",
-          "description": "The default value when environment property is not set."
-        },
         "propertyName": {
           "type": "string",
           "title": "PropertyName",
-          "description": "The environment property name."
+          "description": "The environment property name.",
+          "x-position": 0
+        },
+        "defaultValue": {
+          "type": "string",
+          "title": "DefaultValue",
+          "description": "The default value when environment property is not set.",
+          "x-position": 1
         }
       },
       "required": [
         "propertyName"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:env(propertyName, defaultValue)",
+    "example": "citrus:env('property.name', 'default')"
   },
   "round": {
     "kind": "testFunction",
@@ -1061,14 +1248,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:round(value)",
+    "example": "citrus:round(1)"
   },
   "decodeBase64": {
     "kind": "testFunction",
@@ -1082,23 +1272,27 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "charset": {
-          "type": "string",
-          "title": "Charset",
-          "description": "Optional charset used to decode.",
-          "default": "UTF-8"
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring."
+          "description": "The Base64-encoded value to decode.",
+          "x-position": 0
+        },
+        "charset": {
+          "type": "string",
+          "title": "Charset",
+          "description": "Optional charset used to decode the Base64 data.",
+          "default": "UTF-8",
+          "x-position": 1
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:decodeBase64(value, charset)",
+    "example": "citrus:decodeBase64('sample', 'UTF-8')"
   },
   "serviceClusterIp": {
     "kind": "testFunction",
@@ -1112,22 +1306,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "namespace": {
-          "type": "string",
-          "title": "Namespace",
-          "description": "The Kubernetes namespace."
-        },
         "serviceName": {
           "type": "string",
           "title": "ServiceName",
-          "description": "The Kubernetes service name."
+          "description": "The Kubernetes service name.",
+          "x-position": 0
+        },
+        "namespace": {
+          "type": "string",
+          "title": "Namespace",
+          "description": "The Kubernetes namespace.",
+          "x-position": 1
         }
       },
       "required": [
         "serviceName"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:serviceClusterIp(serviceName, namespace)",
+    "example": "citrus:serviceClusterIp('myService', 'default')"
   },
   "randomPattern": {
     "kind": "testFunction",
@@ -1144,14 +1342,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:randomPattern(value)",
+    "example": "citrus:randomPattern('sample')"
   },
   "upperCase": {
     "kind": "testFunction",
@@ -1168,14 +1369,17 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to evaluate."
+          "description": "The value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:upperCase(value)",
+    "example": "citrus:upperCase('sample')"
   },
   "absolute": {
     "kind": "testFunction",
@@ -1192,14 +1396,17 @@
         "value": {
           "type": "number",
           "title": "Value",
-          "description": "The numeric value to evaluate."
+          "description": "The numeric value to evaluate.",
+          "x-position": 0
         }
       },
       "required": [
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:absolute(value)",
+    "example": "citrus:absolute(1)"
   },
   "readFile": {
     "kind": "testFunction",
@@ -1213,28 +1420,33 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "base64": {
-          "type": "boolean",
-          "title": "Base64",
-          "description": "When enabled the read file content is converted into bas64."
-        },
         "filePath": {
           "type": "string",
           "title": "FilePath",
-          "description": "The file path to read."
+          "description": "The file path to read.",
+          "x-position": 0
+        },
+        "base64": {
+          "type": "boolean",
+          "title": "Base64",
+          "description": "When enabled the read file content is converted into bas64.",
+          "x-position": 1
         },
         "useCharset": {
           "type": "boolean",
           "title": "UseCharset",
           "description": "When enabled the charset to use is derived from the file path before converting into bas64.",
-          "$comment": "group:advanced"
+          "$comment": "group:advanced",
+          "x-position": 2
         }
       },
       "required": [
         "filePath"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:readFile(filePath, base64, useCharset)",
+    "example": "citrus:readFile('classpath:file.txt', false, false)"
   },
   "maximum": {
     "kind": "testFunction",
@@ -1251,6 +1463,7 @@
         "values": {
           "title": "Values",
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
+          "x-position": 0,
           "type": "array",
           "items": {
             "type": "string"
@@ -1261,7 +1474,9 @@
         "values"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:maximum(value1, value2, ...)",
+    "example": "citrus:maximum('1', '2')"
   },
   "substringBefore": {
     "kind": "testFunction",
@@ -1275,15 +1490,17 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {
-        "searchString": {
-          "type": "string",
-          "title": "SearchString",
-          "description": "Search string used to substring before the occurrence."
-        },
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring."
+          "description": "The value to perform substring.",
+          "x-position": 0
+        },
+        "searchString": {
+          "type": "string",
+          "title": "SearchString",
+          "description": "Search string used to substring before the occurrence.",
+          "x-position": 1
         }
       },
       "required": [
@@ -1291,7 +1508,9 @@
         "value"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:substringBefore(value, searchString)",
+    "example": "citrus:substringBefore('sample', 'search')"
   },
   "minimum": {
     "kind": "testFunction",
@@ -1308,6 +1527,7 @@
         "values": {
           "title": "Values",
           "description": "The list of values to evaluate. Must be numeric values or test variables that evaluate to numeric values.",
+          "x-position": 0,
           "type": "array",
           "items": {
             "type": "string"
@@ -1318,6 +1538,8 @@
         "values"
       ],
       "additionalProperties": false
-    }
+    },
+    "syntax": "citrus:minimum(value1, value2, ...)",
+    "example": "citrus:minimum('1', '2')"
   }
 }

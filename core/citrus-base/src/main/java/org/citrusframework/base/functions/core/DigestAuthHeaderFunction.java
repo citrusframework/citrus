@@ -131,7 +131,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return username;
         }
 
-        @SchemaProperty(required = true, description = "The username.")
+        @SchemaProperty(position = 0, required = true, description = "The username.")
         public void setUsername(String username) {
             this.username = username;
         }
@@ -140,7 +140,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return password;
         }
 
-        @SchemaProperty(required = true, description = "The password.")
+        @SchemaProperty(position = 1, required = true, description = "The password.")
         public void setPassword(String password) {
             this.password = password;
         }
@@ -149,7 +149,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return realm;
         }
 
-        @SchemaProperty(required = true, description = "The realm.")
+        @SchemaProperty(position = 2, required = true, description = "The realm.")
         public void setRealm(String realm) {
             this.realm = realm;
         }
@@ -158,7 +158,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return noncekey;
         }
 
-        @SchemaProperty(required = true, description = "The noncekey.")
+        @SchemaProperty(position = 3, required = true, description = "The noncekey.")
         public void setNoncekey(String noncekey) {
             this.noncekey = noncekey;
         }
@@ -167,7 +167,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return method;
         }
 
-        @SchemaProperty(required = true, description = "The method.")
+        @SchemaProperty(position = 4, required = true, description = "The method.")
         public void setMethod(String method) {
             this.method = method;
         }
@@ -176,7 +176,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return uri;
         }
 
-        @SchemaProperty(required = true, description = "The uri.")
+        @SchemaProperty(position = 5, required = true, description = "The uri.")
         public void setUri(String uri) {
             this.uri = uri;
         }
@@ -185,7 +185,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return opaque;
         }
 
-        @SchemaProperty(required = true, description = "The opaque.")
+        @SchemaProperty(position = 6, required = true, description = "The opaque.")
         public void setOpaque(String opaque) {
             this.opaque = opaque;
         }
@@ -194,7 +194,7 @@ public class DigestAuthHeaderFunction implements ParameterizedFunction<DigestAut
             return algorithm;
         }
 
-        @SchemaProperty(required = true, description = "The algorithm.")
+        @SchemaProperty(position = 7, required = true, description = "The algorithm.")
         public void setAlgorithm(String algorithm) {
             this.algorithm = algorithm;
         }

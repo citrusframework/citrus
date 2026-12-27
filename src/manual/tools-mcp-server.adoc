@@ -342,6 +342,56 @@ Retrieves the complete JSON schema for an endpoint.
 **Returns:**
 JSON schema string for the endpoint
 
+==== Function catalog
+
+Lists available Citrus functions.
+
+**Parameters:**
+* `filter` (optional): Filter functions by name, title, or description (case-insensitive substring match)
+* `version` (optional): Citrus version to query
+
+**Returns:**
+List of functions with metadata, properties in call order, `syntax`, and `example`
+
+==== Function details
+
+Gets detailed information for a specific function.
+
+**Parameters:**
+* `name` (required): Function name (e.g., changeDate, randomNumber, jsonPath)
+* `version` (optional): Citrus version to query
+
+**Returns:**
+Detailed function information including:
+* Component metadata and the arguments as properties in call order
+* `syntax`: How to write the expression
+* `example`: A complete sample expression
+
+==== Validation matcher catalog
+
+Lists available Citrus validation matchers.
+
+**Parameters:**
+* `filter` (optional): Filter validation matchers by name, title, or description (case-insensitive substring match)
+* `version` (optional): Citrus version to query
+
+**Returns:**
+List of validation matchers with metadata, properties in call order, `syntax`, and `example`
+
+==== Validation matcher details
+
+Gets detailed information for a specific validation matcher.
+
+**Parameters:**
+* `name` (required): Validation matcher name (e.g., dateRange, isNumber, startsWith)
+* `version` (optional): Citrus version to query
+
+**Returns:**
+Detailed validation matcher information including:
+* Component metadata and the arguments as properties in call order
+* `syntax`: How to write the expression
+* `example`: A complete sample expression
+
 [[citrus-mcp-server-tools-docs]]
 === Documentation Tools
 

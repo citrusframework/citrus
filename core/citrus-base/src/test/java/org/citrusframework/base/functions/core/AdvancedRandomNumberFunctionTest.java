@@ -66,7 +66,7 @@ public class AdvancedRandomNumberFunctionTest {
 
     @RepeatedTest(100)
     public void testRandomNumberWithNullParameter() {
-        assertThatThrownBy(() -> function.execute(null, context))
+        assertThatThrownBy(() -> function.execute((List<String>) null, context))
             .isInstanceOf(InvalidFunctionUsageException.class)
             .hasMessage("Function parameters must not be null.");
     }

@@ -88,7 +88,7 @@ public class EnvironmentPropertyFunction implements EnvironmentAware,
             return propertyName;
         }
 
-        @SchemaProperty(required = true, description = "The environment property name.")
+        @SchemaProperty(position = 0, required = true, description = "The environment property name.")
         public void setPropertyName(String propertyName) {
             this.propertyName = propertyName;
         }
@@ -97,7 +97,7 @@ public class EnvironmentPropertyFunction implements EnvironmentAware,
             return defaultValue;
         }
 
-        @SchemaProperty(description = "The default value when environment property is not set.")
+        @SchemaProperty(position = 1, description = "The default value when environment property is not set.")
         public void setDefaultValue(String defaultValue) {
             this.defaultValue = defaultValue;
         }

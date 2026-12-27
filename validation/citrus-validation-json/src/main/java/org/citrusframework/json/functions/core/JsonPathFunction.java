@@ -75,7 +75,7 @@ public class JsonPathFunction implements ParameterizedFunction<JsonPathFunction.
             return source;
         }
 
-        @SchemaProperty(required = true, description = "The Json source as inline data.")
+        @SchemaProperty(position = 0, required = true, description = "The Json source as inline data.")
         public void setSource(String source) {
             this.source = source;
         }
@@ -84,7 +84,7 @@ public class JsonPathFunction implements ParameterizedFunction<JsonPathFunction.
             return expression;
         }
 
-        @SchemaProperty(description = "The JsonPath expression to evaluate.")
+        @SchemaProperty(position = 1, required = true, description = "The JsonPath expression to evaluate.")
         public void setExpression(String expression) {
             this.expression = expression;
         }

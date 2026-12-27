@@ -123,7 +123,7 @@ public class DatePatternValidationMatcher implements ParameterizedValidationMatc
             return dateFormat;
         }
 
-        @SchemaProperty(required = true, description = "The date format string.")
+        @SchemaProperty(position = 0, required = true, description = "The date format string.")
         public void setDateFormat(String dateFormat) {
             this.dateFormat = dateFormat;
         }
@@ -132,7 +132,7 @@ public class DatePatternValidationMatcher implements ParameterizedValidationMatc
             return lenient;
         }
 
-        @SchemaProperty(description = "Parse dates leniently, rolling impossible dates over into the next month. "
+        @SchemaProperty(position = 1, description = "Parse dates leniently, rolling impossible dates over into the next month. "
                 + "Overrides the global citrus.validation.matcher.date.lenient setting.")
         public void setLenient(Boolean lenient) {
             this.lenient = lenient;

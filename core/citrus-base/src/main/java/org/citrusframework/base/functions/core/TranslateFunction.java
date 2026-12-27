@@ -61,7 +61,7 @@ public class TranslateFunction implements ParameterizedFunction<TranslateFunctio
             return value;
         }
 
-        @SchemaProperty(required = true, description = "The value to evaluate.")
+        @SchemaProperty(position = 0, required = true, description = "The value to evaluate.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -70,7 +70,7 @@ public class TranslateFunction implements ParameterizedFunction<TranslateFunctio
             return regex;
         }
 
-        @SchemaProperty(required = true, description = "The regular expression to evaluate.")
+        @SchemaProperty(position = 1, required = true, description = "The regular expression to evaluate.")
         public void setRegex(String regex) {
             this.regex = regex;
         }
@@ -79,7 +79,7 @@ public class TranslateFunction implements ParameterizedFunction<TranslateFunctio
             return replacement;
         }
 
-        @SchemaProperty(required = true, description = "The transform replacement.")
+        @SchemaProperty(position = 2, required = true, description = "The transform replacement.")
         public void setReplacement(String replacement) {
             this.replacement = replacement;
         }
