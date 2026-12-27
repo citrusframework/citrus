@@ -64,6 +64,7 @@ public interface TestContextFactory extends ReferenceResolverAware {
         result.setMessageValidatorRegistry(context.getMessageValidatorRegistry());
         result.setValidationMatcherRegistry(context.getValidationMatcherRegistry());
         result.setTestListeners(context.getTestListeners());
+        result.setTestActionListeners(context.getTestActionListeners());
         result.setMessageListeners(context.getMessageListeners());
         result.setMessageProcessors(context.getMessageProcessors());
         result.setEndpointFactory(context.getEndpointFactory());

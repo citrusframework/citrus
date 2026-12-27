@@ -102,17 +102,6 @@ public class ApplyTestBehaviorAction extends AbstractActionContainer {
         }
     }
 
-    /**
-     * Moves exceptions raised by forked actions and finally actions registered on the isolated test context
-     * to the calling test context, where the test case picks them up.
-     */
-    private static void handBack(TestContext scope, TestContext context) {
-        context.getExceptions().addAll(scope.getExceptions());
-        scope.getExceptions().clear();
-        context.getFinalActions().addAll(scope.getFinalActions());
-        scope.getFinalActions().clear();
-    }
-
     @Override
     public boolean isDone(TestContext context) {
         boolean done = super.isDone(context);
