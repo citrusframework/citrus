@@ -55,6 +55,7 @@ import org.citrusframework.report.AbstractTestReporter;
 import org.citrusframework.report.ReportMasker;
 import org.citrusframework.report.TestActionContainerListener;
 import org.citrusframework.report.TestActionListener;
+import org.citrusframework.report.TestContextAwareListener;
 import org.citrusframework.report.TestListener;
 import org.citrusframework.report.TestResourceResult;
 import org.citrusframework.report.TestResults;
@@ -80,7 +81,7 @@ import org.citrusframework.util.yaml.YamlStringBuilder;
  * so concurrent runs of tests with the same name do not mix their actions. The report holds one entry per test name:
  * the entry of the run that started or completed most recently.
  */
-public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestActionListener, TestActionContainerListener, ShutdownPhase {
+public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestContextAwareListener, TestActionListener, TestActionContainerListener, ShutdownPhase {
 
     private final TestFlowReport flowReport = new TestFlowReport();
 
@@ -981,18 +982,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         flowReport.add(test.getName(), reportEntry);
     }
 
-    /**
-     * Masks the report of the given test with the log modifier of the given context. The listener events of a test do
-     * not provide the context, so the test hands it over to the reporters that listen to it.
-     */
-    public static void maskReport(TestCase test, TestContext context) {
-        LogModifier logModifier = context.getLogModifier();
-        context.getTestListeners().getTestListeners().stream()
-                .filter(TestFlowReporter.class::isInstance)
-                .map(TestFlowReporter.class::cast)
-                .map(reporter -> reporter.getReportEntry(TestUtils.getTestId(test)))
-                .filter(Objects::nonNull)
-                .forEach(reportEntry -> reportEntry.setLogModifier(logModifier));
+    @Override
+    public void onTestStart(TestCase test, TestContext context) {
+        onTestStart(test);
+        ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(test));
+        if (reportEntry != null) {
+            reportEntry.setLogModifier(context.getLogModifier());
+        }
     }
 
     @Override

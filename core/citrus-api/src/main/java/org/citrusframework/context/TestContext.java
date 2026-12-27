@@ -447,7 +447,7 @@ public class TestContext implements ReferenceResolverAware, TestActionListenerAw
 
         // inform test listeners with failed test
         try {
-            testListeners.onTestStart(dummyTest);
+            testListeners.onTestStart(dummyTest, this);
             testListeners.onTestFailure(dummyTest, exception);
             testListeners.onTestExecutionEnd(dummyTest);
         } catch (Exception e) {

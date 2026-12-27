@@ -357,6 +357,19 @@ class TestFlowReporterMaskingTest {
         assertThat(decode(json().at("/actions/0/message/payload"))).isEqualTo("password=****");
     }
 
+    @Test
+    void shouldUseCustomModifierWhenTestCannotBeLoaded() {
+        context.setLogModifier(statement -> statement.replace("topsecret", "<hidden>"));
+
+        context.handleError("loading topsecret", "org.example", "Failed to load test case", new CitrusRuntimeException("cause"));
+
+        JsonNode json = JsonMapper.shared().readTree(reporter.getJsonReport()).at("/0");
+        JsonNode yaml = JsonMapper.shared().valueToTree(((List<?>) new Yaml().load(reporter.getYamlReport())).get(0));
+        for (JsonNode report : List.of(json, yaml)) {
+            assertThat(report.at("/name").asString()).isEqualTo("loading <hidden>");
+        }
+    }
+
     private void run(TestAction action) {
         test.addTestAction(builder(action));
         test.execute(context);
