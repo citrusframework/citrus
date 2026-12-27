@@ -87,6 +87,11 @@ public class PromptDefinitions {
 
                 ### Step 8: Validate
                 Validate the test to check for syntax errors and unused or undeclared test variables.
+                Call `citrus_lint_content` with the generated test content and `fileName` to lint it as inline content. \
+                Use a `.xml` or `.yaml` file name that reflects the DSL and whether the content is a test, suite, or template. \
+                If the test is stored on disk, call `citrus_lint` with `sources` and `baseDir` instead. \
+                Pass names supplied by the test harness in `externalVariables` or `externalEndpoints` when needed. \
+                Fix reported findings, then re-run lint until the outcome is `PASS`.
                 If available, retrieve the schema via MCP resource `citrus_dsl_schema_%s` and use this schema to check for syntax errors.
                 If validation fails, fix the issues and re-validate.
 
