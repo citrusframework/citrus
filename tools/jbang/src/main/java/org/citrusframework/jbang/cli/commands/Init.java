@@ -68,6 +68,18 @@ public class Init extends CitrusCommand {
         super(main);
     }
 
+    protected String getFile() {
+        return file;
+    }
+
+    protected String getDirectory() {
+        return directory;
+    }
+
+    protected boolean isForce() {
+        return force;
+    }
+
     @Override
     public CitrusJBangMain getMain() {
         if (super.getMain() == null) {

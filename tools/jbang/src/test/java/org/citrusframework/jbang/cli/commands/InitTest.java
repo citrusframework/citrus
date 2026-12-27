@@ -23,6 +23,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
 
+import org.aesh.AeshRuntimeRunner;
+import org.aesh.command.CommandDefinition;
+import org.aesh.command.CommandResult;
+import org.aesh.command.invocation.CommandInvocation;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.config.ConfigKeys;
 import org.citrusframework.jbang.cli.config.ConfigScope;
@@ -31,6 +35,43 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 public class InitTest extends CommandTest {
+
+    @Test
+    public void shouldExposeOptionsToSubclasses() {
+        RecordingInit init = new RecordingInit();
+
+        CommandResult result = AeshRuntimeRunner.builder()
+                .command(init)
+                .args("SampleIT.java", "--directory=target/test-dir", "--force")
+                .execute();
+
+        Assertions.assertEquals(CommandResult.SUCCESS, result);
+        Assertions.assertTrue(init.executed, "Expected command to be executed");
+        Assertions.assertEquals("SampleIT.java", init.observedFile, "Expected file option to be readable by subclasses");
+        Assertions.assertEquals("target/test-dir", init.observedDirectory, "Expected directory option to be readable by subclasses");
+        Assertions.assertTrue(init.observedForce, "Expected force option to be readable by subclasses");
+    }
+
+    @CommandDefinition(name = "init", description = "Recording init")
+    public static class RecordingInit extends Init {
+        boolean executed;
+        String observedFile;
+        String observedDirectory;
+        boolean observedForce;
+
+        RecordingInit() {
+            super(null);
+        }
+
+        @Override
+        public CommandResult execute(CommandInvocation invocation) {
+            executed = true;
+            observedFile = getFile();
+            observedDirectory = getDirectory();
+            observedForce = isForce();
+            return CommandResult.SUCCESS;
+        }
+    }
 
     @BeforeEach
     public void cleanTargetDir() throws IOException {

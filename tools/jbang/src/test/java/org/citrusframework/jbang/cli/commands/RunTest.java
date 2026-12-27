@@ -26,6 +26,10 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
+import org.aesh.AeshRuntimeRunner;
+import org.aesh.command.CommandDefinition;
+import org.aesh.command.CommandResult;
+import org.aesh.command.invocation.CommandInvocation;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.citrusframework.CitrusInstanceManager;
@@ -42,6 +46,57 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 @ResourceLock("citrus-jbang-run")
 public class RunTest extends CommandTest {
+
+    @Test
+    public void shouldExposeOptionsToSubclasses() {
+        RecordingRun run = new RecordingRun();
+
+        CommandResult result = AeshRuntimeRunner.builder()
+                .command(run)
+                .args("--logging=false", "--logging-level=debug", "--logging-color=false", "--clear")
+                .execute();
+
+        Assertions.assertEquals(CommandResult.SUCCESS, result);
+        Assertions.assertTrue(run.executed, "Expected command to be executed");
+        Assertions.assertFalse(run.observedLogging, "Expected logging option to be readable by subclasses");
+        Assertions.assertEquals("debug", run.observedLoggingLevel, "Expected logging level option to be readable by subclasses");
+        Assertions.assertFalse(run.observedLoggingColor, "Expected logging color option to be readable by subclasses");
+        Assertions.assertTrue(run.observedClear, "Expected clear option to be readable by subclasses");
+
+        Assertions.assertTrue(run.loggingColorAfterSet, "Expected logging color option to be writable by subclasses");
+        Assertions.assertFalse(run.clearAfterSet, "Expected clear option to be writable by subclasses");
+    }
+
+    @CommandDefinition(name = "run", description = "Recording run")
+    public static class RecordingRun extends Run {
+        boolean executed;
+        boolean observedLogging;
+        String observedLoggingLevel;
+        boolean observedLoggingColor;
+        boolean observedClear;
+        boolean loggingColorAfterSet;
+        boolean clearAfterSet;
+
+        RecordingRun() {
+            super(null);
+        }
+
+        @Override
+        public CommandResult execute(CommandInvocation invocation) {
+            executed = true;
+            observedLogging = isLogging();
+            observedLoggingLevel = getLoggingLevel();
+            observedLoggingColor = isLoggingColor();
+            observedClear = isClear();
+
+            setLoggingColor(!observedLoggingColor);
+            setClear(!observedClear);
+
+            loggingColorAfterSet = isLoggingColor();
+            clearAfterSet = isClear();
+            return CommandResult.SUCCESS;
+        }
+    }
 
     @Test
     public void shouldRunJavaTest() {
