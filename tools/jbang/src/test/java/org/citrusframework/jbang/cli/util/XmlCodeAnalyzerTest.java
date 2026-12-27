@@ -29,6 +29,7 @@ import static org.citrusframework.jbang.cli.CitrusJBangMain.Settings.CAMEL_VERSI
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ARTEMIS_CLIENT;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.IBM_MQ_CLIENT;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.MANAGED_VERSION;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.POSTGRESQL_DRIVER;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertNoClientDependency;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertSingleClientDependency;
 
@@ -222,5 +223,46 @@ public class XmlCodeAnalyzerTest {
                 """;
 
         assertSingleClientDependency(analyzer.scanDependencies(code), ARTEMIS_CLIENT, MANAGED_VERSION);
+    }
+
+    @Test
+    public void shouldAddDriverOfPostgreSQLContainer() {
+        XmlCodeAnalyzer analyzer = new XmlCodeAnalyzer();
+
+        String code = """
+                <test name="OrdersTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+                  <actions>
+                    <testcontainers>
+                      <start>
+                        <postgresql database="orders">
+                          <init-script file="init.sql"/>
+                        </postgresql>
+                      </start>
+                    </testcontainers>
+                  </actions>
+                </test>
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), POSTGRESQL_DRIVER, MANAGED_VERSION);
+        assertSingleClientDependency(analyzer.scanDependencies("<!-- deps: org.postgresql:postgresql:42.7.1 -->\n" + code), POSTGRESQL_DRIVER, "42\\.7\\.1");
+    }
+
+    @Test
+    public void shouldNotAddDriverWithoutPostgreSQLContainer() {
+        XmlCodeAnalyzer analyzer = new XmlCodeAnalyzer();
+
+        String code = """
+                <test name="OrdersTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+                  <actions>
+                    <testcontainers>
+                      <start>
+                        <container name="postgresql" image="postgresql:17"/>
+                      </start>
+                    </testcontainers>
+                  </actions>
+                </test>
+                """;
+
+        Assertions.assertTrue(analyzer.scanDependencies(code).isEmpty());
     }
 }

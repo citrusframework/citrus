@@ -254,6 +254,11 @@ actions:
 In the test example the PostgreSQL Testcontainers module is started.
 The given init script is used to initialize the database on startup.
 
+NOTE: The init script and the exposed data source use JDBC, so the test needs the PostgreSQL JDBC driver `org.postgresql:postgresql` on the classpath.
+Add it as a dependency to your project.
+Citrus JBang adds the driver automatically when a YAML, XML or Groovy test starts a PostgreSQL container.
+To choose another driver version, name it in the test, for example with `# deps: org.postgresql:postgresql:<version>` in YAML, or use the `--dep` option.
+
 Citrus exposes special test variables that represent connection settings for the PostgreSQL container:
 
 |===

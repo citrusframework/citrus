@@ -22,7 +22,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 
 /**
- * Assertions on the JMS client dependencies that the code analyzers add for bean types.
+ * Assertions on the client dependencies that the code analyzers add, such as JMS clients and JDBC drivers.
  */
 final class ClientDependencyAssertions {
 
@@ -32,6 +32,7 @@ final class ClientDependencyAssertions {
     static final String ARTEMIS_CLIENT = "org.apache.artemis:artemis-jakarta-client";
     static final String ACTIVEMQ_CLIENT = "org.apache.activemq:activemq-client";
     static final String IBM_MQ_CLIENT = "com.ibm.mq:com.ibm.mq.jakarta.client";
+    static final String POSTGRESQL_DRIVER = "org.postgresql:postgresql";
 
     private ClientDependencyAssertions() {
     }

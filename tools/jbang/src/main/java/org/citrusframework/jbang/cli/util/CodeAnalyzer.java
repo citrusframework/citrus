@@ -261,6 +261,23 @@ public interface CodeAnalyzer {
         return BeanTypeDependencies.resolveAll(extractBeanTypes(code));
     }
 
+    /**
+     * Specialized implementations add logic to detect a PostgreSQL Testcontainers container in the code.
+     */
+    default boolean usesPostgreSQLContainer(String code) {
+        return false;
+    }
+
+    /**
+     * Resolves the JDBC drivers of the database containers used in the code.
+     * The container needs the driver to run an init script and to provide its data source.
+     */
+    default Set<String> resolveJdbcDriverDependencies(String code) {
+        return usesPostgreSQLContainer(code)
+                ? BeanTypeDependencies.resolveAll(Set.of("org.postgresql.Driver"))
+                : Collections.emptySet();
+    }
+
     default Set<String> resolveEndpointGroups(Map<String, ComponentDefinition> components) {
         Set<String> groups = new HashSet<>();
         for (ComponentDefinition component : components.values()) {

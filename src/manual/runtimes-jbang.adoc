@@ -400,7 +400,7 @@ The `jbang.properties` file may be located right next to the test source file or
 
 IMPORTANT: In case you want to run Cucumber BDD Gherkin feature files and use the predefined Citrus steps, you need to add this dependency accordingly: `org.citrusframework:citrus-cucumber-all:5.3.0-SNAPSHOT`
 
-When a YAML, XML or Groovy test declares a bean whose type is the connection factory of a known JMS client, Citrus JBang adds the client library to the run, so the test needs no `deps` modeline for it:
+When a YAML, XML or Groovy test declares a bean whose type is the connection factory of a known JMS client or a class of the PostgreSQL JDBC driver, Citrus JBang adds the library to the run, so the test needs no `deps` modeline for it:
 
 [cols="1,1"]
 |===
@@ -414,7 +414,12 @@ When a YAML, XML or Groovy test declares a bean whose type is the connection fac
 
 |`com.ibm.mq.jakarta.jms.`
 |`com.ibm.mq:com.ibm.mq.jakarta.client`
+
+|`org.postgresql.` (PostgreSQL JDBC driver)
+|`org.postgresql:postgresql`
 |===
+
+The PostgreSQL JDBC driver also gets added when the test starts a `postgresql` Testcontainers container.
 
 The version is the one that the Citrus release manages.
 To choose another version, name the artifact yourself in one of these places:

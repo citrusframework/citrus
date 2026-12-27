@@ -32,6 +32,7 @@ import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ACTI
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ARTEMIS_CLIENT;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.IBM_MQ_CLIENT;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.MANAGED_VERSION;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.POSTGRESQL_DRIVER;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertNoClientDependency;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertSingleClientDependency;
 
@@ -506,5 +507,40 @@ public class YamlCodeAnalyzerTest {
                 """;
 
         assertSingleClientDependency(analyzer.scanDependencies(code), ARTEMIS_CLIENT, MANAGED_VERSION);
+    }
+
+    @Test
+    public void shouldAddDriverOfPostgreSQLContainer() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String code = """
+                name: orders-sql-test
+                actions:
+                  - testcontainers:
+                      start:
+                        postgresql:
+                          database: "orders"
+                          initScript:
+                            file: "init.sql"
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), POSTGRESQL_DRIVER, MANAGED_VERSION);
+        assertSingleClientDependency(analyzer.scanDependencies("# deps: org.postgresql:postgresql:42.7.1\n" + code), POSTGRESQL_DRIVER, "42\\.7\\.1");
+    }
+
+    @Test
+    public void shouldNotAddDriverWithoutPostgreSQLContainer() {
+        YamlCodeAnalyzer analyzer = new YamlCodeAnalyzer();
+
+        String code = """
+                actions:
+                  - testcontainers:
+                      start:
+                        # postgresql:
+                        container:
+                          image: postgresql:17
+                """;
+
+        Assertions.assertTrue(analyzer.scanDependencies(code).isEmpty());
     }
 }

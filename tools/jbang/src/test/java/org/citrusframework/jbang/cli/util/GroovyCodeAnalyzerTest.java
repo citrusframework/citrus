@@ -29,6 +29,7 @@ import static org.citrusframework.jbang.cli.CitrusJBangMain.Settings.CAMEL_VERSI
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.ARTEMIS_CLIENT;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.IBM_MQ_CLIENT;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.MANAGED_VERSION;
+import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.POSTGRESQL_DRIVER;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertNoClientDependency;
 import static org.citrusframework.jbang.cli.util.ClientDependencyAssertions.assertSingleClientDependency;
 
@@ -201,5 +202,38 @@ public class GroovyCodeAnalyzerTest {
         Set<String> dependencies = analyzer.scanDependencies(code);
         assertSingleClientDependency(dependencies, ARTEMIS_CLIENT, MANAGED_VERSION);
         assertSingleClientDependency(dependencies, IBM_MQ_CLIENT, MANAGED_VERSION);
+    }
+
+    @Test
+    public void shouldAddDriverOfPostgreSQLContainer() {
+        GroovyCodeAnalyzer analyzer = new GroovyCodeAnalyzer();
+
+        String code = """
+                actions {
+                    $(testcontainers()
+                        .postgreSQL()
+                        .start()
+                        .initScript("CREATE TABLE orders (id INTEGER);"))
+                }
+                """;
+
+        assertSingleClientDependency(analyzer.scanDependencies(code), POSTGRESQL_DRIVER, MANAGED_VERSION);
+        assertSingleClientDependency(analyzer.scanDependencies("// deps: org.postgresql:postgresql:42.7.1\n" + code), POSTGRESQL_DRIVER, "42\\.7\\.1");
+    }
+
+    @Test
+    public void shouldNotAddDriverWithoutPostgreSQLContainer() {
+        GroovyCodeAnalyzer analyzer = new GroovyCodeAnalyzer();
+
+        String code = """
+                actions {
+                    $(testcontainers()
+                        .container()
+                        .start()
+                        .image("postgresql:17"))
+                }
+                """;
+
+        Assertions.assertTrue(analyzer.scanDependencies(code).isEmpty());
     }
 }
