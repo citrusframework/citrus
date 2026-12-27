@@ -74,6 +74,8 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+        <!-- Each additional execution writes to its own reports directory, otherwise it overwrites the results of the others.
+             The summary file stays shared: failsafe adds up all executions there and the verify goal checks it. -->
         <executions>
           <execution>
             <id>acceptance-tests</id>
@@ -82,6 +84,7 @@
               <goal>integration-test</goal>
             </goals>
             <configuration>
+              <reportsDirectory>${project.build.directory}/acceptance-tests/failsafe-reports</reportsDirectory>
               <includes>
                 <include>*AT.java</include>
               </includes>
@@ -94,6 +97,7 @@
               <goal>integration-test</goal>
             </goals>
             <configuration>
+              <reportsDirectory>${project.build.directory}/failure-tests/failsafe-reports</reportsDirectory>
               <groups>org.citrusframework.testng.ShouldFailGroup</groups>
               <excludedGroups>NonExisting</excludedGroups>
             </configuration>
