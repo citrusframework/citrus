@@ -19,6 +19,7 @@ package org.citrusframework.yaml;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestSourceLocation;
 import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.container.Sequence;
 import org.citrusframework.exceptions.TestCaseFailedException;
 import org.citrusframework.yaml.actions.AbstractYamlActionTest;
 import org.junit.jupiter.api.Assertions;
@@ -53,6 +54,18 @@ public class YamlActionSourceLocationTest extends AbstractYamlActionTest {
         Assertions.assertNotNull(location);
         Assertions.assertTrue(location.getFilePath().contains("fail-nested-action.citrus.it.yaml"), location.toString());
         Assertions.assertEquals(10, location.getLine(), location.toString());
+    }
+
+    @Test
+    public void shouldReportCustomContainerActionLineOnFailure() {
+        context.getReferenceResolver().bind("sharedContainer", new Sequence.Builder().build());
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/yaml/source-location/fail-container-action.citrus.it.yaml");
+
+        Assertions.assertThrows(TestCaseFailedException.class, testLoader::load);
+
+        TestSourceLocation location = ((DefaultTestCase) testLoader.getTestCase()).getTestResult().getSourceLocation();
+        Assertions.assertNotNull(location);
+        Assertions.assertEquals(11, location.getLine(), location.toString());
     }
 
     @Test

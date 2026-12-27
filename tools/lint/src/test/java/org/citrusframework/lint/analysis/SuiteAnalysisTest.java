@@ -79,6 +79,23 @@ class SuiteAnalysisTest {
     }
 
     @Test
+    void definesVariablesStoredByInputActions() {
+        assertTrue(check("""
+                name: t
+                actions:
+                  - input: {variable: answer}
+                  - input: {}
+                  - echo: {message: "${answer} ${userinput}"}
+                """).isEmpty());
+        assertEquals(List.of("variable-undefined"), check("""
+                name: t
+                actions:
+                  - input: {variable: answer}
+                  - echo: {message: "${userinput}"}
+                """));
+    }
+
+    @Test
     void initializesBeforeHooksAndKeepsCleanupOnFailurePaths() {
         assertEquals(List.of("variable-possibly-undefined"), check("""
                 <test-suite name="suite">

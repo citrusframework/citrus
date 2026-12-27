@@ -30,8 +30,8 @@ import org.citrusframework.util.StringUtils;
 
 public class Java implements TestActionBuilder<JavaAction>, ReferenceResolverAware {
 
-    private final JavaAction.Builder builder = new JavaAction.Builder();
-
+    private String description;
+    private String className;
     private String reference;
     private ReferenceResolver referenceResolver;
     private Constructor constructor;
@@ -39,14 +39,12 @@ public class Java implements TestActionBuilder<JavaAction>, ReferenceResolverAwa
 
     @SchemaProperty(advanced = true, description = "Test action description printed when the action is executed.")
     public void setDescription(String value) {
-        builder.description(value);
+        this.description = value;
     }
 
     @SchemaProperty(description = "The fully qualified class name of the target class.")
     public void setClassName(String className) {
-        if (StringUtils.hasText(className)) {
-            builder.className(className);
-        }
+        this.className = className;
     }
 
     @SchemaProperty(description = "The reference to the target object in the bean registry.")
@@ -71,6 +69,14 @@ public class Java implements TestActionBuilder<JavaAction>, ReferenceResolverAwa
 
     @Override
     public JavaAction build() {
+        // Loops build the action once per iteration and the action builder accumulates its arguments
+        JavaAction.Builder builder = new JavaAction.Builder();
+        builder.description(description);
+
+        if (StringUtils.hasText(className)) {
+            builder.className(className);
+        }
+
         if (StringUtils.hasText(reference)) {
             if (referenceResolver == null || !referenceResolver.isResolvable(reference, Object.class)) {
                 throw new CitrusRuntimeException(String.format("Unable to resolve Java action reference '%s'", reference));

@@ -98,6 +98,16 @@ public class JavaTest extends AbstractYamlActionTest {
     }
 
     @Test
+    public void shouldNotRepeatArgumentsWhenBuiltAgain() {
+        context.setVariable("text", "Citrus");
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/yaml/actions/java-iterate.citrus.it.yaml");
+
+        testLoader.load();
+        Assertions.assertEquals("Citrus", JavaActionTestBean.lastInstance.getText());
+        Assertions.assertEquals("run-2", JavaActionTestBean.lastInstance.getInvokedText());
+    }
+
+    @Test
     public void shouldFailForUnresolvedReference() {
         YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/yaml/actions/java-unresolved-reference.citrus.it.yaml");
 
