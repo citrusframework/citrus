@@ -20,15 +20,21 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActor;
+import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.base.UnitTestSupport;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.actions.FailAction;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.exceptions.TestCaseFailedException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 import static org.mockito.Mockito.reset;
@@ -164,5 +170,57 @@ public class TemplateTest extends UnitTestSupport {
         Assertions.assertSame(actor, template.getActor());
         Assertions.assertThrows(CitrusRuntimeException.class, () -> template.execute(context));
         Assertions.assertSame(fail, template.getFailedAction());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void shouldFailTestWhenAsyncActionFailsLater(boolean globalContext) {
+        CountDownLatch release = new CountDownLatch(1);
+        Async async = new Async.Builder()
+                .actions(ctx -> {
+                    try {
+                        release.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    throw new CitrusRuntimeException("async failure");
+                })
+                .build();
+        // the outer template hands the exception of the nested template on to the test
+        Template nested = new Template.Builder().globalContext(globalContext).actions(async).build();
+        Template template = new Template.Builder().globalContext(globalContext).actions(nested).build();
+        DefaultTestCase test = new DefaultTestCase();
+        test.setName("asyncFailure");
+        test.addTestAction(template);
+
+        test.execute(context);
+        Assertions.assertFalse(template.isDone(context));
+        release.countDown();
+
+        TestCaseFailedException failure =
+                Assertions.assertThrows(TestCaseFailedException.class, () -> test.finish(context));
+        Assertions.assertEquals("async failure", failure.getCause().getMessage());
+        Assertions.assertTrue(test.getTestResult().isFailed());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    public void shouldRunFinallyActionsOnce(boolean globalContext, boolean failing) {
+        AtomicInteger runs = new AtomicInteger();
+        TestAction cleanup = ctx -> runs.incrementAndGet();
+        TestAction register = ctx -> ctx.doFinally(() -> cleanup);
+        TestAction last = failing ? new FailAction.Builder().build() : new EchoAction.Builder().message("ok").build();
+        DefaultTestCase test = new DefaultTestCase();
+        test.setName("finallyActions");
+        test.addTestAction(new Template.Builder().globalContext(globalContext).actions(register, last).build());
+
+        if (failing) {
+            Assertions.assertThrows(TestCaseFailedException.class, () -> test.execute(context));
+        } else {
+            test.execute(context);
+        }
+        test.finish(context);
+
+        Assertions.assertEquals(1, runs.get());
     }
 }

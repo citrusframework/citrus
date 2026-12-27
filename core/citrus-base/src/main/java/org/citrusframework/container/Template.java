@@ -96,6 +96,18 @@ public class Template extends AbstractActionContainer {
         TestContext innerContext = globalContext ? context : TestContextFactory.copyOf(context);
         executionContext = innerContext;
 
+        try {
+            executeActions(innerContext, context);
+        } finally {
+            if (innerContext != context) {
+                handBack(innerContext, context);
+            }
+        }
+
+        logger.info("Template '{}' was executed successfully", getTemplateName());
+    }
+
+    private void executeActions(TestContext innerContext, TestContext context) {
         for (Entry<String, String> entry : parameter.entrySet()) {
             String param = entry.getKey();
             String paramValue = entry.getValue();
@@ -113,15 +125,22 @@ public class Template extends AbstractActionContainer {
         for (TestActionBuilder<?> action: actions) {
             executeAction(TestActionSourceLocations.build(action), innerContext);
         }
-
-        logger.info("Template '{}' was executed successfully", getTemplateName());
     }
 
     @Override
     public boolean isDone(TestContext context) {
         // nested actions may need variables that only exist in the context of the template
         TestContext innerContext = executionContext;
-        return super.isDone(innerContext != null ? innerContext : context);
+        if (innerContext == null || innerContext == context) {
+            return super.isDone(context);
+        }
+
+        boolean done = super.isDone(innerContext);
+        if (done) {
+            handBack(innerContext, context);
+        }
+
+        return done;
     }
 
     /**

@@ -118,6 +118,17 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
         notifyTestActionListeners(context, listeners -> listeners.onNestedActionSuccess(this, action, context));
     }
 
+    /**
+     * Moves exceptions raised by forked actions and finally actions registered on the isolated test context
+     * to the calling test context, where the test case picks them up.
+     */
+    protected static void handBack(TestContext scope, TestContext context) {
+        context.getExceptions().addAll(scope.getExceptions());
+        scope.getExceptions().clear();
+        context.getFinalActions().addAll(scope.getFinalActions());
+        scope.getFinalActions().clear();
+    }
+
     void notifyTestActionListeners(TestContext context, Consumer<TestActionListeners> notification) {
         TestActionListeners testActionListeners = context.getTestActionListeners();
         if (nonNull(testActionListeners)) {
