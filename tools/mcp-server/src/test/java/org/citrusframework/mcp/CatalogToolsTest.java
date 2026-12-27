@@ -221,4 +221,20 @@ class CatalogToolsTest {
         assertThat(result.samples()).isEmpty();
     }
 
+    @Test
+    void shouldExposeNumberDefaultValue() {
+        CatalogTools.ComponentDetailResult result = createTools().citrus_catalog_endpoint("http-client", null);
+
+        assertThat(result.properties()).filteredOn(p -> "timeout".equals(p.name()))
+                .singleElement().extracting(CatalogTools.PropertyInfo::defaultValue).isEqualTo("5000");
+    }
+
+    @Test
+    void shouldExposeBooleanDefaultValue() {
+        CatalogTools.ComponentDetailResult result = createTools().citrus_catalog_endpoint("graphql-client", null);
+
+        assertThat(result.properties()).filteredOn(p -> "strict".equals(p.name()))
+                .singleElement().extracting(CatalogTools.PropertyInfo::defaultValue).isEqualTo("true");
+    }
+
 }

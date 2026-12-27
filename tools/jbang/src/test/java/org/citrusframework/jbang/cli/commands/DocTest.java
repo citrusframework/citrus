@@ -76,6 +76,28 @@ public class DocTest extends CommandTest {
     }
 
     @Test
+    public void shouldShowStringDefaultValue() throws Exception {
+        assertDefault("validationMatcher:isWeekday", "dateFormat", "dd.MM.yyyy");
+    }
+
+    @Test
+    public void shouldShowNumberDefaultValue() throws Exception {
+        assertDefault("http-client", "timeout", "5000");
+    }
+
+    @Test
+    public void shouldShowBooleanDefaultValue() throws Exception {
+        assertDefault("graphql-client", "strict", "true");
+    }
+
+    private void assertDefault(String component, String property, String expected) throws Exception {
+        createCitrusJBangMain().execute("doc", "--json", component);
+        JsonNode props = JsonSupport.json().readTree(printer.getOutput()).get("properties");
+        JsonNode prop = props.valueStream().filter(p -> property.equals(p.get("name").stringValue())).findFirst().orElseThrow();
+        Assertions.assertEquals(expected, prop.get("defaultValue").asString());
+    }
+
+    @Test
     public void shouldOutputJson() {
         CitrusJBangMain main = createCitrusJBangMain();
         main.execute("doc", "--json", "print");
