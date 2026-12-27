@@ -20,6 +20,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.citrusframework.Citrus;
@@ -79,6 +80,15 @@ public final class CitrusExtensionHelper {
     }
 
     /**
+     * Gets the test name that is set in the {@link CitrusTest} annotation of the test method.
+     */
+    private static Optional<String> getCustomTestName(Method method) {
+        return Optional.ofNullable(method.getAnnotation(CitrusTest.class))
+                .map(CitrusTest::name)
+                .filter(StringUtils::hasText);
+    }
+
+    /**
      * Creates new test runner instance for this test method.
      */
     public static TestCaseRunner createTestRunner(String testName, ExtensionContext extensionContext) {
@@ -100,14 +110,8 @@ public final class CitrusExtensionHelper {
         ObjectHelper.assertNotNull(extensionContext, "ExtensionContext must not be null");
 
         return extensionContext.getStore(CitrusExtension.NAMESPACE).getOrComputeIfAbsent(getBaseKey(extensionContext) + TestCaseRunner.class.getSimpleName(), key -> {
-            String testName = extensionContext.getRequiredTestClass().getSimpleName() + "." + extensionContext.getRequiredTestMethod().getName();
-
-            if (extensionContext.getRequiredTestMethod().getAnnotation(CitrusTest.class) != null) {
-                CitrusTest citrusTestAnnotation = extensionContext.getRequiredTestMethod().getAnnotation(CitrusTest.class);
-                if (StringUtils.hasText(citrusTestAnnotation.name())) {
-                    testName = citrusTestAnnotation.name();
-                }
-            }
+            String testName = getCustomTestName(extensionContext.getRequiredTestMethod())
+                    .orElseGet(() -> extensionContext.getRequiredTestClass().getSimpleName() + "." + extensionContext.getRequiredTestMethod().getName());
 
             return createTestRunner(testName, extensionContext);
         }, TestCaseRunner.class);
@@ -357,8 +361,13 @@ public final class CitrusExtensionHelper {
             packageName = packageName.replace("/", ".");
         }
 
-        if (!isTestFactoryMethod(method) && !isTestSourceMethod(method) && !testClassName.equals(testName)) {
-            testName = testClassName + "." + testName;
+        if (!isTestFactoryMethod(method) && !isTestSourceMethod(method)) {
+            Optional<String> customTestName = getCustomTestName(method);
+            if (customTestName.isPresent()) {
+                testName = customTestName.get();
+            } else if (!testClassName.equals(testName)) {
+                testName = testClassName + "." + testName;
+            }
         }
 
         if (extensionContext.getDisplayName().startsWith("[")) {
