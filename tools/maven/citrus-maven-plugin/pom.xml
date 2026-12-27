@@ -17,6 +17,11 @@
   <dependencies>
     <dependency>
       <groupId>org.citrusframework</groupId>
+      <artifactId>citrus-lint</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.citrusframework</groupId>
       <artifactId>citrus-base</artifactId>
       <version>${project.version}</version>
     </dependency>

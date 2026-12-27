@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.github.victools.jsonschema.generator.Option;
 import org.apache.camel.catalog.DefaultCamelCatalog;
 import org.citrusframework.CitrusVersion;
@@ -187,7 +188,15 @@ public class Catalog {
 
         Map<String, Function> functions = new DefaultFunctionLibrary().getMembers();
         for (Map.Entry<String, Function> function : functions.entrySet()) {
-            JsonNode jsonSchema = generateFunctionSchema(function.getValue());
+            JsonNode jsonSchema;
+            JsonNode invocation = null;
+            if (function.getValue() instanceof ParameterizedFunction<?> parameterizedFunction) {
+                Class<?> parameters = parameterizedFunction.getParameters().getClass();
+                jsonSchema = CitrusSchemaGenerator.generateSchema(parameters, Option.INLINE_ALL_SCHEMAS);
+                invocation = InvocationSchema.from(parameters);
+            } else {
+                jsonSchema = CitrusSchemaGenerator.generateSchema(function.getValue().getClass(), Option.INLINE_ALL_SCHEMAS);
+            }
 
             SchemaType schemaType = function.getValue().getClass().getAnnotation(SchemaType.class);
             String module = Optional.ofNullable(schemaType).map(SchemaType::module).filter(moduleName -> !moduleName.isBlank()).orElse("citrus-base");
@@ -203,6 +212,7 @@ public class Catalog {
                             description,
                             jsonSchema,
                             List.of(),
+                            invocation,
                             functionSyntax(function.getKey(), jsonSchema),
                             functionExample(function.getKey(), jsonSchema)));
         }
@@ -236,6 +246,7 @@ public class Catalog {
                             description,
                             jsonSchema,
                             List.of(),
+                            null,
                             matcherSyntax(matcher.getKey(), jsonSchema),
                             matcherExample(matcher.getKey(), jsonSchema)));
         }
@@ -332,14 +343,6 @@ public class Catalog {
             }
         }
         return result;
-    }
-
-    private static JsonNode generateFunctionSchema(Function function) {
-        if (function instanceof ParameterizedFunction<?> parameterizedFunction) {
-            return CitrusSchemaGenerator.generateSchema(parameterizedFunction.getParameters().getClass(), Option.INLINE_ALL_SCHEMAS);
-        }
-
-        return CitrusSchemaGenerator.generateSchema(function.getClass(), Option.INLINE_ALL_SCHEMAS);
     }
 
     private static List<String> propertyNames(JsonNode jsonSchema) {
@@ -488,19 +491,27 @@ public class Catalog {
         String description,
         JsonNode propertiesSchema,
         List<TestVariableEntry> testVariables,
+        @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode invocation,
         String syntax,
         String example
     ){
         public CatalogEntry(String kind, String version, String name, String group,
                             String module, String title, String description,
-                            JsonNode propertiesSchema) {
-            this(kind, version, name, group, module, title, description, propertiesSchema, List.of(), null, null);
+                            JsonNode propertiesSchema, List<TestVariableEntry> testVariables) {
+            this(kind, version, name, group, module, title, description, propertiesSchema, testVariables, null, null, null);
         }
 
         public CatalogEntry(String kind, String version, String name, String group,
                             String module, String title, String description,
-                            JsonNode propertiesSchema, List<TestVariableEntry> testVariables) {
-            this(kind, version, name, group, module, title, description, propertiesSchema, testVariables, null, null);
+                            JsonNode propertiesSchema) {
+            this(kind, version, name, group, module, title, description, propertiesSchema, List.of(), null, null, null);
+        }
+
+        public CatalogEntry(String kind, String version, String name, String group,
+                            String module, String title, String description,
+                            JsonNode propertiesSchema, List<TestVariableEntry> testVariables,
+                            JsonNode invocation) {
+            this(kind, version, name, group, module, title, description, propertiesSchema, testVariables, invocation, null, null);
         }
     }
 }

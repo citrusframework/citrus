@@ -34,7 +34,7 @@ actions:
       endpoint: "kafka:my-topic"
       message:
         body:
-          data: @ignore@ @isNumber()@
+          data: "@ignore@ @isNumber()@"
   - camel:
       jbang:
         run:

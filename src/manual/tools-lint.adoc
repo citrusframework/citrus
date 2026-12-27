@@ -1,0 +1,182 @@
+[[tools-lint]]
+== Citrus lint
+
+Use `lint` to check YAML and XML tests, suites and templates before running them.
+For example, from the project root, check the test resources with <<runtime-jbang,JBang>>.
+
+[source,shell]
+----
+jbang citrus@citrusframework/citrus lint src/test/resources
+----
+
+Each finding gives the file, line, column, severity and rule.
+For example, check where the test defines `orderNumber` before the reference on line 12.
+
+[source,text]
+----
+src/test/resources/OrderTest.citrus.yaml:[12,18] error [variable-undefined] Undefined variable 'orderNumber'
+----
+
+Lint uses bundled schemas and catalogs of built-in components.
+It checks syntax, action and function names, variable and endpoint references, and template dependencies.
+It does not run tests, load project classes, resolve Spring beans or fetch remote resources.
+Maven and JBang may need network access to cache the tools and dependencies on first use.
+Once cached, you can run the Maven goal offline with `mvn -o citrus:lint`.
+
+=== Bind lint to Maven
+
+Define `citrus.version` in your project and add this plugin under `build/plugins`.
+The execution runs lint during test compilation and leaves Java compilation unchanged.
+
+[source,xml]
+----
+<plugin>
+  <groupId>org.citrusframework.mvn</groupId>
+  <artifactId>citrus-maven-plugin</artifactId>
+  <version>${citrus.version}</version>
+  <executions>
+    <execution>
+      <id>lint-citrus-tests</id>
+      <phase>test-compile</phase>
+      <goals><goal>lint</goal></goals>
+    </execution>
+  </executions>
+</plugin>
+----
+
+[source,shell]
+----
+mvn test-compile
+mvn citrus:lint
+mvn test-compile -Dcitrus.lint.skip=true
+----
+
+The last command skips only lint.
+Use `-Dcitrus.plugin.skip=true` to skip all Citrus plugin goals that honor the shared switch.
+
+In the Citrus repository, `tools/maven/citrus-maven-plugin-integration` binds `lint-citrus-runtime-tests` to `test-compile`.
+It uses `testSourceTree` at the repository root to find every `src/test/resources` directory, including those in nested Maven projects.
+New YAML and XML DSL tests and templates participate automatically.
+The scan skips hidden directories and Maven `target` trees while locating resource directories.
+Use either `testSourceTree` or `sources`. With `testSourceTree`, the selected tree is the base for reports, exclusions and classpath lookup roots.
+
+The integration module declares endpoint names provided by the test harness in `externalEndpoints`.
+It also uses two optional UTF-8 files. Both accept blank lines and comments starting with `#`.
+
+* `excludesFile` points to `lint-excludes.txt`. Each entry names one file relative to the tree.
+The list identifies intentionally invalid fixtures and non-DSL inputs such as Spring bean documents that match a test filename pattern.
+Missing files fail the build. Referenced templates are still checked.
+* `bindingsFile` points to `lint-bindings.txt`. Each line contains a repository-relative file path followed by one or more space-separated inputs supplied by the test harness.
+For example, `orders/src/test/resources/Order.citrus.yaml variable:orderId template:print` declares a variable and a named template for that source alone.
+A template supplied by Java takes precedence over unrelated files with the same name. Lint still checks the arguments at the call site.
+
+Citrus runs with `failOnWarning` enabled and no diagnostic baseline.
+For projects introducing lint incrementally, the optional Maven parameter `baselineFile` accepts exact diagnostic lines without the Maven log prefix.
+A match includes the path, line, column, severity, rule and message. Stale entries and incomplete analysis fail the build.
+
+To check the repository after installing the plugin, run
+`./mvnw -pl tools/maven/citrus-maven-plugin-integration test-compile`.
+The log reports the number of resource directories, excluded files, YAML and XML inputs, errors and warnings.
+
+=== Select files and declare external names
+
+Paths are relative to the Maven module directory or the CLI working directory.
+With no paths, lint scans `src/test/resources`. An absent default directory or an empty directory succeeds with zero files.
+An explicitly supplied missing path fails.
+
+Directories can contain unrelated resources. Lint checks Citrus filenames such as `*.citrus.it.yaml` and `*Test.xml` even when malformed.
+It also recognizes DSL content in other files, including flat YAML mappings with both `name` and `actions`.
+An unrelated mapping with these keys can look like a test. Narrow the scan to specific files or directories if needed.
+Pass a file explicitly when broken syntax prevents discovery.
+For a YAML template that looks like a test and has no incoming file reference, use the `.citrus.template.yaml` suffix.
+Lint also accepts `.yml`.
+
+Suppose your application supplies a variable called `region` and endpoints whose names start with `payments-`.
+Add this configuration at plugin level so both direct and lifecycle invocations use it.
+
+[source,xml]
+----
+<configuration>
+  <sources><source>src/test/resources/orders</source></sources>
+  <resourceRoots><resourceRoot>shared/templates</resourceRoot></resourceRoots>
+  <externalVariables><externalVariable>region</externalVariable></externalVariables>
+  <externalEndpoints><externalEndpoint>payments-*</externalEndpoint></externalEndpoints>
+</configuration>
+----
+
+Use the equivalent CLI options below. Repeat options to add names or local template roots.
+
+[source,shell]
+----
+jbang citrus@citrusframework/citrus lint --resource-root shared/templates \
+  --external-variable region --external-endpoint 'payments-*' src/test/resources/orders
+----
+
+Variable names match exactly. Endpoint patterns match the entire name, are case-sensitive and support only `*` as a wildcard for zero or more characters.
+Blank entries are invalid. These settings cannot register custom actions, endpoint types, functions or matchers.
+
+Lint recognizes local endpoint builders registered under `META-INF/citrus/endpoint/builder` in the test resource directory.
+It reads registration metadata without instantiating project classes.
+For a `load` action that references a literal `classpath:` path to a local `.properties` file, lint makes its keys available after that action.
+Property values are never evaluated.
+
+=== Choose when to fail
+
+By default errors fail the check and warnings are reported.
+Set `-Dcitrus.lint.failOnWarning=true` or `--fail-on-warning=true` to fail on warnings too.
+The two switches act independently. With only warning failure enabled, errors alone do not fail the check.
+
+For a project using custom components, first collect all findings without failing on either severity.
+
+[source,shell]
+----
+mvn citrus:lint -Dcitrus.lint.failOnError=false -Dcitrus.lint.failOnWarning=false
+jbang citrus@citrusframework/citrus lint --fail-on-error=false --fail-on-warning=false
+----
+
+[cols="1,3,2",options="header"]
+|===
+|CLI exit code |Meaning |Maven result
+|0 |Analysis completed and no enabled threshold was reached. |Success
+|1 |Findings reached an enabled threshold. |Build failure
+|2 |Invalid options, input, I/O or catalog problems prevented completion. |Execution error
+|===
+
+Incomplete checks always fail. A missing template referenced by a readable test is a DSL finding.
+
+=== Lint rules
+
+Each finding names one of the rules below.
+The default severity determines how lint reports and fails on the finding.
+Operational rules mean analysis could not complete, so they always fail the check.
+
+[cols="1,4,1",options="header"]
+|===
+|Rule |Detects |Default severity
+|`dsl-parse-error` |Malformed YAML or XML, duplicate YAML key, or input exceeds parser limits. |error
+|`dsl-schema-error` |YAML test or template violates the bundled JSON schema or endpoint property constraints. |error
+|`xml-schema-error` |XML test, suite, or template violates the bundled XSD or endpoint property constraints. |error
+|`dsl-root-error` |Wrong document root, misplaced suite hook, or foreign XML action namespace. |error
+|`action-unknown` |Action name is not a known Citrus action or container. |error
+|`container-unknown` |Container name is not a known Citrus container. |error
+|`endpoint-type-unknown` |Endpoint type is not in the bundled catalog or a local endpoint builder. |error
+|`function-unknown` |Function name in a `citrus:` expression is not known. |error
+|`matcher-unknown` |Validation matcher in `@matcher(...)` is not known. |error
+|`variable-undefined` |Variable is read without a guaranteed definition. |error
+|`variable-use-before-declaration` |Variable is read before a later declaration. |error
+|`endpoint-unresolved` |Endpoint reference has no definition or matching external endpoint pattern. |error
+|`endpoint-use-before-declaration` |Endpoint is used before a later `create-endpoint` declaration. |error
+|`function-arity` |Function receives too few or too many arguments. |error
+|`function-argument` |Literal function argument does not match the parameter schema. |error
+|`template-unresolved` |Template reference cannot be resolved. |error
+|`template-ambiguous` |Template reference matches more than one template. |error
+|`template-parameter-missing` |Required template parameter is missing at the call site. |error
+|`template-cycle` |Template calls form a cycle. |error
+|`variable-duplicate` |Same variable is declared more than once. |warning
+|`variable-possibly-undefined` |Variable is defined on only some paths to a read. |warning
+|`endpoint-possibly-unresolved` |Endpoint is defined on only some paths to a read. |warning
+|`lint-input` |Input path is invalid or an external variable or endpoint allowance is blank. |operational
+|`lint-io` |Input, property resource, or lint file cannot be read. |operational
+|`lint-catalog` |Bundled lint schemas or catalogs cannot be loaded. |operational
+|`lint-internal` |Parser or analysis fails unexpectedly. |operational
+|===

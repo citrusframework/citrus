@@ -18,9 +18,11 @@ package org.citrusframework.jbang.cli.transform;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -40,6 +42,7 @@ final class XsdModel {
 
     private final Map<String, Element> complexTypeNodes = new LinkedHashMap<>();
     private final Map<String, Element> groupNodes = new LinkedHashMap<>();
+    private final Map<String, Element> attributeGroupNodes = new LinkedHashMap<>();
     private final Map<String, ElementDef> globalElements = new LinkedHashMap<>();
     private final Map<String, ComplexType> complexTypes = new LinkedHashMap<>();
 
@@ -70,6 +73,8 @@ final class XsdModel {
                     complexTypeNodes.put(name, element);
                 } else if ("group".equals(local) && !name.isEmpty()) {
                     groupNodes.put(name, element);
+                } else if ("attributeGroup".equals(local) && !name.isEmpty()) {
+                    attributeGroupNodes.put(name, element);
                 } else if ("element".equals(local) && !name.isEmpty()) {
                     globalElements.put(name, parseElement(element));
                 }
@@ -157,9 +162,34 @@ final class XsdModel {
                 parseParticles(child, type);
             } else if ("group".equals(local)) {
                 parseGroup(child, type, false);
+            } else if ("attributeGroup".equals(local)) {
+                parseAttributeGroup(child, type, new HashSet<>());
             } else if ("attribute".equals(local)) {
                 String attrName = child.getAttribute("name");
                 type.attributes.put(attrName, new AttributeDef(attrName, child.getAttribute("type")));
+            }
+        }
+    }
+
+    private void parseAttributeGroup(Element node, ComplexType type, Set<String> visited) {
+        String ref = localName(node.getAttribute("ref"));
+        Element group = node;
+        if (!ref.isEmpty()) {
+            if (!visited.add(ref)) {
+                return;
+            }
+            group = attributeGroupNodes.get(ref);
+            if (group == null) {
+                return;
+            }
+        }
+        for (Element child : childElements(group)) {
+            String local = child.getLocalName();
+            if ("attribute".equals(local)) {
+                String attrName = child.getAttribute("name");
+                type.attributes.put(attrName, new AttributeDef(attrName, child.getAttribute("type")));
+            } else if ("attributeGroup".equals(local)) {
+                parseAttributeGroup(child, type, visited);
             }
         }
     }
