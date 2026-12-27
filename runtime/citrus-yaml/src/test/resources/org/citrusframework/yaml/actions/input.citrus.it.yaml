@@ -1,0 +1,10 @@
+name: InputTest
+author: Citrus
+status: FINAL
+actions:
+  - input:
+      message: "Do you want to continue?"
+      variable: answer
+      validAnswers: "yes/no"
+      description: Configured input
+  - input: {}

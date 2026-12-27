@@ -42,6 +42,7 @@ import org.citrusframework.yaml.container.Assert;
 import org.citrusframework.yaml.container.Async;
 import org.citrusframework.yaml.container.Catch;
 import org.citrusframework.yaml.container.Conditional;
+import org.citrusframework.yaml.container.Container;
 import org.citrusframework.yaml.container.DoFinally;
 import org.citrusframework.yaml.container.Iterate;
 import org.citrusframework.yaml.container.Parallel;
@@ -86,6 +87,14 @@ public class TestActions {
 
     @SchemaProperty(kind = ACTION, description = "Print test action.")
     public void setPrint(Print builder) {
+    }
+
+    @SchemaProperty(kind = ACTION, description = "User input test action.")
+    public void setInput(Input builder) {
+    }
+
+    @SchemaProperty(kind = ACTION, description = "Java invocation test action.")
+    public void setJava(Java builder) {
     }
 
     @SchemaProperty(kind = ACTION, description = "Purge test action.")
@@ -190,6 +199,10 @@ public class TestActions {
 
     @SchemaProperty(kind = CONTAINER, description = "Async test action.")
     public void setAsync(Async builder) {
+    }
+
+    @SchemaProperty(kind = CONTAINER, description = "Custom action container test action.")
+    public void setContainer(Container builder) {
     }
 
     @SchemaProperty(kind = ACTION, description = "Groovy test action.", module = "citrus-groovy")

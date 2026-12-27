@@ -164,6 +164,38 @@
       "additionalProperties": false
     }
   },
+  "container": {
+    "kind": "testContainer",
+    "version": "5.3.0-SNAPSHOT",
+    "name": "container",
+    "title": "Container",
+    "description": "Custom action container test action.",
+    "propertiesSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "actions": {
+          "title": "Actions",
+          "description": "The actions to execute inside the custom container.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "ref": {
+          "type": "string",
+          "title": "Ref",
+          "description": "The reference to the custom test action container in the bean registry."
+        },
+        "reference": {
+          "type": "string",
+          "title": "Reference",
+          "description": "The reference to the custom test action container in the bean registry."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
   "doFinally": {
     "kind": "testContainer",
     "version": "${citrus.version}",

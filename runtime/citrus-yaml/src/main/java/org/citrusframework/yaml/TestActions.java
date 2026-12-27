@@ -25,6 +25,7 @@ import org.citrusframework.yaml.container.Assert;
 import org.citrusframework.yaml.container.Async;
 import org.citrusframework.yaml.container.Catch;
 import org.citrusframework.yaml.container.Conditional;
+import org.citrusframework.yaml.container.Container;
 import org.citrusframework.yaml.container.DoFinally;
 import org.citrusframework.yaml.container.Iterate;
 import org.citrusframework.yaml.container.Parallel;
@@ -73,6 +74,16 @@ public class TestActions implements Supplier<TestActionBuilder<?>> {
 
     @SchemaProperty(kind = ACTION, description = "Print test action.")
     public void setPrint(Print builder) {
+        this.builder = builder;
+    }
+
+    @SchemaProperty(kind = ACTION, description = "User input test action.")
+    public void setInput(Input builder) {
+        this.builder = builder;
+    }
+
+    @SchemaProperty(kind = ACTION, description = "Java invocation test action.")
+    public void setJava(Java builder) {
         this.builder = builder;
     }
 
@@ -203,6 +214,11 @@ public class TestActions implements Supplier<TestActionBuilder<?>> {
 
     @SchemaProperty(kind = CONTAINER, description = "Async test action.")
     public void setAsync(Async builder) {
+        this.builder = builder;
+    }
+
+    @SchemaProperty(kind = CONTAINER, description = "Custom test action container.")
+    public void setContainer(Container builder) {
         this.builder = builder;
     }
 

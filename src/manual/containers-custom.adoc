@@ -30,6 +30,11 @@ A custom test action container implementation could look like this:
 [source,java]
 ----
 public class ReverseActionContainer extends AbstractActionContainer {
+
+    public ReverseActionContainer() {
+        super("reverse");
+    }
+
     @Override
     public void doExecute(TestContext context) {
         for (int i = getActions().size(); i > 0; i--) {
@@ -73,6 +78,28 @@ public void containerTest() {
 ----
 
 The custom container implementation now works fine with the automatically nested echo actions. And we are able to use the usual Java DSL syntactic sugar for test actions like *echo* .
+
+In YAML, reference the custom container bean and provide its nested actions with the generic `container` test action. Register the container in the Citrus bean registry, for example through `configuration.beans`:
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: ContainerTest
+configuration:
+  beans:
+    - name: reverseContainer
+      type: org.example.ReverseActionContainer
+actions:
+  - container:
+      ref: reverseContainer
+      actions:
+        - echo:
+            message: "Foo"
+        - echo:
+            message: "Bar"
+----
+
+The YAML `container` action resolves the bean from the Citrus reference resolver and passes the nested actions to the container before execution.
 
 In a next step we add a custom superclass for all our test classes which provides a helper method for the custom container implementation in order to have an even more comfortable syntax.
 

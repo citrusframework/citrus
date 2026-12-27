@@ -1,0 +1,32 @@
+name: JavaTest
+author: Citrus
+status: FINAL
+actions:
+  - java:
+      className: org.citrusframework.yaml.actions.JavaActionTestBean
+      description: Class invocation
+      constructor:
+        arguments:
+          - value: "${text}"
+          - type: int
+            value: "1"
+          - type: long
+            value: "2"
+          - type: double
+            value: "3"
+          - type: boolean
+            value: "true"
+      method:
+        name: invoke
+        arguments:
+          - type: String[]
+            value: "one,${text}"
+          - value: "${text}"
+          - type: int
+            value: "4"
+          - type: long
+            value: "5"
+          - type: double
+            value: "6"
+          - type: boolean
+            value: "true"

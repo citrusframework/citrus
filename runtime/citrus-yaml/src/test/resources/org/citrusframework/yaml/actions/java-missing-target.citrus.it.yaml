@@ -1,0 +1,8 @@
+name: JavaTest
+author: Citrus
+status: FINAL
+actions:
+  - java:
+      description: Missing target
+      method:
+        name: invoke
