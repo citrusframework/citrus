@@ -26,6 +26,7 @@ import java.util.Map;
 
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import org.citrusframework.report.ReportMasker;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.util.yaml.YamlStringBuilder;
 
@@ -368,9 +369,16 @@ public final class TestResult {
     }
 
     public String toJson() {
+        return toJson(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the result with values that the given masker has masked.
+     */
+    public String toJson(ReportMasker masker) {
         var builder = new JsonStringBuilder()
                 .withObject()
-                .withPropertyEscaped("name", testName);
+                .withPropertyEscaped("name", masker.text(testName));
 
         if (className != null) {
             builder.withPropertyEscaped("className", className);
@@ -378,21 +386,21 @@ public final class TestResult {
 
         if (!parameters.isEmpty()) {
             builder.withProperty("parameters")
-                   .withArray(parameters);
+                   .withArray(masker.values(parameters));
         }
 
         builder.withProperty("result", result.name());
 
         if (cause != null) {
-            builder.withPropertyEscaped("cause", cause.toString());
+            builder.withPropertyEscaped("cause", masker.cause(cause));
         }
 
         if (errorMessage != null) {
-            builder.withPropertyEscaped("errorMessage", errorMessage);
+            builder.withPropertyEscaped("errorMessage", masker.text(errorMessage));
         }
 
         if (failureStack != null) {
-            builder.withPropertyEscaped("failureStack", failureStack);
+            builder.withPropertyEscaped("failureStack", masker.stack(failureStack, cause));
         }
 
         if (failureType != null) {
@@ -419,29 +427,36 @@ public final class TestResult {
     }
 
     public String toYaml() {
+        return toYaml(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the result with values that the given masker has masked.
+     */
+    public String toYaml(ReportMasker masker) {
         var builder = new YamlStringBuilder()
-                .withPropertyEscaped("name", testName);
+                .withPropertyEscaped("name", masker.text(testName));
 
         if (className != null) {
             builder.withProperty("className", className);
         }
 
         if (!parameters.isEmpty()) {
-            builder.withObject("parameters").withProperties(parameters).closeObject();
+            builder.withObject("parameters").withProperties(masker.values(parameters)).closeObject();
         }
 
         builder.withProperty("result", result.name());
 
         if (cause != null) {
-            builder.withPropertyBlockStyle("cause", cause.toString());
+            builder.withPropertyBlockStyle("cause", masker.cause(cause));
         }
 
         if (errorMessage != null) {
-            builder.withPropertyBlockStyle("errorMessage", errorMessage);
+            builder.withPropertyBlockStyle("errorMessage", masker.text(errorMessage));
         }
 
         if (failureStack != null) {
-            builder.withProperty("failureStack", failureStack);
+            builder.withProperty("failureStack", masker.stack(failureStack, cause));
         }
 
         if (failureType != null) {

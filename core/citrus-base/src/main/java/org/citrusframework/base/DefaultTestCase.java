@@ -193,6 +193,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     @Override
     public void start(final TestContext context) {
         context.getTestListeners().onTestStart(this);
+        TestFlowReporter.maskReport(this, context);
 
         try {
             logger.debug("Initializing test case");

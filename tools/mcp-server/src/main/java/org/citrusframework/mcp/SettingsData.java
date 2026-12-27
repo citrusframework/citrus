@@ -310,6 +310,9 @@ public class SettingsData {
         settings.add(new SettingEntry("citrus.test.flow.report.history", "CITRUS_TEST_FLOW_REPORT_HISTORY",
                 "true", BOOLEAN,
                 "Keep flow reports of previous test runs in timestamped files"));
+        settings.add(new SettingEntry("citrus.test.flow.report.mask", "CITRUS_TEST_FLOW_REPORT_MASK",
+                "true", BOOLEAN,
+                "Mask secrets in the flow reports in the same way as in the log output"));
 
         return new SettingsGroup("reporting", "Reporting Settings",
                 "Test report settings from SummaryReporterSettings, TestReporterSettings, HtmlReporterSettings, " +

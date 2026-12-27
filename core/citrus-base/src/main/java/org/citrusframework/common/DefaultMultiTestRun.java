@@ -36,6 +36,7 @@ import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.TestSourceLocation;
 import org.citrusframework.api.common.MultiTestRun;
 import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.base.report.TestFlowReporter;
 import org.citrusframework.base.endpoint.DefaultEndpointFactory;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.EndpointFactory;
@@ -332,6 +333,7 @@ public class DefaultMultiTestRun implements MultiTestRun {
         TestListeners listeners = fileContext.getTestListeners();
         testCases.add(test);
         listeners.onTestStart(test);
+        TestFlowReporter.maskReport(test, fileContext);
         test.fail(error, fileContext);
         if (sourceLocation != null) {
             test.getTestResult().withSourceLocation(sourceLocation);

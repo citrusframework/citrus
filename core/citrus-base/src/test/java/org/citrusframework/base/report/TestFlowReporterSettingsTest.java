@@ -32,6 +32,8 @@ public class TestFlowReporterSettingsTest {
 
     private static final String HISTORY_PROPERTY = "citrus.test.flow.report.history";
     private static final String HISTORY_ENV = "CITRUS_TEST_FLOW_REPORT_HISTORY";
+    private static final String MASK_PROPERTY = "citrus.test.flow.report.mask";
+    private static final String MASK_ENV = "CITRUS_TEST_FLOW_REPORT_MASK";
 
     @SystemStub
     private EnvironmentVariables environmentVariables;
@@ -82,5 +84,34 @@ public class TestFlowReporterSettingsTest {
 
         assertThat(TestFlowReporterSettings.isHistoryEnabled())
                 .isTrue();
+    }
+
+    @Test
+    public void isMaskEnabled_shouldReturnTrueByDefault() {
+        systemProperties.remove(MASK_PROPERTY);
+        environmentVariables.remove(MASK_ENV);
+
+        assertThat(TestFlowReporterSettings.isMaskEnabled())
+                .isTrue();
+    }
+
+    @Test
+    public void isMaskEnabled_shouldReturnEnvVarValue() {
+        systemProperties.remove(MASK_PROPERTY);
+        environmentVariables.set(MASK_ENV, "false");
+
+        assertThat(TestFlowReporterSettings.isMaskEnabled())
+                .isFalse();
+    }
+
+    @Test
+    public void isMaskEnabled_shouldReturnPropertyValue_overEnvVarValue() {
+        systemProperties.set(MASK_PROPERTY, "false");
+
+        // disregarded due to resolving sequence
+        environmentVariables.set(MASK_ENV, "true");
+
+        assertThat(TestFlowReporterSettings.isMaskEnabled())
+                .isFalse();
     }
 }

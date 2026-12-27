@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.message.Message;
+import org.citrusframework.report.ReportMasker;
 import org.citrusframework.util.yaml.YamlStringBuilder;
 
 import static java.util.Objects.nonNull;
@@ -112,27 +113,34 @@ public class TestActionResult {
     }
 
     public String toJson() {
+        return toJson(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the action with values that the given masker has masked.
+     */
+    public String toJson(ReportMasker masker) {
         var builder = new JsonStringBuilder()
                 .withObject()
                 .withPropertyEscaped("name", name)
                 .withPropertyEscaped("path", path);
 
         if (nonNull(error)) {
-            builder.withPropertyEscaped("error", error);
+            builder.withPropertyEscaped("error", masker.text(error));
         }
 
         if (nonNull(message)) {
             builder.withProperty("message")
                     .withObject()
                         .withProperty("headers")
-                        .withArray(message.getHeaders())
+                        .withArray(masker.headers(message))
                         .withProperty("headerData")
-                        .withArray(message.getHeaderData()
+                        .withArray(masker.headerData(message)
                                 .stream()
                                 .map(String::getBytes)
                                 .map(Base64.getEncoder()::encodeToString)
                                 .toList())
-                        .withProperty("payload", getPayloadBase64(message))
+                        .withProperty("payload", getPayloadBase64(message, masker))
                     .closeObject();
         }
 
@@ -140,7 +148,7 @@ public class TestActionResult {
             builder.withProperty("actions")
                     .withArray()
                     .append(actions.stream()
-                                .map(TestActionResult::toJson)
+                                .map(action -> action.toJson(masker))
                                 .collect(Collectors.joining(",")))
                     .closeArray();
         }
@@ -149,55 +157,62 @@ public class TestActionResult {
             builder.withProperty("iterations")
                     .withArray()
                     .append(iterations.stream()
-                                .map(TestActionResult::toJson)
+                                .map(action -> action.toJson(masker))
                                 .collect(Collectors.joining(",")))
                     .closeArray();
         }
 
         if (nonNull(expected)) {
-            builder.withPropertyEscaped("expected", expected);
+            builder.withPropertyEscaped("expected", masker.payload(expected));
         }
 
         if (nonNull(actual)) {
-            builder.withPropertyEscaped("actual", actual);
+            builder.withPropertyEscaped("actual", masker.payload(actual));
         }
 
         if (nonNull(validator)) {
-            builder.withPropertyEscaped("validator", validator);
+            builder.withPropertyEscaped("validator", masker.text(validator));
         }
 
         return builder.closeObject().toString();
     }
 
     public String toYaml() {
+        return toYaml(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the action with values that the given masker has masked.
+     */
+    public String toYaml(ReportMasker masker) {
         var builder = new YamlStringBuilder()
                 .withPropertyEscaped("name", name)
                 .withPropertyEscaped("path", path);
 
         if (nonNull(error)) {
-            builder.withPropertyBlockStyle("error", error);
+            builder.withPropertyBlockStyle("error", masker.text(error));
         }
 
         if (nonNull(message)) {
             builder.withObject("message")
                     .withObject("headers")
                         .withArray()
-                            .withProperties(message.getHeaders())
+                            .withProperties(masker.headers(message))
                         .closeArray()
                     .closeObject()
-                    .withArray("headerData", message.getHeaderData()
+                    .withArray("headerData", masker.headerData(message)
                             .stream()
                             .map(String::getBytes)
                             .map(Base64.getEncoder()::encodeToString)
                             .toList())
-                    .withPropertyBlockStyle("payload", message.getPayload(String.class))
+                    .withPropertyBlockStyle("payload", masker.payload(message, message.getPayload(String.class)))
                     .closeObject();
         }
 
         if (!actions.isEmpty()) {
             builder.withObject("actions")
                     .withArray()
-                    .append(actions.stream().map(TestActionResult::toYaml).toList())
+                    .append(actions.stream().map(action -> action.toYaml(masker)).toList())
                     .closeArray()
                 .closeObject();
         }
@@ -205,33 +220,35 @@ public class TestActionResult {
         if (!iterations.isEmpty()) {
             builder.withObject("iterations")
                     .withArray()
-                    .append(iterations.stream().map(TestActionResult::toYaml).toList())
+                    .append(iterations.stream().map(action -> action.toYaml(masker)).toList())
                     .closeArray()
                 .closeObject();
         }
 
         if (nonNull(expected)) {
-            builder.withPropertyBlockStyle("expected", expected);
+            builder.withPropertyBlockStyle("expected", masker.payload(expected));
         }
 
         if (nonNull(actual)) {
-            builder.withPropertyBlockStyle("actual", actual);
+            builder.withPropertyBlockStyle("actual", masker.payload(actual));
         }
 
         if (nonNull(validator)) {
-            builder.withPropertyBlockStyle("validator", validator);
+            builder.withPropertyBlockStyle("validator", masker.text(validator));
         }
 
         return builder.toString();
     }
 
-    private static String getPayloadBase64(Message message) {
+    private static String getPayloadBase64(Message message, ReportMasker masker) {
         try {
             return Optional.ofNullable(message.getPayload(byte[].class))
+                    .map(payload -> masker.payload(message, payload))
                     .map(Base64.getEncoder()::encodeToString)
                     .orElse("");
         } catch (CitrusRuntimeException e) {
             return Optional.ofNullable(message.getPayload(String.class))
+                    .map(s -> masker.payload(message, s))
                     .map(s -> s.getBytes(StandardCharsets.UTF_8))
                     .map(Base64.getEncoder()::encodeToString)
                     .orElse("");

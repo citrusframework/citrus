@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.HashMap;
@@ -49,7 +50,9 @@ import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.log.LogModifier;
 import org.citrusframework.report.AbstractTestReporter;
+import org.citrusframework.report.ReportMasker;
 import org.citrusframework.report.TestActionContainerListener;
 import org.citrusframework.report.TestActionListener;
 import org.citrusframework.report.TestListener;
@@ -312,7 +315,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             File outputFile = new File(targetDirectory, fileName);
 
             try (Writer fileWriter = new FileWriter(outputFile)) {
-                fileWriter.append(output);
+                fileWriter.append(reportEntry.masker().output(output));
                 fileWriter.flush();
                 result.setOutputFile(outputFile.getAbsolutePath());
                 logger.debug("Generated test report: {}{}{}", targetDirectory, File.separator, fileName);
@@ -488,7 +491,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             return List.of();
         }
 
-        return resources.stream().filter(java.util.Objects::nonNull).toList();
+        return resources.stream().filter(Objects::nonNull).toList();
     }
 
     private void addNestedTestActions(ReportEntry reportEntry, String testId, String actionPath,
@@ -656,8 +659,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     @Override
     public void onBeforeTestStart(TestCase test) {
         lifecycleState.put(TestUtils.getTestId(test), TestPhase.BEFORE_TEST);
-        ReportEntry reportEntry = new ReportEntry(test.getName());
-        runs.put(TestUtils.getTestId(test), reportEntry);
+        runs.computeIfAbsent(TestUtils.getTestId(test), testId -> new ReportEntry(test.getName()));
     }
 
     @Override
@@ -979,6 +981,20 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         flowReport.add(test.getName(), reportEntry);
     }
 
+    /**
+     * Masks the report of the given test with the log modifier of the given context. The listener events of a test do
+     * not provide the context, so the test hands it over to the reporters that listen to it.
+     */
+    public static void maskReport(TestCase test, TestContext context) {
+        LogModifier logModifier = context.getLogModifier();
+        context.getTestListeners().getTestListeners().stream()
+                .filter(TestFlowReporter.class::isInstance)
+                .map(TestFlowReporter.class::cast)
+                .map(reporter -> reporter.getReportEntry(TestUtils.getTestId(test)))
+                .filter(Objects::nonNull)
+                .forEach(reportEntry -> reportEntry.setLogModifier(logModifier));
+    }
+
     @Override
     public void onTestSuccess(TestCase test) {
         completeReportEntry(test);
@@ -1107,6 +1123,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private final List<TestResourceResult> integrations = Collections.synchronizedList(new ArrayList<>());
         private final List<TestResourceResult> containers = Collections.synchronizedList(new ArrayList<>());
         private volatile TestActionResult firstFailedAction;
+        private volatile LogModifier logModifier;
 
         public ReportEntry(String name) {
             this.name = name;
@@ -1184,7 +1201,19 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             }
         }
 
+        /**
+         * Sets the log modifier that masks the secrets in this report entry. The default log modifier is used when there is none.
+         */
+        public void setLogModifier(LogModifier logModifier) {
+            this.logModifier = logModifier;
+        }
+
+        private ReportMasker masker() {
+            return TestFlowReporterSettings.isMaskEnabled() ? new ReportMasker(logModifier) : ReportMasker.NONE;
+        }
+
         public String toJson() {
+            ReportMasker masker = masker();
             List<TestActionResult> beforeTestActions = List.copyOf(this.beforeTestActions);
             List<TestActionResult> actions = List.copyOf(this.actions);
             List<TestActionResult> finalActions = List.copyOf(this.finalActions);
@@ -1193,46 +1222,46 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new JsonStringBuilder()
                 .withObject()
-                    .withPropertyEscaped("name", name)
-                    .withProperty("result").append(Optional.ofNullable(result).map(TestResult::toJson).orElse("{}"));
+                    .withPropertyEscaped("name", masker.text(name))
+                    .withProperty("result").append(Optional.ofNullable(result).map(it -> it.toJson(masker)).orElse("{}"));
 
             if (!integrations.isEmpty()) {
                 builder.withProperty("integrations")
                         .withArray()
-                            .append(integrations.stream().map(TestResourceResult::toJson).collect(Collectors.joining(",")))
+                            .append(integrations.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             if (!containers.isEmpty()) {
                 builder.withProperty("containers")
                         .withArray()
-                            .append(containers.stream().map(TestResourceResult::toJson).collect(Collectors.joining(",")))
+                            .append(containers.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             if (!beforeTestActions.isEmpty()) {
                 builder.withProperty("beforeTest")
                         .withArray()
-                            .append(beforeTestActions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(beforeTestActions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             builder.withProperty("actions")
                         .withArray()
-                            .append(actions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(actions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
 
             if (!finalActions.isEmpty()) {
                 builder.withProperty("finally")
                         .withArray()
-                            .append(finalActions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(finalActions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             if (!afterTestActions.isEmpty()) {
                 builder.withProperty("afterTest")
                         .withArray()
-                            .append(afterTestActions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(afterTestActions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
@@ -1240,6 +1269,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         public String toYaml() {
+            ReportMasker masker = masker();
             List<TestActionResult> beforeTestActions = List.copyOf(this.beforeTestActions);
             List<TestActionResult> actions = List.copyOf(this.actions);
             List<TestActionResult> finalActions = List.copyOf(this.finalActions);
@@ -1247,13 +1277,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> integrations = List.copyOf(this.integrations);
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new YamlStringBuilder()
-                .withPropertyEscaped("name", name)
-                .withObject("result").append(Optional.ofNullable(result).map(TestResult::toYaml).orElse("{}")).closeObject();
+                .withPropertyEscaped("name", masker.text(name))
+                .withObject("result").append(Optional.ofNullable(result).map(it -> it.toYaml(masker)).orElse("{}")).closeObject();
 
             if (!integrations.isEmpty()) {
                 builder.withObject("integrations")
                     .withArray()
-                        .append(integrations.stream().map(TestResourceResult::toYaml).toList())
+                        .append(integrations.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
@@ -1261,7 +1291,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             if (!containers.isEmpty()) {
                 builder.withObject("containers")
                     .withArray()
-                        .append(containers.stream().map(TestResourceResult::toYaml).toList())
+                        .append(containers.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
@@ -1269,21 +1299,21 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             if (!beforeTestActions.isEmpty()) {
                 builder.withObject("beforeTest")
                     .withArray()
-                        .append(beforeTestActions.stream().map(TestActionResult::toYaml).toList())
+                        .append(beforeTestActions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
 
             builder.withObject("actions")
                     .withArray()
-                        .append(actions.stream().map(TestActionResult::toYaml).toList())
+                        .append(actions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                 .closeObject();
 
             if (!finalActions.isEmpty()) {
                 builder.withObject("finally")
                     .withArray()
-                        .append(finalActions.stream().map(TestActionResult::toYaml).toList())
+                        .append(finalActions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
@@ -1291,7 +1321,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             if (!afterTestActions.isEmpty()) {
                 builder.withObject("afterTest")
                     .withArray()
-                        .append(afterTestActions.stream().map(TestActionResult::toYaml).toList())
+                        .append(afterTestActions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
