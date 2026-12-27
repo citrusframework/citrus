@@ -3,6 +3,7 @@ package org.citrusframework;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -234,5 +235,29 @@ public class TestResultTest {
         JsonNode json = JsonMapper.shared().readTree(result.toJson());
         assertThat(yaml.at("/parameters").size()).isEqualTo(2);
         assertThat(yaml.at("/parameters")).isEqualTo(json.at("/parameters"));
+    }
+
+    @Test
+    public void parametersKeepTheirOrder() {
+        Map<String, Object> parameters = new LinkedHashMap<>();
+        List<String> names = List.of("zulu", "alpha", "mike", "bravo", "yankee", "charlie");
+        names.forEach(name -> parameters.put(name, name + "-value"));
+
+        TestResult result = TestResult.success("row", "FooTest", parameters);
+
+        assertThat(result.getParameters().keySet()).containsExactlyElementsOf(names);
+        assertThat(result.copy().getParameters().keySet()).containsExactlyElementsOf(names);
+    }
+
+    @Test
+    public void failureStackCanBeParsed() {
+        String stack = "org.example.FooException: say \"hi\"\n\tat org.example.Foo.bar(Foo.java:1)\nCaused by: C:\\temp";
+        TestResult result = TestResult.failed("broken", "BrokenTest", "boom").withFailureStack(stack);
+
+        JsonNode json = JsonMapper.shared().readTree(result.copy().toJson());
+        Map<String, Object> yaml = new Yaml().load(result.copy().toYaml());
+
+        assertThat(json.at("/failureStack").asString()).isEqualTo(stack);
+        assertThat((String) yaml.get("failureStack")).isEqualToIgnoringNewLines(stack);
     }
 }

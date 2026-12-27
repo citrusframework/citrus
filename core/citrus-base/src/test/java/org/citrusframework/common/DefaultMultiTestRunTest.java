@@ -393,6 +393,25 @@ class DefaultMultiTestRunTest {
     }
 
     @Test
+    void shouldReportParametersAndFailureStackWhenBeforeAllFails() {
+        Consumer<TestCase> parameters = testCase -> ((TestParameterAware) testCase)
+                .setParameters(new String[] { "env" }, new Object[] { "dev" });
+        DefaultMultiTestRun run = run(() -> file()
+                .beforeAll(List.of(failing("beforeAll")))
+                .test(test("a", record("a")))
+                .build(), List.of(parameters));
+
+        Assertions.assertThrows(TestCaseFailedException.class, () -> run.runTest(0));
+        run.close();
+
+        TestResult result = run.getTestCases().get(0).getTestResult();
+        Assertions.assertEquals("dev", result.getParameters().get("env"));
+        Assertions.assertEquals(CitrusRuntimeException.class.getName(), result.getFailureType());
+        Assertions.assertNotNull(result.getFailureStack());
+        Assertions.assertTrue(result.getFailureStack().contains("beforeAll of 'orders' failed"));
+    }
+
+    @Test
     void shouldFailOnlyTheTestWhoseBeforeEachFails() {
         DefaultMultiTestRun run = run(() -> file()
                 .beforeEach(List.of(failWhenBroken()))

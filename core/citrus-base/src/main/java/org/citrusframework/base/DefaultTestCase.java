@@ -179,6 +179,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             }
         } else {
             testResult = getTestResultInstanceProvider(context).createSkipped(this);
+            addTestResultDetails(context);
             context.getTestListeners().onTestSkipped(this);
         }
     }
@@ -335,10 +336,35 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
         }
     }
 
+    /**
+     * Adds the failure details and the test parameters to the test result. The parameters of a custom result provider
+     * are left to that provider.
+     */
+    private void addTestResultDetails(TestContext context) {
+        if (testResult == null) {
+            return;
+        }
+
+        TestResultDetails details = new TestResultDetails(context.getLogModifier());
+        details.addFailureDetails(testResult);
+        if (getTestResultInstanceProvider(context) == DEFAULT_TEST_RESULT_INSTANCE_PROVIDER) {
+            details.addParameters(testResult, parameters);
+        }
+    }
+
     @Override
     public void fail(Throwable throwable) {
         setTestResult(failed(getName(), testClass.getName(), throwable));
         completeTestResultWithDuration();
+    }
+
+    /**
+     * Fails a test case that is not going to be finished, so its result gets the failure details and the test
+     * parameters right away.
+     */
+    public void fail(Throwable throwable, TestContext context) {
+        fail(throwable);
+        addTestResultDetails(context);
     }
 
     /**
@@ -393,6 +419,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             throw new TestCaseFailedException(e);
         } finally {
             attachFailedFinalLocation();
+            addTestResultDetails(context);
             context.getTestListeners().onTestExecutionEnd(this);
             doFinishTest(context);
         }
@@ -867,8 +894,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     }
 
     /**
-     * Default implementation of {@link TestResultInstanceProvider} that provides simple TestResults
-     * without any parameters.
+     * Default implementation of {@link TestResultInstanceProvider} that provides simple TestResults.
+     * The test case adds its parameters when the result is complete.
      */
     private static final class DefaultTestResultInstanceProvider implements TestResultInstanceProvider {
 
