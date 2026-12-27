@@ -70,7 +70,7 @@ public class DecodeBase64Function implements ParameterizedFunction<DecodeBase64F
             return value;
         }
 
-        @SchemaProperty(position = 0, required = true, description = "The value to perform substring.")
+        @SchemaProperty(position = 0, required = true, description = "The Base64-encoded value to decode.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -79,7 +79,7 @@ public class DecodeBase64Function implements ParameterizedFunction<DecodeBase64F
             return charset;
         }
 
-        @SchemaProperty(position = 1, description = "Optional charset used to decode.", defaultValue = "UTF-8")
+        @SchemaProperty(position = 1, description = "Optional charset used to decode the Base64 data.", defaultValue = "UTF-8")
         public void setCharset(String charset) {
             this.charset = charset;
         }

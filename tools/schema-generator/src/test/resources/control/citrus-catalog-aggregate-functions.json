@@ -207,13 +207,13 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring.",
+          "description": "The URL-encoded value to decode.",
           "x-position": 0
         },
         "charset": {
           "type": "string",
           "title": "Charset",
-          "description": "Optional charset used to decode.",
+          "description": "Optional charset used to decode the URL-encoded value.",
           "default": "UTF-8",
           "x-position": 1
         }
@@ -323,13 +323,13 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring.",
+          "description": "The value to URL-encode.",
           "x-position": 0
         },
         "charset": {
           "type": "string",
           "title": "Charset",
-          "description": "Optional charset used to decode.",
+          "description": "Optional charset used to encode the value.",
           "default": "UTF-8",
           "x-position": 1
         }
@@ -937,13 +937,13 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring.",
+          "description": "The value to encode as Base64.",
           "x-position": 0
         },
         "charset": {
           "type": "string",
           "title": "Charset",
-          "description": "Optional charset used to decode.",
+          "description": "Optional charset used to encode the value.",
           "default": "UTF-8",
           "x-position": 1
         }
@@ -1275,13 +1275,13 @@
         "value": {
           "type": "string",
           "title": "Value",
-          "description": "The value to perform substring.",
+          "description": "The Base64-encoded value to decode.",
           "x-position": 0
         },
         "charset": {
           "type": "string",
           "title": "Charset",
-          "description": "Optional charset used to decode.",
+          "description": "Optional charset used to decode the Base64 data.",
           "default": "UTF-8",
           "x-position": 1
         }
