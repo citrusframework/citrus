@@ -174,6 +174,15 @@
             <arg>-AaeshRegistryClass=org.citrusframework.jbang.cli._AeshMetadataRegistry</arg>
           </compilerArgs>
         </configuration>
+        <executions>
+          <!-- Commands in test sources must not generate a second registry that hides the one in main classes -->
+          <execution>
+            <id>default-testCompile</id>
+            <configuration>
+              <proc>none</proc>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <!-- Copy user manual .adoc files into the JAR for runtime search -->
       <plugin>
