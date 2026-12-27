@@ -393,8 +393,8 @@ public class CatalogTools {
                                 .map(array -> array.valueStream()
                                         .anyMatch(node -> property.getKey().equals(node.stringValue())))
                                 .orElse(false),
-                        Optional.ofNullable(property.getValue().get("defaultValue"))
-                                .map(JsonNode::stringValue)
+                        Optional.ofNullable(property.getValue().get("default"))
+                                .map(JsonNode::asString)
                                 .orElse(null))));
         }
 
