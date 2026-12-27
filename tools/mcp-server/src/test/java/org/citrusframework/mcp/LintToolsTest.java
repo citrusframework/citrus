@@ -204,6 +204,96 @@ class LintToolsTest {
     }
 
     @Test
+    void shouldResolveProjectResourcesForInlineContentLikeStoredFile(@TempDir Path project) throws IOException {
+        Path resources = project.resolve("src/test/resources");
+        write(resources.resolve("META-INF/citrus/endpoint/builder/custom"), "type=example.Builder");
+        write(resources.resolve("app.properties"), "color=red");
+        write(resources.resolve("templates/item.citrus.template.yaml"), template("item"));
+        write(resources.resolve("orders/sibling.citrus.template.yaml"), template("sibling"));
+        // Same relative path outside the test resources must not make the reference ambiguous.
+        write(project.resolve("templates/item.citrus.template.yaml"), template("item"));
+
+        assertSameOutcome(project, "PASS", """
+                name: caller
+                endpoints:
+                  - name: foo
+                    custom: {beanName: bar}
+                actions:
+                  - load: {properties: {file: 'classpath:app.properties'}}
+                  - echo: {message: "${color}"}
+                """);
+        assertSameOutcome(project, "PASS", caller("file: 'file:src/test/resources/templates/item.citrus.template.yaml'"));
+        assertSameOutcome(project, "PASS", caller("file: templates/item.citrus.template.yaml"));
+        assertSameOutcome(project, "PASS", caller("file: sibling.citrus.template.yaml"));
+        assertSameOutcome(project, "PASS", caller("name: item"));
+        assertSameOutcome(project, "FINDINGS",
+                caller("file: 'classpath:src/test/resources/templates/item.citrus.template.yaml'"));
+    }
+
+    @Test
+    void shouldReportProjectPathForTemplateFindingsOfInlineContent(@TempDir Path project) throws IOException {
+        write(project.resolve("src/test/resources/templates/broken.citrus.template.yaml"),
+                "name: broken\nactions:\n  - echo:\n      mesage: Hello\n");
+
+        LintTools.LintResultInfo result = lintTools.citrus_lint_content(caller("file: templates/broken.citrus.template.yaml"),
+                "CallerTest.citrus.yaml", project.toString(), null, null, null, null, null);
+
+        assertThat(result.outcome()).isEqualTo("FINDINGS");
+        assertThat(result.findings()).isNotEmpty().allSatisfy(finding ->
+                assertThat(finding.file()).isEqualTo("src/test/resources/templates/broken.citrus.template.yaml"));
+    }
+
+    @Test
+    void shouldPreferInlineContentOverStoredFile(@TempDir Path project) throws IOException {
+        Path stored = project.resolve("src/test/resources/HelloTest.citrus.yaml");
+        write(stored, "name: [broken");
+
+        LintTools.LintResultInfo result = lintTools.citrus_lint_content(
+                VALID_YAML, "HelloTest.citrus.yaml", project.toString(), null, null, null, null, null);
+
+        assertThat(result.outcome()).isEqualTo("PASS");
+        assertThat(stored).hasContent("name: [broken");
+    }
+
+    @Test
+    void shouldRejectMissingBaseDirectory(@TempDir Path project) {
+        String missing = project.resolve("missing").toString();
+
+        assertThatThrownBy(() -> lintTools.citrus_lint(null, missing, null, null, null, null, null))
+                .isInstanceOf(ToolCallException.class)
+                .hasMessageContaining("Base directory does not exist");
+        assertThatThrownBy(() -> lintTools.citrus_lint_content(VALID_YAML, null, missing, null, null, null, null, null))
+                .isInstanceOf(ToolCallException.class)
+                .hasMessageContaining("Base directory does not exist");
+    }
+
+    private void assertSameOutcome(Path project, String outcome, String content) throws IOException {
+        String fileName = "orders/CallerTest.citrus.yaml";
+        LintTools.LintResultInfo inline = lintTools.citrus_lint_content(
+                content, fileName, project.toString(), null, null, null, null, null);
+        assertThat(inline.outcome()).as("inline: %s", inline).isEqualTo(outcome);
+
+        Path stored = project.resolve("src/test/resources").resolve(fileName);
+        write(stored, content);
+        LintTools.LintResultInfo onDisk = lintTools.citrus_lint(null, project.toString(), null, null, null, null, null);
+        assertThat(onDisk.outcome()).as("on disk: %s", onDisk).isEqualTo(outcome);
+        Files.delete(stored);
+    }
+
+    private static String caller(String reference) {
+        return "name: caller\nactions:\n  - apply-template: {" + reference + "}\n";
+    }
+
+    private static String template(String name) {
+        return "name: " + name + "\nactions:\n  - echo:\n      message: Hello\n";
+    }
+
+    private static void write(Path file, String content) throws IOException {
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, content, StandardCharsets.UTF_8);
+    }
+
+    @Test
     void shouldRespectFailOnErrorThreshold() {
         LintTools.LintResultInfo result = lintTools.citrus_lint_content(
                 UNDEFINED_VARIABLE_YAML, "OrderTest.citrus.yaml", null, null, null, null, false, null);

@@ -15,15 +15,11 @@
  */
 package org.citrusframework.mcp;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Stream;
 
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -38,6 +34,8 @@ import org.citrusframework.lint.LintRunner;
  */
 @ApplicationScoped
 public class LintTools {
+
+    private static final Path TEST_RESOURCES = Path.of("src/test/resources");
 
     @Tool(description = "Lint Citrus YAML and XML test files, suites, and templates on disk. " +
             "Checks syntax, schemas, action and function names, variable and endpoint references, and template dependencies. " +
@@ -79,9 +77,10 @@ public class LintTools {
             @ToolArg(required = false, description = "Optional file name for the inline content. " +
                     "Must end with .yaml, .yml, or .xml. Defaults to Test.xml for XML content and Test.citrus.yaml for YAML content. " +
                     "Use names such as Order.citrus.template.yaml or Order.citrus.it.yaml for templates or suites.") String fileName,
-            @ToolArg(required = false, description = "Optional project base directory used to resolve resource roots. Defaults to the current working directory.") String baseDir,
+            @ToolArg(required = false, description = "Optional project base directory. The content is linted as if fileName were stored in its src/test/resources directory. " +
+                    "Defaults to the current working directory.") String baseDir,
             @ToolArg(required = false, description = "Optional list of resource root directories used to resolve templates. " +
-                    "Relative paths resolve against baseDir. The base directory and its src/test/resources directory are also included when present.") List<String> resourceRoots,
+                    "Relative paths resolve against baseDir. The src/test/resources directory is also included when present.") List<String> resourceRoots,
             @ToolArg(required = false, description = "Optional list of variable names provided by the test harness and allowed without declaration.") List<String> externalVariables,
             @ToolArg(required = false, description = "Optional list of endpoint names or name patterns provided by the test harness and allowed without resolution.") List<String> externalEndpoints,
             @ToolArg(required = false, description = "When true (default), errors make the outcome FINDINGS.") Boolean failOnError,
@@ -91,32 +90,21 @@ public class LintTools {
             throw new ToolCallException("Content is required", null);
         }
 
-        Path tempDir = null;
         try {
             Path relativeFile = inlineFileName(content, fileName);
-            Path projectBase = baseDir(baseDir).toAbsolutePath().normalize();
-            List<Path> roots = inlineRoots(projectBase, resourceRoots);
-
-            tempDir = Files.createTempDirectory("citrus-lint-");
-            Path input = tempDir.resolve(relativeFile).normalize();
-            if (!input.startsWith(tempDir)) {
-                throw new ToolCallException("File name must stay inside the lint workspace", null);
-            }
-            Files.createDirectories(input.getParent());
-            Files.writeString(input, content, StandardCharsets.UTF_8);
-
-            LintRequest request = new LintRequest(tempDir, List.of(relativeFile), roots,
+            // Lint the content as a member of the test resources, so lookups behave as they do for a stored file.
+            Path logicalFile = relativeFile.startsWith(TEST_RESOURCES) ? relativeFile : TEST_RESOURCES.resolve(relativeFile);
+            LintRequest request = new LintRequest(baseDir(baseDir), List.of(),
+                    paths(resourceRoots, "Resource root must not be blank"),
                     values(externalVariables), values(externalEndpoints),
                     failOnError == null || failOnError, failOnWarning != null && failOnWarning);
-            return toResult(new LintRunner().run(request));
+            LintResultInfo result = toResult(new LintRunner().runInline(request, logicalFile, content));
+            // Report the inline content with the name that the caller knows.
+            return result.withFile(displayPath(logicalFile), displayPath(relativeFile));
         } catch (ToolCallException e) {
             throw e;
         } catch (Throwable e) {
             throw new ToolCallException("Lint failed: " + e.getMessage(), e);
-        } finally {
-            if (tempDir != null) {
-                deleteRecursively(tempDir);
-            }
         }
     }
 
@@ -145,7 +133,14 @@ public class LintTools {
     }
 
     private static Path baseDir(String baseDir) {
-        return baseDir == null || baseDir.isBlank() ? Path.of("") : Path.of(baseDir);
+        if (baseDir == null || baseDir.isBlank()) {
+            return Path.of("");
+        }
+        Path base = Path.of(baseDir);
+        if (!Files.isDirectory(base)) {
+            throw new ToolCallException("Base directory does not exist or is not a directory: " + baseDir, null);
+        }
+        return base;
     }
 
     private static List<Path> paths(List<String> values, String blankMessage) {
@@ -197,31 +192,6 @@ public class LintTools {
         return normalized;
     }
 
-    private static List<Path> inlineRoots(Path projectBase, List<String> resourceRoots) {
-        List<Path> roots = new ArrayList<>(paths(resourceRoots, "Resource root must not be blank"));
-        for (int i = 0; i < roots.size(); i++) {
-            Path root = roots.get(i);
-            roots.set(i, root.isAbsolute() ? root : projectBase.resolve(root));
-        }
-        roots.add(projectBase);
-        roots.add(projectBase.resolve("src/test/resources"));
-        return roots;
-    }
-
-    private static void deleteRecursively(Path directory) {
-        try (Stream<Path> walk = Files.walk(directory)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException ignored) {
-                    // Best-effort cleanup of the temporary lint workspace.
-                }
-            });
-        } catch (IOException ignored) {
-            // Best-effort cleanup of the temporary lint workspace.
-        }
-    }
-
     public record LintResultInfo(
             String outcome,
             int errors,
@@ -229,6 +199,13 @@ public class LintTools {
             int yamlFiles,
             int xmlFiles,
             List<Finding> findings) {
+
+        private LintResultInfo withFile(String file, String name) {
+            return new LintResultInfo(outcome, errors, warnings, yamlFiles, xmlFiles, findings.stream()
+                    .map(finding -> finding.file().equals(file) ? new Finding(name, finding.line(), finding.column(),
+                            finding.severity(), finding.rule(), finding.message()) : finding)
+                    .toList());
+        }
     }
 
     public record Finding(

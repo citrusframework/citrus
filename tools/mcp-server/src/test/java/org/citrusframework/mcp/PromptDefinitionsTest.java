@@ -37,6 +37,18 @@ class PromptDefinitionsTest {
     }
 
     @Test
+    void writeTestRequestsLintForYamlAndXmlOnly() {
+        for (String language : List.of("yaml", "xml")) {
+            assertThat(prompts.citrus_write_test("Say hello", language).get(0).content().asText().text())
+                    .contains("citrus_lint_content");
+        }
+        for (String language : List.of("groovy", "feature", "Java")) {
+            assertThat(prompts.citrus_write_test("Say hello", language).get(0).content().asText().text())
+                    .doesNotContain("citrus_lint");
+        }
+    }
+
+    @Test
     void migrateProjectReturnsNonEmptyMessages() {
         List<PromptMessage> result = prompts.citrus_migrate_project("4.x", "5.0");
         assertThat(result).isNotEmpty();

@@ -19,6 +19,7 @@ package org.citrusframework.lint.analysis;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
@@ -85,6 +86,9 @@ public final class Discovery {
     private static final Limits LIMITS = Limits.defaults();
     private static final int PROBE_BYTES = 65536;
 
+    /** Unsaved content with the logical file it belongs to. */
+    public record Inline(Path file, String content) { }
+
     private record Call(Span span, MarkedNode reference, List<Path> targets) { }
 
     private final LintRequest request;
@@ -101,8 +105,12 @@ public final class Discovery {
     private final List<Diagnostic> issues = new ArrayList<>();
 
     private final Set<Path> excluded;
+    private final Inline inline;
+    private Path inlinePath;
+    private Map<String, List<Path>> namedTemplates;
 
-    private Discovery(LintRequest request, Set<Path> excluded) {
+    private Discovery(LintRequest request, Set<Path> excluded, Inline inline) {
+        this.inline = inline;
         this.excluded = Set.copyOf(excluded);
         this.request = request;
         base = request.base().toAbsolutePath();
@@ -113,12 +121,19 @@ public final class Discovery {
     }
 
     public static Inventory scan(LintRequest request, CatalogBundle assets, Set<Path> excluded) {
-        return new Discovery(request, excluded).scan(assets);
+        return scan(request, assets, excluded, null);
+    }
+
+    public static Inventory scan(LintRequest request, CatalogBundle assets, Set<Path> excluded, Inline inline) {
+        return new Discovery(request, excluded, inline).scan(assets);
     }
 
     private Inventory scan(CatalogBundle assets) {
         Path resources = base.resolve("src/test/resources");
-        if (request.sources().isEmpty()) {
+        if (inline != null) {
+            root(resources);
+            inline(base.resolve(inline.file()).normalize());
+        } else if (request.sources().isEmpty()) {
             input(resources, false);
         } else {
             root(resources);
@@ -164,6 +179,22 @@ public final class Discovery {
         } catch (IOException e) {
             io(path);
         }
+    }
+
+    private void inline(Path path) {
+        if (format(path) == null) {
+            issues.add(Diagnostic.at(Rule.LINT_INPUT, path, "Expected a directory or YAML or XML file"));
+            return;
+        }
+        Path parent = path.getParent();
+        root(parent);
+        try {
+            parent = parent.toRealPath();
+        } catch (IOException ignored) {
+            // The logical directory does not have to exist.
+        }
+        inlinePath = parent.resolve(path.getFileName());
+        select(inlinePath, true);
     }
 
     private void input(Path path, boolean explicit) {
@@ -376,8 +407,10 @@ public final class Discovery {
 
     private void parse(Path path, Format format) {
         try {
-            Source source = LIMITS.read(path, format, endpointBuilders(path));
-            Parsed document = format == Format.XML ? XmlParser.parse(source, LIMITS) : YamlParser.parse(source, LIMITS);
+            Source source = path.equals(inlinePath)
+                    ? new Source(path, format, inline.content(), endpointBuilders(path))
+                    : LIMITS.read(path, format, endpointBuilders(path));
+            Parsed document = parse(source);
             parsed.put(path, document);
             document.root().ifPresent(this::discover);
         } catch (Limits.SizeLimitException e) {
@@ -387,8 +420,43 @@ public final class Discovery {
         }
     }
 
+    private static Parsed parse(Source source) {
+        return source.format() == Format.XML ? XmlParser.parse(source, LIMITS) : YamlParser.parse(source, LIMITS);
+    }
+
+    /** Inline content does not select the project files, so find named templates in the lookup roots on demand. */
+    private List<Path> namedTemplates(String name) {
+        if (namedTemplates == null) {
+            namedTemplates = new HashMap<>();
+            var candidates = new TreeSet<Path>();
+            for (Path root : roots) {
+                try (var files = Files.walk(root)) {
+                    for (Path path : (Iterable<Path>) files.filter(file -> format(file) != null && Files.isRegularFile(file))::iterator) {
+                        candidates.add(path.toRealPath());
+                    }
+                } catch (IOException | UncheckedIOException e) {
+                    io(root);
+                }
+            }
+            candidates.remove(inlinePath);
+            for (Path path : candidates) {
+                try {
+                    if (matches(path) || probe(path)) {
+                        parse(LIMITS.read(path, format(path))).root()
+                                .filter(root -> kind(path, root) == Kind.TEMPLATE)
+                                .flatMap(root -> root.field("name"))
+                                .ifPresent(field -> namedTemplates.computeIfAbsent(field.text(), ignored -> new ArrayList<>()).add(path));
+                    }
+                } catch (IOException ignored) {
+                    // An unreadable candidate cannot provide the template.
+                }
+            }
+        }
+        return namedTemplates.getOrDefault(name, List.of());
+    }
+
     private Kind kind(Path path, MarkedNode root) {
-        if (formats.get(path) == Format.XML) {
+        if (format(path) == Format.XML) {
             return switch (root.name()) {
                 case "test-suite" -> Kind.SUITE;
                 case "template" -> Kind.TEMPLATE;
@@ -458,6 +526,8 @@ public final class Discovery {
                 referenced.add(target);
                 select(target, true);
             }
+        } else if (inline != null) {
+            namedTemplates(literal).forEach(target -> select(target, true));
         }
         calls.add(new Call(node.keySpan(), reference.get(), matches));
     }
@@ -489,6 +559,11 @@ public final class Discovery {
         Set<Path> matches = new TreeSet<>();
         for (Path directory : directories) {
             Path candidate = directory.resolve(target);
+            if (candidate.normalize().equals(inlinePath)) {
+                // Inline content might not exist on disk.
+                matches.add(inlinePath);
+                continue;
+            }
             try {
                 Path real = candidate.toRealPath();
                 if (roots.stream().anyMatch(real::startsWith) && format(real) != null

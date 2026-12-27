@@ -466,7 +466,7 @@ Lints YAML and XML sources on disk, including referenced templates.
 
 **Parameters:**
 * `sources` (optional): List of files or directories to lint. Paths may be absolute or relative to `baseDir`. When omitted or empty, scans `<baseDir>/src/test/resources`
-* `baseDir` (optional): Base directory for relative source paths, resource roots, and reported file paths. Defaults to the current working directory
+* `baseDir` (optional): Base directory for relative source paths, resource roots, and reported file paths. Must be an existing directory. Defaults to the current working directory
 * `resourceRoots` (optional): List of resource root directories used to resolve templates. Relative paths resolve against `baseDir`
 * `externalVariables` (optional): List of variable names supplied by the test harness and allowed without declaration
 * `externalEndpoints` (optional): List of endpoint names or patterns supplied by the test harness and allowed without resolution
@@ -479,12 +479,15 @@ Lints YAML and XML sources on disk, including referenced templates.
 
 Lints one inline YAML or XML test, suite, or template.
 Use this tool to validate content before writing it to a file or running it.
+The content is linted as if `fileName` were stored in `<baseDir>/src/test/resources`, without writing it to disk.
+Templates, property files, and local endpoint builders in the project resolve as they do for a stored file.
+Templates referenced by name are searched in the resource roots.
 
 **Parameters:**
 * `content` (required): The Citrus YAML or XML content to lint
 * `fileName` (optional): File name for the inline content. Must end with `.yaml`, `.yml`, or `.xml`. Defaults to `Test.xml` for XML content and `Test.citrus.yaml` for YAML content. Use names such as `Order.citrus.template.yaml` or `Order.citrus.it.yaml` for templates or suites
-* `baseDir` (optional): Project base directory used to resolve resource roots. Defaults to the current working directory. The base directory and its `src/test/resources` directory are also used as template lookup roots when they exist
-* `resourceRoots` (optional): List of resource root directories used to resolve templates
+* `baseDir` (optional): Project base directory. Must be an existing directory. Defaults to the current working directory
+* `resourceRoots` (optional): List of resource root directories used to resolve templates. Relative paths resolve against `baseDir`. The `src/test/resources` directory is also used when it exists
 * `externalVariables` (optional): List of variable names supplied by the test harness and allowed without declaration
 * `externalEndpoints` (optional): List of endpoint names or patterns supplied by the test harness and allowed without resolution
 * `failOnError` (optional): When `true` (default), errors make the outcome `FINDINGS`

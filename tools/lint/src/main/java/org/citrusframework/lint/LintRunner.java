@@ -59,6 +59,18 @@ public final class LintRunner {
 
     /** Exclude canonical files from directory discovery. Explicit and referenced inputs remain mandatory. */
     public LintResult run(LintRequest request, Set<Path> excluded) {
+        return run(request, excluded, null);
+    }
+
+    /**
+     * Lint content that is not on disk as if it were stored in given file. The file resolves against the base and
+     * takes precedence over an existing file. Files in the resource roots are only used as lookup targets.
+     */
+    public LintResult runInline(LintRequest request, Path file, String content) {
+        return run(request, Set.of(), new Discovery.Inline(file, content));
+    }
+
+    private LintResult run(LintRequest request, Set<Path> excluded, Discovery.Inline inline) {
         var issues = new ArrayList<Diagnostic>();
         Map<Path, Source.Format> formats = Map.of();
         var base = canonicalBase(request.base());
@@ -67,7 +79,7 @@ public final class LintRunner {
         try {
             var seed = State.seed(inputs);
             var assets = loadCatalog();
-            var inventory = Discovery.scan(inputs, assets, excluded);
+            var inventory = Discovery.scan(inputs, assets, excluded, inline);
             formats = inventory.formats();
             issues.addAll(inventory.issues());
             var templates = TemplateAnalysis.build(inventory, assets);
