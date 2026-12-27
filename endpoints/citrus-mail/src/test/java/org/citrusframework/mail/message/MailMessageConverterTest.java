@@ -16,12 +16,14 @@
 
 package org.citrusframework.mail.message;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import org.citrusframework.CitrusSettings;
 import org.junit.jupiter.api.Test;
 
 import static org.citrusframework.mail.message.MailMessageConverter.parseCharsetFromContentType;
+import static org.citrusframework.mail.message.MailMessageConverter.parseContentType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -53,5 +55,23 @@ public class MailMessageConverterTest {
         assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain; charset=UTF-8 ;"));
         assertEquals(StandardCharsets.UTF_8.name(), parseCharsetFromContentType("text/plain; charset=UTF-8 ; level=1"));
         assertEquals(CitrusSettings.getFileEncoding(), parseCharsetFromContentType("text/plain; charset=\"\""));
+    }
+
+    @Test
+    public void testParseContentTypeFoldedLines() throws IOException {
+        String ls = System.lineSeparator();
+        assertEquals("multipart/mixed", parseContentType("multipart/mixed;" + ls + " boundary=\"X\""));
+    }
+
+    @Test
+    public void testParseContentTypeFoldedLinesWithTrailingWhitespace() throws IOException {
+        String ls = System.lineSeparator();
+        assertEquals("multipart/mixed", parseContentType("multipart/mixed; " + ls + " boundary=\"X\""));
+    }
+
+    @Test
+    public void testParseContentTypeFoldedLinesWithMultipleTrailingSpaces() throws IOException {
+        String ls = System.lineSeparator();
+        assertEquals("multipart/mixed", parseContentType("multipart/mixed;  " + ls + " boundary=\"X\""));
     }
 }
