@@ -151,7 +151,7 @@ If you are an AI agent writing Citrus tests in YAML or XML, start here:
   `https://citrusframework.org/schema/catalog/<version>/citrus-catalog-aggregate-test-actions.json`
   `https://citrusframework.org/schema/catalog/<version>/citrus-catalog-aggregate-endpoints.json`
 
-* **MCP server** - `tools/mcp-server` provides tool-based access to the catalogs and test scaffolding.
+* **MCP server** - `tools/mcp-server` provides tool-based access to the catalogs, test scaffolding, migration, and lint validation.
 
 * **Claude Code plugin** - `plugins/citrus-mcp` integrates the MCP server with Claude Code.
 

@@ -97,6 +97,27 @@ class LintRunnerTest {
     }
 
     @Test
+    void resolvesTemplatesOfInlineContent() throws IOException {
+        var resources = Files.createDirectories(base.resolve("src/test/resources"));
+        Files.writeString(resources.resolve("Unrelated.citrus.yaml"), "name: [broken");
+        Files.writeString(resources.resolve("print.citrus.template.yaml"), "name: print\nactions:\n  - echo: {message: hi}\n");
+        String caller = "name: test\nactions:\n  - apply-template: {name: print}\n";
+        var file = Path.of("src/test/resources/Order.citrus.yaml");
+        var result = runner.runInline(LintRequest.defaults(base), file, caller);
+        assertEquals(PASS, result.outcome(), result::toString);
+        Files.writeString(resources.resolve("copy.citrus.template.yaml"), "name: print\nactions:\n  - echo: {message: hi}\n");
+        result = runner.runInline(LintRequest.defaults(base), file, caller);
+        assertEquals(List.of(Rule.TEMPLATE_AMBIGUOUS), result.diagnostics().stream().map(Diagnostic::rule).toList());
+
+        // The stored template refers back to content that is not on disk.
+        Files.writeString(resources.resolve("second.citrus.template.yaml"),
+                "name: second\nactions:\n  - apply-template: {file: first.citrus.template.yaml}\n");
+        result = runner.runInline(LintRequest.defaults(base), Path.of("src/test/resources/first.citrus.template.yaml"),
+                "name: first\nactions:\n  - apply-template: {file: second.citrus.template.yaml}\n");
+        assertEquals(List.of(Rule.TEMPLATE_CYCLE), result.diagnostics().stream().map(Diagnostic::rule).toList());
+    }
+
+    @Test
     @ResourceLock(Resources.LOCALE)
     void rendersIdenticalResultsAcrossInputOrder() throws IOException {
         var broken = Files.writeString(base.resolve("broken.yml"), "name: [sensitive");
