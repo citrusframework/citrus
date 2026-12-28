@@ -20574,6 +20574,148 @@
       "additionalProperties": false
     }
   },
+  "input": {
+    "kind": "testAction",
+    "version": "${citrus.version}",
+    "name": "input",
+    "title": "Input",
+    "description": "User input test action.",
+    "propertiesSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "title": "Description",
+          "description": "Test action description printed when the action is executed.",
+          "$comment": "group:advanced"
+        },
+        "message": {
+          "type": "string",
+          "title": "Message",
+          "description": "The message displayed to the user before reading input."
+        },
+        "validAnswers": {
+          "type": "string",
+          "title": "ValidAnswers",
+          "description": "The valid answers separated by a slash, for example 'y/n'."
+        },
+        "variable": {
+          "type": "string",
+          "title": "Variable",
+          "description": "The name of the variable that stores the user input."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "java": {
+    "kind": "testAction",
+    "version": "${citrus.version}",
+    "name": "java",
+    "title": "Java",
+    "description": "Java invocation test action.",
+    "propertiesSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "className": {
+          "type": "string",
+          "title": "ClassName",
+          "description": "The fully qualified class name of the target class."
+        },
+        "constructor": {
+          "type": "object",
+          "properties": {
+            "arguments": {
+              "title": "Arguments",
+              "description": "The constructor arguments.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "title": "Type",
+                    "description": "The argument type. Supports String, String[], boolean, int, long and double. Defaults to String."
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value",
+                    "description": "The argument value."
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false,
+          "title": "Constructor",
+          "description": "Constructor arguments used to instantiate the target class."
+        },
+        "description": {
+          "type": "string",
+          "title": "Description",
+          "description": "Test action description printed when the action is executed.",
+          "$comment": "group:advanced"
+        },
+        "method": {
+          "type": "object",
+          "properties": {
+            "arguments": {
+              "title": "Arguments",
+              "description": "The method arguments.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "title": "Type",
+                    "description": "The argument type. Supports String, String[], boolean, int, long and double. Defaults to String."
+                  },
+                  "value": {
+                    "type": "string",
+                    "title": "Value",
+                    "description": "The argument value."
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "The name of the method to invoke."
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "title": "Method",
+          "description": "The method to invoke on the target object."
+        },
+        "ref": {
+          "type": "string",
+          "title": "Ref",
+          "description": "The reference to the target object in the bean registry."
+        },
+        "reference": {
+          "type": "string",
+          "title": "Reference",
+          "description": "The reference to the target object in the bean registry."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
   "jbang": {
     "kind": "testAction",
     "version": "${citrus.version}",

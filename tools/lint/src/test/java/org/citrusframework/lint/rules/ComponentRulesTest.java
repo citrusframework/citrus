@@ -72,7 +72,7 @@ class ComponentRulesTest {
                 </receive></actions></test>
                 """).actions().getFirst();
         assertEquals(List.of("matcher-unknown"), ids(rules.check(receive, assets)));
-        var yaml = parse("name: t\nactions: [{input: {}}]").actions().getFirst();
+        var yaml = parse("name: t\nactions: [{inpoot: {}}]").actions().getFirst();
         assertEquals(List.of("action-unknown"), ids(rules.check(yaml, assets)));
     }
 

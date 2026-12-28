@@ -118,6 +118,13 @@ public final class Operations {
                     });
             case "load" -> propertyNames.getOrDefault(node.span(), List.of()).forEach(name ->
                     result.add(new Write(name, node.span(), false, invalid)));
+            case "input" -> {
+                if (node.text("variable").isBlank()) {
+                    result.add(new Write("userinput", node.span(), false, invalid));
+                } else {
+                    target(node.field("variable"), result, invalid);
+                }
+            }
             case "transform" -> target(node.field("variable"), result, invalid);
             case "selenium" -> {
                 for (var action : node.values()) {

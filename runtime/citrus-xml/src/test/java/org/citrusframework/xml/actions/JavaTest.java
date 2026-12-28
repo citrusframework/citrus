@@ -98,6 +98,16 @@ public class JavaTest extends AbstractXmlActionTest {
     }
 
     @Test
+    public void shouldNotRepeatArgumentsWhenBuiltAgain() {
+        context.setVariable("text", "Citrus");
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/xml/actions/java-iterate.citrus.it.xml");
+
+        testLoader.load();
+        Assertions.assertEquals("Citrus", JavaActionTestBean.lastInstance.getText());
+        Assertions.assertEquals("run-2", JavaActionTestBean.lastInstance.getInvokedText());
+    }
+
+    @Test
     public void shouldFailForUnresolvedReference() {
         XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/xml/actions/java-unresolved-reference.citrus.it.xml");
 
