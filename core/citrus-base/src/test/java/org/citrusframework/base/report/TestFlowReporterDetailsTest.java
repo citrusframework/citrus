@@ -32,6 +32,7 @@ import org.citrusframework.TestActionDetail;
 import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.TestActionResult;
 import org.citrusframework.TestActor;
+import org.citrusframework.actions.AbstractTestAction;
 import org.citrusframework.actions.CreateVariablesAction;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.actions.ReceiveMessageAction;
@@ -232,6 +233,20 @@ class TestFlowReporterDetailsTest {
     }
 
     @Test
+    void readsDetailsThatSubclassOfAbstractTestActionRecords() {
+        PublishAction publish = new PublishAction();
+        FlowReportFixture fixture = new FlowReportFixture("subclass",
+                publish,
+                step("next", context -> context.setVariable("topic", "broken")),
+                publish).execute();
+
+        assertThat(details(fixture.action(0))).containsExactly("topic=orders", "partition=1");
+        assertThat(fixture.action(2).isFailed()).isTrue();
+        // starts a new recording, so the partition of the first execution is gone
+        assertThat(details(fixture.action(2))).containsExactly("topic=broken");
+    }
+
+    @Test
     void readsDetailsBeforeAndAfterTest() {
         FlowReportFixture fixture = new FlowReportFixture("lifecycle", step("a"));
         SequenceBeforeTest before = new SequenceBeforeTest();
@@ -332,6 +347,18 @@ class TestFlowReporterDetailsTest {
             barrier.await(20, TimeUnit.SECONDS);
         } catch (Exception e) {
             throw new CitrusRuntimeException(e);
+        }
+    }
+
+    private static final class PublishAction extends AbstractTestAction {
+        @Override
+        public void doExecute(TestContext context) {
+            String topic = context.getVariables().containsKey("topic") ? context.getVariable("topic") : "orders";
+            reportDetails().add("topic", topic);
+            if ("broken".equals(topic)) {
+                throw new CitrusRuntimeException("publish failed");
+            }
+            reportDetails().add("partition", 1);
         }
     }
 
