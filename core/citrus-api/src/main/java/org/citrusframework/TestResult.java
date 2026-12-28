@@ -18,6 +18,8 @@ package org.citrusframework;
 
 import java.lang.reflect.Array;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -33,6 +35,7 @@ import org.citrusframework.util.yaml.YamlStringBuilder;
 import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.joining;
+import static org.citrusframework.TestActionResult.START_TIME_FORMAT;
 import static org.citrusframework.TestResult.RESULT.FAILURE;
 import static org.citrusframework.TestResult.RESULT.SKIP;
 import static org.citrusframework.TestResult.RESULT.SUCCESS;
@@ -94,6 +97,11 @@ public final class TestResult {
     private @Nullable String failedActionPath;
 
     private @Nullable TestSourceLocation sourceLocation;
+
+    /**
+     * Time when the test started
+     */
+    private @Nullable Instant startTime;
 
     /**
      * Execution duration
@@ -259,7 +267,7 @@ public final class TestResult {
 
     /**
      * Creates an independent copy of this result, including its failure details and parameters.
-     * Mutable metadata such as duration and the failed action are copied to the new instance.
+     * Mutable metadata such as start time, duration and the failed action are copied to the new instance.
      * Parameter values that are maps, collections or arrays are copied one level deep, so mutating
      * the original value does not leak into the copy. Any other value is shared as-is and is expected
      * to be immutable.
@@ -274,6 +282,7 @@ public final class TestResult {
         copy.failedActionName = failedActionName;
         copy.failedActionPath = failedActionPath;
         copy.sourceLocation = sourceLocation;
+        copy.startTime = startTime;
         copy.duration = duration;
         return copy;
     }
@@ -292,6 +301,22 @@ public final class TestResult {
             return copy;
         }
         return value;
+    }
+
+    /**
+     * Gets the time when the test started, or null when the test did not start or the time is not known.
+     */
+    @Nullable
+    public Instant getStartTime() {
+        return startTime;
+    }
+
+    /**
+     * Sets the time when the test started, with a precision of milliseconds.
+     */
+    public TestResult withStartTime(Instant startTime) {
+        this.startTime = startTime == null ? null : startTime.truncatedTo(ChronoUnit.MILLIS);
+        return this;
     }
 
     @Nullable
@@ -360,6 +385,10 @@ public final class TestResult {
             builder.append(", sourceLocation=").append(sourceLocation);
         }
 
+        if (nonNull(startTime)) {
+            builder.append(", startTime=").append(START_TIME_FORMAT.format(startTime));
+        }
+
         if (nonNull(duration)) {
             builder.append(", duration=").append(duration.toMillis()).append("ms");
         }
@@ -419,6 +448,10 @@ public final class TestResult {
             builder.withPropertyEscaped("sourceLocation", sourceLocation.toString());
         }
 
+        if (nonNull(startTime)) {
+            builder.withProperty("startTime", START_TIME_FORMAT.format(startTime));
+        }
+
         if (nonNull(duration)) {
             builder.withProperty("duration", duration.toMillis());
         }
@@ -472,6 +505,10 @@ public final class TestResult {
 
         if (sourceLocation != null) {
             builder.withProperty("sourceLocation", sourceLocation.toString());
+        }
+
+        if (nonNull(startTime)) {
+            builder.withProperty("startTime", START_TIME_FORMAT.format(startTime));
         }
 
         if (nonNull(duration)) {

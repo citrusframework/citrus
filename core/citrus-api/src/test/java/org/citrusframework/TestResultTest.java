@@ -1,6 +1,7 @@
 package org.citrusframework;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -259,5 +260,35 @@ public class TestResultTest {
 
         assertThat(json.at("/failureStack").asString()).isEqualTo(stack);
         assertThat((String) yaml.get("failureStack")).isEqualToIgnoringNewLines(stack);
+    }
+
+    @Test
+    public void startTimeIsWrittenInUtcWithMilliseconds() {
+        TestResult result = TestResult.success("fooTest", "FooTest")
+                .withStartTime(Instant.parse("2026-01-15T10:15:30.120456Z"))
+                .withDuration(Duration.ofMillis(250));
+
+        JsonNode json = JsonMapper.shared().readTree(result.copy().toJson());
+        Map<String, Object> yaml = new Yaml().load(result.copy().toYaml());
+
+        assertThat(json.at("/startTime").asString()).isEqualTo("2026-01-15T10:15:30.120Z");
+        assertThat(yaml).containsEntry("startTime", "2026-01-15T10:15:30.120Z").containsEntry("duration", 250);
+        assertThat(result.toString()).contains("startTime=2026-01-15T10:15:30.120Z, duration=250ms");
+    }
+
+    @Test
+    public void startTimeKeepsZeroMilliseconds() {
+        TestResult result = TestResult.success("fooTest", "FooTest").withStartTime(Instant.parse("2026-01-15T10:15:30Z"));
+
+        assertThat(result.toJson()).contains("\"startTime\": \"2026-01-15T10:15:30.000Z\"");
+    }
+
+    @Test
+    public void unknownStartTimeIsLeftOut() {
+        TestResult result = TestResult.skipped("fooTest", "FooTest").withStartTime(null);
+
+        assertThat(result.getStartTime()).isNull();
+        assertThat(result.toJson()).doesNotContain("startTime");
+        assertThat(result.toYaml()).doesNotContain("startTime");
     }
 }

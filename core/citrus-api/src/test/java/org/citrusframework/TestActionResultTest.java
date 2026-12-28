@@ -17,6 +17,8 @@
 package org.citrusframework;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -41,6 +43,36 @@ public class TestActionResultTest {
         var fixture = new TestActionResult("echo", "actions.0.echo");
 
         assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"echo\", \"path\": \"actions.0.echo\" }");
+    }
+
+    @Test
+    public void shouldWriteStatusAndTimes() {
+        var fixture = new TestActionResult("echo", "actions.0.echo");
+        fixture.setStatus(TestResult.RESULT.SUCCESS);
+        fixture.setStartTime(Instant.parse("2026-01-15T10:15:30.000987Z"));
+        fixture.setDuration(Duration.ofNanos(250_900_000));
+
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"echo\", \"path\": \"actions.0.echo\", \"status\": \"SUCCESS\", " +
+                "\"startTime\": \"2026-01-15T10:15:30.000Z\", \"duration\": 250 }");
+        Map<String, Object> yaml = new Yaml().load(fixture.toYaml());
+        assertThat(yaml).containsEntry("status", "SUCCESS")
+                .containsEntry("startTime", "2026-01-15T10:15:30.000Z")
+                .containsEntry("duration", 250);
+    }
+
+    @Test
+    public void shouldTellStatus() {
+        var fixture = new TestActionResult("echo", "actions.0.echo");
+        assertThat(fixture.isSuccess()).isTrue();
+
+        fixture.setStatus(TestResult.RESULT.SKIP);
+        assertThat(fixture.isSkipped()).isTrue();
+        assertThat(fixture.isSuccess()).isFalse();
+        assertThat(fixture.isFailed()).isFalse();
+
+        fixture.setStatus(TestResult.RESULT.FAILURE);
+        assertThat(fixture.isFailed()).isTrue();
+        assertThat(fixture.isSuccess()).isFalse();
     }
 
     @Test

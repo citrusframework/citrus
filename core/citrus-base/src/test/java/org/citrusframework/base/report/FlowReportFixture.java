@@ -16,6 +16,7 @@
 
 package org.citrusframework.base.report;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -86,6 +87,23 @@ final class FlowReportFixture {
     /** Parses the YAML report of the test. */
     Map<String, Object> yaml() {
         return new Yaml().load(entry().toYaml());
+    }
+
+    /** Removes the start time and the duration of all steps of a parsed report, because they are different in each run. */
+    static Object withoutTimes(Object report) {
+        if (report instanceof List<?> list) {
+            return list.stream().map(FlowReportFixture::withoutTimes).toList();
+        }
+        if (report instanceof Map<?, ?> map) {
+            Map<Object, Object> result = new LinkedHashMap<>();
+            map.forEach((name, value) -> {
+                if (!"startTime".equals(name) && !"duration".equals(name)) {
+                    result.put(name, withoutTimes(value));
+                }
+            });
+            return result;
+        }
+        return report;
     }
 
     static TestAction step(String name) {

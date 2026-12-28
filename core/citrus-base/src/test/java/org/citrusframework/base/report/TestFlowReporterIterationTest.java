@@ -48,6 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.citrusframework.base.report.FlowReportFixture.step;
 import static org.citrusframework.base.report.FlowReportFixture.steps;
 import static org.citrusframework.base.report.FlowReportFixture.stepsPerIteration;
+import static org.citrusframework.base.report.FlowReportFixture.withoutTimes;
 
 /**
  * Verifies that the flow report puts every step into the iteration that has executed it.
@@ -79,11 +80,11 @@ class TestFlowReporterIterationTest {
         FlowReportFixture fixture = new FlowReportFixture("formats",
                 retry(3, step("a"), failing("b", 1), step("c"))).execute();
 
-        Map<String, Object> step = Map.of("name", "a", "path", "actions.0.repeat-on-error.actions.0.a");
+        Map<String, Object> step = Map.of("name", "a", "path", "actions.0.repeat-on-error.actions.0.a", "status", "SUCCESS");
         for (Map<String, Object> report : List.of(fixture.json(), fixture.yaml())) {
             List<Map<String, Object>> iterations = iterationsOf(report);
             assertThat(iterations).hasSize(2);
-            assertThat(iterations.get(0)).containsOnlyKeys("name", "path", "actions");
+            assertThat(iterations.get(0)).containsOnlyKeys("name", "path", "status", "actions");
             assertThat((List<?>) iterations.get(0).get("actions")).hasSize(2).first().isEqualTo(step);
             assertThat((List<?>) iterations.get(1).get("actions")).hasSize(3);
         }
@@ -184,7 +185,7 @@ class TestFlowReporterIterationTest {
         for (Map<String, Object> report : List.of(fixture.json(), fixture.yaml())) {
             assertThat(iterationsOf(report)).hasSize(2);
             assertThat(iterationsOf(report).get(0))
-                    .isEqualTo(Map.of("name", "0", "path", "actions.0.repeat-on-error"));
+                    .isEqualTo(Map.of("name", "0", "path", "actions.0.repeat-on-error", "status", "FAILURE"));
         }
     }
 
@@ -324,8 +325,9 @@ class TestFlowReporterIterationTest {
                 List.of("2.a", "3.b", "4.c"));
     }
 
+    @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> iterationsOf(Map<String, Object> report) {
-        return children(children(report, "actions").get(0), "iterations");
+        return children(children((Map<String, Object>) withoutTimes(report), "actions").get(0), "iterations");
     }
 
     @SuppressWarnings("unchecked")
