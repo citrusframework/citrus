@@ -673,6 +673,25 @@ public class CitrusSchemaGeneratorTest {
         Assertions.assertTrue(missing.isEmpty(), "Runtime YAML test actions missing from citrus-testcase.json: " + missing);
     }
 
+    @Test
+    public void verifyKafkaSendKeyInGeneratedSchema() throws IOException {
+        JsonNode schema = JsonSupport.json().readTree(FileUtils.readToString(
+                Resources.create(CATALOG_DIR.resolve("citrus-testcase.json").toString())));
+        JsonNode kafkaSend = schema.path("definitions").path("TestActions").path("properties")
+                .path("kafka").path("anyOf").get(0).path("oneOf").get(0).path("properties").path("send");
+
+        Assertions.assertEquals("string", kafkaSend.path("properties").path("key").path("type").asString());
+        Assertions.assertTrue(kafkaSend.path("properties").path("key").path("description")
+                .asString().contains("citrus_kafka_messageKey"));
+
+        assertValidTestCase("""
+                {"name":"KafkaKeyTest","actions":[{"kafka":{"send":{"endpoint":"kafkaProducer","key":"order-123","body":{"data":"Hello"}}}}]}
+                """);
+        assertInvalidTestCase("""
+                {"name":"KafkaKeyTest","actions":[{"kafka":{"send":{"endpoint":"kafkaProducer","key":123,"body":{"data":"Hello"}}}}]}
+                """);
+    }
+
     private void verifyGeneratedFile(String fileName) throws IOException {
         JsonNode generated = JsonSupport.json().readTree(FileUtils.readToString(Resources.create(CATALOG_DIR.resolve(fileName).toString())));
         String controlContent = FileUtils.readToString(Resources.create("control/" + fileName))

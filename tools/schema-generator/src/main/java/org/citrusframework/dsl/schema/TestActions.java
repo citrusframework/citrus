@@ -23,6 +23,7 @@ import org.citrusframework.groovy.yaml.Groovy;
 import org.citrusframework.http.yaml.Http;
 import org.citrusframework.jbang.yaml.JBang;
 import org.citrusframework.jms.yaml.PurgeQueues;
+import org.citrusframework.kafka.yaml.Kafka;
 import org.citrusframework.knative.yaml.Knative;
 import org.citrusframework.kubernetes.yaml.Kubernetes;
 import org.citrusframework.graphql.yaml.GraphQl;
@@ -215,6 +216,10 @@ public class TestActions {
 
     @SchemaProperty(kind = ACTION_GROUP, description = "Http related test actions.", module = "citrus-http")
     public void setHttp(Http builder) {
+    }
+
+    @SchemaProperty(kind = ACTION_GROUP, description = "Kafka related test actions.", module = "citrus-kafka")
+    public void setKafka(Kafka builder) {
     }
 
     @SchemaProperty(kind = ACTION_GROUP, description = "OpenAPI related test actions.", module = "citrus-openapi")
