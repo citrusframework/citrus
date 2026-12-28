@@ -101,10 +101,14 @@ public class KafkaProducer implements Producer {
 
         logger.debug("Sending Kafka stream message to topic: '{}'", topic);
 
+        if (message.getHeader("CamelKafkaKey") != null && message.getHeader(KafkaMessageHeaders.MESSAGE_KEY) == null) {
+            logger.warn("Header 'CamelKafkaKey' is not used as the Kafka record key. Use '{}' instead.", KafkaMessageHeaders.MESSAGE_KEY);
+        }
+
         try {
             ProducerRecord<Object, Object> producerRecord = endpointConfiguration.getMessageConverter().convertOutbound(message, endpointConfiguration, context);
             producer.send(producerRecord).get(endpointConfiguration.getTimeout(), MILLISECONDS);
-            logger.debug("Message was sent to Kafka stream topic: '{}'", topic);
+            logger.debug("Message was sent to Kafka stream topic: '{}' (key: {})", topic, producerRecord.key());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new CitrusRuntimeException("Thread was interrupted while publishing Kafka message", e);
