@@ -27,6 +27,7 @@ import java.util.Map;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
+import org.citrusframework.report.ReportMasker;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
@@ -58,6 +59,25 @@ public class TestActionResultTest {
         assertThat(yaml).containsEntry("status", "SUCCESS")
                 .containsEntry("startTime", "2026-01-15T10:15:30.000Z")
                 .containsEntry("duration", 250);
+    }
+
+    @Test
+    public void shouldWriteDetailsInOrder() {
+        var fixture = new TestActionResult("echo", "actions.0.echo");
+        fixture.setDetails(List.of(new TestActionDetail("b", "say \"hi\"\n"), new TestActionDetail("a", "2"),
+                new TestActionDetail("password", "topsecret")));
+
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"echo\", \"path\": \"actions.0.echo\", " +
+                "\"details\": [ { \"name\": \"b\", \"value\": \"say \\\"hi\\\"\\n\" }," +
+                "{ \"name\": \"a\", \"value\": \"2\" },{ \"name\": \"password\", \"value\": \"topsecret\" } ] }");
+        ReportMasker masker = new ReportMasker(null);
+        Map<String, Object> json = new Yaml().load(fixture.toJson(masker));
+        Map<String, Object> yaml = new Yaml().load(fixture.toYaml(masker));
+        assertThat(json.get("details")).isEqualTo(List.of(
+                Map.of("name", "b", "value", "say \"hi\"\n"),
+                Map.of("name", "a", "value", "2"),
+                Map.of("name", "password", "value", "****")));
+        assertThat(yaml.get("details")).isEqualTo(json.get("details"));
     }
 
     @Test

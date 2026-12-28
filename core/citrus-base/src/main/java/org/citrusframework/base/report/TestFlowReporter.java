@@ -40,6 +40,8 @@ import java.util.stream.Collectors;
 
 import org.citrusframework.ReceivedMessageAware;
 import org.citrusframework.TestAction;
+import org.citrusframework.TestActionDetail;
+import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.TestActionResult;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestResource;
@@ -84,6 +86,9 @@ import org.citrusframework.util.yaml.YamlStringBuilder;
  * the entry of the run that started or completed most recently.
  */
 public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestContextAwareListener, TestActionListener, TestActionContainerListener, ShutdownPhase {
+
+    /** Longer details are cut off */
+    private static final int MAX_DETAIL_LENGTH = 2048;
 
     private final TestFlowReport flowReport = new TestFlowReport();
 
@@ -153,6 +158,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private Timing timing;
         private String error;
         private ValidationSnapshot validation;
+        private List<TestActionDetail> details = List.of();
         private List<TestResource> resources;
         private boolean resourcesRecorded;
         private boolean failureCandidate;
@@ -470,6 +476,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         applyValidationSnapshot(tar, validation);
 
+        if (execution != null) {
+            execution.details = detailsOf(execution, reportEntry);
+            tar.setDetails(execution.details);
+        }
+
         if (finalAction) {
             reportEntry.addFinalAction(tar);
         } else {
@@ -747,6 +758,43 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             result.setError(execution.error());
         }
         applyValidationSnapshot(result, execution.validation());
+        result.setDetails(execution.details);
+    }
+
+    /**
+     * Reads what the action tells about this execution. The details of an action that did not start belong to an earlier execution.
+     */
+    private List<TestActionDetail> detailsOf(NestedExecution execution, ReportEntry reportEntry) {
+        if (!execution.started || !isEnabled() || !(execution.action() instanceof TestActionDetailsAware detailsAware)) {
+            return List.of();
+        }
+
+        try {
+            List<TestActionDetail> details = detailsAware.getTestActionDetails();
+            if (details == null || details.isEmpty()) {
+                return List.of();
+            }
+
+            // masks first, so the cut can not remove the part of a value that identifies a secret
+            ReportMasker masker = reportEntry == null ? new ReportMasker(null) : reportEntry.masker();
+            return details.stream()
+                    .filter(Objects::nonNull)
+                    .map(detail -> new TestActionDetail(detail.getName(),
+                            truncate(String.valueOf(masker.value(detail.getName(), detail.getValue())))))
+                    .toList();
+        } catch (RuntimeException | Error e) {
+            TestActionDetails.logFailure(e);
+            return List.of();
+        }
+    }
+
+    private static String truncate(String value) {
+        if (value.length() <= MAX_DETAIL_LENGTH) {
+            return value;
+        }
+
+        int end = Character.isHighSurrogate(value.charAt(MAX_DETAIL_LENGTH - 1)) ? MAX_DETAIL_LENGTH - 1 : MAX_DETAIL_LENGTH;
+        return value.substring(0, end) + "... (truncated)";
     }
 
     @Override
@@ -896,6 +944,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         execution.resources = resourcesOf(action);
         execution.failureCandidate = error != null;
         String testId = TestUtils.getTestId(context);
+        execution.details = detailsOf(execution, getReportEntry(testId));
         addNestedExecution(testId, execution);
         closeOpenExecution(testId, execution);
         return execution;

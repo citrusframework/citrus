@@ -21,6 +21,8 @@ import java.util.Map;
 
 import org.citrusframework.message.DefaultMessage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -95,5 +97,35 @@ public class ReportMaskerTest {
         assertThat(ReportMasker.NONE.text("password=topsecret")).isEqualTo("password=topsecret");
         assertThat(ReportMasker.NONE.values(Map.of("password", "topsecret"))).containsEntry("password", "topsecret");
         assertThat(ReportMasker.NONE.cause(new IllegalStateException("password=topsecret"))).endsWith("password=topsecret");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "http://localhost:8080/orders?user=joe | http://localhost:8080/orders?user=joe",
+        "http://joe:top@localhost/orders | http://****@localhost/orders",
+        "http://token@localhost/orders | http://****@localhost/orders",
+        "http://joe:1234@localhost:80 | http://****@localhost:80",
+        "http://joe:to/p@localhost/orders | http://****@localhost/orders",
+        "http://joe:t@p:q@localhost/orders | http://****@localhost/orders",
+        "http://localhost:8080/users/joe@example.com | http://localhost:8080/users/joe@example.com",
+        "http://localhost?password=top&user=joe | http://localhost?password=****&user=joe",
+        "http://localhost?user=joe&authPassword=t,o'p#here | http://localhost?user=joe&authPassword=****",
+        "http://localhost?pass%77ord=top&x=1 | http://localhost?pass%77ord=****&x=1",
+        "http://localhost?bad=%&password=top | http://localhost?bad=%&password=****",
+        "camel:ftp:joe:top@localhost/dir | camel:****@localhost/dir",
+        "camel:sftp://joe@localhost?password=RAW(to&p)&delay=5 | camel:sftp://****@localhost?password=****&delay=5",
+        "camel:direct:a?url=http://joe:top@localhost&x=1 | camel:direct:a?url=http://****@localhost&x=1",
+        "jms:queue:orders | jms:queue:orders",
+        "orders | orders"
+    })
+    public void shouldMaskSecretsInUri(String uri, String expected) {
+        assertThat(masker.uri(uri)).isEqualTo(expected);
+        assertThat(ReportMasker.NONE.uri(uri)).isEqualTo(uri);
+    }
+
+    @Test
+    public void shouldAcceptMissingUri() {
+        assertThat(masker.uri(null)).isNull();
+        assertThat(masker.uri("")).isEmpty();
     }
 }

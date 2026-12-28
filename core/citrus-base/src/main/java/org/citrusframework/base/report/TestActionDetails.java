@@ -1,0 +1,166 @@
+/*
+ * Copyright the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.citrusframework.base.report;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.citrusframework.TestActionDetail;
+import org.citrusframework.context.TestContext;
+import org.citrusframework.endpoint.Endpoint;
+import org.citrusframework.report.ReportMasker;
+import org.citrusframework.variable.VariableUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Collects what a test action did for the flow report. A test action can run several times and in several threads at the
+ * same time, so each execution has a recording of its own, which is available in the thread that runs the execution.
+ * <p>
+ * Recording never fails and does nothing when the flow report is disabled.
+ */
+public final class TestActionDetails {
+
+    private static final Logger logger = LoggerFactory.getLogger(TestActionDetails.class);
+
+    private static final Recording DISABLED = new Recording(null);
+
+    private final ThreadLocal<Recording> recording = new ThreadLocal<>();
+
+    /**
+     * Starts the recording of a new execution in the current thread and forgets the one before.
+     */
+    public Recording start(TestContext context) {
+        if (!TestFlowReporterSettings.isReportEnabled()) {
+            recording.remove();
+            return DISABLED;
+        }
+
+        Recording started = new Recording(TestFlowReporterSettings.isMaskEnabled()
+                ? new ReportMasker(context.getLogModifier()) : ReportMasker.NONE);
+        recording.set(started);
+        return started;
+    }
+
+    /**
+     * Gets the recording of the current execution in this thread.
+     */
+    public Recording current() {
+        Recording current = recording.get();
+        return current == null ? DISABLED : current;
+    }
+
+    /**
+     * Gets a copy of the details that the latest execution in this thread has recorded.
+     */
+    public List<TestActionDetail> get() {
+        return current().toList();
+    }
+
+    /**
+     * The details of one execution. A detail that is recorded again keeps its place and gets the new value.
+     */
+    public static final class Recording {
+
+        /** Null when the recording is disabled */
+        private final ReportMasker masker;
+        private final LinkedHashMap<String, String> details = new LinkedHashMap<>();
+
+        private Recording(ReportMasker masker) {
+            this.masker = masker;
+        }
+
+        private boolean isEnabled() {
+            return masker != null;
+        }
+
+        /**
+         * Records the text of the given value, unless it is null.
+         */
+        public void add(String name, Object value) {
+            safely(() -> put(name, value == null ? null : value.toString()));
+        }
+
+        /**
+         * Records the endpoint that a test action uses.
+         * @param direction outbound when Citrus sends the message, inbound when it receives the message
+         * @param endpoint the endpoint, or null when it is given by its URI
+         * @param endpointUri endpoint URI or name of the endpoint, both possibly with variables
+         */
+        public void endpoint(String direction, Endpoint endpoint, String endpointUri, TestContext context) {
+            endpointName(endpoint);
+            add("endpoint.direction", direction);
+            if (endpoint == null && endpointUri != null) {
+                safely(() -> {
+                    String uri = VariableUtils.replaceVariablesInString(endpointUri, context, false);
+                    // a function can give another result each time, so the URI in use is not known
+                    boolean function = context.getFunctionRegistry().getFunctionLibraries().stream()
+                            .anyMatch(library -> uri.contains(library.getPrefix()));
+                    if (uri.contains(":") && !function) {
+                        put("endpoint.uri", masker.uri(uri));
+                    }
+                });
+            }
+        }
+
+        /**
+         * Records the name of the endpoint as the first detail.
+         */
+        public void endpointName(Endpoint endpoint) {
+            safely(() -> {
+                if (endpoint != null && endpoint.getName() != null) {
+                    details.putFirst("endpoint.name", masker.uri(endpoint.getName()));
+                }
+            });
+        }
+
+        private void put(String name, String value) {
+            if (value != null) {
+                details.put(name, value);
+            }
+        }
+
+        private void safely(Runnable logic) {
+            if (!isEnabled()) {
+                return;
+            }
+
+            try {
+                synchronized (details) {
+                    logic.run();
+                }
+            } catch (RuntimeException | Error e) {
+                logFailure(e);
+            }
+        }
+
+        private List<TestActionDetail> toList() {
+            synchronized (details) {
+                return details.entrySet().stream()
+                        .map((Map.Entry<String, String> detail) -> new TestActionDetail(detail.getKey(), detail.getValue()))
+                        .toList();
+            }
+        }
+    }
+
+    /** Leaves out the message of the failure, which can contain a secret */
+    static void logFailure(Throwable failure) {
+        logger.warn("Unable to collect all details of a test action for the flow report: {}", failure.getClass().getName());
+        logger.debug("Failed to collect details of a test action", failure);
+    }
+}

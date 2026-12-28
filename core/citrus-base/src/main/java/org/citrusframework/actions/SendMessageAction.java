@@ -21,7 +21,10 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import org.citrusframework.Completable;
+import org.citrusframework.TestActionDetail;
+import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.api.actions.SendActionBuilder;
+import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointUriBuilder;
@@ -49,7 +52,7 @@ import static org.citrusframework.util.StringUtils.hasText;
  *
  * @since 2008
  */
-public class SendMessageAction extends AbstractTestAction implements Completable, MessageAwareTestAction {
+public class SendMessageAction extends AbstractTestAction implements Completable, MessageAwareTestAction, TestActionDetailsAware {
 
     /** Message endpoint instance */
     private final Endpoint endpoint;
@@ -97,6 +100,9 @@ public class SendMessageAction extends AbstractTestAction implements Completable
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(SendMessageAction.class);
 
+    /** What the action did, kept for the test report */
+    private final TestActionDetails details = new TestActionDetails();
+
     /**
      * Default constructor.
      */
@@ -122,6 +128,9 @@ public class SendMessageAction extends AbstractTestAction implements Completable
      */
     @Override
     public void doExecute(final TestContext context) {
+        TestActionDetails.Recording recording = details.start(context);
+        recording.endpoint("outbound", endpoint, endpointUri, context);
+
         finished = new CompletableFuture<>();
 
         finished.whenComplete((ctx, ex) -> {
@@ -150,6 +159,7 @@ public class SendMessageAction extends AbstractTestAction implements Completable
         }
 
         final Endpoint messageEndpoint = getOrCreateEndpoint(context);
+        recording.endpointName(messageEndpoint);
 
         // save message for later reference
         this.processedMessage = message;
@@ -187,6 +197,11 @@ public class SendMessageAction extends AbstractTestAction implements Completable
                 finished.complete(context);
             }
         }
+    }
+
+    @Override
+    public List<TestActionDetail> getTestActionDetails() {
+        return details.get();
     }
 
     /**

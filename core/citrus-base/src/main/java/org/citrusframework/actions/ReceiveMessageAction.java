@@ -28,7 +28,10 @@ import java.util.stream.Stream;
 
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.ReceivedMessageAware;
+import org.citrusframework.TestActionDetail;
+import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.api.actions.ReceiveActionBuilder;
+import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointUriBuilder;
@@ -90,7 +93,7 @@ import static org.citrusframework.validation.CustomValidatorStrategy.EXCLUSIVE;
  *
  * @since 2008
  */
-public class ReceiveMessageAction extends AbstractTestAction implements MessageAwareTestAction, ReceivedMessageAware {
+public class ReceiveMessageAction extends AbstractTestAction implements MessageAwareTestAction, ReceivedMessageAware, TestActionDetailsAware {
 
     /**
      * Build message selector with name value pairs
@@ -170,6 +173,9 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
 
     private static final Logger logger = LoggerFactory.getLogger(ReceiveMessageAction.class);
 
+    /** What the action did, kept for the test report */
+    private final TestActionDetails details = new TestActionDetails();
+
     public ReceiveMessageAction(ReceiveMessageActionBuilder<?, ?, ?> builder) {
         super("receive", builder);
 
@@ -198,6 +204,8 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
      */
     @Override
     public void doExecute(TestContext context) {
+        details.start(context).endpoint("inbound", endpoint, endpointUri, context);
+
         // the messages and the validation result of a previous execution of this action must not show up in the report of this one
         processedMessage = null;
         controlMessage = null;
@@ -230,11 +238,17 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
         validateMessage(receivedMessage, context);
     }
 
+    @Override
+    public List<TestActionDetail> getTestActionDetails() {
+        return details.get();
+    }
+
     /**
      * Receives the message with respective message receiver implementation.
      */
     private Message receive(TestContext context) {
         Endpoint messageEndpoint = getOrCreateEndpoint(context);
+        details.current().endpointName(messageEndpoint);
         long timeout = getReceiveTimeout(messageEndpoint);
         logWaiting(messageEndpoint, timeout);
         return messageEndpoint.createConsumer().receive(context, timeout);
@@ -259,6 +273,7 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
         logger.debug("Setting message selector: '{}'", selectorString);
 
         Endpoint messageEndpoint = getOrCreateEndpoint(context);
+        details.current().endpointName(messageEndpoint);
         Consumer consumer = messageEndpoint.createConsumer();
         if (consumer instanceof SelectiveConsumer) {
             long timeout = getReceiveTimeout(messageEndpoint);
