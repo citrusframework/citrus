@@ -331,7 +331,7 @@ public class DefaultMultiTestRun implements MultiTestRun {
     private void reportFailed(DefaultTestCase test, Throwable error, TestSourceLocation sourceLocation) {
         TestListeners listeners = fileContext.getTestListeners();
         testCases.add(test);
-        listeners.onTestStart(test);
+        listeners.onTestStart(test, fileContext);
         test.fail(error, fileContext);
         if (sourceLocation != null) {
             test.getTestResult().withSourceLocation(sourceLocation);

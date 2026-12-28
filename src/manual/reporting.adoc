@@ -311,6 +311,9 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | citrus.test.flow.report.history
 | Keep flow reports of previous test runs by adding a timestamp suffix to the report file names (default="true")
+
+| citrus.test.flow.report.mask
+| Mask secrets in the test flow report in the same way as in the log output (default="true")
 |===
 
 .Environment variables
@@ -325,11 +328,29 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | CITRUS_TEST_FLOW_REPORT_HISTORY
 | Keep flow reports of previous test runs by adding a timestamp suffix to the report file names (default="true")
+
+| CITRUS_TEST_FLOW_REPORT_MASK
+| Mask secrets in the test flow report in the same way as in the log output (default="true")
 |===
 
 With history preservation enabled, each report generation writes its flow report files with a timestamp suffix
 (for example `MyTest-flow-1729266600.json`) directly into the report directory, so reports of previous test runs are preserved.
 Set `citrus.test.flow.report.history` to `false` to write report files without the timestamp suffix like before.
+
+[[test-flow-report-masking]]
+=== Secrets in the test flow report
+
+The test flow report masks the same secrets as the log output. It uses the log modifier of the project with its keywords
+(`citrus.logger.mask.keywords`) and its mask value, so a password in a message, an error, a test parameter or the output of
+a container becomes `+****+`. The messages and errors that the test itself uses do not change.
+
+The log modifier finds a secret by its name, for example in `password=...`, in `"password": "..."` or in a header or test
+parameter with the name `password`. A secret without such a name stays in the report. Binary message payloads are not masked.
+Test names are part of the report file names, so do not put secrets into the name of a test.
+
+Set `citrus.test.flow.report.mask` to `false` to write the original values. The stack trace of a failure and the test
+parameters stay masked. When the log modifier is disabled with `citrus.logger.modifier=false`, the report does not mask
+any values.
 
 [[test-flow-report-format]]
 === Test flow report format

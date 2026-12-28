@@ -98,13 +98,20 @@ public class TestResourceResult {
     }
 
     public String toJson() {
+        return toJson(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the resource with values that the given masker has masked.
+     */
+    public String toJson(ReportMasker masker) {
         var builder = new JsonStringBuilder().withObject();
 
-        addJsonProperty(builder, "name", getName());
-        addJsonProperty(builder, "id", getId());
-        addJsonProperty(builder, "status", getStatus());
-        addJsonProperty(builder, "error", getError());
-        addJsonProperty(builder, "outputTail", getOutputTail());
+        addJsonProperty(builder, "name", masker.text(getName()));
+        addJsonProperty(builder, "id", masker.text(getId()));
+        addJsonProperty(builder, "status", masker.text(getStatus()));
+        addJsonProperty(builder, "error", masker.text(getError()));
+        addJsonProperty(builder, "outputTail", masker.output(getOutputTail()));
         addJsonProperty(builder, "outputFile", getOutputFile());
         addJsonProperty(builder, "path", getPath());
 
@@ -112,13 +119,20 @@ public class TestResourceResult {
     }
 
     public String toYaml() {
+        return toYaml(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the resource with values that the given masker has masked.
+     */
+    public String toYaml(ReportMasker masker) {
         var builder = new YamlStringBuilder();
 
-        addYamlProperty(builder, "name", getName());
-        addYamlProperty(builder, "id", getId());
-        addYamlProperty(builder, "status", getStatus());
-        addYamlBlockProperty(builder, "error", getError());
-        addYamlBlockProperty(builder, "outputTail", getOutputTail());
+        addYamlProperty(builder, "name", masker.text(getName()));
+        addYamlProperty(builder, "id", masker.text(getId()));
+        addYamlProperty(builder, "status", masker.text(getStatus()));
+        addYamlBlockProperty(builder, "error", masker.text(getError()));
+        addYamlBlockProperty(builder, "outputTail", masker.output(getOutputTail()));
         addYamlProperty(builder, "outputFile", getOutputFile());
         if (nonNull(getPath())) {
             // same style as the path of the test action, so both paths are equal when the report is read
