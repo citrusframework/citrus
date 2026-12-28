@@ -7534,10 +7534,14 @@
                       "$comment": "group:advanced"
                     },
                     "mistypedKeyHeaderNames": {
-                      "type": "string",
                       "title": "MistypedKeyHeaderNames",
                       "description": "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.",
-                      "$comment": "group:produce"
+                      "$comment": "group:produce",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "$comment": "group:produce"
+                      }
                     },
                     "name": {
                       "type": "string",

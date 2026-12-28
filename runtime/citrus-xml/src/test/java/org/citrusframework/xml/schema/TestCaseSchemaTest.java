@@ -68,6 +68,21 @@ public class TestCaseSchemaTest {
     }
 
     @Test
+    public void shouldValidateKafkaMistypedKeyHeaderNames() throws SAXException, IOException {
+        String xml = """
+                <test name="KafkaEndpoints" xmlns="http://citrusframework.org/schema/xml/testcase">
+                  <endpoints>
+                    <kafka name="default" topic="orders" mistyped-key-header-names="CamelKafkaKey,KafkaKey"/>
+                    <kafka><asynchronous name="async" topic="orders" mistyped-key-header-names="CamelKafkaKey,KafkaKey"/></kafka>
+                    <kafka><synchronous name="sync" topic="orders" mistyped-key-header-names="CamelKafkaKey,KafkaKey"/></kafka>
+                  </endpoints>
+                  <actions/>
+                </test>
+                """;
+        loadSchema(SCHEMA).newValidator().validate(new StreamSource(new StringReader(xml)));
+    }
+
+    @Test
     public void shouldRejectKafkaSendWithoutMessage() throws SAXException, IOException {
         Schema schema = loadSchema(SCHEMA);
         String xml = """

@@ -158,8 +158,13 @@ public class KafkaEndpointsBuilder implements EndpointBuilder<Endpoint>, Referen
     @SchemaProperty(
             metadata = { @SchemaProperty.MetaData(key = "$comment", value = "group:produce") },
             description = "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.")
+    @XmlTransient
+    public void setMistypedKeyHeaderNames(List<String> headerNames) {
+        this.mistypedKeyHeaderNames = headerNames;
+    }
+
     @XmlAttribute(name = "mistyped-key-header-names")
-    public void setMistypedKeyHeaderNames(String headerNames) {
+    private void setMistypedKeyHeaderNamesAttribute(String headerNames) {
         this.mistypedKeyHeaderNames = Arrays.stream(headerNames.split(","))
                 .map(String::trim)
                 .filter(StringUtils::hasText)

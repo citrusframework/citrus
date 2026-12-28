@@ -134,6 +134,7 @@
             <externalEndpoint>jmxHelloClient</externalEndpoint>
             <externalEndpoint>jmxHelloServer</externalEndpoint>
             <externalEndpoint>k8sClient</externalEndpoint>
+            <externalEndpoint>kafkaProducer</externalEndpoint>
             <externalEndpoint>rmiHelloClient2499</externalEndpoint>
             <externalEndpoint>rmiHelloServer2499</externalEndpoint>
             <externalEndpoint>rmiNewsClient2499</externalEndpoint>

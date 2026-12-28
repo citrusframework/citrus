@@ -1104,6 +1104,7 @@
           <xs:attribute name="key-deserializer" type="xs:string"/>
           <xs:attribute name="value-serializer" type="xs:string"/>
           <xs:attribute name="value-deserializer" type="xs:string"/>
+          <xs:attribute name="mistyped-key-header-names" type="xs:string"/>
           <xs:attribute name="producer-properties" type="xs:string"/>
           <xs:attribute name="consumer-properties" type="xs:string"/>
           <xs:attribute name="use-thread-safe-consumer" type="xs:boolean" default="false"/>
@@ -1132,6 +1133,7 @@
           <xs:attribute name="key-deserializer" type="xs:string"/>
           <xs:attribute name="value-serializer" type="xs:string"/>
           <xs:attribute name="value-deserializer" type="xs:string"/>
+          <xs:attribute name="mistyped-key-header-names" type="xs:string"/>
           <xs:attribute name="producer-properties" type="xs:string"/>
           <xs:attribute name="consumer-properties" type="xs:string"/>
           <xs:attribute name="thread-safe-consumer" type="xs:boolean" default="false"/>
@@ -1154,6 +1156,7 @@
     <xs:attribute name="key-deserializer" type="xs:string"/>
     <xs:attribute name="value-serializer" type="xs:string"/>
     <xs:attribute name="value-deserializer" type="xs:string"/>
+    <xs:attribute name="mistyped-key-header-names" type="xs:string"/>
     <xs:attribute name="use-thread-safe-consumer" type="xs:boolean" default="false"/>
     <xs:attribute name="actor" type="xs:string"/>
     <xs:attribute name="timeout" type="xs:string"/>

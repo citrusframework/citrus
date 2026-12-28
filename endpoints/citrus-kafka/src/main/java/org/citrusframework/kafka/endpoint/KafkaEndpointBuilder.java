@@ -348,7 +348,7 @@ public class KafkaEndpointBuilder extends AbstractEndpointBuilder<KafkaEndpoint>
     }
 
     @XmlAttribute(name = "mistyped-key-header-names")
-    public void setMistypedKeyHeaderNames(String headerNames) {
+    private void setMistypedKeyHeaderNamesAttribute(String headerNames) {
         mistypedKeyHeaderNames(Arrays.stream(headerNames.split(","))
                 .map(String::trim)
                 .filter(StringUtils::hasText)
