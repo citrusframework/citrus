@@ -180,6 +180,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 throw new TestCaseFailedException(e);
             }
         } else {
+            startTime = null;
             testResult = getTestResultInstanceProvider(context).createSkipped(this);
             addTestResultDetails(context);
             context.getTestListeners().onTestSkipped(this);
@@ -359,7 +360,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
     @Override
     public void fail(Throwable throwable) {
-        setTestResult(failed(getName(), testClass.getName(), throwable).withStartTime(startTime));
+        Instant failureStartTime = startTime != null ? startTime : Instant.now();
+        setTestResult(failed(getName(), testClass.getName(), throwable).withStartTime(failureStartTime));
         completeTestResultWithDuration();
     }
 

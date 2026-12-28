@@ -510,9 +510,24 @@ with the actions it runs nested underneath:
 {
   "name": "foo behavior",
   "path": "actions.0.foo behavior",
+  "status": "SUCCESS",
+  "startTime": "2026-01-15T10:15:30.120Z",
+  "duration": 8,
   "actions": [
-    { "name": "create-variables", "path": "actions.0.foo behavior.actions.0.create-variables" },
-    { "name": "echo", "path": "actions.0.foo behavior.actions.1.echo" }
+    {
+      "name": "create-variables",
+      "path": "actions.0.foo behavior.actions.0.create-variables",
+      "status": "SUCCESS",
+      "startTime": "2026-01-15T10:15:30.121Z",
+      "duration": 2
+    },
+    {
+      "name": "echo",
+      "path": "actions.0.foo behavior.actions.1.echo",
+      "status": "SUCCESS",
+      "startTime": "2026-01-15T10:15:30.125Z",
+      "duration": 1
+    }
   ]
 }
 ----

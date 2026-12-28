@@ -2755,14 +2755,14 @@ public class TestFlowReporterTest {
         return resource;
     }
 
-    /**
-     * Text of the array or object value of the given property, up to its closing bracket.
-     */
     /** Removes the start time and the duration of all steps, because they are different in each run. */
     private static String withoutTimes(String report) {
         return report.replaceAll(",?\\R *\"?startTime\"?: \"[^\"]+\",?\\R *\"?duration\"?: \\d+", "");
     }
 
+    /**
+     * Text of the array or object value of the given property, up to its closing bracket.
+     */
     private static String jsonSection(String json, String property) {
         int start = json.indexOf("\"%s\"".formatted(property));
         if (start < 0) {

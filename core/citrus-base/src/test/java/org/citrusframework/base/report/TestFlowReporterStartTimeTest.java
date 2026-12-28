@@ -95,6 +95,18 @@ class TestFlowReporterStartTimeTest {
     }
 
     @Test
+    void disabledTestHasNoStartTimeAfterAnEnabledRun() {
+        FlowReportFixture fixture = new FlowReportFixture("disabled-after-run", step("a")).execute();
+        assertThat(fixture.test.getTestResult().getStartTime()).isNotNull();
+
+        fixture.test.getMetaInfo().setStatus(TestCaseMetaInfo.Status.DISABLED);
+        fixture.execute();
+
+        assertThat(fixture.test.getTestResult().isSkipped()).isTrue();
+        assertThat(fixture.test.getTestResult().getStartTime()).isNull();
+    }
+
+    @Test
     void repeatedRunHasItsOwnStartTime() {
         FlowReportFixture fixture = new FlowReportFixture("again", step("a")).execute();
         Instant first = fixture.test.getTestResult().getStartTime();
