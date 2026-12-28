@@ -179,25 +179,42 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         private void end(RESULT status) {
-            if (timing != null) {
-                timing = timing.end();
+            synchronized (iterations) {
+                if (this.status != null) {
+                    return;
+                }
+                if (timing != null) {
+                    timing = timing.end();
+                }
+                this.status = status;
             }
-            this.status = status;
         }
 
         private void startIteration() {
-            iterating = true;
-            // only the thread that runs the loop starts iterations
-            iterations.add(new Iteration(null, Timing.start()));
-            currentIteration = iterations.size() - 1;
+            synchronized (iterations) {
+                if (status != null) {
+                    // the loop has ended, a late callback of an abandoned worker must not add iterations
+                    return;
+                }
+                iterating = true;
+                // only the thread that runs the loop starts iterations
+                iterations.add(new Iteration(null, Timing.start()));
+                currentIteration = iterations.size() - 1;
+            }
         }
 
         private void endIteration(RESULT status) {
-            if (currentIteration != NO_ITERATION) {
-                Iteration iteration = iterations.get(currentIteration);
-                iterations.set(currentIteration, new Iteration(status, iteration.timing().end()));
+            synchronized (iterations) {
+                if (this.status != null) {
+                    // the loop has ended, a late callback of an abandoned worker must not change iterations
+                    return;
+                }
+                if (currentIteration != NO_ITERATION) {
+                    Iteration iteration = iterations.get(currentIteration);
+                    iterations.set(currentIteration, new Iteration(status, iteration.timing().end()));
+                }
+                currentIteration = NO_ITERATION;
             }
-            currentIteration = NO_ITERATION;
         }
 
         private List<Iteration> iterations() {
@@ -668,6 +685,10 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     /** Uses callback order when complete, and matches legacy partial listener data by action occurrence. */
     private RenderSelection nestedExecutionsForRender(String testId, TestActionContainer container,
             NestedExecution containerExecution) {
+        if (containerExecution != null && containerExecution.status == RESULT.SKIP) {
+            // a skipped container has done nothing, so it must not render children of an earlier execution
+            return new RenderSelection(List.of(), false);
+        }
         List<NestedExecution> recorded = findNestedExecutions(testId, container);
         boolean legacyFallback = containerExecution == null;
         if (containerExecution != null) {

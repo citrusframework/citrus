@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActionResult;
+import org.citrusframework.TestResult.RESULT;
 import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.container.Async;
 import org.citrusframework.container.Conditional;
@@ -296,6 +297,9 @@ class TestFlowReporterIterationTest {
         assertThat(stepsPerIteration(retry)).containsExactly(List.of("0.repeat"), List.of("1.repeat"));
         TestActionResult first = retry.getIterations().get(0).getActions().get(0);
         assertThat(first.getError()).isEqualTo("Iteration reached timeout!");
+        assertThat(first.getIterations()).hasSize(1);
+        assertThat(first.getIterations().get(0).getStatus()).isEqualTo(RESULT.FAILURE);
+        assertThat(first.getIterations().get(0).getDuration()).isNull();
         TestActionResult second = retry.getIterations().get(1).getActions().get(0);
         assertThat(second.isSuccess()).isTrue();
         assertThat(runsPerExecution).hasSize(2);

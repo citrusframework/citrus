@@ -157,6 +157,25 @@ class TestFlowReporterStepStatusTest {
     }
 
     @Test
+    void doesNotListStepsOfDisabledNestedContainer() {
+        AtomicBoolean disabled = new AtomicBoolean();
+        Sequence child = new Sequence(new Sequence.Builder().actions(step("a"))) {
+            @Override
+            public boolean isDisabled(TestContext context) {
+                return disabled.get();
+            }
+        };
+        Sequence parent = new Sequence.Builder()
+                .actions(child, step("disable", context -> disabled.set(true)), child)
+                .build();
+        FlowReportFixture fixture = new FlowReportFixture("nested-container-off", parent).execute();
+
+        assertThat(fixture.action(0).getActions().get(0).getActions()).hasSize(1);
+        assertThat(fixture.action(0).getActions().get(2).getStatus()).isEqualTo(RESULT.SKIP);
+        assertThat(fixture.action(0).getActions().get(2).getActions()).isEmpty();
+    }
+
+    @Test
     void doesNotShowMessageOfEarlierRunOnSkippedStep() {
         AtomicBoolean disabled = new AtomicBoolean();
         TestAction messageStep = new MessageStep(disabled);
