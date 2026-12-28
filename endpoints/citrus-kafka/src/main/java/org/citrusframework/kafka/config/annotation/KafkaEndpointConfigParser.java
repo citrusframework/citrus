@@ -16,6 +16,7 @@
 
 package org.citrusframework.kafka.config.annotation;
 
+import java.util.List;
 import java.util.Map;
 
 import org.citrusframework.TestActor;
@@ -59,6 +60,10 @@ public class KafkaEndpointConfigParser implements AnnotationConfigParser<KafkaEn
         }
 
         builder.consumerGroup(context.replaceDynamicContentInString(annotation.consumerGroup()));
+
+        if (annotation.mistypedKeyHeaderNames().length > 0) {
+            builder.mistypedKeyHeaderNames(List.of(annotation.mistypedKeyHeaderNames()));
+        }
 
         if (StringUtils.hasText(annotation.producerProperties())) {
             builder.producerProperties(referenceResolver.resolve(annotation.producerProperties(), Map.class));

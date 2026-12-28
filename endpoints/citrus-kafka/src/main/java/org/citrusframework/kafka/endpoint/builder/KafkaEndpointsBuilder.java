@@ -16,6 +16,9 @@
 
 package org.citrusframework.kafka.endpoint.builder;
 
+import java.util.Arrays;
+import java.util.List;
+
 import jakarta.annotation.Nullable;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
@@ -27,6 +30,7 @@ import org.citrusframework.endpoint.EndpointBuilder;
 import org.citrusframework.kafka.endpoint.KafkaEndpointBuilder;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
+import org.citrusframework.util.StringUtils;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 
@@ -52,6 +56,7 @@ public class KafkaEndpointsBuilder implements EndpointBuilder<Endpoint>, Referen
     private String offsetReset;
     private String clientId;
     private String consumerGroup;
+    private List<String> mistypedKeyHeaderNames;
     private String messageConverter;
     private String headerMapper;
     private String keySerializer;
@@ -150,6 +155,22 @@ public class KafkaEndpointsBuilder implements EndpointBuilder<Endpoint>, Referen
         this.consumerGroup = group;
     }
 
+    @SchemaProperty(
+            metadata = { @SchemaProperty.MetaData(key = "$comment", value = "group:produce") },
+            description = "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.")
+    @XmlAttribute(name = "mistyped-key-header-names")
+    public void setMistypedKeyHeaderNames(String headerNames) {
+        this.mistypedKeyHeaderNames = Arrays.stream(headerNames.split(","))
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .toList();
+    }
+
+    public KafkaEndpointsBuilder mistypedKeyHeaderNames(List<String> headerNames) {
+        this.mistypedKeyHeaderNames = headerNames;
+        return this;
+    }
+
     @SchemaProperty(advanced = true, description = "Sets the message converter as a bean reference.")
     @XmlAttribute(name = "message-converter")
     public void setMessageConverter(String messageConverter) {
@@ -240,6 +261,9 @@ public class KafkaEndpointsBuilder implements EndpointBuilder<Endpoint>, Referen
         }
         if (consumerGroup != null) {
             delegate.setConsumerGroup(consumerGroup);
+        }
+        if (mistypedKeyHeaderNames != null) {
+            delegate.mistypedKeyHeaderNames(mistypedKeyHeaderNames);
         }
         if (messageConverter != null) {
             delegate.setMessageConverter(messageConverter);

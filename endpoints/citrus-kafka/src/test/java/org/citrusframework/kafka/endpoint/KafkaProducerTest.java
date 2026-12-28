@@ -190,10 +190,11 @@ public class KafkaProducerTest extends AbstractUnitTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    public void shouldWarnOnCamelKafkaKeyWithoutMessageKey() {
+    public void shouldWarnOnConfiguredMistypedKeyHeaderWithoutMessageKey() {
         KafkaEndpoint endpoint = new KafkaEndpoint();
         endpoint.createProducer().setProducer(kafkaProducer);
         endpoint.getEndpointConfiguration().setTopic("default");
+        endpoint.getEndpointConfiguration().setMistypedKeyHeaderNames(List.of("CamelKafkaKey", "KafkaKey"));
         Message message = new KafkaMessage("foo").setHeader("CamelKafkaKey", "order-123");
 
         TestAppender appender = new TestAppender();
@@ -233,10 +234,51 @@ public class KafkaProducerTest extends AbstractUnitTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    public void shouldNotWarnOnUnconfiguredCamelKafkaKeyHeader() {
+        KafkaEndpoint endpoint = new KafkaEndpoint();
+        endpoint.createProducer().setProducer(kafkaProducer);
+        endpoint.getEndpointConfiguration().setTopic("default");
+        Message message = new KafkaMessage("foo").setHeader("CamelKafkaKey", "order-123");
+
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(org.citrusframework.kafka.endpoint.KafkaProducer.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            reset(kafkaProducer);
+            when(kafkaProducer.send(any(ProducerRecord.class))).thenAnswer((Answer<Future<RecordMetadata>>) invocation -> {
+                ProducerRecord producerRecord = invocation.getArgument(0);
+
+                Assertions.assertNull(producerRecord.key());
+                Assertions.assertNotNull(producerRecord.headers().lastHeader("CamelKafkaKey"));
+
+                ProduceRequestResult result = new ProduceRequestResult(new TopicPartition("default", 0));
+                result.set(0, 0, null);
+                result.done();
+                return new FutureRecordMetadata(result, 0, System.currentTimeMillis(), 0, 1, Time.SYSTEM);
+            });
+
+            endpoint.createProducer().send(message, context);
+
+            assertThat(appender.messages)
+                    .noneMatch(logMessage -> logMessage.contains("CamelKafkaKey"));
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     public void shouldNotWarnWhenMessageKeyPresent() {
         KafkaEndpoint endpoint = new KafkaEndpoint();
         endpoint.createProducer().setProducer(kafkaProducer);
         endpoint.getEndpointConfiguration().setTopic("default");
+        endpoint.getEndpointConfiguration().setMistypedKeyHeaderNames(List.of("CamelKafkaKey"));
         KafkaMessage message = new KafkaMessage("foo");
         message.messageKey("order-123");
         message.setHeader("CamelKafkaKey", "wrong");

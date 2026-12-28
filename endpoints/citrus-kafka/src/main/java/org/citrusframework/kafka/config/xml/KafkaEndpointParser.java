@@ -16,9 +16,12 @@
 
 package org.citrusframework.kafka.config.xml;
 
+import java.util.Arrays;
+
 import org.apache.commons.lang3.RandomStringUtils;
 import org.citrusframework.spring.config.xml.AbstractEndpointParser;
 import org.citrusframework.endpoint.Endpoint;
+import org.citrusframework.util.StringUtils;
 import org.citrusframework.endpoint.EndpointConfiguration;
 import org.citrusframework.kafka.endpoint.KafkaEndpoint;
 import org.citrusframework.kafka.endpoint.KafkaEndpointConfiguration;
@@ -56,6 +59,14 @@ public class KafkaEndpointParser extends AbstractEndpointParser {
         setPropertyValue(endpointConfiguration, element.getAttribute("auto-commit"), "autoCommit");
         setPropertyValue(endpointConfiguration, element.getAttribute("auto-commit-interval"), "autoCommitInterval");
         setPropertyValue(endpointConfiguration, element.getAttribute("offset-reset"), "offsetReset");
+
+        String mistypedKeyHeaderNames = element.getAttribute("mistyped-key-header-names");
+        if (StringUtils.hasText(mistypedKeyHeaderNames)) {
+            endpointConfiguration.addPropertyValue("mistypedKeyHeaderNames", Arrays.stream(mistypedKeyHeaderNames.split(","))
+                    .map(String::trim)
+                    .filter(StringUtils::hasText)
+                    .toList());
+        }
 
         if (parseBoolean(element.getAttribute("random-consumer-group"))) {
             setPropertyValue(endpointConfiguration, KAFKA_PREFIX + RandomStringUtils.insecure().nextAlphabetic(10).toLowerCase(), "consumerGroup");

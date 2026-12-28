@@ -428,6 +428,16 @@
           "title": "ValueSerializer",
           "description": "Sets the fully qualified value serializer type class name.",
           "$comment": "group:serialize"
+        },
+        "mistypedKeyHeaderNames": {
+          "title": "MistypedKeyHeaderNames",
+          "description": "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.",
+          "$comment": "group:produce",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "$comment": "group:produce"
+          }
         }
       },
       "additionalProperties": false
@@ -1049,6 +1059,16 @@
           "title": "ValueSerializer",
           "description": "Sets the fully qualified value serializer type class name.",
           "$comment": "group:serialize"
+        },
+        "mistypedKeyHeaderNames": {
+          "title": "MistypedKeyHeaderNames",
+          "description": "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.",
+          "$comment": "group:produce",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "$comment": "group:produce"
+          }
         }
       },
       "additionalProperties": false

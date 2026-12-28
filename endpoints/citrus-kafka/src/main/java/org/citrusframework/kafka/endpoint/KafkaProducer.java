@@ -101,8 +101,11 @@ public class KafkaProducer implements Producer {
 
         logger.debug("Sending Kafka stream message to topic: '{}'", topic);
 
-        if (message.getHeader("CamelKafkaKey") != null && message.getHeader(KafkaMessageHeaders.MESSAGE_KEY) == null) {
-            logger.warn("Header 'CamelKafkaKey' is not used as the Kafka record key. Use '{}' instead.", KafkaMessageHeaders.MESSAGE_KEY);
+        if (message.getHeader(KafkaMessageHeaders.MESSAGE_KEY) == null) {
+            endpointConfiguration.getMistypedKeyHeaderNames().stream()
+                    .filter(headerName -> message.getHeader(headerName) != null)
+                    .distinct()
+                    .forEach(headerName -> logger.warn("Header '{}' is not used as the Kafka record key. Use '{}' instead.", headerName, KafkaMessageHeaders.MESSAGE_KEY));
         }
 
         try {

@@ -17,6 +17,7 @@
 package org.citrusframework.kafka.endpoint;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -328,6 +329,30 @@ public class KafkaEndpointBuilder extends AbstractEndpointBuilder<KafkaEndpoint>
         } catch (ClassNotFoundException e) {
             throw new CitrusRuntimeException("Failed to set value deserializer type", e);
         }
+    }
+
+    /**
+     * Sets message header names that are common mistakes for the Kafka record key header.
+     */
+    public KafkaEndpointBuilder mistypedKeyHeaderNames(List<String> headerNames) {
+        endpoint.getEndpointConfiguration().setMistypedKeyHeaderNames(headerNames);
+        return this;
+    }
+
+    @SchemaProperty(
+            metadata = { @SchemaProperty.MetaData(key = "$comment", value = "group:produce") },
+            description = "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.")
+    @XmlTransient
+    public void setMistypedKeyHeaderNames(List<String> headerNames) {
+        mistypedKeyHeaderNames(headerNames);
+    }
+
+    @XmlAttribute(name = "mistyped-key-header-names")
+    public void setMistypedKeyHeaderNames(String headerNames) {
+        mistypedKeyHeaderNames(Arrays.stream(headerNames.split(","))
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .toList());
     }
 
     /**

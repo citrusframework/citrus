@@ -16,9 +16,11 @@
 
 package org.citrusframework.kafka.endpoint.builder;
 
+import java.util.List;
 import java.util.Map;
 
 import org.citrusframework.endpoint.EndpointBuilder;
+import org.citrusframework.kafka.endpoint.KafkaEndpoint;
 import org.citrusframework.kafka.endpoint.KafkaEndpointBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -41,5 +43,20 @@ public class KafkaEndpointsTest {
         Assertions.assertEquals(KafkaEndpointBuilder.class, EndpointBuilder.lookup("kafka.sync").get().getClass());
         Assertions.assertTrue(EndpointBuilder.lookup("kafka.async").isPresent());
         Assertions.assertEquals(KafkaEndpointBuilder.class, EndpointBuilder.lookup("kafka.async").get().getClass());
+    }
+
+    @Test
+    public void shouldConfigureMistypedKeyHeaderNames() {
+        KafkaEndpoint endpoint = new KafkaEndpointBuilder()
+                .mistypedKeyHeaderNames(List.of("CamelKafkaKey", "KafkaKey"))
+                .build();
+        Assertions.assertEquals(List.of("CamelKafkaKey", "KafkaKey"),
+                endpoint.getEndpointConfiguration().getMistypedKeyHeaderNames());
+
+        KafkaEndpointsBuilder endpointsBuilder = new KafkaEndpointsBuilder();
+        endpointsBuilder.setMistypedKeyHeaderNames("CamelKafkaKey, KafkaKey");
+        KafkaEndpoint endpointFromBuilder = (KafkaEndpoint) endpointsBuilder.build();
+        Assertions.assertEquals(List.of("CamelKafkaKey", "KafkaKey"),
+                endpointFromBuilder.getEndpointConfiguration().getMistypedKeyHeaderNames());
     }
 }

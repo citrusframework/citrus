@@ -417,8 +417,10 @@ The YAML and XML DSL provide a first-class `key` field for Kafka send operations
 </kafka>
 ----
 
-NOTE: A `CamelKafkaKey` header is not interpreted as the Kafka record key. Citrus logs a warning when a message sent to Kafka
-uses that header without `citrus_kafka_messageKey`, and the debug log for a sent record includes the record key.
+NOTE: Only `citrus_kafka_messageKey` is interpreted as the Kafka record key. To catch commonly mistyped header names, configure
+`mistyped-key-header-names` on the Kafka endpoint (for example `CamelKafkaKey,KafkaKey`), or use `mistypedKeyHeaderNames` in
+`@KafkaEndpointConfig`. Citrus logs a warning when a sent message contains one of those configured headers without
+`citrus_kafka_messageKey`. The debug log for a sent record includes the record key.
 
 TIP: Typing of message header entries may also be of interest in order to meet the Kafka standards. For instance the following
 message key is of type `java.lang.Integer` and is therefore transferred via Kafka's key-serializer as an integer value. You need
