@@ -20962,6 +20962,10 @@
                           "title": "Type",
                           "description": "The script type.",
                           "default": "groovy"
+                        },
+                        "value": {
+                          "type": "string",
+                          "title": "Value"
                         }
                       },
                       "additionalProperties": false,

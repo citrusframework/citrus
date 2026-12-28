@@ -37,6 +37,7 @@ public class Kafka implements TestActionBuilder<TestAction>, ReferenceResolverAw
 
     private SendMessageAction.SendMessageActionBuilder<?, ?, ?> builder;
 
+    private Send send;
     private String description;
     private String actor;
     private ReferenceResolver referenceResolver;
@@ -56,6 +57,7 @@ public class Kafka implements TestActionBuilder<TestAction>, ReferenceResolverAw
 
     @SchemaProperty(kind = SchemaProperty.Kind.ACTION, group = KAFKA_GROUP, module = KAFKA_MODULE, description = "Send a message to a Kafka topic.")
     public void setSend(Send value) {
+        this.send = value;
         SendMessageAction.SendMessageActionBuilder<?, ?, ?> sendBuilder = new SendMessageAction.Builder()
                 .name("kafka:send")
                 .description(description);
@@ -78,8 +80,9 @@ public class Kafka implements TestActionBuilder<TestAction>, ReferenceResolverAw
             throw new IllegalStateException("Missing Kafka send operation");
         }
 
-        if (referenceResolver != null && actor != null) {
-            builder.actor(referenceResolver.resolve(actor, TestActor.class));
+        String actorName = actor != null ? actor : (send != null ? send.actor : null);
+        if (referenceResolver != null && actorName != null) {
+            builder.actor(referenceResolver.resolve(actorName, TestActor.class));
         }
 
         return builder.build();

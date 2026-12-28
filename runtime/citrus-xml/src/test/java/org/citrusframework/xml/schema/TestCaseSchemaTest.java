@@ -18,6 +18,7 @@ package org.citrusframework.xml.schema;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -59,6 +60,27 @@ public class TestCaseSchemaTest {
     @Test
     public void shouldValidateSchemaSample() throws SAXException, IOException {
         validate(loadSchema(SCHEMA), SAMPLE);
+    }
+
+    @Test
+    public void shouldValidateKafkaXmlAgainstVersionedSchema() throws SAXException, IOException, URISyntaxException {
+        validate(loadSchema(findVersionedSchema()), "org/citrusframework/xml/schema/kafka-send.citrus.it.xml");
+    }
+
+    @Test
+    public void shouldRejectKafkaSendWithoutMessage() throws SAXException, IOException {
+        Schema schema = loadSchema(SCHEMA);
+        String xml = """
+                <test name="KafkaSendInvalid" xmlns="http://citrusframework.org/schema/xml/testcase">
+                  <actions>
+                    <kafka>
+                      <send endpoint="kafkaProducer" key="order-123"/>
+                    </kafka>
+                  </actions>
+                </test>
+                """;
+        Assertions.assertThrows(SAXException.class,
+                () -> schema.newValidator().validate(new StreamSource(new StringReader(xml))));
     }
 
     @ParameterizedTest

@@ -16,6 +16,7 @@
 
 package org.citrusframework.kafka.endpoint;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -208,6 +209,9 @@ public class KafkaProducerTest extends AbstractUnitTest {
                 ProducerRecord producerRecord = invocation.getArgument(0);
 
                 Assertions.assertNull(producerRecord.key());
+                var camelKafkaKeyHeader = producerRecord.headers().lastHeader("CamelKafkaKey");
+                Assertions.assertNotNull(camelKafkaKeyHeader);
+                Assertions.assertEquals("order-123", new String(camelKafkaKeyHeader.value(), StandardCharsets.UTF_8));
 
                 ProduceRequestResult result = new ProduceRequestResult(new TopicPartition("default", 0));
                 result.set(0, 0, null);

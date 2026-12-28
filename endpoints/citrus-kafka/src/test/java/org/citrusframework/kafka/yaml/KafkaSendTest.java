@@ -18,6 +18,7 @@ package org.citrusframework.kafka.yaml;
 
 import java.util.List;
 
+import org.citrusframework.TestActor;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.message.DefaultMessageQueue;
 import org.citrusframework.message.MessageQueue;
@@ -68,6 +69,22 @@ public class KafkaSendTest extends AbstractYamlActionTest {
         DefaultMessageBuilder messageBuilder = (DefaultMessageBuilder) action.getMessageBuilder();
 
         Assertions.assertEquals("order-123", messageBuilder.buildMessageHeaders(context).get("citrus_kafka_messageKey"));
+    }
+
+    @Test
+    public void shouldResolveKafkaSendActor() {
+        TestActor actor = new TestActor("myActor");
+        context.getReferenceResolver().bind("myActor", actor);
+
+        Kafka kafka = new Kafka();
+        kafka.setReferenceResolver(context.getReferenceResolver());
+        Kafka.Send send = newSend();
+        send.setActor("myActor");
+        kafka.setSend(send);
+
+        SendMessageAction action = (SendMessageAction) kafka.build();
+
+        Assertions.assertEquals(actor, action.getActor());
     }
 
     @Test
