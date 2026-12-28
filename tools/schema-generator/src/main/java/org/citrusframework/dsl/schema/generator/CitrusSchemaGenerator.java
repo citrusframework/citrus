@@ -17,6 +17,7 @@
 package org.citrusframework.dsl.schema.generator;
 
 import java.io.IOException;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -75,6 +76,11 @@ public class CitrusSchemaGenerator {
     private static final String GENERIC_TEST_ACTION_DEFINITION_PREFIX = "TestActionBuilder_";
 
     public static void main(String[] args) {
+        // Parallel Maven builds run this generator several times in one JVM, each with its own class loader.
+        // Cached jar connections are shared between those class loaders, so the first one to be closed
+        // would break the reads of the others with "Stream closed".
+        URLConnection.setDefaultUseCaches("jar", false);
+
         try {
             Path outputDir = Path.of(args.length > 0 ? args[0] : "target/generated-resources/citrus-catalog");
             if (!outputDir.toFile().exists() && !outputDir.toFile().mkdirs()) {
