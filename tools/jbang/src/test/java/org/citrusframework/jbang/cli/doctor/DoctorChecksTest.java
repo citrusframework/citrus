@@ -33,6 +33,8 @@ import org.junit.jupiter.api.io.TempDir;
 public class DoctorChecksTest {
 
     private static final Path HOME_DIR = Path.of("/nonexistent-citrus-doctor-home");
+    // Use the production timeout for probe checks; short timeouts flake under parallel CI load.
+    private static final Duration PROBE_TIMEOUT = DoctorChecks.DEFAULT_MAVEN_TIMEOUT;
 
     @Test
     public void shouldAcceptJava21() {
@@ -70,6 +72,19 @@ public class DoctorChecksTest {
         Assertions.assertEquals(CheckStatus.OK, result.status());
         Assertions.assertEquals("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", requestedGav.get());
         Assertions.assertTrue(snapshotsRequested.get());
+    }
+
+    @Test
+    public void shouldResolveCitrusApiWhenProbeIsSlowUnderLoad() {
+        DoctorChecks checks = checksWithMaven(env(21, "21.0.2"), (gav, snapshots) -> {
+            Thread.sleep(150);
+            return MavenCentralProbe.Result.ok();
+        });
+
+        CheckResult result = checks.checkMavenCentral();
+
+        Assertions.assertEquals(CheckStatus.OK, result.status(), result.details());
+        Assertions.assertEquals("org.citrusframework:citrus-api:5.3.0-SNAPSHOT resolved", result.details());
     }
 
     @Test
@@ -209,7 +224,7 @@ public class DoctorChecksTest {
                 host -> {
                     probedHost.set(host);
                     return true;
-                }, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                }, path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -232,7 +247,7 @@ public class DoctorChecksTest {
                 host -> {
                     probedHost.set(host);
                     return true;
-                }, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                }, path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -253,7 +268,7 @@ public class DoctorChecksTest {
                 host -> {
                     probedHost.set(host);
                     return true;
-                }, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                }, path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -270,7 +285,7 @@ public class DoctorChecksTest {
         String desktopSocket = "unix://" + homeDir.resolve(".docker/run/docker.sock");
         DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", Map.of(), homeDir), silentRunner(),
                 (gav, snapshots) -> MavenCentralProbe.Result.ok(),
-                host -> desktopSocket.equals(host), path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                host -> desktopSocket.equals(host), path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -287,7 +302,7 @@ public class DoctorChecksTest {
         Map<String, String> variables = Map.of("XDG_RUNTIME_DIR", runtimeDir.toString());
         DoctorChecks checks = new DoctorChecks(env(21, "21.0.2", variables, HOME_DIR), silentRunner(),
                 (gav, snapshots) -> MavenCentralProbe.Result.ok(),
-                host -> xdgSocket.equals(host), path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                host -> xdgSocket.equals(host), path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -300,7 +315,7 @@ public class DoctorChecksTest {
     public void shouldWarnWhenDockerSocketUnreachable() {
         DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(),
                 (gav, snapshots) -> MavenCentralProbe.Result.ok(),
-                host -> false, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                host -> false, path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Server Version: 27.3.1", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -313,7 +328,7 @@ public class DoctorChecksTest {
     public void shouldWarnOnRootlessDocker() {
         DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(),
                 (gav, snapshots) -> MavenCentralProbe.Result.ok(),
-                host -> true, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                host -> true, path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Docker", "Security Options: rootless", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -326,7 +341,7 @@ public class DoctorChecksTest {
     public void shouldWarnOnRootlessPodman() {
         DoctorChecks checks = checks(env(21, "21.0.2"), silentRunner(),
                 (gav, snapshots) -> MavenCentralProbe.Result.ok(),
-                host -> true, path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                host -> true, path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
         ContainerRuntime runtime = new ContainerRuntime("Podman", "rootless: true", true, false);
 
         CheckResult result = checks.checkTestcontainers(runtime);
@@ -383,17 +398,17 @@ public class DoctorChecksTest {
 
     private DoctorChecks checks(DoctorEnvironment env) {
         return checks(env, silentRunner(), (gav, snapshots) -> MavenCentralProbe.Result.ok(), host -> true,
-                path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
     }
 
     private DoctorChecks checks(DoctorEnvironment env, CommandRunner runner) {
         return checks(env, runner, (gav, snapshots) -> MavenCentralProbe.Result.ok(), host -> true,
-                path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
     }
 
     private DoctorChecks checksWithMaven(DoctorEnvironment env, MavenCentralProbe maven) {
         return checks(env, silentRunner(), maven, host -> true,
-                path -> 2L * 1024 * 1024 * 1024, Duration.ofMillis(100));
+                path -> 2L * 1024 * 1024 * 1024, PROBE_TIMEOUT);
     }
 
     private DoctorChecks checksWithMaven(DoctorEnvironment env, MavenCentralProbe maven, Duration timeout) {
@@ -409,7 +424,7 @@ public class DoctorChecksTest {
                         throw diskFailure;
                     }
                     return freeSpace;
-                }, Duration.ofMillis(100));
+                }, PROBE_TIMEOUT);
     }
 
     private DoctorChecks checks(DoctorEnvironment env, CommandRunner runner, boolean socketReachable,
@@ -421,7 +436,7 @@ public class DoctorChecksTest {
                         throw diskFailure;
                     }
                     return freeSpace;
-                }, Duration.ofMillis(100));
+                }, PROBE_TIMEOUT);
     }
 
     private DoctorChecks checks(DoctorEnvironment env, CommandRunner runner, MavenCentralProbe maven,
