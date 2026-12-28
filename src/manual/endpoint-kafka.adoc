@@ -387,6 +387,39 @@ The header entries above are used in a send operation in order to overwrite the 
 and to specify the target partition of the producer record. These settings do only apply for the very specific send operation.
 Default values on the Kafka endpoint are overwritten respectively.
 
+=== Record Key in YAML and XML DSL
+
+The YAML and XML DSL provide a first-class `key` field for Kafka send operations. It sets the
+`citrus_kafka_messageKey` header used as the Kafka record key.
+
+.YAML
+[source,yaml,indent=0,role="primary"]
+----
+- kafka:
+    send:
+      endpoint: kafkaProducer
+      key: order-123
+      body:
+        data: '{"id":"order-123"}'
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<kafka>
+    <send endpoint="kafkaProducer" key="order-123">
+        <message>
+            <body>
+                <data>{"id":"order-123"}</data>
+            </body>
+        </message>
+    </send>
+</kafka>
+----
+
+NOTE: A `CamelKafkaKey` header is not interpreted as the Kafka record key. Citrus logs a warning when a message sent to Kafka
+uses that header without `citrus_kafka_messageKey`, and the debug log for a sent record includes the record key.
+
 TIP: Typing of message header entries may also be of interest in order to meet the Kafka standards. For instance the following
 message key is of type `java.lang.Integer` and is therefore transferred via Kafka's key-serializer as an integer value. You need
 to set the header type to `integer` and use a `org.apache.kafka.common.serialization.IntegerSerializer` as key-serializer on
