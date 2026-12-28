@@ -31,6 +31,7 @@ import org.citrusframework.kafka.endpoint.selector.KafkaMessageSelectorFactory;
 import org.citrusframework.kafka.message.KafkaMessageConverter;
 import org.citrusframework.kafka.message.KafkaMessageHeaderMapper;
 import org.citrusframework.kafka.message.KafkaMessageHeaders;
+import org.citrusframework.util.StringUtils;
 
 public class KafkaEndpointConfiguration extends AbstractPollableEndpointConfiguration {
 
@@ -124,11 +125,16 @@ public class KafkaEndpointConfiguration extends AbstractPollableEndpointConfigur
     }
 
     public List<String> getMistypedKeyHeaderNames() {
-        return mistypedKeyHeaderNames;
+        return List.copyOf(mistypedKeyHeaderNames);
     }
 
     public void setMistypedKeyHeaderNames(List<String> mistypedKeyHeaderNames) {
-        this.mistypedKeyHeaderNames = mistypedKeyHeaderNames != null ? mistypedKeyHeaderNames : new ArrayList<>();
+        this.mistypedKeyHeaderNames = mistypedKeyHeaderNames == null
+                ? new ArrayList<>()
+                : mistypedKeyHeaderNames.stream()
+                        .filter(StringUtils::hasText)
+                        .map(String::trim)
+                        .toList();
     }
 
     public String getTopic() {

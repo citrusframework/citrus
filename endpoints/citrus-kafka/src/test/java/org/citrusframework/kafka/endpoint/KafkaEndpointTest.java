@@ -16,6 +16,9 @@
 
 package org.citrusframework.kafka.endpoint;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -451,5 +454,46 @@ public class KafkaEndpointTest {
         assertThat(fixture.getEndpointConfiguration().getTopic()).isEqualTo("test-topic");
         assertThat(fixture.getEndpointConfiguration().getConsumerGroup()).isEqualTo("citrus_kafka_group");
         assertThat(fixture.getEndpointConfiguration().getOffsetReset()).isEqualTo("earliest");
+    }
+
+    @Test
+    public void mistypedKeyHeaderNames_defaultsEmpty() {
+        var fixture = new KafkaEndpointConfiguration();
+
+        assertThat(fixture.getMistypedKeyHeaderNames()).isEmpty();
+    }
+
+    @Test
+    public void mistypedKeyHeaderNames_normalizesInput() {
+        var fixture = new KafkaEndpointConfiguration();
+
+        fixture.setMistypedKeyHeaderNames(Arrays.asList(" CamelKafkaKey ", " ", "", "KafkaKey"));
+
+        assertThat(fixture.getMistypedKeyHeaderNames())
+                .containsExactly("CamelKafkaKey", "KafkaKey");
+    }
+
+    @Test
+    public void mistypedKeyHeaderNames_getterReturnsImmutableCopy() {
+        var fixture = new KafkaEndpointConfiguration();
+        ArrayList<String> headerNames = new ArrayList<>();
+        headerNames.add("CamelKafkaKey");
+        fixture.setMistypedKeyHeaderNames(headerNames);
+
+        headerNames.add("KafkaKey");
+
+        assertThat(fixture.getMistypedKeyHeaderNames()).containsExactly("CamelKafkaKey");
+        assertThat(org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
+                () -> fixture.getMistypedKeyHeaderNames().add("KafkaKey"))).isNotNull();
+    }
+
+    @Test
+    public void mistypedKeyHeaderNames_nullResetsToEmpty() {
+        var fixture = new KafkaEndpointConfiguration();
+        fixture.setMistypedKeyHeaderNames(List.of("CamelKafkaKey"));
+
+        fixture.setMistypedKeyHeaderNames(null);
+
+        assertThat(fixture.getMistypedKeyHeaderNames()).isEmpty();
     }
 }

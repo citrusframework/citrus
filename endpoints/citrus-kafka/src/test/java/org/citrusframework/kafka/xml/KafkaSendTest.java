@@ -16,15 +16,19 @@
 
 package org.citrusframework.kafka.xml;
 
+import org.citrusframework.TestActor;
 import org.citrusframework.actions.SendMessageAction;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.DefaultMessageQueue;
 import org.citrusframework.message.MessageQueue;
 import org.citrusframework.validation.builder.DefaultMessageBuilder;
+import org.citrusframework.variable.dictionary.DataDictionary;
 import org.citrusframework.xml.actions.Message;
 import org.citrusframework.xml.actions.XmlTestActionBuilder;
 import org.citrusframework.xml.XmlTestLoader;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import static org.citrusframework.endpoint.direct.DirectEndpoints.direct;
 
@@ -93,6 +97,121 @@ public class KafkaSendTest extends AbstractXmlActionTest {
     }
 
     @Test
+    public void shouldResolveSendActor() {
+        TestActor actor = new TestActor("sendActor");
+        context.getReferenceResolver().bind("sendActor", actor);
+
+        Kafka kafka = new Kafka();
+        kafka.setReferenceResolver(context.getReferenceResolver());
+        Kafka.Send send = newSend();
+        send.setActor("sendActor");
+        kafka.setSend(send);
+
+        SendMessageAction action = kafka.build();
+
+        Assertions.assertEquals(actor, action.getActor());
+    }
+
+    @Test
+    public void shouldPreferOuterActorOverSendActor() {
+        TestActor outerActor = new TestActor("outerActor");
+        TestActor sendActor = new TestActor("sendActor");
+        context.getReferenceResolver().bind("outerActor", outerActor);
+        context.getReferenceResolver().bind("sendActor", sendActor);
+
+        Kafka kafka = new Kafka();
+        kafka.setReferenceResolver(context.getReferenceResolver());
+        kafka.setActor("outerActor");
+        Kafka.Send send = newSend();
+        send.setActor("sendActor");
+        kafka.setSend(send);
+
+        SendMessageAction action = kafka.build();
+
+        Assertions.assertEquals(outerActor, action.getActor());
+    }
+
+    @Test
+    public void shouldPreferOuterDescriptionOverSendDescription() {
+        Kafka kafka = new Kafka();
+        kafka.setDescription("outer description");
+        Kafka.Send send = newSend();
+        send.setDescription("send description");
+        kafka.setSend(send);
+
+        SendMessageAction action = kafka.build();
+
+        Assertions.assertEquals("outer description", action.getDescription());
+    }
+
+    @Test
+    public void shouldUseSendDescriptionWhenOuterDescriptionUnset() {
+        Kafka kafka = new Kafka();
+        Kafka.Send send = newSend();
+        send.setDescription("send description");
+        kafka.setSend(send);
+
+        SendMessageAction action = kafka.build();
+
+        Assertions.assertEquals("send description", action.getDescription());
+    }
+
+    @Test
+    public void shouldResolveDataDictionaryReference() {
+        DataDictionary<?> dictionary = Mockito.mock(DataDictionary.class);
+        context.getReferenceResolver().bind("myDictionary", dictionary);
+
+        Kafka kafka = new Kafka();
+        kafka.setReferenceResolver(context.getReferenceResolver());
+        Kafka.Send send = newSend();
+        Message message = new Message();
+        message.setDataDictionary("myDictionary");
+        send.setMessage(message);
+        kafka.setSend(send);
+
+        SendMessageAction action = kafka.build();
+
+        Assertions.assertEquals(dictionary, action.getDataDictionary());
+    }
+
+    @Test
+    public void shouldApplyForkExtractAndSchemaSettings() {
+        Kafka kafka = new Kafka();
+        Kafka.Send send = newSend();
+        send.setFork(true);
+
+        Message.Extract extract = new Message.Extract();
+        Message.Extract.Header header = new Message.Extract.Header();
+        header.setName("operation");
+        header.setVariable("operation");
+        extract.getHeaders().add(header);
+        send.setExtract(extract);
+
+        Message message = new Message();
+        message.setSchemaValidation(true);
+        message.setSchema("mySchema");
+        message.setSchemaRepository("mySchemaRepository");
+        send.setMessage(message);
+        kafka.setSend(send);
+
+        SendMessageAction action = kafka.build();
+
+        Assertions.assertTrue(action.isForkMode());
+        Assertions.assertEquals(1, action.getVariableExtractors().size());
+        Assertions.assertTrue(action.isSchemaValidation());
+        Assertions.assertEquals("mySchema", action.getSchema());
+        Assertions.assertEquals("mySchemaRepository", action.getSchemaRepository());
+    }
+
+    @Test
+    public void shouldThrowCitrusRuntimeExceptionWhenSendIsMissing() {
+        Kafka kafka = new Kafka();
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class, kafka::build);
+        Assertions.assertEquals("Missing Kafka send operation", exception.getMessage());
+    }
+
+    @Test
     public void shouldLoadKafkaSend() {
         XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/kafka/xml/kafka-send.citrus.it.xml");
 
@@ -106,5 +225,12 @@ public class KafkaSendTest extends AbstractXmlActionTest {
 
         Assertions.assertEquals("order-123", messageBuilder.buildMessageHeaders(context).get("citrus_kafka_messageKey"));
         Assertions.assertEquals("order-123", kafkaQueue.receive().getHeader("citrus_kafka_messageKey"));
+    }
+
+    private Kafka.Send newSend() {
+        Kafka.Send send = new Kafka.Send();
+        send.setMessage(new Message());
+        send.setEndpoint("kafkaProducer");
+        return send;
     }
 }

@@ -21261,7 +21261,7 @@
         },
         "process": {
           "title": "Process",
-          "description": "Process the message content when received.",
+          "description": "Process the message content before it is sent.",
           "$comment": "group:process",
           "type": "array",
           "items": {

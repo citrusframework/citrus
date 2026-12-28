@@ -68,7 +68,7 @@ public class KafkaEndpointConfigParserTest extends AbstractUnitTest {
             keyDeserializer = IntegerDeserializer.class,
             valueDeserializer = ByteArrayDeserializer.class,
             consumerGroup = "citrus_group",
-            mistypedKeyHeaderNames = {"CamelKafkaKey", "KafkaKey"})
+            mistypedKeyHeaderNames = {" CamelKafkaKey ", " ", "KafkaKey"})
     private KafkaEndpoint kafkaEndpoint2;
 
     @CitrusEndpoint

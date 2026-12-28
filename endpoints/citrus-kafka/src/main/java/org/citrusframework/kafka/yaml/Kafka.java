@@ -22,6 +22,7 @@ import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActor;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.api.yaml.SchemaProperty;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.kafka.message.KafkaMessageHeaders;
 import org.citrusframework.spi.ReferenceResolver;
@@ -59,16 +60,21 @@ public class Kafka implements TestActionBuilder<TestAction>, ReferenceResolverAw
     public void setSend(Send value) {
         this.send = value;
         SendMessageAction.SendMessageActionBuilder<?, ?, ?> sendBuilder = new SendMessageAction.Builder()
-                .name("kafka:send")
-                .description(description);
+                .name("kafka:send");
 
         value.configure(sendBuilder);
+        if (description != null) {
+            sendBuilder.description(description);
+        }
         sendBuilder.endpoint(value.endpoint);
         if (value.fork != null) {
             sendBuilder.fork(value.fork);
         }
         if (value.key != null) {
             sendBuilder.message().header(KafkaMessageHeaders.MESSAGE_KEY, value.key);
+        }
+        if (referenceResolver != null) {
+            sendBuilder.setReferenceResolver(referenceResolver);
         }
 
         this.builder = sendBuilder;
@@ -77,7 +83,7 @@ public class Kafka implements TestActionBuilder<TestAction>, ReferenceResolverAw
     @Override
     public TestAction build() {
         if (builder == null) {
-            throw new IllegalStateException("Missing Kafka send operation");
+            throw new CitrusRuntimeException("Missing Kafka send operation");
         }
 
         String actorName = actor != null ? actor : (send != null ? send.actor : null);
@@ -91,6 +97,9 @@ public class Kafka implements TestActionBuilder<TestAction>, ReferenceResolverAw
     @Override
     public void setReferenceResolver(ReferenceResolver referenceResolver) {
         this.referenceResolver = referenceResolver;
+        if (builder != null) {
+            builder.setReferenceResolver(referenceResolver);
+        }
     }
 
     public static class Send extends Message {
@@ -138,7 +147,7 @@ public class Kafka implements TestActionBuilder<TestAction>, ReferenceResolverAw
 
         @SchemaProperty(
                 metadata = { @SchemaProperty.MetaData( key = "$comment", value = "group:process") },
-                description = "Process the message content when received.")
+                description = "Process the message content before it is sent.")
         public void setProcess(List<Processor> processors) {
             this.process = processors;
         }

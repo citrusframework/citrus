@@ -25,6 +25,7 @@ import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActor;
 import org.citrusframework.actions.SendMessageAction;
 import org.citrusframework.endpoint.Endpoint;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.kafka.message.KafkaMessageHeaders;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
@@ -57,7 +58,7 @@ public class Kafka implements TestActionBuilder<SendMessageAction>, ReferenceRes
     @Override
     public SendMessageAction build() {
         if (send == null) {
-            throw new IllegalStateException("Missing Kafka send operation");
+            throw new CitrusRuntimeException("Missing Kafka send operation");
         }
 
         if (description != null) {

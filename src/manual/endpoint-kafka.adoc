@@ -279,6 +279,12 @@ So you might run into message timeouts when using multiple Kafka endpoints with 
 | Whether to use separate ``org.apache.kafka.clients.consumer.KafkaConsumer<K,V>``'s per thread.
   Required for parallel test execution, because the consumer is **not thread-safe**.
 
+| `mistyped-key-header-names`
+| No
+| -
+| Comma-separated list of header names that are common mistakes for the Kafka record key header (for example `CamelKafkaKey,KafkaKey`).
+  Citrus logs a warning when a sent message contains one of these headers without `citrus_kafka_messageKey`.
+
 |===
 
 [[kafka-endpoint-properties]]
@@ -395,12 +401,14 @@ The YAML and XML DSL provide a first-class `key` field for Kafka send operations
 .YAML
 [source,yaml,indent=0,role="primary"]
 ----
-- kafka:
-    send:
-      endpoint: kafkaProducer
-      key: order-123
-      body:
-        data: '{"id":"order-123"}'
+name: KafkaSendKeyTest
+actions:
+  - kafka:
+      send:
+        endpoint: kafkaProducer
+        key: order-123
+        body:
+          data: '{"id":"order-123"}'
 ----
 
 .XML
@@ -418,9 +426,11 @@ The YAML and XML DSL provide a first-class `key` field for Kafka send operations
 ----
 
 NOTE: Only `citrus_kafka_messageKey` is interpreted as the Kafka record key. To catch commonly mistyped header names, configure
-`mistyped-key-header-names` on the Kafka endpoint (for example `CamelKafkaKey,KafkaKey`), or use `mistypedKeyHeaderNames` in
-`@KafkaEndpointConfig`. Citrus logs a warning when a sent message contains one of those configured headers without
-`citrus_kafka_messageKey`. The debug log for a sent record includes the record key.
+`mistyped-key-header-names` on the Kafka endpoint in Spring XML (for example `CamelKafkaKey,KafkaKey`), use the
+`mistypedKeyHeaderNames` list in YAML or Java builder configuration, or set `mistypedKeyHeaderNames` in `@KafkaEndpointConfig`.
+The setting defaults to empty, so no mistyped key header warnings are logged unless configured. Citrus logs a warning when a sent
+message contains one of those configured headers without `citrus_kafka_messageKey`. The debug log for a sent record includes
+the record key.
 
 TIP: Typing of message header entries may also be of interest in order to meet the Kafka standards. For instance the following
 message key is of type `java.lang.Integer` and is therefore transferred via Kafka's key-serializer as an integer value. You need
