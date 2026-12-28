@@ -48,6 +48,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.citrusframework.base.report.FlowReportFixture.step;
 import static org.citrusframework.base.report.FlowReportFixture.steps;
+import static org.citrusframework.base.report.FlowReportFixture.withoutTimes;
 import static org.citrusframework.base.report.FlowReportFixture.stepsPerIteration;
 
 /**
@@ -93,19 +94,20 @@ class TestFlowReporterTemplateTest {
         FlowReportFixture fixture = new FlowReportFixture("formats",
                 template("greet", false, step("a"), fail("boom: \"1\""))).execute();
 
-        assertThat(fixture.json().get("actions")).isEqualTo(greetWithError("boom: \"1\""));
+        assertThat(withoutTimes(fixture.json().get("actions"))).isEqualTo(greetWithError("boom: \"1\""));
         // texts in block style end with a line break
-        assertThat(fixture.yaml().get("actions")).isEqualTo(greetWithError("boom: \"1\"\n"));
+        assertThat(withoutTimes(fixture.yaml().get("actions"))).isEqualTo(greetWithError("boom: \"1\"\n"));
     }
 
     private static List<Map<String, Object>> greetWithError(String error) {
         return List.of(Map.of(
                 "name", "template:greet",
                 "path", "actions.0.template:greet",
+                "status", "FAILURE",
                 "error", error,
                 "actions", List.of(
-                        Map.of("name", "a", "path", "actions.0.template:greet.actions.0.a"),
-                        Map.of("name", "fail", "path", "actions.0.template:greet.actions.1.fail", "error", error))));
+                        Map.of("name", "a", "path", "actions.0.template:greet.actions.0.a", "status", "SUCCESS"),
+                        Map.of("name", "fail", "path", "actions.0.template:greet.actions.1.fail", "status", "FAILURE", "error", error))));
     }
 
     @ParameterizedTest

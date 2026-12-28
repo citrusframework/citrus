@@ -18,6 +18,7 @@ package org.citrusframework.base;
 
 import jakarta.annotation.Nullable;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -153,6 +154,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
      */
     private long timeout = 10000L;
 
+    /** Time when the test started. The duration is measured apart from it, so a change of the system clock does not matter. */
+    private volatile Instant startTime;
     private final AtomicLong startTimeNanos = new AtomicLong(0L);
     private final AtomicLong stopTimeNanos = new AtomicLong(0L);
 
@@ -177,6 +180,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 throw new TestCaseFailedException(e);
             }
         } else {
+            startTime = null;
             testResult = getTestResultInstanceProvider(context).createSkipped(this);
             addTestResultDetails(context);
             context.getTestListeners().onTestSkipped(this);
@@ -192,6 +196,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
     @Override
     public void start(final TestContext context) {
+        startTime = Instant.now();
         context.getTestListeners().onTestStart(this, context);
 
         try {
@@ -334,12 +339,16 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     }
 
     /**
-     * Adds the failure details and the test parameters to the test result. The parameters of a custom result provider
+     * Adds the start time, the failure details and the test parameters to the test result. The parameters of a custom result provider
      * are left to that provider.
      */
     private void addTestResultDetails(TestContext context) {
         if (testResult == null) {
             return;
+        }
+
+        if (startTime != null) {
+            testResult.withStartTime(startTime);
         }
 
         TestResultDetails details = new TestResultDetails(context.getLogModifier());
@@ -351,7 +360,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
     @Override
     public void fail(Throwable throwable) {
-        setTestResult(failed(getName(), testClass.getName(), throwable));
+        Instant failureStartTime = startTime != null ? startTime : Instant.now();
+        setTestResult(failed(getName(), testClass.getName(), throwable).withStartTime(failureStartTime));
         completeTestResultWithDuration();
     }
 

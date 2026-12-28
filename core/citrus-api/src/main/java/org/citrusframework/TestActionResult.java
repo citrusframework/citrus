@@ -17,12 +17,18 @@
 package org.citrusframework;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.citrusframework.TestResult.RESULT;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.message.Message;
@@ -33,8 +39,15 @@ import static java.util.Objects.nonNull;
 
 public class TestActionResult {
 
+    /** ISO-8601 in UTC, always with milliseconds */
+    static final DateTimeFormatter START_TIME_FORMAT = new DateTimeFormatterBuilder().appendInstant(3).toFormatter();
+
     private final String name;
     private final String path;
+
+    private RESULT status;
+    private Instant startTime;
+    private Duration duration;
 
     private String error;
 
@@ -60,6 +73,42 @@ public class TestActionResult {
         return path;
     }
 
+    /**
+     * Sets the status of the action, or null when it is not known.
+     */
+    public void setStatus(RESULT status) {
+        this.status = status;
+    }
+
+    /**
+     * Gets the status of the action, or null when it is not known.
+     */
+    public RESULT getStatus() {
+        return status;
+    }
+
+    /**
+     * Sets the time when the action started, with a precision of milliseconds. An action that did not run has none.
+     */
+    public void setStartTime(Instant startTime) {
+        this.startTime = startTime == null ? null : startTime.truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    public Instant getStartTime() {
+        return startTime;
+    }
+
+    /**
+     * Sets how long the action ran. An action that did not run, or that still runs, has no duration.
+     */
+    public void setDuration(Duration duration) {
+        this.duration = duration;
+    }
+
+    public Duration getDuration() {
+        return duration;
+    }
+
     public void setError(String error) {
         this.error = error;
     }
@@ -69,11 +118,15 @@ public class TestActionResult {
     }
 
     public boolean isSuccess() {
-        return error == null;
+        return !isFailed() && !isSkipped();
     }
 
     public boolean isFailed() {
-        return error != null;
+        return error != null || status == RESULT.FAILURE;
+    }
+
+    public boolean isSkipped() {
+        return status == RESULT.SKIP;
     }
 
     public void setExpected(String expected) {
@@ -124,6 +177,18 @@ public class TestActionResult {
                 .withObject()
                 .withPropertyEscaped("name", name)
                 .withPropertyEscaped("path", path);
+
+        if (nonNull(status)) {
+            builder.withProperty("status", status.name());
+        }
+
+        if (nonNull(startTime)) {
+            builder.withProperty("startTime", START_TIME_FORMAT.format(startTime));
+        }
+
+        if (nonNull(duration)) {
+            builder.withProperty("duration", duration.toMillis());
+        }
 
         if (nonNull(error)) {
             builder.withPropertyEscaped("error", masker.text(error));
@@ -188,6 +253,18 @@ public class TestActionResult {
         var builder = new YamlStringBuilder()
                 .withPropertyEscaped("name", name)
                 .withPropertyEscaped("path", path);
+
+        if (nonNull(status)) {
+            builder.withProperty("status", status.name());
+        }
+
+        if (nonNull(startTime)) {
+            builder.withProperty("startTime", START_TIME_FORMAT.format(startTime));
+        }
+
+        if (nonNull(duration)) {
+            builder.withProperty("duration", duration.toMillis());
+        }
 
         if (nonNull(error)) {
             builder.withPropertyBlockStyle("error", masker.text(error));
