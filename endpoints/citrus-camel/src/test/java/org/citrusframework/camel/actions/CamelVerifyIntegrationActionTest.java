@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.lenient;
@@ -227,7 +228,9 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
                 .withReferenceResolver(context.getReferenceResolver())
                 .build();
 
-        assertThrows(ActionTimeoutException.class, () -> action.execute(context));
+        ActionTimeoutException timeout = assertThrows(ActionTimeoutException.class, () -> action.execute(context));
+        assertEquals("Action timeout after 500 milliseconds. Failed to verify Camel integration 'my-route' - " +
+                "is not in state 'Running' after 5 attempts", timeout.getMessage());
     }
 
     static Stream<String> notFoundJsonOutputProvider() {
