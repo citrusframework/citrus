@@ -5,7 +5,8 @@ Endpoints represent the central components in Citrus to send or receive a messag
 
 With endpoint components you are able to create the Citrus endpoint for sending and receiving a message at test runtime. There is no additional configuration or Spring bean component needed. You just use the endpoint uri in a special naming convention and Citrus will create the endpoint for you. Let us see a first example of this scenario:
 
-[source,xml]
+.Spring XML
+[source,xml,indent=0,role="primary"]
 ----
 <testcase name="DynamicEndpointTest">
     <actions>
@@ -26,6 +27,25 @@ With endpoint components you are able to create the Citrus endpoint for sending 
         </receive>
     </actions>
 </testcase>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: DynamicEndpointTest
+actions:
+  - send:
+      endpoint: "jms:Hello.Queue?timeout=10000"
+      message:
+        body:
+          data: |
+            [...]
+  - receive:
+      endpoint: "jms:Hello.Response.Queue?timeout=5000"
+      message:
+        body:
+          data: |
+            [...]
 ----
 
 As you can see the endpoint uri just goes into the test case action in substitution to the usual endpoint reference name. Instead of referencing a bean id that points to the previously configured Citrus endpoint we use the endpoint uri directly. The endpoint uri should give all information to create the endpoint at runtime. In the example above we use a keyword *jms:* which tells Citrus that we need to create a JMS message endpoint. Secondly we give the JMS destination name *Hello.Queue* which is a mandatory part of the endpoint uri when using the JMS component. The optional timeout parameter completed the uri. Citrus is able to create the JMS endpoint at runtime sending the message to the defined destination via JMS.
@@ -99,7 +119,8 @@ The optional parameters get directly set as endpoint configuration. You can use 
 
 In synchronous communication we have to reuse endpoint components in order to receive synchronous messages on reply destinations. This is a problem when using dynamic endpoints as the endpoints get created at runtime. Citrus uses a caching of endpoints that get created at runtime. Following from that we have to use the exact same endpoint uri in your test case in order to get the cached endpoint instance. With this little trick synchronous communication will work just as it is done with static endpoint components. Have a look at this sample test:
 
-[source,xml]
+.Spring XML
+[source,xml,indent=0,role="primary"]
 ----
 <testcase name="DynamicEndpointTest">
     <actions>
@@ -122,9 +143,29 @@ In synchronous communication we have to reuse endpoint components in order to re
 </testcase>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: DynamicEndpointTest
+actions:
+  - send:
+      endpoint: "jms:sync:Hello.Sync.Queue"
+      message:
+        body:
+          data: |
+            [...]
+  - receive:
+      endpoint: "jms:sync:Hello.Sync.Queue"
+      message:
+        body:
+          data: |
+            [...]
+----
+
 As you can see we used the exact dynamic endpoint uri in both send and receive actions. Citrus is then able to reuse the same dynamic endpoint and the synchronous reply will be received as expected. However the reuse of exactly the same endpoint uri might get annoying as we also have to copy endpoint uri parameters and so on.
 
-[source,xml]
+.Spring XML
+[source,xml,indent=0,role="primary"]
 ----
 <testcase name="DynamicEndpointTest">
     <actions>
@@ -147,9 +188,29 @@ As you can see we used the exact dynamic endpoint uri in both send and receive a
 </testcase>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: DynamicEndpointTest
+actions:
+  - send:
+      endpoint: "http://localhost:8080/HelloService?user=1234567"
+      message:
+        body:
+          data: |
+            [...]
+  - receive:
+      endpoint: "http://localhost:8080/HelloService?user=1234567"
+      message:
+        body:
+          data: |
+            [...]
+----
+
 We have to use the exact same endpoint uri when receiving the synchronous service response. This is not very straight forward. This is why Citrus also supports dynamic endpoint names. With a special endpoint uri parameter called *endpointName* you can name the dynamic endpoint. In a corresponding receive action you just use the endpoint name as reference which makes life easier:
 
-[source,xml]
+.Spring XML
+[source,xml,indent=0,role="primary"]
 ----
 <testcase name="DynamicEndpointTest">
     <actions>
@@ -170,6 +231,25 @@ We have to use the exact same endpoint uri when receiving the synchronous servic
         </receive>
     </actions>
 </testcase>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: DynamicEndpointTest
+actions:
+  - send:
+      endpoint: "http://localhost:8080/HelloService?endpointName=myHttpClient"
+      message:
+        body:
+          data: |
+            [...]
+  - receive:
+      endpoint: "http://localhost?endpointName=myHttpClient"
+      message:
+        body:
+          data: |
+            [...]
 ----
 
 So we can reference the dynamic endpoint with the given name. The internal *endpointName* uri parameter is automatically removed before sending out messages. Once again the dynamic endpoint uri mechanism provides a fast way to write test cases in Citrus with less configuration. But you should consider to use the static endpoint components defined in the basic Spring bean application context for endpoints that are heavily reused in multiple test cases.
