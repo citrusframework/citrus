@@ -17,11 +17,8 @@
 package org.citrusframework.actions;
 
 import java.util.Date;
-import java.util.List;
 
 import org.citrusframework.AbstractTestActionBuilder;
-import org.citrusframework.TestActionDetail;
-import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.api.actions.EchoActionBuilder;
 import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
@@ -33,16 +30,13 @@ import org.slf4j.LoggerFactory;
  *
  * @since 2006
  */
-public class EchoAction extends AbstractTestAction implements TestActionDetailsAware {
+public class EchoAction extends AbstractTestAction {
 
     /** Log message */
     private final String message;
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(EchoAction.class);
-
-    /** What the action did, kept for the test report */
-    private final TestActionDetails details = new TestActionDetails();
 
     /**
      * Default constructor using the builder.
@@ -55,7 +49,7 @@ public class EchoAction extends AbstractTestAction implements TestActionDetailsA
 
     @Override
     public void doExecute(TestContext context) {
-        TestActionDetails.Recording recording = details.start(context);
+        TestActionDetails.Recording recording = reportDetails();
 
         if (message == null) {
             Date now = new Date();
@@ -66,11 +60,6 @@ public class EchoAction extends AbstractTestAction implements TestActionDetailsA
             recording.add("message", text);
             logger.info(context.getLogModifier().mask(text));
         }
-    }
-
-    @Override
-    public List<TestActionDetail> getTestActionDetails() {
-        return details.get();
     }
 
     /**

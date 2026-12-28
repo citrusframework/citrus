@@ -474,7 +474,22 @@ The following test actions provide details. A failed test action lists the detai
 Details are masked by their name like all other values in the report. In a URI the user info and all parameters with the name
 of a secret are masked, too. A value with more than 2048 characters is cut off and ends with `+... (truncated)+`.
 
-A custom test action adds its own details when it implements the interface `org.citrusframework.TestActionDetailsAware`:
+A custom test action that extends `AbstractTestAction` adds its own details with `reportDetails()`:
+
+[source,java]
+----
+public class PublishAction extends AbstractTestAction {
+
+    @Override
+    public void doExecute(TestContext context) {
+        String topic = context.replaceDynamicContentInString("${topic}");
+        reportDetails().add("topic", topic);
+        // publish something
+    }
+}
+----
+
+Any other test action implements the interface `org.citrusframework.TestActionDetailsAware`:
 
 [source,java]
 ----
