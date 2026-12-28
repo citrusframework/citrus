@@ -431,6 +431,72 @@ A skipped test action has neither a `startTime` nor a `duration`, because it did
 iteration that was still running is a `FAILURE` without a `duration`. Test actions that follow a failed test action never
 start, so the report does not list them.
 
+A test action can also tell what it did. The property `details` holds an ordered list of entries with a `name` and a `value`:
+
+[source,json]
+----
+{
+  "name": "send",
+  "path": "actions.2.send",
+  "status": "SUCCESS",
+  "startTime": "2026-01-15T10:15:30.120Z",
+  "duration": 250,
+  "details": [
+    { "name": "endpoint.name", "value": "orderClient" },
+    { "name": "endpoint.direction", "value": "outbound" }
+  ]
+}
+----
+
+The following test actions provide details. A failed test action lists the details that were known before it failed.
+
+.Details of test actions
+|===
+|Test action |Name |Description
+
+| `echo`
+| `message`
+| The text with all variables and functions resolved.
+
+| `send`, `receive`
+| `endpoint.name`
+| Name of the endpoint.
+
+|
+| `endpoint.direction`
+| `outbound` when Citrus sent the message, `inbound` when Citrus received it.
+
+|
+| `endpoint.uri`
+| The endpoint URI. Present only when the test action uses an endpoint URI instead of an endpoint, and the URI has no functions.
+|===
+
+Details are masked by their name like all other values in the report. In a URI the user info and all parameters with the name
+of a secret are masked, too. A value with more than 2048 characters is cut off and ends with `+... (truncated)+`.
+
+A custom test action adds its own details when it implements the interface `org.citrusframework.TestActionDetailsAware`:
+
+[source,java]
+----
+public class PublishAction implements TestAction, TestActionDetailsAware {
+
+    private String topic;
+
+    @Override
+    public void execute(TestContext context) {
+        topic = context.replaceDynamicContentInString("${topic}");
+        // publish something
+    }
+
+    @Override
+    public List<TestActionDetail> getTestActionDetails() {
+        return List.of(new TestActionDetail("topic", topic));
+    }
+}
+----
+
+The report reads the details after the test action has finished or failed.
+
 A container holds its nested test actions in `actions`. A loop such as `iterate`, `repeat` or `repeat-on-error` holds one
 entry per iteration in `iterations` instead, and each iteration lists only the test actions that it has executed. An
 iteration that stops at a failed test action ends with this action. The numbers in the `path` of the nested test actions

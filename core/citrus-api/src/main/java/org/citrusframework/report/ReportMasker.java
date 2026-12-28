@@ -16,6 +16,7 @@
 
 package org.citrusframework.report;
 
+import java.net.URLDecoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -26,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.citrusframework.log.CitrusLogSettings;
@@ -55,6 +58,16 @@ public final class ReportMasker {
 
     /** Put before a line that must not be mistaken for the start of a JSON, XML or YAML document */
     private static final String TEXT_PREFIX = "> ";
+
+    /** User info after two slashes, also with a password that should have been encoded. Never a port with a path behind it. */
+    private static final Pattern URI_USER_INFO = Pattern.compile("//(?:[^/?#:]*:(?!\\d+(?:[/?#]|$))[^?#&]*|[^/?#]*)@");
+
+    /** User info in a URI without slashes, such as camel:ftp:user:password@host */
+    private static final Pattern OPAQUE_URI_USER_INFO = Pattern.compile("^([^:/?#]+:)(?!//)[^/?#]*@");
+
+    /** Name and value of a URI parameter. A Camel RAW() value can hold the separator. */
+    private static final Pattern URI_PARAMETER = Pattern.compile(
+            "(?<=[?&#])([^?&#=]+)=(RAW\\(.*?\\)(?=&|$)|RAW\\{.*?}(?=&|$)|[^&]*)");
 
     private final LogModifier logModifier;
     private final boolean enabled;
@@ -112,6 +125,31 @@ public final class ReportMasker {
             String masked = maskText(text);
             return text.equals(masked) ? value : masked;
         });
+    }
+
+    /**
+     * Masks the user info and the parameters of the given URI, the parameters by their name.
+     */
+    public String uri(String uri) {
+        return masked(uri, () -> {
+            if (!CitrusLogSettings.isLogModifierEnabled()) {
+                return uri;
+            }
+
+            String mask = Matcher.quoteReplacement(CitrusLogSettings.getLogMaskValue());
+            String masked = URI_USER_INFO.matcher(uri).replaceAll("//" + mask + "@");
+            masked = OPAQUE_URI_USER_INFO.matcher(masked).replaceAll("$1" + mask + "@");
+            return URI_PARAMETER.matcher(masked).replaceAll(parameter -> Matcher.quoteReplacement(
+                    parameter.group(1) + "=" + value(decode(parameter.group(1)), parameter.group(2))));
+        });
+    }
+
+    private static String decode(String parameterName) {
+        try {
+            return URLDecoder.decode(parameterName, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return parameterName;
+        }
     }
 
     /**

@@ -49,6 +49,8 @@ public class TestActionResult {
     private Instant startTime;
     private Duration duration;
 
+    private List<TestActionDetail> details = List.of();
+
     private String error;
 
     private String expected;
@@ -107,6 +109,17 @@ public class TestActionResult {
 
     public Duration getDuration() {
         return duration;
+    }
+
+    /**
+     * Sets the facts about what the action did, in the order to show them.
+     */
+    public void setDetails(List<TestActionDetail> details) {
+        this.details = List.copyOf(details);
+    }
+
+    public List<TestActionDetail> getDetails() {
+        return details;
     }
 
     public void setError(String error) {
@@ -194,6 +207,19 @@ public class TestActionResult {
             builder.withPropertyEscaped("error", masker.text(error));
         }
 
+        if (!details.isEmpty()) {
+            builder.withProperty("details")
+                    .withArray()
+                    .append(details.stream()
+                                .map(detail -> new JsonStringBuilder()
+                                        .withObject()
+                                        .withPropertyEscaped("name", detail.getName())
+                                        .withPropertyEscaped("value", maskedValue(detail, masker))
+                                        .closeObject().toString())
+                                .collect(Collectors.joining(",")))
+                    .closeArray();
+        }
+
         if (nonNull(message)) {
             builder.withProperty("message")
                     .withObject()
@@ -270,6 +296,19 @@ public class TestActionResult {
             builder.withPropertyBlockStyle("error", masker.text(error));
         }
 
+        if (!details.isEmpty()) {
+            builder.withObject("details")
+                    .withArray()
+                    .append(details.stream()
+                                .map(detail -> new YamlStringBuilder()
+                                        .withPropertyEscaped("name", detail.getName())
+                                        .withPropertyEscaped("value", maskedValue(detail, masker))
+                                        .toString())
+                                .toList())
+                    .closeArray()
+                .closeObject();
+        }
+
         if (nonNull(message)) {
             builder.withObject("message")
                     .withObject("headers")
@@ -315,6 +354,10 @@ public class TestActionResult {
         }
 
         return builder.toString();
+    }
+
+    private static String maskedValue(TestActionDetail detail, ReportMasker masker) {
+        return String.valueOf(masker.value(detail.getName(), detail.getValue()));
     }
 
     private static String getPayloadBase64(Message message, ReportMasker masker) {
