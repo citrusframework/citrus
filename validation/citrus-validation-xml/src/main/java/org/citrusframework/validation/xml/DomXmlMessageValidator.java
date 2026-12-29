@@ -360,7 +360,7 @@ public class DomXmlMessageValidator extends AbstractMessageValidator<XmlMessageV
         //check if validation matcher on element is specified
         if (isValidationMatcherExpression(source)) {
             ValidationMatcherUtils.resolveValidationMatcher(source.getNodeName(),
-                    received.getFirstChild().getNodeValue().trim(),
+                    DomUtils.getTextValue((Element) received).trim(),
                     source.getFirstChild().getNodeValue().trim(),
                     context);
             return;
