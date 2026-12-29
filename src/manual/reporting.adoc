@@ -495,6 +495,66 @@ The following test actions provide details. A failed test action lists the detai
 |
 | `rows.omitted`
 | Number of rows that are not in the report.
+
+| `conditional`
+| `condition`
+| The condition as written in the test. Not present for a condition that is Java code.
+
+|
+| `condition.resolved`
+| The condition with all variables and functions resolved, when it is different. Masked as a whole when a variable in the condition has the name of a secret.
+
+|
+| `result`
+| `true` when the container has executed its test actions, else `false`.
+
+| `iterate`, `repeat`, `repeat-on-error`
+| `condition`
+| The condition as written in the test. Not present for a condition that is Java code.
+
+|
+| `attempts`
+| Number of iterations that the loop has started.
+
+|
+| `endReason`
+| Why the loop has ended: `condition` (the condition has ended the loop), `success` (an attempt of `repeat-on-error` was successful), `exhausted` (all attempts of `repeat-on-error` have failed), `timeout` or `error`.
+
+|
+| `error`
+| The error that has ended a loop with a timeout, although the timeout was not reached.
+
+| `wait`
+| `condition`
+| `http`, `file`, `message`, `action` or the name of a custom condition.
+
+|
+| `url`, `expectedStatus`, `method`
+| The request of an `http` condition.
+
+|
+| `file`, `message`, `action`
+| The path of the file, the name of the message or the name of the test action.
+
+|
+| `lastStatus`
+| The HTTP status of the last check.
+
+|
+| `lastState`
+| The state that the last check has found, for example `found`, `missing`, `completed` or `no result within 1000 ms`.
+
+|
+| `lastError`
+| The error of the last check.
+
+|
+| `attempts`
+| Number of checks.
+
+|
+| `waitedTime`
+| How long the test action has waited, for example `1250 ms`.
 |===
 
 Details are masked by their name like all other values in the report. In a URI the user info and all parameters with the name

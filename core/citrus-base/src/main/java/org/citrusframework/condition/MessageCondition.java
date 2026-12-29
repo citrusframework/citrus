@@ -34,7 +34,12 @@ public class MessageCondition extends AbstractCondition {
 
     @Override
     public boolean isSatisfied(TestContext context) {
-        return context.getMessageStore().getMessage(context.replaceDynamicContentInString(messageName)) != null;
+        ConditionCheck.record("message", messageName);
+        String name = context.replaceDynamicContentInString(messageName);
+        ConditionCheck.record("message", name);
+        boolean found = context.getMessageStore().getMessage(name) != null;
+        ConditionCheck.record("lastState", found ? "found" : "missing");
+        return found;
     }
 
     @Override

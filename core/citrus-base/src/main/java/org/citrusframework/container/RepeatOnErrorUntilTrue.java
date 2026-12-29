@@ -54,13 +54,16 @@ public class RepeatOnErrorUntilTrue extends AbstractIteratingActionContainer {
     public void executeIteration(TestContext context) {
         CitrusRuntimeException exception = null;
 
+        String endReason = "condition";
         while (!checkCondition(context)) {
             try {
                 exception = null;
                 executeActions(context);
+                endReason = "success";
                 break;
             } catch (CitrusRuntimeException e) {
                 exception = e;
+                endReason = "exhausted";
 
                 logger.info("Caught exception of type {} '{}' - performing retry #{}", e.getClass().getName(), e.getMessage(), index);
 
@@ -69,6 +72,7 @@ public class RepeatOnErrorUntilTrue extends AbstractIteratingActionContainer {
             }
         }
 
+        endedBy(endReason);
         if (exception != null) {
             logger.info("All retries failed - raising exception {}", exception.getClass().getName());
             throw exception;

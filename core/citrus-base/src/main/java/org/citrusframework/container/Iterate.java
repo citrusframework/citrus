@@ -49,6 +49,7 @@ public class Iterate extends AbstractIteratingActionContainer {
             executeActions(context);
             index = index + step;
         }
+        endedBy("condition");
     }
 
     /**
