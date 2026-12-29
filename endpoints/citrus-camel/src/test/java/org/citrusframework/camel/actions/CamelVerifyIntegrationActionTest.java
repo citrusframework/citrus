@@ -24,9 +24,11 @@ import org.citrusframework.exceptions.ActionTimeoutException;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.ProcessAndOutput;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -360,6 +362,83 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
                 .build();
 
         assertThrows(ActionTimeoutException.class, () -> action.execute(context));
+    }
+
+    @Test
+    public void shouldListRunningIntegrationsInNotFoundMessage() {
+        context.getReferenceResolver().bind("camelCli", camelCli(
+                """
+                [{"pid":11111,"name":"kafka-orders","ready":"1/1","status":"Running","age":"25s","total":0,"fail":0,"inflight":0},{"pid":22222,"name":"other-route","ready":"1/1","status":"Running","age":"25s","total":0,"fail":0,"inflight":0}]
+                """, ""));
+
+        CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
+                .integration("wrong-name")
+                .maxAttempts(1)
+                .delayBetweenAttempts(10)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build();
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class, () -> action.execute(context));
+        assertEquals("Camel integration 'wrong-name' not found - running integrations: kafka-orders, other-route",
+                exception.getMessage());
+    }
+
+    @Test
+    public void shouldReportNoRunningIntegrationsInNotFoundMessage() {
+        context.getReferenceResolver().bind("camelCli", camelCli("[]", ""));
+
+        CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
+                .integration("kafka-orders")
+                .maxAttempts(1)
+                .delayBetweenAttempts(10)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build();
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class, () -> action.execute(context));
+        assertEquals("Camel integration 'kafka-orders' not found - no running integrations",
+                exception.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"kafka-orders.camel", "kafka-orders.camel.yaml"})
+    public void shouldVerifyLegacyIntegrationName(String legacyName) {
+        lenient().when(process.isAlive()).thenReturn(true);
+        lenient().when(process.exitValue()).thenReturn(0);
+        lenient().when(pao.getOutput()).thenReturn("");
+        context.getReferenceResolver().bind("camelCli", camelCli(
+                """
+                [{"pid":12345,"name":"kafka-orders","ready":"1/1","status":"Running","age":"25s","total":0,"fail":0,"inflight":0}]
+                """, ""));
+
+        CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
+                .integration(legacyName)
+                .maxAttempts(1)
+                .delayBetweenAttempts(10)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build();
+
+        action.execute(context);
+    }
+
+    @Test
+    public void shouldPreferExactNameMatchOverNormalizedMatch() {
+        lenient().when(process.isAlive()).thenReturn(true);
+        lenient().when(process.exitValue()).thenReturn(0);
+        lenient().when(pao.getOutput()).thenReturn("");
+        CamelCli camelCli = camelCli(
+                """
+                [{"pid":11111,"name":"kafka-orders","ready":"0/1","status":"Pending","age":"25s","total":0,"fail":0,"inflight":0},{"pid":22222,"name":"kafka-orders.camel","ready":"1/1","status":"Running","age":"25s","total":0,"fail":0,"inflight":0}]
+                """, "");
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        CamelVerifyIntegrationAction action = new CamelVerifyIntegrationAction.Builder()
+                .integration("kafka-orders.camel")
+                .maxAttempts(1)
+                .delayBetweenAttempts(10)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build();
+
+        action.execute(context);
     }
 
 }
