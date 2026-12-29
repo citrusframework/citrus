@@ -259,7 +259,7 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
         @Override
         public Builder service(String serviceName) {
             if (serviceName.contains(".")) {
-                String[] tokens = serviceName.split(".", 2);
+                String[] tokens = serviceName.split("\\.", 2);
                 this.serviceName = tokens[0];
                 this.implementation = tokens[1];
             } else {
