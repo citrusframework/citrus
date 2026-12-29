@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
+import java.util.Arrays;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.ValidationException;
@@ -92,9 +93,7 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
                     if (received != control) {
                         logger.debug("Received input stream is not equal - expected '%s', but was '%s'".formatted(controlResult.toString(), receivedResult.toString()));
                         throw new ValidationException(("Received input stream is not equal to given control, " +
-                                "expected '%s', but was '%s'").formatted(
-                                        controlResult.toString().substring(controlResult.toString().length() - Math.min(25, controlResult.size())),
-                                        receivedResult.toString().substring(receivedResult.toString().length() - Math.min(25, receivedResult.size()))));
+                                "expected '%s', but was '%s'").formatted(tail(controlResult), tail(receivedResult)));
                     }
                 }
 
@@ -104,6 +103,17 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
         } catch (IOException e) {
             throw new ValidationException("Failed to compare binary input streams", e);
         }
+    }
+
+    /**
+     * Renders the tail of the buffered comparison content for failure messages. Slicing the raw bytes keeps the
+     * 25-entry limit and the index base in the same unit, so the tail never runs out of bounds for content
+     * whose decoded character count is smaller than its byte count.
+     */
+    private String tail(ByteArrayOutputStream stream) {
+        byte[] bytes = stream.toByteArray();
+        int from = Math.max(0, bytes.length - 25);
+        return new String(Arrays.copyOfRange(bytes, from, bytes.length));
     }
 
     @Override
