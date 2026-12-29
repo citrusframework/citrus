@@ -136,6 +136,17 @@ public class AdvancedRandomNumberFunctionTest {
             .isLessThan(BigDecimal.valueOf(20.5));
     }
 
+    @Test
+    public void testRandomNumberExcludeBoundsWithMoreDecimalPlacesThanBounds() {
+        List<String> params = List.of("2", "0", "1", "true", "true");
+        assertThat(functionWithRandomZero.execute(params, context)).isEqualTo("0.01");
+        assertThat(functionWithRandomOne.execute(params, context)).isEqualTo("0.99");
+
+        params = List.of("2", "0.5", "0.7", "true", "true");
+        assertThat(functionWithRandomZero.execute(params, context)).isEqualTo("0.51");
+        assertThat(functionWithRandomOne.execute(params, context)).isEqualTo("0.69");
+    }
+
     @RepeatedTest(100)
     public void testRandomInteger32EdgeCase() {
         List<String> params = List.of("0", "-2147483648", "2147483647", "false", "false");
@@ -373,6 +384,8 @@ public class AdvancedRandomNumberFunctionTest {
             {0, 19, -20, 0, true, true},
             {0, 20, 0, null, false, false},
             {0, 21, 21, 21, false, false},
+
+            {2, 0.25d, 0, 1, true, true},
 
             {3, null, 0, 2, true, true},
             {3, null, null, null, false, false},
