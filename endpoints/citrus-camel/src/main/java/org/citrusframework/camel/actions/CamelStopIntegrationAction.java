@@ -17,7 +17,6 @@
 package org.citrusframework.camel.actions;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Map.Entry;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -55,7 +54,8 @@ public class CamelStopIntegrationAction extends AbstractCamelCliAction {
 
     @Override
     public void doExecute(TestContext context) {
-        String name = context.replaceDynamicContentInString(integrationName);
+        String requestedName = context.replaceDynamicContentInString(integrationName);
+        String name = CamelIntegrationName.resolveContextName(requestedName, context);
 
         markStoppedByTest(context, name);
 
@@ -146,24 +146,8 @@ public class CamelStopIntegrationAction extends AbstractCamelCliAction {
     }
 
     private Long findIntegrationByName(String name) {
-        List<Map<String, String>> running = camelCli().getAll();
-        String normalizedName = CamelIntegrationName.normalize(name);
-
-        return running.stream()
-                .filter(props -> hasProcessId(props) && name.equals(props.get("name")))
-                .map(props -> Long.valueOf(props.get("pid")))
-                .findFirst()
-                .or(() -> running.stream()
-                        .filter(props -> hasProcessId(props)
-                                && normalizedName.equals(CamelIntegrationName.normalize(props.get("name"))))
-                        .map(props -> Long.valueOf(props.get("pid")))
-                        .findFirst())
-                .orElse(null);
-    }
-
-    private static boolean hasProcessId(Map<String, String> props) {
-        String pid = props.get("pid");
-        return pid != null && !pid.isBlank();
+        CamelIntegrationName.Match match = CamelIntegrationName.match(name, camelCli().getAll());
+        return match != null ? match.pid() : null;
     }
 
     public String getIntegrationName() {

@@ -101,8 +101,10 @@ public class CamelCmdReceiveAction extends AbstractCamelCliAction {
         List<String> commandArgs = new ArrayList<>();
 
         if (StringUtils.hasText(integrationName)) {
-            logger.info("Camel CLI cmd receiving message from integration '%s'".formatted(integrationName));
-            commandArgs.add(context.replaceDynamicContentInString(integrationName));
+            String resolvedName = CamelIntegrationName.resolveContextName(
+                    context.replaceDynamicContentInString(integrationName), context);
+            logger.info("Camel CLI cmd receiving message from integration '%s'".formatted(resolvedName));
+            commandArgs.add(resolvedName);
         } else {
             logger.info("Camel CLI cmd receiving message from current Camel integration");
         }

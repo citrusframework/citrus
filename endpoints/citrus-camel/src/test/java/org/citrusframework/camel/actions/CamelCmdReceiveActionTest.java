@@ -170,6 +170,31 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
     }
 
     @Test
+    public void shouldResolveLegacyIntegrationNameForReceiveCommand() {
+        lenient().when(process.isAlive()).thenReturn(true);
+        lenient().when(pao.getOutput()).thenReturn("""
+                Starting to receive messages from existing Camel: kafka-orders (pid: 12345)
+                Waiting for messages ...
+                Received Message: (1)
+                """);
+        when(camelCli.receive(any(String[].class))).thenAnswer(invocation -> {
+            String[] args = (String[]) invocation.getRawArguments()[0];
+            Assertions.assertEquals("kafka-orders", args[0]);
+            return pao;
+        });
+
+        context.getReferenceResolver().bind("camelCli", camelCli);
+        context.setVariable("kafka-orders:pid", 12345L);
+
+        new CamelCmdReceiveAction.Builder()
+                .integration("kafka-orders.camel")
+                .maxAttempts(1)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+    }
+
+    @Test
     public void shouldStoreLastMessage() {
         String output = """
         Starting to receive messages from existing Camel: my-route (pid: 12345)
