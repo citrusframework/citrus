@@ -252,7 +252,8 @@ public class MailMessageConverter implements MessageConverter<MimeMailMessage, M
      */
     protected BodyPart handleBinaryPart(MimePart mediaPart, String contentType) throws MessagingException {
         String contentId = mediaPart.getContentID() != null ? "(" + mediaPart.getContentID() + ")" : "";
-        return new BodyPart(mediaPart.getFileName() + contentId, contentType);
+        String fileName = StringUtils.hasText(mediaPart.getFileName()) ? mediaPart.getFileName() : "";
+        return new BodyPart(fileName + contentId, contentType);
     }
 
     /**
