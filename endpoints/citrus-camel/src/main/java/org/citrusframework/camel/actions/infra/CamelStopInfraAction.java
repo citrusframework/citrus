@@ -65,6 +65,11 @@ public class CamelStopInfraAction extends AbstractCamelAction {
                 instanceToStop = context.getVariable("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()), Object.class);
             }
 
+            if (instanceToStop instanceof RunningInfraService) {
+                logger.info("Keep Camel infra service '{}' running, because it has not been started by the test", fullServiceName);
+                return;
+            }
+
             captureResourceBeforeStop(context, fullServiceName, instanceToStop);
 
             // Call shutdown method on infra service

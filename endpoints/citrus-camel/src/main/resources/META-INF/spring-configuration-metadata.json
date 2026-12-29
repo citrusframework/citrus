@@ -102,6 +102,13 @@
       "defaultValue": false
     },
     {
+      "name": "citrus.camel.infra.reuse",
+      "type": "java.lang.Boolean",
+      "description": "When set to true test uses infra services that have been started with the Camel CLI before the test.",
+      "sourceType": "org.citrusframework.camel.actions.infra.CamelInfraSettings",
+      "defaultValue": false
+    },
+    {
       "name": "camel.infra.port",
       "type": "java.lang.Integer",
       "description": "Camel runtime infra port property.",

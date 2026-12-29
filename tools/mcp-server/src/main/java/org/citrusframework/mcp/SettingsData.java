@@ -487,6 +487,9 @@ public class SettingsData {
         settings.add(new SettingEntry("citrus.camel.infra.fixedPort", "CITRUS_CAMEL_INFRA_FIXED_PORT",
                 "false", BOOLEAN,
                 "Use fixed port for infrastructure services"));
+        settings.add(new SettingEntry("citrus.camel.infra.reuse", "CITRUS_CAMEL_INFRA_REUSE",
+                "false", BOOLEAN,
+                "Use infrastructure services that have been started with the Camel CLI before the test"));
 
         return new SettingsGroup("camel:infra", "Camel Infrastructure Settings",
                 "Camel infrastructure service settings from CamelInfraSettings", "citrus-camel", settings);

@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.camel.catalog.CamelCatalog;
@@ -51,11 +53,16 @@ import static org.citrusframework.camel.dsl.CamelSupport.camel;
  * Exposes service properties such as host, port, serviceUrl as test variables.
  * Saves service instance and metadata to the test context for later reference (e.g. when stopping the service.
  * Supports auto removal of the service after the test has finished.
+ * Optionally reuses a service that has been started with the Camel CLI before the test. The test never stops such a service.
  */
 public class CamelRunInfraAction extends AbstractCamelAction implements TestResourceAware {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(CamelRunInfraAction.class);
+
+    /** Error reported by Docker and Podman when the container name is in use, quotes may be escaped as part of a Json message */
+    private static final Pattern CONTAINER_NAME_CONFLICT_PATTERN = Pattern.compile(
+            "container name \\\\*\"/?([^\"\\\\]+)\\\\*\" is already in use", Pattern.CASE_INSENSITIVE);
 
     private final CamelCatalog catalog;
 
@@ -65,10 +72,13 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
     private final int port;
     private final boolean fixedPort;
 
+    private final boolean reuse;
+    private final Path camelDir;
+
     private final boolean autoRemove;
     private final boolean dumpServiceOutput;
 
-    /** Resource of the Camel infra service started by this action, exposed to the test report */
+    /** Resource of the Camel infra service started or reused by this action, exposed to the test report */
     private CamelInfraResource resource;
 
     protected CamelRunInfraAction(Builder builder) {
@@ -79,6 +89,8 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
         this.implementation = builder.implementation;
         this.fixedPort = builder.fixedPort;
         this.port = builder.port;
+        this.reuse = builder.reuse;
+        this.camelDir = builder.camelDir;
         this.autoRemove = builder.autoRemove;
         this.dumpServiceOutput = builder.dumpServiceOutput;
     }
@@ -94,6 +106,14 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
 
             if (infraService.isEmpty()) {
                 throw new CitrusRuntimeException("Failed to resolve Camel infra service for '%s'".formatted(fullServiceName));
+            }
+
+            if (reuse) {
+                Optional<RunningInfraService> runningService = RunningInfraService.find(camelDir, resolvedServiceName);
+                if (runningService.isPresent()) {
+                    reuseService(runningService.get(), infraService.get(), fullServiceName, context);
+                    return;
+                }
             }
 
             logger.info("Starting Camel infra service '{}' ...", fullServiceName);
@@ -135,9 +155,6 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
             // Start the service now
             instance.getClass().getMethod("initialize").invoke(instance);
 
-            context.setVariable("%s%s:meta".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()), infraService.get());
-            context.setVariable("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()), instance);
-
             HashMap<String, Object> serviceProperties = new HashMap<>();
             ReflectionHelper.doWithMethods(serviceType, method -> {
                 if (method.getParameterCount() == 0 &&
@@ -153,18 +170,7 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
                 }
             });
 
-            if (logger.isDebugEnabled()) {
-                logger.debug("Camel infra service properties: {}", serviceProperties.entrySet()
-                        .stream()
-                        .map((entry) -> context.getLogModifier().mask("%s='%s'".formatted(entry.getKey(), entry.getValue().toString())))
-                        .collect(Collectors.joining(System.lineSeparator())));
-            }
-
-            String serviceVariableName = fullServiceName.replaceAll("[^a-zA-Z0-9]", "_").toUpperCase();
-            exposeServiceProperties(serviceProperties, serviceVariableName, context);
-
-            resource = new CamelInfraResource(fullServiceName, instance, serviceProperties, context.getLogModifier());
-            context.setVariable(fullServiceName.toLowerCase() + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, resource);
+            exposeService(fullServiceName, infraService.get(), instance, serviceProperties, context);
 
             if (autoRemove) {
                 context.doFinally(camel()
@@ -178,8 +184,85 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
             logger.info("Successfully started Camel infra service '{}'", fullServiceName);
         } catch (IOException | ClassNotFoundException | NoSuchMethodException | InstantiationException |
                  IllegalAccessException | InvocationTargetException e) {
-            throw new CitrusRuntimeException("Failed to run Camel infra service '%s'".formatted(fullServiceName), e);
+            throw new CitrusRuntimeException(getErrorMessage(e, resolvedServiceName, fullServiceName), e);
         }
+    }
+
+    /**
+     * Uses the service that is running already instead of starting a new one. Does not register the service for auto removal,
+     * because it has not been started by the test.
+     */
+    private void reuseService(RunningInfraService runningService, InfraService infraService, String fullServiceName, TestContext context) {
+        if (!runningService.serviceName().equals(fullServiceName)) {
+            logger.warn("Can not verify that the running Camel infra service '{}' uses the requested implementation '{}'",
+                    runningService.serviceName(), fullServiceName);
+        }
+
+        exposeService(fullServiceName, infraService, runningService, runningService.properties(), context);
+
+        logger.info("Reusing running Camel infra service '{}' (PID: {})", fullServiceName, runningService.pid());
+    }
+
+    /**
+     * Exposes the service instance, its metadata and its properties as test variables.
+     */
+    private void exposeService(String fullServiceName, InfraService infraService, Object instance,
+                               Map<String, Object> serviceProperties, TestContext context) {
+        context.setVariable("%s%s:meta".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()), infraService);
+        context.setVariable("%s%s".formatted(CamelInfraSettings.CAMEL_INFRA_PROPERTY_PREFIX, fullServiceName.toLowerCase()), instance);
+
+        if (logger.isDebugEnabled()) {
+            logger.debug("Camel infra service properties: {}", serviceProperties.entrySet()
+                    .stream()
+                    .map((entry) -> context.getLogModifier().mask("%s='%s'".formatted(entry.getKey(), entry.getValue())))
+                    .collect(Collectors.joining(System.lineSeparator())));
+        }
+
+        String serviceVariableName = fullServiceName.replaceAll("[^a-zA-Z0-9]", "_").toUpperCase();
+        exposeServiceProperties(serviceProperties, serviceVariableName, context);
+
+        resource = new CamelInfraResource(fullServiceName, instance, serviceProperties, context.getLogModifier());
+        context.setVariable(fullServiceName.toLowerCase() + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, resource);
+    }
+
+    /**
+     * Explains the error when the service failed to start, because a container with the same fixed name exists already.
+     */
+    private String getErrorMessage(Throwable error, String resolvedServiceName, String fullServiceName) {
+        Optional<String> containerName = findConflictingContainer(error);
+        if (containerName.isEmpty()) {
+            return "Failed to run Camel infra service '%s'".formatted(fullServiceName);
+        }
+
+        if (RunningInfraService.find(camelDir, resolvedServiceName).isPresent()) {
+            return ("Camel infra service '%s' is already running on this machine (container %s). " +
+                    "Stop it with 'camel infra stop %s', or enable the 'reuse' option to use the running service")
+                    .formatted(fullServiceName, containerName.get(), resolvedServiceName);
+        }
+
+        return ("Failed to run Camel infra service '%s' because the container %s already exists on this machine. " +
+                "The container does not belong to a service started with 'camel infra run', so it can not be reused. " +
+                "Remove the container, or do not use a fixed port").formatted(fullServiceName, containerName.get());
+    }
+
+    private static Optional<String> findConflictingContainer(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null) {
+                Matcher matcher = CONTAINER_NAME_CONFLICT_PATTERN.matcher(cause.getMessage());
+                if (matcher.find()) {
+                    return Optional.of(matcher.group(1));
+                }
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * When true the action uses a running service that has been started with the Camel CLI.
+     */
+    public boolean isReuse() {
+        return reuse;
     }
 
     @Override
@@ -238,6 +321,9 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
         private int port = CamelInfraSettings.port();
         private boolean fixedPort = CamelInfraSettings.isFixedPort();
 
+        private boolean reuse = CamelInfraSettings.isReuse();
+        private Path camelDir = RunningInfraService.getDefaultCamelDir();
+
         private String catalogName;
         private CamelCatalog catalog;
 
@@ -284,6 +370,20 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
         @Override
         public Builder fixedPort(boolean fixedPort) {
             this.fixedPort = fixedPort;
+            return this;
+        }
+
+        @Override
+        public Builder reuse(boolean reuse) {
+            this.reuse = reuse;
+            return this;
+        }
+
+        /**
+         * Sets the directory where the Camel CLI saves the state of running services.
+         */
+        Builder camelDir(Path camelDir) {
+            this.camelDir = camelDir;
             return this;
         }
 

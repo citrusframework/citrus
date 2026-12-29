@@ -31,6 +31,12 @@ public interface CamelInfraRunActionBuilder<T extends TestAction, B extends Came
 
     B fixedPort(boolean fixedPort);
 
+    /**
+     * When enabled the test uses a running service that has been started with the Camel CLI, and does not stop it.
+     * Starts the service when it is not running.
+     */
+    B reuse(boolean reuse);
+
     B autoRemove(boolean autoRemove);
 
     B dumpServiceOutput(boolean dumpServiceOutput);

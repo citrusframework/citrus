@@ -2670,6 +2670,70 @@ actions:
 
 The fixed port settings can also be configured globally via system properties or environment variables (see <<camel-infra-settings>>).
 
+[[camel-infra-reuse]]
+=== Reuse running services
+
+During development you may have an infrastructure service running all day, for instance started with `camel infra run kafka`.
+A test that starts the same service with a fixed port fails in this case, because the service container exists already.
+
+Enable the `reuse` option to use the running service in the test:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+$(camel()
+    .infra()
+    .run()
+    .service("kafka")
+    .fixedPort(true)
+    .reuse(true));
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: "CamelInfraTest"
+actions:
+  - camel:
+      infra:
+        run:
+          service: kafka
+          fixedPort: true
+          reuse: true
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<camel>
+  <infra>
+    <run service="kafka" fixed-port="true" reuse="true"/>
+  </infra>
+</camel>
+----
+
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans">
+    <!-- NOT SUPPORTED -->
+</spring:beans>
+----
+
+Citrus exposes the connection settings of the running service with the same `CITRUS_CAMEL_INFRA_*` test variables.
+When the service is not running the test starts the service as usual. This way the same test works on your local machine and on a CI server.
+
+The test never stops a service that it has not started. This is also true for an explicit stop action in the test.
+
+The connection settings always come from the running service, so the `port` and `fixedPort` options have no effect when a service is reused.
+
+NOTE: Only services started with the Camel CLI (`camel infra run`) on the same machine and by the same user can be reused.
+
+NOTE: The Camel CLI does not provide the implementation of a running service (e.g. `strimzi`). Citrus finds the running service by its service name only. Make sure that the running service uses the implementation that the test expects.
+
+You can also enable the reuse for all tests on your local machine with the environment variable `CITRUS_CAMEL_INFRA_REUSE=true` (see <<camel-infra-settings>>).
+
 [[camel-infra-stop]]
 === Stop Camel infra services
 
@@ -2749,6 +2813,9 @@ The Camel infrastructure services support the following environment settings.
 | citrus.camel.infra.fixedPort
 | When set to true infra services use fixed ports. Otherwise, services use random ports for better isolation. (default="false")
 
+| citrus.camel.infra.reuse
+| When set to true tests use infra services that have been started with the Camel CLI before the test, and do not stop them. Services that are not running get started by the test. (default="false")
+
 | citrus.camel.infra.<service>.port
 | Sets a fixed port for a specific service. The service name is the full service name (e.g. `citrus.camel.infra.postgres.port=5432`).
 
@@ -2769,6 +2836,9 @@ The Camel infrastructure services support the following environment settings.
 
 | CITRUS_CAMEL_INFRA_FIXED_PORT
 | When set to true infra services use fixed ports. Otherwise, services use random ports for better isolation. (default="false")
+
+| CITRUS_CAMEL_INFRA_REUSE
+| When set to true tests use infra services that have been started with the Camel CLI before the test, and do not stop them. Services that are not running get started by the test. (default="false")
 
 | CITRUS_CAMEL_INFRA_<SERVICE>_PORT
 | Sets a fixed port for a specific service. The service name uses upper case and non-alphanumeric characters are replaced with underscores (e.g. `CITRUS_CAMEL_INFRA_POSTGRES_PORT=5432`).
