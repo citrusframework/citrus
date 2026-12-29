@@ -202,6 +202,23 @@ class SuiteAnalysisTest {
     }
 
     @Test
+    void modelsSavedReplyOfCamelCliSend() {
+        assertEquals(List.of("variable-use-before-declaration", "variable-undefined"), check("""
+                name: outputs
+                actions:
+                  - echo: {message: "${reply}"}
+                  - camel: {cli: {cmd: {send: {integration: quote, saveReply: reply, body: {data: Hello}}}}}
+                  - echo: {message: "${reply} ${missing}"}
+                """));
+        assertEquals(List.of("variable-undefined"), check("""
+                <test name="outputs"><actions>
+                  <camel><cli><cmd><send integration="quote" save-reply="reply"><body><data>Hello</data></body></send></cmd></cli></camel>
+                  <echo><message>${reply} ${missing}</message></echo>
+                </actions></test>
+                """));
+    }
+
+    @Test
     void defersRegisteredCleanupAndExposesTimerIndexInBody() {
         assertEquals(List.of("variable-possibly-undefined"), check("""
                 name: timing
