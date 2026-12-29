@@ -403,6 +403,21 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
 
                 builder.reply(cli.getCmd().getSend().isReply());
 
+                if (cli.getCmd().getSend().getSaveReply() != null) {
+                    builder.saveReply(cli.getCmd().getSend().getSaveReply());
+                }
+
+                if (cli.getCmd().getSend().getExpect() != null) {
+                    Cli.Cmd.Send.Body expected = cli.getCmd().getSend().getExpect().getBody();
+                    if (expected != null && expected.getData() != null) {
+                        builder.verifyReply(expected.getData());
+                    } else if (expected != null && expected.getFile() != null) {
+                        builder.verifyReply(Resources.create(expected.getFile()));
+                    } else {
+                        throw new CitrusRuntimeException("Missing expected reply body for Camel CLI send command - please set body data or file");
+                    }
+                }
+
                 this.builder = builder;
             } else if (cli.getCmd().getReceive() != null) {
                 CamelCmdReceiveAction.Builder builder = new CamelCmdReceiveAction.Builder();

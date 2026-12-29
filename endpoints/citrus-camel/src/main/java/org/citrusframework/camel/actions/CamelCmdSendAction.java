@@ -16,6 +16,9 @@
 
 package org.citrusframework.camel.actions;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -24,9 +27,13 @@ import java.util.Map;
 import org.citrusframework.api.actions.camel.CamelCliCmdSendActionBuilder;
 import org.citrusframework.camel.cli.CamelCliTransientException;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.ProcessAndOutput;
+import org.citrusframework.message.DefaultMessage;
+import org.citrusframework.message.Message;
 import org.citrusframework.spi.Resource;
 import org.citrusframework.util.StringUtils;
+import org.citrusframework.validation.ValidationProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,6 +75,18 @@ public class CamelCmdSendAction extends AbstractCamelCliAction {
     /** Wait for reply */
     private final boolean reply;
 
+    /** Name of the test variable that stores the reply message body */
+    private final String replyVar;
+
+    /** Expected reply message body */
+    private final String expectedReply;
+
+    /** Expected reply message body as file resource */
+    private final Resource expectedReplyResource;
+
+    /** Custom reply message validation */
+    private final ValidationProcessor replyValidationProcessor;
+
     /**
      * Default constructor.
      */
@@ -82,7 +101,11 @@ public class CamelCmdSendAction extends AbstractCamelCliAction {
         this.endpoint = builder.endpoint;
         this.endpointUri = builder.endpointUri;
         this.args = builder.args;
-        this.reply = builder.reply;
+        this.replyVar = builder.replyVar;
+        this.expectedReply = builder.expectedReply;
+        this.expectedReplyResource = builder.expectedReplyResource;
+        this.replyValidationProcessor = builder.replyValidationProcessor;
+        this.reply = builder.reply || isReplyRequired();
     }
 
     @Override
@@ -137,13 +160,84 @@ public class CamelCmdSendAction extends AbstractCamelCliAction {
             commandArgs.addAll(context.resolveDynamicValuesInList(args));
         }
 
-        ProcessAndOutput pao = sendCommand(commandArgs);
+        if (isReplyRequired()) {
+            handleReply(sendAndReadReply(commandArgs), context);
+        } else {
+            ProcessAndOutput pao = sendCommand(commandArgs);
 
-        if (reply) {
-            logger.info("Received reply from Camel CLI send command:%n%s".formatted(pao.getOutput()));
+            if (reply) {
+                logger.info("Received reply from Camel CLI send command:%n%s".formatted(pao.getOutput()));
+            }
         }
 
         logger.info("Successfully sent message to Camel integration via Camel CLI");
+    }
+
+    /**
+     * Checks if the test needs access to the reply message body.
+     */
+    private boolean isReplyRequired() {
+        return replyVar != null || expectedReply != null || expectedReplyResource != null || replyValidationProcessor != null;
+    }
+
+    /**
+     * Runs the send command and reads the reply message body. The command output is meant to be read by humans,
+     * so the Camel CLI saves the reply to a temporary file instead.
+     */
+    private String sendAndReadReply(List<String> commandArgs) {
+        Path replyFile = null;
+        try {
+            replyFile = Files.createTempFile("citrus-camel-reply-", ".json");
+            commandArgs.add("--reply-file");
+            commandArgs.add(replyFile.toAbsolutePath().toString());
+
+            ProcessAndOutput pao = sendCommand(commandArgs);
+
+            String content = Files.readString(replyFile);
+            if (content.isBlank()) {
+                throw new CitrusRuntimeException("Missing reply for Camel CLI send command: '%s'".formatted(pao.getOutput()));
+            }
+
+            return CamelCliReply.readBody(content);
+        } catch (IOException e) {
+            throw new CitrusRuntimeException("Failed to read reply of Camel CLI send command", e);
+        } finally {
+            deleteReplyFile(replyFile);
+        }
+    }
+
+    private static void deleteReplyFile(Path replyFile) {
+        if (replyFile == null) {
+            return;
+        }
+
+        try {
+            Files.deleteIfExists(replyFile);
+        } catch (IOException e) {
+            logger.warn("Failed to delete temporary Camel CLI reply file '%s'".formatted(replyFile), e);
+        }
+    }
+
+    /**
+     * Saves and verifies the reply message body.
+     */
+    private void handleReply(String replyBody, TestContext context) {
+        logger.info("Received reply from Camel CLI send command:%n%s".formatted(replyBody));
+
+        if (replyVar != null) {
+            context.setVariable(context.replaceDynamicContentInString(replyVar), replyBody);
+        }
+
+        Message replyMessage = new DefaultMessage(replyBody);
+        if (replyValidationProcessor != null) {
+            replyValidationProcessor.validate(replyMessage, context);
+        }
+
+        if (expectedReply != null) {
+            CamelCliReply.validate(replyMessage, expectedReply, context);
+        } else if (expectedReplyResource != null) {
+            CamelCliReply.validate(replyMessage, expectedReplyResource, context);
+        }
     }
 
     /**
@@ -188,6 +282,10 @@ public class CamelCmdSendAction extends AbstractCamelCliAction {
         private String endpointUri;
         private final List<String> args = new ArrayList<>();
         private boolean reply;
+        private String replyVar;
+        private String expectedReply;
+        private Resource expectedReplyResource;
+        private ValidationProcessor replyValidationProcessor;
 
         @Override
         public Builder integration(String name) {
@@ -271,6 +369,30 @@ public class CamelCmdSendAction extends AbstractCamelCliAction {
         @Override
         public Builder reply(boolean reply) {
             this.reply = reply;
+            return this;
+        }
+
+        @Override
+        public Builder saveReply(String variable) {
+            this.replyVar = variable;
+            return this;
+        }
+
+        @Override
+        public Builder verifyReply(String expected) {
+            this.expectedReply = expected;
+            return this;
+        }
+
+        @Override
+        public Builder verifyReply(Resource expected) {
+            this.expectedReplyResource = expected;
+            return this;
+        }
+
+        @Override
+        public Builder verifyReply(ValidationProcessor validationProcessor) {
+            this.replyValidationProcessor = validationProcessor;
             return this;
         }
 
