@@ -116,7 +116,7 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
         if (StringUtils.hasText(integrationName)) {
             name = context.replaceDynamicContentInString(integrationName);
         } else if (integrationResource != null) {
-            name = FileUtils.getBaseName(integrationResource.file().getName());
+            name = CamelIntegrationName.fromFileName(integrationResource.file().getName());
         } else {
             name = "route";
         }
@@ -352,7 +352,7 @@ public class CamelRunIntegrationAction extends AbstractCamelCliAction implements
         public Builder integration(Resource resource) {
             this.integrationResource = resource;
             if (integrationName == null) {
-                this.integrationName = FileUtils.getBaseName(FileUtils.getFileName(resource.location()));
+                this.integrationName = CamelIntegrationName.fromFileName(FileUtils.getFileName(resource.location()));
             }
             return this;
         }

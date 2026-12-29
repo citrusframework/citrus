@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -521,24 +522,41 @@ public class CamelRunIntegrationActionTest {
         assertEquals("localhost:9092", systemProperties.get("camel.component.kafka.brokers"));
     }
 
-    private void whenCamelCliRuns(ProcessAndOutput pao) {
-        when(camelCli.run(anyString(), anyString(), anyList(), anyBoolean(), any(String[].class))).thenReturn(pao);
+    @Test
+    public void shouldDeriveNameWithoutCamelSuffixForCamelYamlFile() throws Exception {
+        CamelCli camelCli = mock(CamelCli.class);
+        ProcessAndOutput pao = mock(ProcessAndOutput.class);
+        Process process = mock(Process.class);
+        when(process.isAlive()).thenReturn(true);
+        when(pao.getProcess()).thenReturn(process);
+        when(pao.getProcessId()).thenReturn(12345L);
+        when(camelCli.run(eq("kafka-orders"), eq("kafka-orders.camel.yaml"), anyList(), anyBoolean(), any(String[].class)))
+                .thenReturn(pao);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        builder().withReferenceResolver(context.getReferenceResolver())
+                .integration(Resources.fromClasspath("org/citrusframework/camel/actions/kafka-orders.camel.yaml"))
+                .autoSetProperties(false)
+                .waitForRunningState(false)
+                .build()
+                .execute(context);
+
+        assertEquals(12345L, context.getVariable("kafka-orders:pid", Long.class));
+        assertEquals("kafka-orders", getField(builder().withReferenceResolver(referenceResolver)
+                .integration(Resources.fromClasspath("org/citrusframework/camel/actions/kafka-orders.camel.yaml"))
+                .build(), "integrationName"));
     }
 
-    private ProcessAndOutput exitedProcess(String script) throws Exception {
-        ProcessAndOutput pao = new ProcessAndOutput(startProcess(script));
-        pao.waitFor();
-        return pao;
-    }
+    @Test
+    public void shouldKeepExplicitIntegrationNameForCamelYamlFile() {
+        CamelRunIntegrationAction action = builder()
+                .integrationName("my-orders")
+                .integration(Resources.fromClasspath("org/citrusframework/camel/actions/kafka-orders.camel.yaml"))
+                .build();
 
-    private ProcessAndOutput runningProcess(String script) throws Exception {
-        return new ProcessAndOutput(startProcess(script));
-    }
-
-    private Process startProcess(String script) throws Exception {
-        Process process = new ProcessBuilder("sh", "-c", script).start();
-        processes.add(process);
-        return process;
+        assertEquals("my-orders", action.getIntegrationName());
     }
 
     private CamelRunIntegrationAction.Builder builder() {
