@@ -507,4 +507,44 @@ public class CamelVerifyIntegrationActionTest extends UnitTestSupport {
         assertTrue(exception.getMessage().contains("not found"), exception.getMessage());
     }
 
+    @Test
+    public void shouldKeepCanonicalMatchedNameOnRetryForLegacyIntegrationName() {
+        CamelCli camelCli = mock(CamelCli.class);
+        lenient().when(camelCli.getAll()).thenReturn(List.of(Map.of("name", "kafka-orders", "pid", "12345")));
+        lenient().when(camelCli.get(12345L)).thenReturn(Map.of("status", "Pending"));
+        lenient().when(camelCli.get("kafka-orders"))
+                .thenReturn(Map.of("status", "Pending"), Map.of("status", "Running"));
+        lenient().when(camelCli.get("kafka-orders.camel")).thenReturn(Map.of());
+        lenient().when(camelCli.ps()).thenReturn("");
+
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        new CamelVerifyIntegrationAction.Builder()
+                .integration("kafka-orders.camel")
+                .maxAttempts(2)
+                .delayBetweenAttempts(1)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+    }
+
+    @Test
+    public void shouldStoreCanonicalPidKeyWhenLegacyNameMatchesRunningIntegration() {
+        CamelCli camelCli = mock(CamelCli.class);
+        lenient().when(camelCli.getAll()).thenReturn(List.of(Map.of("name", "kafka-orders", "pid", "12345")));
+        lenient().when(camelCli.get(12345L)).thenReturn(Map.of("status", "Running"));
+
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        new CamelVerifyIntegrationAction.Builder()
+                .integration("kafka-orders.camel")
+                .maxAttempts(1)
+                .delayBetweenAttempts(10)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+
+        assertEquals(12345L, context.getVariable("kafka-orders:pid", Long.class));
+    }
+
 }

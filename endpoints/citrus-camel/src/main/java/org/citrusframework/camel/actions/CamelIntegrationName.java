@@ -18,7 +18,9 @@ package org.citrusframework.camel.actions;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.citrusframework.context.TestContext;
@@ -53,7 +55,7 @@ final class CamelIntegrationName {
             return canonical;
         }
 
-        return FileUtils.getBaseName(fileName);
+        return FileUtils.getBaseName(simpleName);
     }
 
     /**
@@ -91,24 +93,35 @@ final class CamelIntegrationName {
     }
 
     /**
-     * Finds a running integration by exact name first, then by normalized name against the
-     * raw running name. Returns {@code null} when no integration matches.
+     * Finds a running integration by exact name first, then by normalized name. Returns
+     * {@code null} when no integration matches.
      */
     static Match match(String name, List<Map<String, String>> running) {
+        if (name == null || running == null) {
+            return null;
+        }
+
         String normalizedName = normalize(name);
 
         return running.stream()
+                .filter(Objects::nonNull)
                 .filter(props -> hasProcessId(props) && name.equals(props.get("name")))
                 .map(props -> new Match(props.get("name"), Long.valueOf(props.get("pid"))))
                 .findFirst()
                 .or(() -> running.stream()
-                        .filter(props -> hasProcessId(props) && normalizedName.equals(props.get("name")))
+                        .filter(Objects::nonNull)
+                        .filter(props -> hasProcessId(props)
+                                && normalizedName != null
+                                && normalizedName.equals(normalize(props.get("name"))))
                         .map(props -> new Match(props.get("name"), Long.valueOf(props.get("pid"))))
                         .findFirst())
                 .orElse(null);
     }
 
     static boolean hasProcessId(Map<String, String> props) {
+        if (props == null) {
+            return false;
+        }
         String pid = props.get("pid");
         return pid != null && !pid.isBlank();
     }
@@ -118,10 +131,15 @@ final class CamelIntegrationName {
      */
     static String notFoundMessage(String name, List<Map<String, String>> running) {
         Set<String> names = new LinkedHashSet<>();
-        for (Map<String, String> props : running) {
-            String runningName = props.get("name");
-            if (hasProcessId(props) && runningName != null && !runningName.isBlank()) {
-                names.add(runningName);
+        if (running != null) {
+            for (Map<String, String> props : running) {
+                if (props == null) {
+                    continue;
+                }
+                String runningName = props.get("name");
+                if (hasProcessId(props) && runningName != null && !runningName.isBlank()) {
+                    names.add(runningName);
+                }
             }
         }
 
@@ -141,16 +159,17 @@ final class CamelIntegrationName {
             return null;
         }
 
-        if (name.endsWith(CAMEL_SUFFIX)) {
+        String lowerName = name.toLowerCase(Locale.ROOT);
+        if (lowerName.endsWith(CAMEL_SUFFIX)) {
             String prefix = name.substring(0, name.length() - CAMEL_SUFFIX.length());
             if (!prefix.isEmpty()) {
                 return prefix;
             }
         }
 
-        int camelExtension = name.lastIndexOf(CAMEL_SUFFIX + ".");
+        int camelExtension = lowerName.lastIndexOf(CAMEL_SUFFIX + ".");
         if (camelExtension > 0) {
-            String extension = name.substring(camelExtension + CAMEL_SUFFIX.length() + 1);
+            String extension = lowerName.substring(camelExtension + CAMEL_SUFFIX.length() + 1);
             if (CAMEL_EXTENSIONS.contains(extension)) {
                 return name.substring(0, camelExtension);
             }
