@@ -13,3 +13,4 @@ actions:
           service: service
           implementation: two
           autoRemove: false
+          reuse: true

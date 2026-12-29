@@ -3183,6 +3183,7 @@
                   <xs:attribute name="catalog" type="xs:string"/>
                   <xs:attribute name="port" type="xs:int"/>
                   <xs:attribute name="fixed-port" type="xs:boolean"/>
+                  <xs:attribute name="reuse" type="xs:boolean"/>
                   <xs:attribute name="auto-remove" type="xs:boolean"/>
                 </xs:complexType>
               </xs:element>

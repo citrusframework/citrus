@@ -49,6 +49,11 @@ public final class CamelInfraSettings {
     private static final String FIXED_PORT_ENV = CAMEL_INFRA_ENV_PREFIX + "FIXED_PORT";
     private static final String FIXED_PORT_DEFAULT = "false";
 
+    @CitrusConfigProperty(description = "When set to true test uses infra services that have been started with the Camel CLI before the test.", type = "java.lang.Boolean", defaultValue = "false")
+    private static final String REUSE_PROPERTY = CAMEL_INFRA_PROPERTY_PREFIX + "reuse";
+    private static final String REUSE_ENV = CAMEL_INFRA_ENV_PREFIX + "REUSE";
+    private static final String REUSE_DEFAULT = "false";
+
     @CitrusConfigProperty(description = "Camel runtime infra port property.", type = "java.lang.Integer")
     public static final String CAMEL_INFRA_PORT_PROPERTY = "camel.infra.port";
     @CitrusConfigProperty(description = "Camel runtime infra fixed port property.", type = "java.lang.Boolean")
@@ -88,6 +93,15 @@ public final class CamelInfraSettings {
     public static boolean isFixedPort() {
         return Boolean.parseBoolean(System.getProperty(FIXED_PORT_PROPERTY,
                 System.getenv(FIXED_PORT_ENV) != null ? System.getenv(FIXED_PORT_ENV) : FIXED_PORT_DEFAULT));
+    }
+
+    /**
+     * When set to true test uses infra services that have been started with the Camel CLI before the test.
+     * The test starts the service when it is not running, and does not stop a service that it has not started.
+     */
+    public static boolean isReuse() {
+        return Boolean.parseBoolean(System.getProperty(REUSE_PROPERTY,
+                System.getenv(REUSE_ENV) != null ? System.getenv(REUSE_ENV) : REUSE_DEFAULT));
     }
 
     /**

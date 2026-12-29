@@ -183,7 +183,8 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
                     .service(infra.getRun().getService())
                     .implementation(infra.getRun().getImplementation())
                     .port(infra.getRun().getPort())
-                    .fixedPort(infra.getRun().isFixedPort());
+                    .fixedPort(infra.getRun().isFixedPort())
+                    .reuse(infra.getRun().isReuse());
 
             builder.autoRemove(infra.getRun().isAutoRemove());
             builder.dumpServiceOutput(infra.getRun().isDumpServiceOutput());

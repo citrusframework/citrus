@@ -67,6 +67,8 @@ public class Infra {
         private int port = CamelInfraSettings.port();
         @XmlAttribute(name = "fixed-port")
         private boolean fixedPort = CamelInfraSettings.isFixedPort();
+        @XmlAttribute(name = "reuse")
+        private boolean reuse = CamelInfraSettings.isReuse();
 
         @XmlAttribute(name = "dump-service-output")
         private boolean dumpServiceOutput = CamelInfraSettings.isDumpServiceOutput();
@@ -125,6 +127,14 @@ public class Infra {
 
         public void setFixedPort(boolean fixedPort) {
             this.fixedPort = fixedPort;
+        }
+
+        public boolean isReuse() {
+            return reuse;
+        }
+
+        public void setReuse(boolean reuse) {
+            this.reuse = reuse;
         }
     }
 

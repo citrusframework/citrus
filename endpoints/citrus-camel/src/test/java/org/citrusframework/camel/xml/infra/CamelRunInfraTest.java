@@ -97,6 +97,8 @@ public class CamelRunInfraTest extends AbstractXmlActionTest {
         Assertions.assertEquals(2L, result.getActionCount());
         Assertions.assertEquals(CamelRunInfraAction.class, result.getTestAction(0).getClass());
         Assertions.assertEquals("camel:infra:run", result.getTestAction(0).getName());
+        Assertions.assertFalse(((CamelRunInfraAction) result.getTestAction(0)).isReuse());
+        Assertions.assertTrue(((CamelRunInfraAction) result.getTestAction(1)).isReuse());
 
         Assertions.assertEquals("my-host", context.getVariable("CITRUS_CAMEL_INFRA_MY_SERVICE_HOST"));
         Assertions.assertEquals(18088, context.getVariable("CITRUS_CAMEL_INFRA_MY_SERVICE_PORT", Integer.class));
