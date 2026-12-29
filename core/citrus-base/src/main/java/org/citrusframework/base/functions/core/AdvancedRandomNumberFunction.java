@@ -209,8 +209,8 @@ public class AdvancedRandomNumberFunction implements ParameterizedFunction<Advan
                                    boolean excludeMin,
                                    boolean excludeMax,
                                    BigDecimal multiple) {
-        minValue = excludeMin ? incrementToExclude(minValue) : minValue;
-        maxValue = excludeMax ? decrementToExclude(maxValue) : maxValue;
+        minValue = excludeMin ? incrementToExclude(minValue, decimalPlaces) : minValue;
+        maxValue = excludeMax ? decrementToExclude(maxValue, decimalPlaces) : maxValue;
 
         BigDecimal range = maxValue.subtract(minValue);
 
@@ -272,18 +272,16 @@ public class AdvancedRandomNumberFunction implements ParameterizedFunction<Advan
         return multipleOf.multiply(factor);
     }
 
-    private BigDecimal incrementToExclude(BigDecimal val) {
-        return val.add(determineIncrement(val))
-            .setScale(findLeastSignificantDecimalPlace(val), RoundingMode.HALF_DOWN);
+    private BigDecimal incrementToExclude(BigDecimal val, int decimalPlaces) {
+        return val.add(determineIncrement(val, decimalPlaces));
     }
 
-    private BigDecimal decrementToExclude(BigDecimal val) {
-        return val.subtract(determineIncrement(val))
-            .setScale(findLeastSignificantDecimalPlace(val), RoundingMode.HALF_DOWN);
+    private BigDecimal decrementToExclude(BigDecimal val, int decimalPlaces) {
+        return val.subtract(determineIncrement(val, decimalPlaces));
     }
 
-    private BigDecimal determineIncrement(BigDecimal number) {
-        return BigDecimal.valueOf(1.0d / (Math.pow(10d, findLeastSignificantDecimalPlace(number))));
+    private BigDecimal determineIncrement(BigDecimal number, int decimalPlaces) {
+        return BigDecimal.ONE.movePointLeft(Math.max(decimalPlaces, findLeastSignificantDecimalPlace(number)));
     }
 
     private int findLeastSignificantDecimalPlace(BigDecimal number) {
