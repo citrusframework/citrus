@@ -1282,6 +1282,7 @@ You can skip the waiting state with the `waitForRunningState=false` option.
 
 When no `integrationName` is given, Citrus derives the name from the file and strips the `.camel.<ext>` suffix (e.g. `kafka-orders.camel.yaml` becomes `kafka-orders`).
 The `verify` and `stop` actions also accept the older `kafka-orders.camel` name.
+The `cmd send`, `cmd receive`, `watch`, and `unwatch` actions resolve that older name to the canonical name stored in the test context.
 When the `verify` action cannot find an integration, the error message lists the running integration names.
 
 TIP: The test action has an `autoRemove` option that is enabled by default. This means that the test will automatically stop and remove the Camel integration after the test.

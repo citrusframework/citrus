@@ -195,6 +195,52 @@ public class CamelCmdReceiveActionTest extends UnitTestSupport {
     }
 
     @Test
+    public void shouldStoreMessagesUnderCanonicalNameForLegacyIntegrationName() {
+        String output = """
+        Starting to receive messages from existing Camel: kafka-orders (pid: 12345)
+        Waiting for messages ...
+        {
+          "messages": [
+            {
+              "message": {
+                "body": {
+                  "type": "java.lang.String",
+                  "value": "Hello"
+                }
+              },
+              "endpointUri": "jms:\\/\\/queue:foo"
+            }
+          ]
+        }
+        """;
+        lenient().when(process.isAlive()).thenReturn(true);
+        lenient().when(process.exitValue()).thenReturn(0);
+        when(pao.getOutput()).thenReturn(output);
+        when(camelCli.receive(any(String[].class))).thenAnswer(invocation -> {
+            String[] args = (String[]) invocation.getRawArguments()[0];
+            Assertions.assertEquals("kafka-orders", args[0]);
+            return pao;
+        });
+
+        context.getReferenceResolver().bind("camelCli", camelCli);
+        context.setVariable("kafka-orders:pid", 12345L);
+
+        new CamelCmdReceiveAction.Builder()
+                .integration("kafka-orders.camel")
+                .endpoint("jms:queue:foo")
+                .jsonOutput(true)
+                .maxAttempts(1)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+
+        Message storedMessage = context.getMessageStore().getMessage("kafka-orders.message");
+        Assertions.assertNotNull(storedMessage);
+        Assertions.assertTrue(storedMessage.getPayload(String.class).contains("Hello"));
+        Assertions.assertNotNull(context.getMessageStore().getMessage("kafka-orders.jms:queue:foo"));
+    }
+
+    @Test
     public void shouldStoreLastMessage() {
         String output = """
         Starting to receive messages from existing Camel: my-route (pid: 12345)

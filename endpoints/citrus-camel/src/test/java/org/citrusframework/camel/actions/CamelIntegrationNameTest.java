@@ -16,6 +16,7 @@
 
 package org.citrusframework.camel.actions;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -107,5 +108,45 @@ public class CamelIntegrationNameTest {
         assertEquals("kafka-orders", CamelIntegrationName.resolveContextName("kafka-orders.camel.yaml", context));
         assertEquals("kafka-orders.camel", CamelIntegrationName.resolveContextName("kafka-orders.camel", TestContextFactory.newInstance().getObject()));
         assertEquals("*", CamelIntegrationName.resolveContextName("*", context));
+    }
+
+    @Test
+    void shouldStripPathFromFileNameWithoutCamelSuffix() {
+        assertEquals("route", CamelIntegrationName.fromFileName("../route.yaml"));
+        assertEquals("route", CamelIntegrationName.fromFileName("some/path/route"));
+    }
+
+    @Test
+    void shouldStripUppercaseCamelSuffixes() {
+        assertEquals("orders", CamelIntegrationName.fromFileName("orders.camel.YAML"));
+        assertEquals("orders", CamelIntegrationName.normalize("orders.camel.XML"));
+        assertEquals("orders", CamelIntegrationName.normalize("orders.CAMEL.yaml"));
+    }
+
+    @Test
+    void shouldMatchLegacyRunningNameForCanonicalRequest() {
+        List<Map<String, String>> running = List.of(
+                Map.of("name", "kafka-orders.camel", "pid", "22222"));
+
+        assertEquals(new CamelIntegrationName.Match("kafka-orders.camel", 22222L),
+                CamelIntegrationName.match("kafka-orders", running));
+        assertEquals(new CamelIntegrationName.Match("kafka-orders.camel", 22222L),
+                CamelIntegrationName.match("kafka-orders.camel.yaml", running));
+    }
+
+    @Test
+    void shouldHandleNullInputsInMatchAndNotFoundMessage() {
+        List<Map<String, String>> running = new ArrayList<>();
+        running.add(null);
+        running.add(Map.of("name", "kafka-orders", "pid", "12345"));
+
+        assertNull(CamelIntegrationName.match(null, List.of()));
+        assertNull(CamelIntegrationName.match("kafka-orders", null));
+        assertEquals(new CamelIntegrationName.Match("kafka-orders", 12345L),
+                CamelIntegrationName.match("kafka-orders", running));
+        assertEquals("Camel integration 'orders' not found - no running integrations",
+                CamelIntegrationName.notFoundMessage("orders", null));
+        assertEquals("Camel integration 'orders' not found - running integrations: kafka-orders",
+                CamelIntegrationName.notFoundMessage("orders", running));
     }
 }

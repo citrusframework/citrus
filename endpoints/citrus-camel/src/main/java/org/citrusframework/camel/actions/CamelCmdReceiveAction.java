@@ -100,8 +100,9 @@ public class CamelCmdReceiveAction extends AbstractCamelCliAction {
     public void doExecute(TestContext context) {
         List<String> commandArgs = new ArrayList<>();
 
+        String resolvedName = integrationName;
         if (StringUtils.hasText(integrationName)) {
-            String resolvedName = CamelIntegrationName.resolveContextName(
+            resolvedName = CamelIntegrationName.resolveContextName(
                     context.replaceDynamicContentInString(integrationName), context);
             logger.info("Camel CLI cmd receiving message from integration '%s'".formatted(resolvedName));
             commandArgs.add(resolvedName);
@@ -200,7 +201,7 @@ public class CamelCmdReceiveAction extends AbstractCamelCliAction {
                 if (jsonOutput) {
                     if (log.contains("\"message\": {")) {
                         verified = true;
-                        storeMessageFromLog(log, context);
+                        storeMessageFromLog(log, resolvedName, context);
                     }
                 } else if (log.contains("Received Message:")) {
                     verified = true;
@@ -280,7 +281,7 @@ public class CamelCmdReceiveAction extends AbstractCamelCliAction {
                 && !log.contains("Starting to receive messages from existing Camel");
     }
 
-    private void storeMessageFromLog(String log, TestContext context) {
+    private void storeMessageFromLog(String log, String name, TestContext context) {
         String[] messages = log.trim().split("^\\s+$");
         if (messages.length > 0) {
             // Store last message
@@ -290,14 +291,14 @@ public class CamelCmdReceiveAction extends AbstractCamelCliAction {
                 message = message.substring(message.indexOf("{"));
             }
 
-            String messageName = integrationName + ".message";
-            logger.info("Storing last message '{}' received from Camel integration '{}'", messageName, integrationName);
+            String messageName = name + ".message";
+            logger.info("Storing last message '{}' received from Camel integration '{}'", messageName, name);
 
             Message msg = new DefaultMessage(message);
             context.getMessageStore()
                     .storeMessage(messageName, msg);
             context.getMessageStore()
-                    .storeMessage(integrationName + "." + Optional.ofNullable(endpoint).orElse(endpointUri), msg);
+                    .storeMessage(name + "." + Optional.ofNullable(endpoint).orElse(endpointUri), msg);
         }
     }
 
