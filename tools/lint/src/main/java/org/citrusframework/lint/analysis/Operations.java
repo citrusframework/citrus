@@ -163,6 +163,10 @@ public final class Operations {
                 }
                 result.add(new Operation.Call(node, bindings));
             }
+            case "camel" -> node.values().stream()
+                    .flatMap(cli -> cli.field("cmd").stream())
+                    .flatMap(cmd -> cmd.field("send").stream())
+                    .forEach(send -> target(send.field("save-reply"), result, invalid));
             case "testcontainers" -> node.entries("start").forEach(start -> components.startVariables(start.key())
                     .forEach(name -> result.add(new Write(name, start.keySpan(), false, invalid))));
             default -> { }
