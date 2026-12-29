@@ -18,6 +18,7 @@ package org.citrusframework.camel.actions;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import org.citrusframework.camel.cli.CamelCli;
@@ -28,9 +29,15 @@ import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.SimpleReferenceResolver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class CamelStopIntegrationActionTest {
 
@@ -97,6 +104,32 @@ class CamelStopIntegrationActionTest {
         assertThat(second.getStatus()).isEqualTo("stopped by the test");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"kafka-orders", "kafka-orders.camel", "kafka-orders.camel.yaml"})
+    void shouldStopLegacyIntegrationName(String name) {
+        when(camelCli.getAll()).thenReturn(List.of(
+                Map.of("name", "kafka-orders", "pid", "12345")));
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        stopAction(name).execute(context);
+
+        verify(camelCli).stop(12345L);
+    }
+
+    @Test
+    void shouldNotFailWhenIntegrationNotFound() {
+        when(camelCli.getAll()).thenReturn(List.of());
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        stopAction("kafka-orders.camel").execute(context);
+
+        verify(camelCli, never()).stop(anyLong());
+    }
+
     private TestContext contextWithResource(CamelIntegrationResource resource, ProcessAndOutput pao) {
         TestContext context = TestContextFactory.newInstance().getObject();
         context.setVariable(resource.getName() + CamelIntegrationResource.CONTEXT_VARIABLE_SUFFIX, resource);
@@ -107,6 +140,7 @@ class CamelStopIntegrationActionTest {
     private CamelStopIntegrationAction stopAction(String name) {
         return new CamelStopIntegrationAction.Builder()
                 .integration(name)
+                .waitForStoppedState(false)
                 .withReferenceResolver(referenceResolver)
                 .build();
     }
