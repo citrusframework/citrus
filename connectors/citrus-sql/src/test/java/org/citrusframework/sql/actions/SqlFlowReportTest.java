@@ -210,6 +210,19 @@ class SqlFlowReportTest {
     }
 
     @Test
+    void reportsNullStatementWithoutRepeatingPreviousStatement() {
+        run(new ExecuteSQLAction.Builder().dataSource(dataSource).ignoreErrors(true)
+                .statement("INSERT INTO users (id) VALUES (1)")
+                .statement((String) null).build());
+
+        assertThat(action(0).get("status")).isEqualTo("SUCCESS");
+        assertThat(details(0)).hasSize(2)
+                .startsWith("statement.1=INSERT INTO users (id) VALUES (1)")
+                .doesNotContain("statement.2=INSERT INTO users (id) VALUES (1)");
+        assertThat(details(0).get(1)).startsWith("statement.2.error=");
+    }
+
+    @Test
     void reportsStatementThatCannotBeResolved() {
         run(new ExecuteSQLAction.Builder().dataSource(dataSource)
                 .statement("DELETE FROM users WHERE id = ${unknown}").build());

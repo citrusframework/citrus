@@ -55,6 +55,7 @@ final class SqlDetails {
      */
     void next(String statement) {
         index++;
+        this.statement = null;
         resolved(statement);
     }
 
@@ -121,8 +122,11 @@ final class SqlDetails {
         }
 
         private String text(String name, Object value) {
-            if (value == null && "".equals(masker.value(name, ""))) {
-                return "null";
+            if (value == null) {
+                Object masked = masker.value(name, "");
+                return "".equals(masked)
+                        ? "null"
+                        : "\"" + ReportText.escapeJson(String.valueOf(masked)) + "\"";
             }
 
             Object masked = masker.value(name, value instanceof byte[] bytes ? bytes.length + " bytes" : value);
@@ -131,7 +135,11 @@ final class SqlDetails {
             }
 
             String text = String.valueOf(masked);
-            return "\"" + ReportText.escapeJson(text.substring(0, Math.min(text.length(), MAX_COLUMN_LENGTH))) + "\"";
+            int end = Math.min(text.length(), MAX_COLUMN_LENGTH);
+            if (end < text.length() && end > 0 && Character.isHighSurrogate(text.charAt(end - 1))) {
+                end--;
+            }
+            return "\"" + ReportText.escapeJson(text.substring(0, end)) + "\"";
         }
     }
 }
