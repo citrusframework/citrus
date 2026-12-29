@@ -58,16 +58,17 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
             ByteArrayOutputStream receivedResult = new ByteArrayOutputStream();
             ByteArrayOutputStream controlResult = new ByteArrayOutputStream();
             while (true) {
-                int n1 = receivedBytes.read(receivedBuffer);
-                int n2 = controlBytes.read(controlBuffer);
+                // bytes left in the buffer from the previous round still need to be compared
+                boolean receivedFinished = receivedBytes.read(receivedBuffer) == -1 && receivedBuffer.position() == 0;
+                boolean controlFinished = controlBytes.read(controlBuffer) == -1 && controlBuffer.position() == 0;
 
-                if (n1 == -1 && n2 == -1) {
+                if (receivedFinished && controlFinished) {
                     logger.debug("Binary message validation successful: All values OK");
                     return;
-                } else if (n1 == -1) {
+                } else if (receivedFinished) {
                     throw new ValidationException(("Received input stream reached end-of-stream - " +
                             "control input stream is not finished yet"));
-                } else if (n2 == -1) {
+                } else if (controlFinished) {
                     if (controlResult.size() > 0) {
                         throw new ValidationException(
                             ("Control input stream reached end-of-stream - " +
@@ -81,7 +82,7 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
                 receivedBuffer.flip();
                 controlBuffer.flip();
 
-                for (int i = 0; i < Math.min(n1, n2); i++) {
+                while (receivedBuffer.hasRemaining() && controlBuffer.hasRemaining()) {
                     byte received = receivedBuffer.get();
                     byte control = controlBuffer.get();
 

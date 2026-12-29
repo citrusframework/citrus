@@ -67,6 +67,21 @@ public class BooleanExpressionParserTest {
     }
 
     @Test
+    public void testExpressionParserWithBooleanLiteralsAsLogicalOperands() {
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("true and true"));
+        Assertions.assertFalse(BooleanExpressionParser.evaluate("true and false"));
+        Assertions.assertFalse(BooleanExpressionParser.evaluate("false and true"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("true or false"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("false or true"));
+        Assertions.assertFalse(BooleanExpressionParser.evaluate("false or false"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("(1 = 1) and true"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("true and (1 = 1)"));
+        Assertions.assertFalse(BooleanExpressionParser.evaluate("(1 = 1) and false"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("(1 = 2) or true"));
+        Assertions.assertFalse(BooleanExpressionParser.evaluate("(1 = 2) or false"));
+    }
+
+    @Test
     public void testExpressionParserWithDoubleEquals() {
         Assertions.assertTrue(BooleanExpressionParser.evaluate("1 == 1"));
         Assertions.assertFalse(BooleanExpressionParser.evaluate("1 == 2"));

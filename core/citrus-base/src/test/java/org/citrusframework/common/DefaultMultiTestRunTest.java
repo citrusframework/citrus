@@ -390,6 +390,8 @@ class DefaultMultiTestRunTest {
 
         Assertions.assertEquals(List.of("beforeAll", "afterAll"), steps);
         Assertions.assertEquals(2, citrusContext.getTestResults().getFailed());
+        Assertions.assertTrue(run.getTestCases().stream()
+                .allMatch(testCase -> testCase.getTestResult().getStartTime() != null));
     }
 
     @Test
@@ -461,6 +463,7 @@ class DefaultMultiTestRunTest {
         Assertions.assertTrue(run.getTestCases().get(1).getTestResult().isSuccess());
         TestCase afterAll = run.getTestCases().get(2);
         Assertions.assertTrue(afterAll.getTestResult().isFailed());
+        Assertions.assertNotNull(afterAll.getTestResult().getStartTime());
         Assertions.assertEquals(DefaultMultiTestRunTest.class, afterAll.getTestClass());
         Assertions.assertEquals(1, citrusContext.getTestResults().getFailed());
         Assertions.assertEquals(2, citrusContext.getTestResults().getSuccess());

@@ -87,6 +87,7 @@ public class PromptDefinitions {
 
                 ### Step 8: Validate
                 Validate the test to check for syntax errors and unused or undeclared test variables.
+                %s
                 If available, retrieve the schema via MCP resource `citrus_dsl_schema_%s` and use this schema to check for syntax errors.
                 If validation fails, fix the issues and re-validate.
 
@@ -94,9 +95,22 @@ public class PromptDefinitions {
                 Present the final test along with:
                 - A brief explanation of each endpoint and test action used
                 - Instructions for running the route (e.g., with Citrus JBang)
-                """.formatted(resolvedDsl, requirements, resolvedDsl);
+                """.formatted(resolvedDsl, requirements, lintInstructions(resolvedDsl), resolvedDsl);
 
         return List.of(PromptMessage.withUserRole(instructions));
+    }
+
+    /** Lint supports the YAML and XML languages only. */
+    private static String lintInstructions(String language) {
+        if (!language.equalsIgnoreCase("yaml") && !language.equalsIgnoreCase("xml")) {
+            return "The lint tools do not support this language, so do not call them for this test.";
+        }
+        return """
+                Call `citrus_lint_content` with the generated test content and `fileName` to lint it as inline content. \
+                Use a `.xml` or `.yaml` file name that reflects the DSL and whether the content is a test, suite, or template. \
+                If the test is stored on disk, call `citrus_lint` with `sources` and `baseDir` instead. \
+                Pass names supplied by the test harness in `externalVariables` or `externalEndpoints` when needed. \
+                Fix reported findings, then re-run lint until the outcome is `PASS`.""";
     }
 
     /**

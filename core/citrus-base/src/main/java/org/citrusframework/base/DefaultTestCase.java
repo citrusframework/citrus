@@ -18,6 +18,7 @@ package org.citrusframework.base;
 
 import jakarta.annotation.Nullable;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -48,7 +49,6 @@ import org.citrusframework.api.container.AfterTest;
 import org.citrusframework.api.container.BeforeTest;
 import org.citrusframework.base.report.TestFlowReportLocation;
 import org.citrusframework.base.report.TestFlowReporter;
-import org.citrusframework.container.Template;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointBuilder;
@@ -154,6 +154,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
      */
     private long timeout = 10000L;
 
+    /** Time when the test started. The duration is measured apart from it, so a change of the system clock does not matter. */
+    private volatile Instant startTime;
     private final AtomicLong startTimeNanos = new AtomicLong(0L);
     private final AtomicLong stopTimeNanos = new AtomicLong(0L);
 
@@ -178,6 +180,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 throw new TestCaseFailedException(e);
             }
         } else {
+            startTime = null;
             testResult = getTestResultInstanceProvider(context).createSkipped(this);
             addTestResultDetails(context);
             context.getTestListeners().onTestSkipped(this);
@@ -193,7 +196,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
     @Override
     public void start(final TestContext context) {
-        context.getTestListeners().onTestStart(this);
+        startTime = Instant.now();
+        context.getTestListeners().onTestStart(this, context);
 
         try {
             logger.debug("Initializing test case");
@@ -309,8 +313,6 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             TestAction nested = null;
             if (current instanceof TestActionContainer container) {
                 nested = container.getFailedAction();
-            } else if (current instanceof Template template) {
-                nested = template.getFailedAction();
             }
             if (nested == null || nested == current) {
                 break;
@@ -337,12 +339,16 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     }
 
     /**
-     * Adds the failure details and the test parameters to the test result. The parameters of a custom result provider
+     * Adds the start time, the failure details and the test parameters to the test result. The parameters of a custom result provider
      * are left to that provider.
      */
     private void addTestResultDetails(TestContext context) {
         if (testResult == null) {
             return;
+        }
+
+        if (startTime != null) {
+            testResult.withStartTime(startTime);
         }
 
         TestResultDetails details = new TestResultDetails(context.getLogModifier());
@@ -354,7 +360,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
     @Override
     public void fail(Throwable throwable) {
-        setTestResult(failed(getName(), testClass.getName(), throwable));
+        Instant failureStartTime = startTime != null ? startTime : Instant.now();
+        setTestResult(failed(getName(), testClass.getName(), throwable).withStartTime(failureStartTime));
         completeTestResultWithDuration();
     }
 

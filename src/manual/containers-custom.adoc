@@ -30,16 +30,21 @@ A custom test action container implementation could look like this:
 [source,java]
 ----
 public class ReverseActionContainer extends AbstractActionContainer {
+
+    public ReverseActionContainer() {
+        super("reverse");
+    }
+
     @Override
     public void doExecute(TestContext context) {
-        for (int i = getActions().size(); i > 0; i--) {
-            getActions().get(i-1).execute(context);
+        for (int i = actions.size(); i > 0; i--) {
+            executeAction(TestActionSourceLocations.build(actions.get(i - 1)), context);
         }
     }
 }
 ----
 
-The container logic is very simple: The container executes the nested actions in reverse order. As already mentioned Citrus needs to take special care on all action containers when executing a Java DSL test. This is why you should not execute a custom test container implementation on your own.
+The container logic is very simple: The container executes the nested actions in reverse order. Each nested action is built right before it runs, so it is able to use resources that a previously executed action has created. As already mentioned Citrus needs to take special care on all action containers when executing a Java DSL test. This is why you should not execute a custom test container implementation on your own.
 
 .Run custom container
 [source,java]
@@ -73,6 +78,28 @@ public void containerTest() {
 ----
 
 The custom container implementation now works fine with the automatically nested echo actions. And we are able to use the usual Java DSL syntactic sugar for test actions like *echo* .
+
+In YAML, reference the custom container bean and provide its nested actions with the generic `container` test action. Register the container in the Citrus bean registry, for example through `configuration.beans`:
+
+.YAML
+[source,yaml]
+----
+name: ContainerTest
+configuration:
+  beans:
+    - name: reverseContainer
+      type: org.example.ReverseActionContainer
+actions:
+  - container:
+      ref: reverseContainer
+      actions:
+        - echo:
+            message: "Foo"
+        - echo:
+            message: "Bar"
+----
+
+The YAML `container` action resolves the bean from the Citrus reference resolver and passes the nested actions to the container before execution. You can reference the same bean in several `container` actions, each of them runs its own nested actions. When such actions run in parallel, the uses of the same bean wait for each other.
 
 In a next step we add a custom superclass for all our test classes which provides a helper method for the custom container implementation in order to have an even more comfortable syntax.
 

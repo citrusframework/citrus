@@ -17,6 +17,7 @@
 package org.citrusframework.agent.util;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import org.citrusframework.TestResult;
@@ -54,6 +55,17 @@ public class JsonSupportTest {
         Assertions.assertTrue(durationNode.isNumber(),
                 "Expected 'duration' to be a JSON number, but was: " + durationNode.getNodeType());
         Assertions.assertEquals(1234, durationNode.intValue());
+    }
+
+    @Test
+    public void shouldSerializeStartTimeAsText() {
+        TestResult result = TestResult.success("myTest", "com.example.MyTest")
+                .withStartTime(Instant.parse("2026-01-15T10:15:30.120Z"));
+
+        String json = JsonSupport.render(List.of(result));
+
+        JsonNode tree = JsonSupport.json().readTree(json);
+        Assertions.assertEquals("2026-01-15T10:15:30.120Z", tree.get(0).get("startTime").stringValue());
     }
 
     @Test

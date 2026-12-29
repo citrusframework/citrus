@@ -47,6 +47,7 @@ jobs:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
+            !~/.m2/repository/org/citrusframework
           key: ${{ runner.os }}-maven-project-repos-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: ${{ runner.os }}-maven-project-repos-
       - name: Info
@@ -63,7 +64,12 @@ jobs:
           
           jbang --version
           
-          ./mvnw --ignore-transitive-repositories --no-transfer-progress --fail-at-end -Djava.version=${{ matrix.version }} install
+          # Install every Citrus SNAPSHOT first, then run tests. A single
+          # `install` runs reactor tests before later modules are installed,
+          # so citrus-jbang-connector tests cannot resolve citrus-jbang SNAPSHOT.
+          ./mvnw --ignore-transitive-repositories --no-transfer-progress -Djava.version=${{ matrix.version }} install -DskipTests
+
+          ./mvnw --ignore-transitive-repositories --no-transfer-progress --fail-at-end -Djava.version=${{ matrix.version }} verify
 
       - name: Publish test report
         if: ${{ !cancelled() }}

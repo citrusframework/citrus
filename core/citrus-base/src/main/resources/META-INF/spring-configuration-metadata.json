@@ -134,6 +134,13 @@
       "description": "Keep flow reports of previous test runs by adding a timestamp suffix to the report file names",
       "sourceType": "org.citrusframework.base.report.TestFlowReporterSettings",
       "defaultValue": true
+    },
+    {
+      "name": "citrus.test.flow.report.mask",
+      "type": "java.lang.Boolean",
+      "description": "Mask secrets in the flow reports in the same way as in the log output",
+      "sourceType": "org.citrusframework.base.report.TestFlowReporterSettings",
+      "defaultValue": true
     }
   ],
   "hints": []

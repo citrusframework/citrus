@@ -138,6 +138,30 @@ public class Run extends CitrusCommand {
         super(main);
     }
 
+    protected boolean isLogging() {
+        return logging;
+    }
+
+    protected String getLoggingLevel() {
+        return loggingLevel;
+    }
+
+    protected boolean isLoggingColor() {
+        return loggingColor;
+    }
+
+    protected void setLoggingColor(boolean loggingColor) {
+        this.loggingColor = loggingColor;
+    }
+
+    protected boolean isClear() {
+        return clear;
+    }
+
+    protected void setClear(boolean clear) {
+        this.clear = clear;
+    }
+
     @Override
     public CitrusJBangMain getMain() {
         if (super.getMain() == null) {

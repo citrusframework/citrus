@@ -562,7 +562,7 @@ public class Doc extends CitrusCommand {
                     propName,
                     Optional.ofNullable(propDef.get("type")).map(JsonNode::stringValue).orElse(null),
                     required,
-                    Optional.ofNullable(propDef.get("defaultValue")).map(JsonNode::stringValue).orElse(null),
+                    Optional.ofNullable(propDef.get("default")).map(JsonNode::asString).orElse(null),
                     Optional.ofNullable(propDef.get("description")).map(JsonNode::stringValue).orElse(null)));
         });
 

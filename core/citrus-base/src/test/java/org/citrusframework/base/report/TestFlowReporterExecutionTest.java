@@ -385,7 +385,7 @@ class TestFlowReporterExecutionTest {
         reporter.onTestFailure(test, failure);
 
         TestFlowReporter.ReportEntry entry = reporter.getFlowReport().get("skipped-before").orElseThrow();
-        assertThat(entry.getBeforeTestActions()).isEmpty();
+        assertThat(entry.getBeforeTestActions()).extracting(TestActionResult::getStatus).containsExactly(TestResult.RESULT.SKIP);
         TestActionResult nested = entry.getActions().get(0).getActions().get(0);
         assertThat(nested.getError()).isEqualTo("receive-error-1");
         assertThat(entry.getResult().getFailedActionName()).isEqualTo("receive");

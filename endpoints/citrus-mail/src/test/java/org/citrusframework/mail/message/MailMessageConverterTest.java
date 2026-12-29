@@ -17,6 +17,7 @@
 package org.citrusframework.mail.message;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
@@ -28,6 +29,7 @@ import org.citrusframework.mail.model.BodyPart;
 import org.junit.jupiter.api.Test;
 
 import static org.citrusframework.mail.message.MailMessageConverter.parseCharsetFromContentType;
+import static org.citrusframework.mail.message.MailMessageConverter.parseContentType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -132,5 +134,23 @@ public class MailMessageConverterTest {
         BodyPart bodyPart = converter.handlePart(mimeMessage(rawMessage));
 
         assertEquals("data.bin", bodyPart.getContent());
+    }
+
+    @Test
+    public void testParseContentTypeFoldedLines() throws IOException {
+        String ls = System.lineSeparator();
+        assertEquals("multipart/mixed", parseContentType("multipart/mixed;" + ls + " boundary=\"X\""));
+    }
+
+    @Test
+    public void testParseContentTypeFoldedLinesWithTrailingWhitespace() throws IOException {
+        String ls = System.lineSeparator();
+        assertEquals("multipart/mixed", parseContentType("multipart/mixed; " + ls + " boundary=\"X\""));
+    }
+
+    @Test
+    public void testParseContentTypeFoldedLinesWithMultipleTrailingSpaces() throws IOException {
+        String ls = System.lineSeparator();
+        assertEquals("multipart/mixed", parseContentType("multipart/mixed;  " + ls + " boundary=\"X\""));
     }
 }

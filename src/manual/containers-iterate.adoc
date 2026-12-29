@@ -130,6 +130,8 @@ and:: logical combining of two Boolean values
 or:: logical combining of two Boolean values
 ():: brackets
 
+TIP: The `and` and `or` operators combine two Boolean values, so each comparison must be in brackets, for instance `(i lt 5) and (i lt= ${max})`.
+
 IMPORTANT: It is very important to notice that the condition is evaluated before the very first iteration takes place. The loop therefore can be executed 0-n times according to the condition value.
 
 Now the boolean expression evaluation as described above is limited to very basic operation such as *lower than*, *greater than* and so on. We also can use Hamcrest matchers in conditions that are way more powerful than that.

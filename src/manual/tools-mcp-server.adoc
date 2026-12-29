@@ -21,6 +21,9 @@ The MCP server exposes Citrus framework capabilities through standardized tools 
     ** **Spring Bean XML Migration**: Migrate Spring Bean XML test cases to the plain XML DSL (batch or single content)
     ** **Migration Guides**: Retrieve structured version migration guides with package renames, Maven dependency changes, API changes, and SPI changes
     ** **Spring Bean XML Migration Guide**: Access the structured guide for Spring Bean XML to XML DSL migration including Java changes, dependencies, and known limitations
+* Lint tools
+    ** **File Lint**: Lint YAML and XML tests, suites, and templates on disk
+    ** **Content Lint**: Lint inline YAML or XML test content and return structured findings
 * Settings resources
     ** **Settings Catalog**: Browse all available Citrus system property and environment variable settings by group or module
 
@@ -494,6 +497,74 @@ Migrates a single Citrus Spring Bean XML test case provided as inline string con
 }
 ----
 
+[[citrus-mcp-server-tools-lint]]
+=== Lint Tools
+
+Lint validates Citrus YAML and XML tests, suites, and templates without executing them.
+It uses the bundled schemas and component catalogs described in <<tools-lint>>.
+Findings include file, line, column, severity, rule and message.
+
+The `outcome` is `PASS` when no threshold is exceeded, `FINDINGS` when configured error or warning thresholds are exceeded, and `INCOMPLETE` when lint cannot finish because of an operational issue.
+By default, errors make the outcome `FINDINGS` and warnings do not.
+Operational findings use severity `operational` and always make the outcome `INCOMPLETE`.
+
+==== Lint Files
+
+**Tool:** `citrus_lint`
+
+Lints YAML and XML sources on disk, including referenced templates.
+
+**Parameters:**
+* `sources` (optional): List of files or directories to lint. Paths may be absolute or relative to `baseDir`. When omitted or empty, scans `<baseDir>/src/test/resources`
+* `baseDir` (optional): Base directory for relative source paths, resource roots, and reported file paths. Must be an existing directory. Defaults to the current working directory
+* `resourceRoots` (optional): List of resource root directories used to resolve templates. Relative paths resolve against `baseDir`
+* `externalVariables` (optional): List of variable names supplied by the test harness and allowed without declaration
+* `externalEndpoints` (optional): List of endpoint names or patterns supplied by the test harness and allowed without resolution
+* `failOnError` (optional): When `true` (default), errors make the outcome `FINDINGS`
+* `failOnWarning` (optional): When `true`, warnings make the outcome `FINDINGS`. Defaults to `false`
+
+==== Lint Inline Content
+
+**Tool:** `citrus_lint_content`
+
+Lints one inline YAML or XML test, suite, or template.
+Use this tool to validate content before writing it to a file or running it.
+The content is linted as if `fileName` were stored in `<baseDir>/src/test/resources`, without writing it to disk.
+Templates, property files, and local endpoint builders in the project resolve as they do for a stored file.
+Templates referenced by name are searched in the resource roots.
+
+**Parameters:**
+* `content` (required): The Citrus YAML or XML content to lint
+* `fileName` (optional): File name for the inline content. Must end with `.yaml`, `.yml`, or `.xml`. Defaults to `Test.xml` for XML content and `Test.citrus.yaml` for YAML content. Use names such as `Order.citrus.template.yaml` or `Order.citrus.it.yaml` for templates or suites
+* `baseDir` (optional): Project base directory. Must be an existing directory. Defaults to the current working directory
+* `resourceRoots` (optional): List of resource root directories used to resolve templates. Relative paths resolve against `baseDir`. The `src/test/resources` directory is also used when it exists
+* `externalVariables` (optional): List of variable names supplied by the test harness and allowed without declaration
+* `externalEndpoints` (optional): List of endpoint names or patterns supplied by the test harness and allowed without resolution
+* `failOnError` (optional): When `true` (default), errors make the outcome `FINDINGS`
+* `failOnWarning` (optional): When `true`, warnings make the outcome `FINDINGS`. Defaults to `false`
+
+**Example Response:**
+[source,json]
+----
+{
+  "outcome": "FINDINGS",
+  "errors": 1,
+  "warnings": 0,
+  "yamlFiles": 1,
+  "xmlFiles": 0,
+  "findings": [
+    {
+      "file": "OrderTest.citrus.yaml",
+      "line": 12,
+      "column": 18,
+      "severity": "error",
+      "rule": "variable-undefined",
+      "message": "Undefined variable 'orderNumber'"
+    }
+  ]
+}
+----
+
 [[citrus-mcp-server-resources]]
 == Resources
 
@@ -736,6 +807,7 @@ AI assistants can use the MCP server to:
 2. **Validate syntax**: Retrieve schemas to ensure correct property usage
 3. **Access documentation**: Get detailed documentation for specific components
 4. **Generate code**: Create syntactically correct Citrus tests based on user requirements
+5. **Lint tests**: Validate generated YAML or XML content and test files for syntax, schema, variable, endpoint, and template issues before running them
 
 === Schema Validation
 

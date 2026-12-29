@@ -283,4 +283,56 @@ class CatalogToolsTest {
         assertThat(result.samples()).isEmpty();
     }
 
+    @Test
+    void shouldExposeStringDefaultValue() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentDetailResult result = tools.citrus_catalog_validation_matcher("isWeekday", null);
+
+        assertThat(result.properties())
+                .filteredOn(property -> "dateFormat".equals(property.name()))
+                .singleElement()
+                .extracting(CatalogTools.PropertyInfo::defaultValue)
+                .isEqualTo("dd.MM.yyyy");
+    }
+
+    @Test
+    void shouldExposeNumberDefaultValue() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentDetailResult result = tools.citrus_catalog_endpoint("http-client", null);
+
+        assertThat(result.properties())
+                .filteredOn(property -> "timeout".equals(property.name()))
+                .singleElement()
+                .extracting(CatalogTools.PropertyInfo::defaultValue)
+                .isEqualTo("5000");
+    }
+
+    @Test
+    void shouldExposeBooleanDefaultValue() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentDetailResult result = tools.citrus_catalog_endpoint("graphql-client", null);
+
+        assertThat(result.properties())
+                .filteredOn(property -> "strict".equals(property.name()))
+                .singleElement()
+                .extracting(CatalogTools.PropertyInfo::defaultValue)
+                .isEqualTo("true");
+    }
+
+    @Test
+    void shouldNotExposeDefaultValueWhenCatalogDefinesNone() {
+        CatalogTools tools = createTools();
+
+        CatalogTools.ComponentDetailResult result = tools.citrus_catalog_endpoint("http-client", null);
+
+        assertThat(result.properties())
+                .filteredOn(property -> "requestUrl".equals(property.name()))
+                .singleElement()
+                .extracting(CatalogTools.PropertyInfo::defaultValue)
+                .isNull();
+    }
+
 }

@@ -23,6 +23,16 @@ It does not run tests, load project classes, resolve Spring beans or fetch remot
 Maven and JBang may need network access to cache the tools and dependencies on first use.
 Once cached, you can run the Maven goal offline with `mvn -o citrus:lint`.
 
+=== Lint with MCP server
+
+When the Citrus MCP server is connected, AI assistants can lint tests directly without Maven or JBang.
+Use `citrus_lint_content` to validate inline YAML or XML test content before writing it to a file.
+Use `citrus_lint` to lint test files or directories on disk.
+Both tools return the same findings as the CLI as structured fields: file, line, column, severity, rule and message.
+They also return the outcome, error and warning counts, and the number of YAML and XML files checked.
+Use `externalVariables` and `externalEndpoints` for names supplied by the test harness.
+For tool parameters and example responses, see <<citrus-mcp-server-tools-lint>>.
+
 === Bind lint to Maven
 
 Define `citrus.version` in your project and add this plugin under `build/plugins`.
