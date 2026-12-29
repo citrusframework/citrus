@@ -105,6 +105,19 @@ public class FileUtilsTest {
     }
 
     @Test
+    public void testGetFileExtension() {
+        assertEquals("", FileUtils.getFileExtension(""));
+        assertEquals("", FileUtils.getFileExtension("foo"));
+        assertEquals("xml", FileUtils.getFileExtension("foo.xml"));
+        assertEquals("java", FileUtils.getFileExtension("foo.bar.java"));
+        assertEquals("xml", FileUtils.getFileExtension("/path/to/some/foo.xml"));
+        assertEquals("yaml", FileUtils.getFileExtension("./foo.yaml"));
+        assertEquals("yaml", FileUtils.getFileExtension("../tests/foo.yaml"));
+        assertEquals("", FileUtils.getFileExtension("/path/to/some.dir/foo"));
+        assertEquals("", FileUtils.getFileExtension("C:\\path\\to\\some.dir\\foo"));
+    }
+
+    @Test
     public void testGetPackagePath() {
         String filePath = File.separator + String.join(File.separator,
                 "work", "transformation-repro", "target", "test-classes", "transformation");

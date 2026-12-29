@@ -309,8 +309,10 @@ public abstract class FileUtils {
      * @return
      */
     public static String getFileExtension(String path) {
-        if (path.indexOf(".") > 0) {
-            return path.substring(path.lastIndexOf(".") + 1);
+        String fileName = getFileName(path);
+        int extensionIndex = fileName.lastIndexOf('.');
+        if (extensionIndex > 0) {
+            return fileName.substring(extensionIndex + 1);
         }
 
         return "";
