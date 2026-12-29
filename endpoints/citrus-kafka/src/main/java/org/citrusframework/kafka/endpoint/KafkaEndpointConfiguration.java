@@ -16,7 +16,9 @@
 
 package org.citrusframework.kafka.endpoint;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import jakarta.annotation.Nonnull;
@@ -29,6 +31,7 @@ import org.citrusframework.kafka.endpoint.selector.KafkaMessageSelectorFactory;
 import org.citrusframework.kafka.message.KafkaMessageConverter;
 import org.citrusframework.kafka.message.KafkaMessageHeaderMapper;
 import org.citrusframework.kafka.message.KafkaMessageHeaders;
+import org.citrusframework.util.StringUtils;
 
 public class KafkaEndpointConfiguration extends AbstractPollableEndpointConfiguration {
 
@@ -41,6 +44,11 @@ public class KafkaEndpointConfiguration extends AbstractPollableEndpointConfigur
      * Consumer group id
      */
     private String consumerGroup = KafkaMessageHeaders.KAFKA_PREFIX + "group";
+
+    /**
+     * Message header names that are common mistakes for the Kafka record key header
+     */
+    private List<String> mistypedKeyHeaderNames = new ArrayList<>();
 
     /**
      * The topic name
@@ -114,6 +122,19 @@ public class KafkaEndpointConfiguration extends AbstractPollableEndpointConfigur
 
     public void setConsumerGroup(String consumerGroup) {
         this.consumerGroup = consumerGroup;
+    }
+
+    public List<String> getMistypedKeyHeaderNames() {
+        return List.copyOf(mistypedKeyHeaderNames);
+    }
+
+    public void setMistypedKeyHeaderNames(List<String> mistypedKeyHeaderNames) {
+        this.mistypedKeyHeaderNames = mistypedKeyHeaderNames == null
+                ? new ArrayList<>()
+                : mistypedKeyHeaderNames.stream()
+                        .filter(StringUtils::hasText)
+                        .map(String::trim)
+                        .toList();
     }
 
     public String getTopic() {

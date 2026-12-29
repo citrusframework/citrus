@@ -43,6 +43,8 @@ public final class Operations {
     private static final Pattern CAPTURE = Pattern.compile("@variable\\(('?)([a-zA-Z_0-9.-]+)\\1\\)@");
     private static final Pattern TARGET = Pattern.compile("\\$\\{([^{}]+)}");
     private static final Set<String> SOAP_OPERATIONS = Set.of("send-request", "receive-request", "send-response", "receive-response");
+    // YAML declares the message fields directly on the send operation, XML nests them in a message element.
+    private static final Set<String> KAFKA_SEND_INPUTS = Set.of("key", "message", "headers", "body");
     private static final Pattern URI = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:");
     private static final Set<String> LOOPS = Set.of("iterate", "repeat", "repeat-on-error");
     private static final Set<String> INPUTS = Set.of("message", "condition", "until", "times", "seconds",
@@ -78,10 +80,7 @@ public final class Operations {
         var extracts = new ArrayList<ValueNode>();
         for (var field : node.values()) {
             if (field.key().equals("endpoint") && Set.of("send", "receive", "expect-timeout").contains(node.kind())) {
-                result.addAll(inputs(field, assets));
-                if (literal(field.text()) && !URI.matcher(field.text()).find()) {
-                    result.add(new Read(field.text(), field.span(), true));
-                }
+                endpointReference(field, assets, result);
             } else if (field.key().equals("extract") && (node.kind().equals("send") || node.kind().equals("receive"))) {
                 for (var part : field.children()) {
                     collectExtracts(part, assets, result, extracts);
@@ -89,6 +88,18 @@ public final class Operations {
             } else if (node.kind().equals("soap") && SOAP_OPERATIONS.contains(field.key())) {
                 for (var part : field.entries("extract")) {
                     collectExtracts(part, assets, result, extracts);
+                }
+            } else if (node.kind().equals("kafka") && field.key().equals("send")) {
+                for (var part : field.children()) {
+                    if (part.key().equals("endpoint")) {
+                        endpointReference(part, assets, result);
+                    } else if (part.key().equals("extract")) {
+                        for (var extract : part.children()) {
+                            collectExtracts(extract, assets, result, extracts);
+                        }
+                    } else if (KAFKA_SEND_INPUTS.contains(part.key())) {
+                        result.addAll(inputs(part, assets));
+                    }
                 }
             } else if (loop && (field.key().equals("until") || field.key().equals("condition"))) {
                 condition.addAll(inputs(field, assets));
@@ -170,6 +181,13 @@ public final class Operations {
             result.add(new Operation.Group(node, groups, index, condition));
         }
         return List.copyOf(result);
+    }
+
+    private void endpointReference(ValueNode field, CatalogBundle assets, List<Operation> result) {
+        result.addAll(inputs(field, assets));
+        if (literal(field.text()) && !URI.matcher(field.text()).find()) {
+            result.add(new Read(field.text(), field.span(), true));
+        }
     }
 
     private static void target(Optional<ValueNode> variable, List<Operation> result, boolean invalid) {

@@ -141,6 +141,33 @@ class SuiteAnalysisTest {
     }
 
     @Test
+    void readsKafkaSendOperation() {
+        assertAll(
+                () -> assertEquals(List.of("endpoint-unresolved", "variable-undefined", "variable-undefined"), check("""
+                        <test name="kafka"><actions>
+                          <kafka><send endpoint="unknown" key="${missingKey}">
+                            <message><body><data>${missingBody}</data></body></message>
+                            <extract><header name="id" variable="orderId"/></extract>
+                          </send></kafka>
+                          <echo><message>${orderId}</message></echo>
+                        </actions></test>
+                        """).stream().sorted().toList()),
+                () -> assertEquals(List.of("endpoint-unresolved", "variable-undefined", "variable-undefined",
+                        "variable-undefined"), check("""
+                        name: kafka
+                        actions:
+                          - kafka:
+                              send:
+                                endpoint: unknown
+                                key: "${missingKey}"
+                                headers: [{name: id, value: "${missingHeader}"}]
+                                body: {data: "${missingBody}"}
+                                extract: {header: [{name: id, variable: orderId}]}
+                          - echo: {message: "${orderId}"}
+                        """).stream().sorted().toList()));
+    }
+
+    @Test
     void readsActionOutputsAfterExtractionAndResolvesSegmentPaths() {
         assertEquals(List.of("variable-undefined"), check("""
                 <test name="outputs"><actions>

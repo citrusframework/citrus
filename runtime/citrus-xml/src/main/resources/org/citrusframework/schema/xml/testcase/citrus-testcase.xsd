@@ -1104,6 +1104,7 @@
           <xs:attribute name="key-deserializer" type="xs:string"/>
           <xs:attribute name="value-serializer" type="xs:string"/>
           <xs:attribute name="value-deserializer" type="xs:string"/>
+          <xs:attribute name="mistyped-key-header-names" type="xs:string"/>
           <xs:attribute name="producer-properties" type="xs:string"/>
           <xs:attribute name="consumer-properties" type="xs:string"/>
           <xs:attribute name="use-thread-safe-consumer" type="xs:boolean" default="false"/>
@@ -1132,6 +1133,7 @@
           <xs:attribute name="key-deserializer" type="xs:string"/>
           <xs:attribute name="value-serializer" type="xs:string"/>
           <xs:attribute name="value-deserializer" type="xs:string"/>
+          <xs:attribute name="mistyped-key-header-names" type="xs:string"/>
           <xs:attribute name="producer-properties" type="xs:string"/>
           <xs:attribute name="consumer-properties" type="xs:string"/>
           <xs:attribute name="thread-safe-consumer" type="xs:boolean" default="false"/>
@@ -1154,6 +1156,7 @@
     <xs:attribute name="key-deserializer" type="xs:string"/>
     <xs:attribute name="value-serializer" type="xs:string"/>
     <xs:attribute name="value-deserializer" type="xs:string"/>
+    <xs:attribute name="mistyped-key-header-names" type="xs:string"/>
     <xs:attribute name="use-thread-safe-consumer" type="xs:boolean" default="false"/>
     <xs:attribute name="actor" type="xs:string"/>
     <xs:attribute name="timeout" type="xs:string"/>
@@ -1711,6 +1714,7 @@
         <xs:element ref="tns:purge-channels"/>
         <xs:element ref="tns:groovy"/>
         <xs:element ref="tns:http"/>
+        <xs:element ref="tns:kafka"/>
         <xs:element ref="tns:graphql"/>
         <xs:element ref="tns:grpc"/>
         <xs:element ref="tns:openapi"/>
@@ -1904,6 +1908,22 @@
     <xs:attribute name="actor" type="xs:string"/>
     <xs:attribute name="endpoint" type="xs:string"/>
     <xs:attribute name="fork" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="Kafka">
+    <xs:sequence>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+      <xs:element name="send" type="tns:KafkaSend"/>
+    </xs:sequence>
+    <xs:attribute name="actor" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="KafkaSend">
+    <xs:complexContent>
+      <xs:extension base="tns:Send">
+        <xs:attribute name="key" type="xs:string"/>
+      </xs:extension>
+    </xs:complexContent>
   </xs:complexType>
 
   <xs:complexType name="Validate">
@@ -2353,6 +2373,7 @@
   <xs:element name="purge-channels" type="tns:PurgeChannels"/>
   <xs:element name="groovy" type="tns:Groovy"/>
   <xs:element name="http" type="tns:Http"/>
+  <xs:element name="kafka" type="tns:Kafka"/>
   <xs:element name="openapi" type="tns:OpenApi"/>
   <xs:element name="graphql" type="tns:GraphQl"/>
   <xs:element name="grpc" type="tns:Grpc"/>
