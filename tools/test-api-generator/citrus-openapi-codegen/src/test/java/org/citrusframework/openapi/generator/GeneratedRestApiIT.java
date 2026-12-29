@@ -106,6 +106,13 @@ import static org.springframework.http.MediaType.APPLICATION_PDF_VALUE;
     })
 class GeneratedRestApiIT {
 
+    /**
+     * Server reply timeout used by the test HTTP servers. Cold Groovy validation script compilation can take
+     * several seconds on slower CI runners, so the default 5000 ms is not enough for tests that validate
+     * received requests with a Groovy script before sending the response.
+     */
+    private static final long HTTP_SERVER_TIMEOUT = 15000L;
+
     public static final List<Integer> PET_ID_LIST = List.of(1, 2);
     public static final List<String> PET_ID_AS_STRING_LIST = List.of("1", "2");
     public static final List<String> PET_ID_WITH_VARIABLE_EXPRESSIONS_LIST = List.of("${one}",
@@ -179,7 +186,7 @@ class GeneratedRestApiIT {
         public HttpServer httpServer() {
             return new HttpServerBuilder()
                 .port(0)
-                .timeout(5000L)
+                .timeout(HTTP_SERVER_TIMEOUT)
                 .autoStart(true)
                 .defaultStatus(NO_CONTENT)
                 .handleCookies(true)
@@ -204,7 +211,7 @@ class GeneratedRestApiIT {
         public HttpServer otherHttpServer() {
             return new HttpServerBuilder()
                 .port(0)
-                .timeout(5000L)
+                .timeout(HTTP_SERVER_TIMEOUT)
                 .autoStart(true)
                 .defaultStatus(NO_CONTENT)
                 .build();
@@ -2552,6 +2559,7 @@ class GeneratedRestApiIT {
             HttpReceiveRequestMessageBuilderFactory<?, ?> builder = http().server(httpServer)
                 .receive()
                 .get("/api/v3/pet/${petId}")
+                .timeout(5000L)
                 .message()
                 .accept("@contains('application/json')@");
 
