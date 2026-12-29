@@ -19,6 +19,7 @@ package org.citrusframework.validation.binary;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 import org.citrusframework.context.TestContext;
@@ -64,6 +65,18 @@ public class BinaryMessageValidatorTest {
         received[1999]++;
 
         Assertions.assertThrows(ValidationException.class, () -> validate(received, content(2000)));
+    }
+
+    @Test
+    public void shouldReportMismatchOnMultiByteContent() {
+        byte[] control = "éééééééééééééé".getBytes(StandardCharsets.UTF_8); // 28 bytes, 14 characters
+        byte[] received = control.clone();
+        received[received.length - 1] = 0;
+
+        ValidationException exception = Assertions.assertThrows(ValidationException.class,
+                () -> validate(received, control));
+        Assertions.assertTrue(exception.getMessage().startsWith("Received input stream is not equal to given control"),
+                exception.getMessage());
     }
 
     @Test
