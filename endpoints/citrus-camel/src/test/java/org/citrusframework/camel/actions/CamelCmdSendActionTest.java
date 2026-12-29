@@ -79,6 +79,24 @@ public class CamelCmdSendActionTest extends UnitTestSupport {
     }
 
     @Test
+    public void shouldResolveLegacyIntegrationNameForSendCommand() {
+        when(camelCli.send(any(String[].class))).thenAnswer(invocation -> {
+            String[] args = (String[]) invocation.getRawArguments()[0];
+            Assertions.assertEquals("kafka-orders", args[0]);
+            return pao;
+        });
+
+        context.getReferenceResolver().bind("camelCli", camelCli);
+        context.setVariable("kafka-orders:pid", 12345L);
+
+        new CamelCmdSendAction.Builder()
+                .integration("kafka-orders.camel")
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+    }
+
+    @Test
     public void shouldRestartSendCommandOnTransientCliFailure() {
         when(camelCli.send(any(String[].class)))
                 .thenThrow(new CamelCliTransientException("Send timeout while sending message via Camel CLI"))

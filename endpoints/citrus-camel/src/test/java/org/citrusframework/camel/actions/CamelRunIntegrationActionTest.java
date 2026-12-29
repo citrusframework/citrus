@@ -559,6 +559,26 @@ public class CamelRunIntegrationActionTest {
         assertEquals("my-orders", action.getIntegrationName());
     }
 
+    private void whenCamelCliRuns(ProcessAndOutput pao) {
+        when(camelCli.run(anyString(), anyString(), anyList(), anyBoolean(), any(String[].class))).thenReturn(pao);
+    }
+
+    private ProcessAndOutput exitedProcess(String script) throws Exception {
+        ProcessAndOutput pao = new ProcessAndOutput(startProcess(script));
+        pao.waitFor();
+        return pao;
+    }
+
+    private ProcessAndOutput runningProcess(String script) throws Exception {
+        return new ProcessAndOutput(startProcess(script));
+    }
+
+    private Process startProcess(String script) throws Exception {
+        Process process = new ProcessBuilder("sh", "-c", script).start();
+        processes.add(process);
+        return process;
+    }
+
     private CamelRunIntegrationAction.Builder builder() {
         return new CamelRunIntegrationAction.Builder().withReferenceResolver(referenceResolver);
     }

@@ -19,6 +19,7 @@ package org.citrusframework.camel.actions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.citrusframework.camel.cli.CamelCli;
@@ -33,7 +34,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.springframework.test.util.ReflectionTestUtils.getField;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -160,5 +163,73 @@ class CamelStopIntegrationActionTest {
         ReferenceResolver referenceResolver = new SimpleReferenceResolver();
         referenceResolver.bind("camelCli", camelCli);
         return referenceResolver;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"kafka-orders.camel", "kafka-orders.camel.yaml"})
+    public void shouldUnwatchCanonicalNameWhenStoppingLegacyName(String name) {
+        CamelCli camelCli = mock(CamelCli.class);
+        CamelIntegrationExitWatcher watcher = new CamelIntegrationExitWatcher();
+        Process process = mock(Process.class);
+        ProcessHandle handle = mock(ProcessHandle.class);
+        when(process.toHandle()).thenReturn(handle);
+        when(handle.onExit()).thenReturn(new CompletableFuture<>());
+        ProcessAndOutput pao = mock(ProcessAndOutput.class);
+        when(pao.getProcess()).thenReturn(process);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getReferenceResolver().bind("camelCli", camelCli);
+        context.setVariable(CamelIntegrationExitWatcher.CONTEXT_VARIABLE, watcher);
+        context.setVariable("kafka-orders:pid", 12345L);
+        watcher.watch("kafka-orders", pao, context);
+
+        new CamelStopIntegrationAction.Builder()
+                .integration(name)
+                .waitForStoppedState(false)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+
+        Map<?, ?> watched = (Map<?, ?>) getField(watcher, "watched");
+        assertTrue(watched.isEmpty(), "Watcher for canonical integration name should be removed");
+        verify(camelCli).stop(12345L);
+    }
+
+    @Test
+    public void shouldPreferExactNameMatchOverNormalizedMatch() {
+        CamelCli camelCli = mock(CamelCli.class);
+        when(camelCli.getAll()).thenReturn(List.of(
+                Map.of("name", "kafka-orders", "pid", "11111"),
+                Map.of("name", "kafka-orders.camel", "pid", "22222")));
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        new CamelStopIntegrationAction.Builder()
+                .integration("kafka-orders.camel")
+                .waitForStoppedState(false)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+
+        verify(camelCli).stop(22222L);
+    }
+
+    @Test
+    public void shouldNotStopDifferentIntegrationWithCamelInMiddle() {
+        CamelCli camelCli = mock(CamelCli.class);
+        when(camelCli.getAll()).thenReturn(List.of(Map.of("name", "com.camel.billing", "pid", "22222")));
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        new CamelStopIntegrationAction.Builder()
+                .integration("com.camel.orders")
+                .waitForStoppedState(false)
+                .withReferenceResolver(context.getReferenceResolver())
+                .build()
+                .execute(context);
+
+        verify(camelCli, never()).stop(anyLong());
     }
 }

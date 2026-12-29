@@ -21,15 +21,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.citrusframework.context.TestContext;
 import org.citrusframework.util.FileUtils;
 
 /**
- * Derives and matches Camel integration names used by the Camel CLI actions.
+ * Derives, resolves and matches Camel integration names used by the Camel CLI actions.
  */
 final class CamelIntegrationName {
 
-    private static final String CAMEL_SUFFIX = ".camel.";
-    private static final String CAMEL_EXTENSION = ".camel";
+    private static final String CAMEL_SUFFIX = ".camel";
+    private static final Set<String> CAMEL_EXTENSIONS = Set.of("yaml", "yml", "xml", "java", "groovy", "kts", "json");
+
+    record Match(String name, Long pid) {
+    }
 
     private CamelIntegrationName() {
     }
@@ -44,9 +48,9 @@ final class CamelIntegrationName {
         }
 
         String simpleName = FileUtils.getFileName(fileName);
-        int camelSuffix = simpleName.indexOf(CAMEL_SUFFIX);
-        if (camelSuffix > 0) {
-            return simpleName.substring(0, camelSuffix);
+        String canonical = stripCamelSuffix(simpleName);
+        if (canonical != null) {
+            return canonical;
         }
 
         return FileUtils.getBaseName(fileName);
@@ -61,16 +65,52 @@ final class CamelIntegrationName {
             return null;
         }
 
-        int camelSuffix = name.indexOf(CAMEL_SUFFIX);
-        if (camelSuffix > 0) {
-            return name.substring(0, camelSuffix);
+        String canonical = stripCamelSuffix(name);
+        return canonical != null ? canonical : name;
+    }
+
+    /**
+     * Resolves the integration name stored in the test context by {@code run}.
+     * Returns the original name when no matching context variable exists.
+     */
+    static String resolveContextName(String name, TestContext context) {
+        if (name == null || context == null) {
+            return name;
         }
 
-        if (name.endsWith(CAMEL_EXTENSION) && name.length() > CAMEL_EXTENSION.length()) {
-            return name.substring(0, name.length() - CAMEL_EXTENSION.length());
+        if (context.getVariables().containsKey(pidKey(name))) {
+            return name;
+        }
+
+        String normalized = normalize(name);
+        if (!normalized.equals(name) && context.getVariables().containsKey(pidKey(normalized))) {
+            return normalized;
         }
 
         return name;
+    }
+
+    /**
+     * Finds a running integration by exact name first, then by normalized name against the
+     * raw running name. Returns {@code null} when no integration matches.
+     */
+    static Match match(String name, List<Map<String, String>> running) {
+        String normalizedName = normalize(name);
+
+        return running.stream()
+                .filter(props -> hasProcessId(props) && name.equals(props.get("name")))
+                .map(props -> new Match(props.get("name"), Long.valueOf(props.get("pid"))))
+                .findFirst()
+                .or(() -> running.stream()
+                        .filter(props -> hasProcessId(props) && normalizedName.equals(props.get("name")))
+                        .map(props -> new Match(props.get("name"), Long.valueOf(props.get("pid"))))
+                        .findFirst())
+                .orElse(null);
+    }
+
+    static boolean hasProcessId(Map<String, String> props) {
+        String pid = props.get("pid");
+        return pid != null && !pid.isBlank();
     }
 
     /**
@@ -80,7 +120,7 @@ final class CamelIntegrationName {
         Set<String> names = new LinkedHashSet<>();
         for (Map<String, String> props : running) {
             String runningName = props.get("name");
-            if (runningName != null && !runningName.isBlank()) {
+            if (hasProcessId(props) && runningName != null && !runningName.isBlank()) {
                 names.add(runningName);
             }
         }
@@ -90,5 +130,32 @@ final class CamelIntegrationName {
         }
 
         return "Camel integration '%s' not found - running integrations: %s".formatted(name, String.join(", ", names));
+    }
+
+    private static String pidKey(String name) {
+        return "%s:%s".formatted(name, CamelRunTestVariables.PID.suffix());
+    }
+
+    private static String stripCamelSuffix(String name) {
+        if (name == null) {
+            return null;
+        }
+
+        if (name.endsWith(CAMEL_SUFFIX)) {
+            String prefix = name.substring(0, name.length() - CAMEL_SUFFIX.length());
+            if (!prefix.isEmpty()) {
+                return prefix;
+            }
+        }
+
+        int camelExtension = name.lastIndexOf(CAMEL_SUFFIX + ".");
+        if (camelExtension > 0) {
+            String extension = name.substring(camelExtension + CAMEL_SUFFIX.length() + 1);
+            if (CAMEL_EXTENSIONS.contains(extension)) {
+                return name.substring(0, camelExtension);
+            }
+        }
+
+        return null;
     }
 }
