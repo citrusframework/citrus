@@ -1700,6 +1700,95 @@ You can specify a send timeout with the `timeout` attribute (by default this is 
 The `reply=true/false` option makes the send operation wait for a response message from the Camel integration.
 The response data is logged to the output.
 
+==== Verify the reply
+
+You can save the body of the reply as a test variable and verify it with an expected body.
+Both options make the send operation wait for the reply, so you do not need to set the `reply` option.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+public class CamelCliTest extends TestNGCitrusSupport implements TestActionSupport {
+
+    @Test
+    @CitrusTest
+    public void shouldVerifyReply() {
+        when(camel().cli().cmd()
+                    .send()
+                    .integration("quote")
+                    .endpoint("direct:quote")
+                    .body("{\"sku\": \"CAMEL-MUG\"}")
+                    .saveReply("quote")
+                    .verifyReply("{\"sku\": \"CAMEL-MUG\", \"price\": \"@isNumber()@\"}"));
+    }
+}
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: "CamelCliTest"
+actions:
+  - camel:
+      cli:
+        cmd:
+          send:
+            integration: "quote"
+            endpoint: "direct:quote"
+            body:
+              data: '{"sku": "CAMEL-MUG"}'
+            saveReply: "quote"
+            expect:
+              body:
+                data: '{"sku": "CAMEL-MUG", "price": "@isNumber()@"}'
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="CamelCliTest" xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <actions>
+    <camel>
+      <cli>
+        <cmd>
+          <send integration="quote" endpoint="direct:quote" save-reply="quote">
+            <body>
+              <data>{"sku": "CAMEL-MUG"}</data>
+            </body>
+            <expect>
+              <body>
+                <data>{"sku": "CAMEL-MUG", "price": "@isNumber()@"}</data>
+              </body>
+            </expect>
+          </send>
+        </cmd>
+      </cli>
+    </camel>
+  </actions>
+</test>
+----
+
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans">
+    <!-- NOT SUPPORTED -->
+</spring:beans>
+----
+
+The expected body is validated in the same way as in a receive action.
+You can use test variables, functions and validation matchers, and the matching validation module (e.g. `citrus-validation-json`) must be part of the project.
+Use `file` instead of `data` to load the expected body from a file resource.
+An empty expected body accepts any reply.
+
+The action fails when the route fails to process the message or when no reply is available.
+Camel limits the size of the reply body (32 KB by default). The action also fails when the reply exceeds this limit.
+
+==== Send without an integration
+
 You can also use the Camel CLI send command without a running Camel integration.
 This can be used to send messages to any support Camel endpoint.
 Just use the endpoint uri setting on the send operation like this:

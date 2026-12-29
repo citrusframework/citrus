@@ -458,6 +458,36 @@
           "description": "Optional endpoint in the Camel integration.",
           "$comment": "group:advanced"
         },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string",
+                  "title": "Data",
+                  "description": "The message body as inline data."
+                },
+                "file": {
+                  "type": "string",
+                  "title": "File",
+                  "description": "The message body content loaded from a file resource."
+                }
+              },
+              "additionalProperties": false,
+              "title": "Body",
+              "description": "The expected reply message body."
+            }
+          },
+          "required": [
+            "body"
+          ],
+          "additionalProperties": false,
+          "title": "Expect",
+          "description": "Waits for the reply message and validates the message content.",
+          "$comment": "group:advanced"
+        },
         "headers": {
           "type": "object",
           "title": "Headers",
@@ -483,6 +513,12 @@
           "type": "boolean",
           "title": "Reply",
           "description": "When enabled the operation waits for a reply message from the integration.",
+          "$comment": "group:advanced"
+        },
+        "saveReply": {
+          "type": "string",
+          "title": "SaveReply",
+          "description": "Waits for the reply message and stores the message body as a test variable.",
           "$comment": "group:advanced"
         },
         "timeout": {

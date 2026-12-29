@@ -2786,6 +2786,23 @@
                               <xs:attribute name="file" type="xs:string"/>
                             </xs:complexType>
                           </xs:element>
+                          <xs:element name="expect" minOccurs="0">
+                            <xs:annotation>
+                              <xs:documentation>Waits for the reply message and validates the message content.</xs:documentation>
+                            </xs:annotation>
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="body">
+                                  <xs:complexType>
+                                    <xs:sequence>
+                                      <xs:element name="data" type="xs:string" minOccurs="0"/>
+                                    </xs:sequence>
+                                    <xs:attribute name="file" type="xs:string"/>
+                                  </xs:complexType>
+                                </xs:element>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
                         </xs:sequence>
                         <xs:attribute name="integration" type="xs:string"/>
                         <xs:attribute name="endpoint" type="xs:string"/>
@@ -2793,6 +2810,7 @@
                         <xs:attribute name="uri" type="xs:string"/>
                         <xs:attribute name="infra" type="xs:string"/>
                         <xs:attribute name="reply" type="xs:boolean"/>
+                        <xs:attribute name="save-reply" type="xs:string"/>
                         <xs:attribute name="args" type="xs:string"/>
                       </xs:complexType>
                     </xs:element>
@@ -3247,6 +3265,23 @@
                               <xs:attribute name="file" type="xs:string"/>
                             </xs:complexType>
                           </xs:element>
+                          <xs:element name="expect" minOccurs="0">
+                            <xs:annotation>
+                              <xs:documentation>Waits for the reply message and validates the message content.</xs:documentation>
+                            </xs:annotation>
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="body">
+                                  <xs:complexType>
+                                    <xs:sequence>
+                                      <xs:element name="data" type="xs:string" minOccurs="0"/>
+                                    </xs:sequence>
+                                    <xs:attribute name="file" type="xs:string"/>
+                                  </xs:complexType>
+                                </xs:element>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
                         </xs:sequence>
                         <xs:attribute name="integration" type="xs:string"/>
                         <xs:attribute name="endpoint" type="xs:string"/>
@@ -3254,6 +3289,7 @@
                         <xs:attribute name="uri" type="xs:string"/>
                         <xs:attribute name="infra" type="xs:string"/>
                         <xs:attribute name="reply" type="xs:boolean"/>
+                        <xs:attribute name="save-reply" type="xs:string"/>
                         <xs:attribute name="args" type="xs:string"/>
                       </xs:complexType>
                     </xs:element>
