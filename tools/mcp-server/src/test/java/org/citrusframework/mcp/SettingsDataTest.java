@@ -145,6 +145,19 @@ class SettingsDataTest {
     }
 
     @Test
+    void shouldContainTestFlowReportSqlRowsSetting() {
+        SettingsData.SettingsGroup reporting = settingsData.getGroup("reporting");
+
+        assertThat(reporting).isNotNull();
+        assertThat(reporting.settings()).anySatisfy(entry -> {
+            assertThat(entry.property()).isEqualTo("citrus.test.flow.report.sql.rows");
+            assertThat(entry.envVariable()).isEqualTo("CITRUS_TEST_FLOW_REPORT_SQL_ROWS");
+            assertThat(entry.defaultValue()).isEqualTo("true");
+            assertThat(entry.type()).isEqualTo("boolean");
+        });
+    }
+
+    @Test
     void shouldGetModuleNames() {
         List<String> moduleNames = settingsData.getModuleNames();
 

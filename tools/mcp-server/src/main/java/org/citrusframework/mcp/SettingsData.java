@@ -313,6 +313,9 @@ public class SettingsData {
         settings.add(new SettingEntry("citrus.test.flow.report.mask", "CITRUS_TEST_FLOW_REPORT_MASK",
                 "true", BOOLEAN,
                 "Mask secrets in the flow reports in the same way as in the log output"));
+        settings.add(new SettingEntry("citrus.test.flow.report.sql.rows", "CITRUS_TEST_FLOW_REPORT_SQL_ROWS",
+                "true", BOOLEAN,
+                "Add the result rows of SQL queries to the flow reports"));
 
         return new SettingsGroup("reporting", "Reporting Settings",
                 "Test report settings from SummaryReporterSettings, TestReporterSettings, HtmlReporterSettings, " +

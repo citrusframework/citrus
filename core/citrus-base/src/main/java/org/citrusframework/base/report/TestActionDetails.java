@@ -85,8 +85,18 @@ public final class TestActionDetails {
             this.masker = masker;
         }
 
-        private boolean isEnabled() {
+        /**
+         * Tells if anything is recorded, so an action can skip the work for details that nobody reads.
+         */
+        public boolean isEnabled() {
             return masker != null;
+        }
+
+        /**
+         * Masks values that hold several secrets with names of their own. Any other detail is masked by its name later on.
+         */
+        public ReportMasker masker() {
+            return isEnabled() ? masker : ReportMasker.NONE;
         }
 
         /**

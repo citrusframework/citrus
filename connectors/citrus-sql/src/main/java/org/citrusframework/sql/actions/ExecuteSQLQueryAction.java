@@ -144,21 +144,31 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
             throw new CitrusRuntimeException("No JdbcTemplate configured for query execution!");
         }
 
+        SqlDetails sqlDetails = new SqlDetails(reportDetails(), statements.size());
         for (String statement : statements) {
-            validateSqlStatement(statement);
+            sqlDetails.next(statement);
+            final List<Map<String, Object>> results;
+            try {
+                validateSqlStatement(statement);
 
-            final String toExecute;
-            if (statement.trim().endsWith(";")) {
-                toExecute = context.replaceDynamicContentInString(statement.trim().substring(0, statement.trim().length() - 1));
-            } else {
-                toExecute = context.replaceDynamicContentInString(statement.trim());
+                final String toExecute;
+                if (statement.trim().endsWith(";")) {
+                    toExecute = context.replaceDynamicContentInString(statement.trim().substring(0, statement.trim().length() - 1));
+                } else {
+                    toExecute = context.replaceDynamicContentInString(statement.trim());
+                }
+
+                logger.debug("Executing SQL query: {}", toExecute);
+
+                sqlDetails.resolved(toExecute);
+                results = getJdbcTemplate().queryForList(toExecute);
+
+                logger.debug("SQL query execution successful");
+            } catch (RuntimeException e) {
+                sqlDetails.failed(e);
+                throw e;
             }
-
-            logger.debug("Executing SQL query: {}", toExecute);
-
-            List<Map<String, Object>> results = getJdbcTemplate().queryForList(toExecute);
-
-            logger.debug("SQL query execution successful");
+            sqlDetails.succeeded(results);
 
             allResultRows.addAll(results);
             fillColumnValuesMap(results, columnValuesMap);

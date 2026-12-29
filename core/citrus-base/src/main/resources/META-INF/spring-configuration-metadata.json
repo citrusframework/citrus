@@ -141,6 +141,13 @@
       "description": "Mask secrets in the flow reports in the same way as in the log output",
       "sourceType": "org.citrusframework.base.report.TestFlowReporterSettings",
       "defaultValue": true
+    },
+    {
+      "name": "citrus.test.flow.report.sql.rows",
+      "type": "java.lang.Boolean",
+      "description": "Add the result rows of SQL queries to the flow reports",
+      "sourceType": "org.citrusframework.base.report.TestFlowReporterSettings",
+      "defaultValue": true
     }
   ],
   "hints": []

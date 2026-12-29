@@ -34,6 +34,8 @@ public class TestFlowReporterSettingsTest {
     private static final String HISTORY_ENV = "CITRUS_TEST_FLOW_REPORT_HISTORY";
     private static final String MASK_PROPERTY = "citrus.test.flow.report.mask";
     private static final String MASK_ENV = "CITRUS_TEST_FLOW_REPORT_MASK";
+    private static final String SQL_ROWS_PROPERTY = "citrus.test.flow.report.sql.rows";
+    private static final String SQL_ROWS_ENV = "CITRUS_TEST_FLOW_REPORT_SQL_ROWS";
 
     @SystemStub
     private EnvironmentVariables environmentVariables;
@@ -112,6 +114,35 @@ public class TestFlowReporterSettingsTest {
         environmentVariables.set(MASK_ENV, "true");
 
         assertThat(TestFlowReporterSettings.isMaskEnabled())
+                .isFalse();
+    }
+
+    @Test
+    public void isSqlRowsEnabled_shouldReturnTrueByDefault() {
+        systemProperties.remove(SQL_ROWS_PROPERTY);
+        environmentVariables.remove(SQL_ROWS_ENV);
+
+        assertThat(TestFlowReporterSettings.isSqlRowsEnabled())
+                .isTrue();
+    }
+
+    @Test
+    public void isSqlRowsEnabled_shouldReturnEnvVarValue() {
+        systemProperties.remove(SQL_ROWS_PROPERTY);
+        environmentVariables.set(SQL_ROWS_ENV, "false");
+
+        assertThat(TestFlowReporterSettings.isSqlRowsEnabled())
+                .isFalse();
+    }
+
+    @Test
+    public void isSqlRowsEnabled_shouldReturnPropertyValue_overEnvVarValue() {
+        systemProperties.set(SQL_ROWS_PROPERTY, "false");
+
+        // disregarded due to resolving sequence
+        environmentVariables.set(SQL_ROWS_ENV, "true");
+
+        assertThat(TestFlowReporterSettings.isSqlRowsEnabled())
                 .isFalse();
     }
 }

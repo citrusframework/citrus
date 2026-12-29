@@ -49,6 +49,11 @@ public class TestFlowReporterSettings {
     private static final String REPORT_MASK_ENV = "CITRUS_TEST_FLOW_REPORT_MASK";
     private static final String REPORT_MASK_DEFAULT = Boolean.TRUE.toString();
 
+    @CitrusConfigProperty(description = "Add the result rows of SQL queries to the flow reports", type = "java.lang.Boolean", defaultValue = "true")
+    private static final String REPORT_SQL_ROWS_PROPERTY = "citrus.test.flow.report.sql.rows";
+    private static final String REPORT_SQL_ROWS_ENV = "CITRUS_TEST_FLOW_REPORT_SQL_ROWS";
+    private static final String REPORT_SQL_ROWS_DEFAULT = Boolean.TRUE.toString();
+
     /**
      * Get the report output data format.
      */
@@ -108,5 +113,13 @@ public class TestFlowReporterSettings {
     public static boolean isMaskEnabled() {
         return Boolean.parseBoolean(System.getProperty(REPORT_MASK_PROPERTY,  System.getenv(REPORT_MASK_ENV) != null ?
                 System.getenv(REPORT_MASK_ENV) : REPORT_MASK_DEFAULT));
+    }
+
+    /**
+     * Get setting to determine if the flow reports show the result rows of SQL queries.
+     */
+    public static boolean isSqlRowsEnabled() {
+        return Boolean.parseBoolean(System.getProperty(REPORT_SQL_ROWS_PROPERTY,  System.getenv(REPORT_SQL_ROWS_ENV) != null ?
+                System.getenv(REPORT_SQL_ROWS_ENV) : REPORT_SQL_ROWS_DEFAULT));
     }
 }

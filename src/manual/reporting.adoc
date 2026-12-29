@@ -314,6 +314,9 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | citrus.test.flow.report.mask
 | Mask secrets in the test flow report in the same way as in the log output (default="true")
+
+| citrus.test.flow.report.sql.rows
+| Add the result rows of SQL queries to the test flow report (default="true")
 |===
 
 .Environment variables
@@ -331,6 +334,9 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | CITRUS_TEST_FLOW_REPORT_MASK
 | Mask secrets in the test flow report in the same way as in the log output (default="true")
+
+| CITRUS_TEST_FLOW_REPORT_SQL_ROWS
+| Add the result rows of SQL queries to the test flow report (default="true")
 |===
 
 With history preservation enabled, each report generation writes its flow report files with a timestamp suffix
@@ -469,10 +475,38 @@ The following test actions provide details. A failed test action lists the detai
 |
 | `endpoint.uri`
 | The endpoint URI. Present only when the test action uses an endpoint URI instead of an endpoint, and the URI has no functions.
+
+| `sql`, `sql-query`, `plsql`
+| `statement`
+| The SQL statement with all variables and functions resolved. The report does not tell how many rows a statement has changed, because Citrus does not know it.
+
+|
+| `error`
+| Why the statement failed. Also present when the test action ignores the error.
+
+| `sql-query`
+| `rowCount`
+| Number of rows that the query returned.
+
+|
+| `rows.<number>`
+| A row as JSON object. Binary columns show their size only.
+
+|
+| `rows.omitted`
+| Number of rows that are not in the report.
 |===
 
 Details are masked by their name like all other values in the report. In a URI the user info and all parameters with the name
 of a secret are masked, too. A value with more than 2048 characters is cut off and ends with `+... (truncated)+`.
+
+A SQL test action with several statements numbers them. The details of the second statement are `statement.2`,
+`statement.2.rowCount`, `statement.2.rows.1` and so on. The report shows the first 20 statements of a test action and the first
+20 rows of each query. Further statements are counted in `statements.omitted`, but a failed statement is always present. The
+columns of a row are masked by their name. Set `citrus.test.flow.report.sql.rows` to `false` to leave the rows out of the report.
+
+NOTE: Masking needs a name next to the value. It finds the secret in `SET password = 'secret'`, but not in
+`INSERT INTO users (password) VALUES ('secret')`. Rows can also hold personal data that is not masked, so check who can read the report.
 
 A custom test action that extends `AbstractTestAction` adds its own details with `reportDetails()`:
 
