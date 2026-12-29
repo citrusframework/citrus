@@ -281,6 +281,7 @@ send("someEndpoint")
     .message()
     .type(MessageType.GZIP)
     .body("Hello World!")
+    .process(processor().toGzip())
 ----
 
 .XML
@@ -293,8 +294,9 @@ send("someEndpoint")
 </send>
 ----
 
-Just use the *type="gzip"* message type in the send operation. Citrus now converts the message payload to a gzip binary
-stream as payload.
+In XML and YAML just use the *type="gzip"* message type in the send operation and Citrus converts the message payload to a
+gzip binary stream. In the Java DSL the message type alone does not convert the payload. Add the `toGzip()` message processor
+to the send operation. Use `processor().toGzip().encoding("UTF-8")` to set the charset that is used to convert a text payload.
 
 When validating gzip binary message content the messages are compared with a given control message in binary base64 String
 representation. The gzip binary data is automatically unzipped and encoded as base64 character sequence in order to compare
