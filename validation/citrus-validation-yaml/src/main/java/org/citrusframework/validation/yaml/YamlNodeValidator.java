@@ -18,9 +18,11 @@ package org.citrusframework.validation.yaml;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.ValidationException;
@@ -111,7 +113,13 @@ public class YamlNodeValidator {
 
         List<Object> remaining = new ArrayList<>();
         arrayControl.actual.iterator().forEachRemaining(remaining::add);
-        for (int i = 0; i < controlItems.size(); i++) {
+        // match the most specific expected items first, so that a general item does not
+        // consume an actual item that only a more specific one is able to match
+        List<Integer> expectedOrder = IntStream.range(0, controlItems.size())
+                .boxed()
+                .sorted(Comparator.comparingInt((Integer index) -> specificity(controlItems.get(index))).reversed())
+                .toList();
+        for (int i : expectedOrder) {
             if (isIgnoredByPlaceholderOrExpressionList(ignoreExpressions,
                     arrayControl.child(i, i, controlItems.get(i)).parent(arrayControl))) {
                 continue;
@@ -153,6 +161,19 @@ public class YamlNodeValidator {
         } catch (ValidationException e) {
             return false;
         }
+    }
+
+    private static int specificity(Object expectedItem) {
+        if (expectedItem instanceof Map<?, ?> expectedMap) {
+            return expectedMap.size();
+        } else if (expectedItem instanceof Iterable<?> expectedIterable) {
+            int size = 0;
+            for (Object ignored : expectedIterable) {
+                size++;
+            }
+            return size;
+        }
+        return 0;
     }
 
     private void validateSameSize(String path, Collection<?> expected, Collection<?> actual) {
