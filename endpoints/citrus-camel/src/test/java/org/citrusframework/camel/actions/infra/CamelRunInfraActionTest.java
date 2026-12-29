@@ -219,4 +219,19 @@ public class CamelRunInfraActionTest extends org.citrusframework.junit.jupiter.A
         Assertions.assertEquals("service.two", action.getTestResources().get(0).getName());
         Assertions.assertNotNull(context.getVariable("service.two" + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, CamelInfraResource.class));
     }
+
+    @Test
+    public void testRunInfraDottedServiceName() {
+        CamelRunInfraAction action = new CamelRunInfraAction.Builder()
+                .service("service.two")
+                .catalog(catalog)
+                .autoRemove(false)
+                .build();
+
+        action.execute(context);
+
+        Assertions.assertEquals(1, action.getTestResources().size());
+        Assertions.assertEquals("service.two", action.getTestResources().get(0).getName());
+        Assertions.assertNotNull(context.getVariable("service.two" + CamelInfraResource.CONTEXT_VARIABLE_SUFFIX, CamelInfraResource.class));
+    }
 }
