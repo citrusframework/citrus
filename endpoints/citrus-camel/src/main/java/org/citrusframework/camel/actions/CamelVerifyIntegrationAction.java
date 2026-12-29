@@ -185,10 +185,24 @@ public class CamelVerifyIntegrationAction extends AbstractCamelCliAction {
     }
 
     private Long findIntegrationByName(String name) {
-        return camelCli().getAll().stream()
-                .filter(props -> name.equals(props.get("name")) && !props.getOrDefault("pid", "").isBlank())
-                .map(props -> Long.valueOf(props.get("pid"))).findFirst()
-                .orElseThrow(() -> new CitrusRuntimeException(String.format("Camel integration '%s' not found", name)));
+        List<Map<String, String>> running = camelCli().getAll();
+        String normalizedName = CamelIntegrationName.normalize(name);
+
+        return running.stream()
+                .filter(props -> hasProcessId(props) && name.equals(props.get("name")))
+                .map(props -> Long.valueOf(props.get("pid")))
+                .findFirst()
+                .or(() -> running.stream()
+                        .filter(props -> hasProcessId(props)
+                                && normalizedName.equals(CamelIntegrationName.normalize(props.get("name"))))
+                        .map(props -> Long.valueOf(props.get("pid")))
+                        .findFirst())
+                .orElseThrow(() -> new CitrusRuntimeException(CamelIntegrationName.notFoundMessage(name, running)));
+    }
+
+    private static boolean hasProcessId(Map<String, String> props) {
+        String pid = props.get("pid");
+        return pid != null && !pid.isBlank();
     }
 
     private boolean findProcessAndVerifyStatus(Long pid, String name, String phase) {
@@ -198,7 +212,7 @@ public class CamelVerifyIntegrationAction extends AbstractCamelCliAction {
         }
 
         // 2nd try to get Camel integration status identify by the process name
-        if (verifyStatus(pid, name, phase, camelCli().get(name))) {
+        if (verifyStatus(pid, name, phase, camelCli().get(CamelIntegrationName.normalize(name)))) {
             return true;
         }
 
