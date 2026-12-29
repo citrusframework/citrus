@@ -800,7 +800,7 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             }
 
             if (send.getInfra() != null) {
-                builder.endpoint(send.getInfra());
+                builder.infra(send.getInfra());
             }
 
             if (send.getEndpoint() != null) {
@@ -889,7 +889,9 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             }
 
             @SchemaProperty(description = "The message headers.")
-            public void setHeaders(Map<String, String> headers) {}
+            public void setHeaders(Map<String, String> headers) {
+                this.headers = headers;
+            }
 
             public Map<String, String> getHeaders() {
                 if (headers == null) {

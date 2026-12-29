@@ -1,0 +1,14 @@
+name: "CamelCliCmdSendOptionsTest"
+author: "Christoph"
+status: "FINAL"
+actions:
+  - camel:
+      cli:
+        cmd:
+          send:
+            infra: "kafka"
+            endpoint: "kafka:orders"
+            headers:
+              foo: bar
+            body:
+              data: "Hello Camel"

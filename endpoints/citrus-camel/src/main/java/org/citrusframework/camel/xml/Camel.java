@@ -386,7 +386,7 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
                 }
 
                 if (cli.getCmd().getSend().getInfra() != null) {
-                    builder.endpoint(cli.getCmd().getSend().getInfra());
+                    builder.infra(cli.getCmd().getSend().getInfra());
                 }
 
                 if (cli.getCmd().getSend().getEndpoint() != null) {
