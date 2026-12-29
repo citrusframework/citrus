@@ -81,8 +81,8 @@ public class ExecuteSQLAction extends AbstractDatabaseConnectingTestAction {
 
         SqlDetails sqlDetails = new SqlDetails(reportDetails(), statements.size());
         for (String statement : statements) {
-            sqlDetails.next(statement);
             try {
+                sqlDetails.next(statement);
                 final String toExecute;
 
                 if (statement.trim().endsWith(";")) {
