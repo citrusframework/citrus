@@ -158,6 +158,19 @@ class SettingsDataTest {
     }
 
     @Test
+    void shouldContainTestFlowReportVariablesSetting() {
+        SettingsData.SettingsGroup reporting = settingsData.getGroup("reporting");
+
+        assertThat(reporting).isNotNull();
+        assertThat(reporting.settings()).anySatisfy(entry -> {
+            assertThat(entry.property()).isEqualTo("citrus.test.flow.report.variables");
+            assertThat(entry.envVariable()).isEqualTo("CITRUS_TEST_FLOW_REPORT_VARIABLES");
+            assertThat(entry.defaultValue()).isEqualTo("true");
+            assertThat(entry.type()).isEqualTo("boolean");
+        });
+    }
+
+    @Test
     void shouldGetModuleNames() {
         List<String> moduleNames = settingsData.getModuleNames();
 

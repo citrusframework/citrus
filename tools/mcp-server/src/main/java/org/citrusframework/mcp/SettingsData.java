@@ -316,6 +316,9 @@ public class SettingsData {
         settings.add(new SettingEntry("citrus.test.flow.report.sql.rows", "CITRUS_TEST_FLOW_REPORT_SQL_ROWS",
                 "true", BOOLEAN,
                 "Add the result rows of SQL queries to the flow reports"));
+        settings.add(new SettingEntry("citrus.test.flow.report.variables", "CITRUS_TEST_FLOW_REPORT_VARIABLES",
+                "true", BOOLEAN,
+                "Add the test variables that a test action sets to the flow reports"));
 
         return new SettingsGroup("reporting", "Reporting Settings",
                 "Test report settings from SummaryReporterSettings, TestReporterSettings, HtmlReporterSettings, " +

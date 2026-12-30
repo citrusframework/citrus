@@ -357,7 +357,7 @@ public class TestActionResult {
     }
 
     private static String maskedValue(TestActionDetail detail, ReportMasker masker) {
-        return String.valueOf(masker.value(detail.getName(), detail.getValue()));
+        return String.valueOf(masker.detail(detail.getName(), detail.getValue()));
     }
 
     private static String getPayloadBase64(Message message, ReportMasker masker) {

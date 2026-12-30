@@ -85,7 +85,7 @@ class TestFlowReporterIterationTest {
         for (Map<String, Object> report : List.of(fixture.json(), fixture.yaml())) {
             List<Map<String, Object>> iterations = iterationsOf(report);
             assertThat(iterations).hasSize(2);
-            assertThat(iterations.get(0)).containsOnlyKeys("name", "path", "status", "actions");
+            assertThat(iterations.get(0)).containsOnlyKeys("name", "path", "status", "details", "actions");
             assertThat((List<?>) iterations.get(0).get("actions")).hasSize(2).first().isEqualTo(step);
             assertThat((List<?>) iterations.get(1).get("actions")).hasSize(3);
         }
@@ -186,7 +186,8 @@ class TestFlowReporterIterationTest {
         for (Map<String, Object> report : List.of(fixture.json(), fixture.yaml())) {
             assertThat(iterationsOf(report)).hasSize(2);
             assertThat(iterationsOf(report).get(0))
-                    .isEqualTo(Map.of("name", "0", "path", "actions.0.repeat-on-error", "status", "FAILURE"));
+                    .isEqualTo(Map.of("name", "0", "path", "actions.0.repeat-on-error", "status", "FAILURE",
+                            "details", List.of(Map.of("name", "variables.i", "value", "1"))));
         }
     }
 

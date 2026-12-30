@@ -77,7 +77,10 @@ public class StorageAction extends AbstractPlaywrightAction {
     protected void execute(PlaywrightBrowser browser, TestContext context) {
         switch (command) {
             case SET -> storage(browser).setItem(LocatorResolver.resolve(key, context), LocatorResolver.resolve(value, context));
-            case READ -> context.setVariable(variable, storage(browser).getItem(LocatorResolver.resolve(key, context)));
+            case READ -> {
+                reportDetails().maskVariable(variable);
+                context.setVariable(variable, storage(browser).getItem(LocatorResolver.resolve(key, context)));
+            }
             case VERIFY -> {
                 String actual = storage(browser).getItem(LocatorResolver.resolve(key, context));
                 String expected = LocatorResolver.resolve(value, context);

@@ -16,6 +16,7 @@
 
 package org.citrusframework.sql.actions;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -40,6 +41,7 @@ final class SqlDetails {
 
     private final TestActionDetails.Recording recording;
     private final boolean numbered;
+    private final Map<String, Row> rows = new LinkedHashMap<>();
 
     private int index;
     private int omitted;
@@ -87,11 +89,29 @@ final class SqlDetails {
         }
 
         for (int i = 0; i < Math.min(rows.size(), LIMIT); i++) {
-            recording.add(name("rows." + (i + 1)), new Row(rows.get(i), recording.masker()));
+            // a validator can change the row before it is written again
+            Row row = new Row(new LinkedHashMap<>(rows.get(i)), recording.masker());
+            this.rows.put(name("rows." + (i + 1)), row);
+            recording.add(name("rows." + (i + 1)), row);
         }
         if (rows.size() > LIMIT) {
             recording.add(name("rows.omitted"), rows.size() - LIMIT);
         }
+    }
+
+    /**
+     * Writes the rows again, because the action has found out more secrets since then. They must be masked in each column:
+     * the finished JSON has other characters than the secret, and a masked number would break it.
+     */
+    void recordRowsAgain() {
+        rows.forEach(recording::add);
+    }
+
+    /**
+     * Tells if the report must not show the value of the given column, neither in a row nor in a variable.
+     */
+    static boolean isSecretColumn(String column, TestActionDetails.Recording recording) {
+        return !TestFlowReporterSettings.isSqlRowsEnabled() || !"value".equals(recording.masker().value(column, "value"));
     }
 
     void failed(Exception e) {

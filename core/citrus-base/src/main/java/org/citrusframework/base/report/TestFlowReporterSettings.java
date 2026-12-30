@@ -54,6 +54,11 @@ public class TestFlowReporterSettings {
     private static final String REPORT_SQL_ROWS_ENV = "CITRUS_TEST_FLOW_REPORT_SQL_ROWS";
     private static final String REPORT_SQL_ROWS_DEFAULT = Boolean.TRUE.toString();
 
+    @CitrusConfigProperty(description = "Add the test variables that a test action sets to the flow reports", type = "java.lang.Boolean", defaultValue = "true")
+    private static final String REPORT_VARIABLES_PROPERTY = "citrus.test.flow.report.variables";
+    private static final String REPORT_VARIABLES_ENV = "CITRUS_TEST_FLOW_REPORT_VARIABLES";
+    private static final String REPORT_VARIABLES_DEFAULT = Boolean.TRUE.toString();
+
     /**
      * Get the report output data format.
      */
@@ -121,5 +126,13 @@ public class TestFlowReporterSettings {
     public static boolean isSqlRowsEnabled() {
         return Boolean.parseBoolean(System.getProperty(REPORT_SQL_ROWS_PROPERTY,  System.getenv(REPORT_SQL_ROWS_ENV) != null ?
                 System.getenv(REPORT_SQL_ROWS_ENV) : REPORT_SQL_ROWS_DEFAULT));
+    }
+
+    /**
+     * Get setting to determine if the flow reports show the test variables that a test action sets.
+     */
+    public static boolean isVariablesEnabled() {
+        return Boolean.parseBoolean(System.getProperty(REPORT_VARIABLES_PROPERTY,  System.getenv(REPORT_VARIABLES_ENV) != null ?
+                System.getenv(REPORT_VARIABLES_ENV) : REPORT_VARIABLES_DEFAULT));
     }
 }

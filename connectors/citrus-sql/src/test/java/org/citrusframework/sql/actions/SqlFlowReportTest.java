@@ -96,7 +96,9 @@ class SqlFlowReportTest {
                 "statement=SELECT id, name, password, photo FROM users WHERE id > 0 ORDER BY id",
                 "rowCount=2",
                 "rows.1={ \"ID\": 1, \"NAME\": \"joe\", \"PASSWORD\": \"****\", \"PHOTO\": \"2 bytes\" }",
-                "rows.2={ \"ID\": 2, \"NAME\": \"say \\\"hi\\\", a=b\", \"PASSWORD\": \"****\", \"PHOTO\": null }");
+                "rows.2={ \"ID\": 2, \"NAME\": \"say \\\"hi\\\", a=b\", \"PASSWORD\": \"****\", \"PHOTO\": null }",
+                "variables.password=****",
+                "variables.ids=1;2");
         assertThat(context.getVariable("password")).isEqualTo("topsecret;NULL");
     }
 
@@ -261,6 +263,91 @@ class SqlFlowReportTest {
 
         assertThat(details(0)).containsExactly("statement=INSERT INTO users (id, name) VALUES (1, 'joe')");
         assertThat(details(1)).contains("rows.1={ \"NAME\": \"joe\" }");
+    }
+
+    @Test
+    void masksVariableFromSecretColumn() {
+        insert(1, "joe", "topsecret");
+
+        run(new ExecuteSQLQueryAction.Builder().dataSource(dataSource)
+                .statement("SELECT name, password FROM users")
+                .extract("NAME", "user").extract("password", "credential").build(),
+            new ExecuteSQLQueryAction.Builder().dataSource(dataSource)
+                .statement("SELECT id FROM users WHERE name = '${credential}'").build());
+
+        assertThat(details(0)).contains("variables.user=joe", "variables.credential=****");
+        assertThat(details(1)).contains("statement=SELECT id FROM users WHERE name = '****'");
+        assertThat(context.getVariable("credential")).isEqualTo("topsecret");
+    }
+
+    @Test
+    void masksExtractedVariablesWhenRowsAreDisabled() {
+        insert(1, "joe", "topsecret");
+        System.setProperty(ROWS_PROPERTY, "false");
+        try {
+            run(new ExecuteSQLQueryAction.Builder().dataSource(dataSource)
+                    .statement("SELECT name FROM users").extract("NAME", "user").build());
+        } finally {
+            System.clearProperty(ROWS_PROPERTY);
+        }
+
+        assertThat(details(0)).containsExactly("statement=SELECT name FROM users", "rowCount=1", "variables.user=****");
+        assertThat(context.getVariable("user")).isEqualTo("joe");
+    }
+
+    @Test
+    void replacesKnownSecretsInRowsThatStayValidJson() {
+        insert(123456, "say pa\"ss12", "x");
+        context.setVariable("globalPassword", "pa\"ss12");
+        test.setVariableDefinitions(Map.of("pinSecret", 123456));
+
+        run(new ExecuteSQLQueryAction.Builder().dataSource(dataSource).statement("SELECT id, name FROM users").build());
+
+        assertThat(details(0)).contains("rows.1={ \"ID\": \"****\", \"NAME\": \"say ****\" }");
+    }
+
+    @Test
+    void replacesSecretsThatTheSameActionExtracts() {
+        insert(123456, "pa\"ss12", "x");
+        insert(5, "ann 123456", "x");
+
+        run(new ExecuteSQLQueryAction.Builder().dataSource(dataSource)
+                .statement("SELECT id, name FROM users WHERE id > 5")
+                .statement("SELECT id, name AS other FROM users ORDER BY id")
+                .extract("NAME", "dbPassword").build(),
+            new ExecuteSQLQueryAction.Builder().dataSource(dataSource)
+                .statement("SELECT id FROM users WHERE id > 5").extract("ID", "pinSecret").build());
+
+        assertThat(details(0)).containsExactly(
+                "statement.1=SELECT id, name FROM users WHERE id > 5",
+                "statement.1.rowCount=1",
+                "statement.1.rows.1={ \"ID\": 123456, \"NAME\": \"****\" }",
+                "statement.2=SELECT id, name AS other FROM users ORDER BY id",
+                "statement.2.rowCount=2",
+                "statement.2.rows.1={ \"ID\": 5, \"OTHER\": \"ann 123456\" }",
+                "statement.2.rows.2={ \"ID\": 123456, \"OTHER\": \"****\" }",
+                "variables.dbPassword=****");
+        assertThat(details(1)).contains("rows.1={ \"ID\": \"****\" }", "variables.pinSecret=****");
+    }
+
+    @Test
+    void replacesSecretsThatValidatorSets() {
+        insert(123456, "joe", "x");
+
+        run(new ExecuteSQLQueryAction.Builder().dataSource(dataSource).statement("SELECT id, name FROM users")
+                .validator((rows, testContext) -> testContext.setVariable("pinSecret", rows.get(0).get("ID"))).build());
+
+        assertThat(details(0)).contains("rows.1={ \"ID\": \"****\", \"NAME\": \"joe\" }", "variables.pinSecret=****");
+    }
+
+    @Test
+    void reportsRowsThatTheDatabaseReturned() {
+        insert(1, "joe", "x");
+
+        run(new ExecuteSQLQueryAction.Builder().dataSource(dataSource).statement("SELECT name FROM users")
+                .validator((rows, testContext) -> rows.get(0).put("NAME", "changed")).build());
+
+        assertThat(details(0)).contains("rows.1={ \"NAME\": \"joe\" }");
     }
 
     private void insert(int id, String name, String password) {

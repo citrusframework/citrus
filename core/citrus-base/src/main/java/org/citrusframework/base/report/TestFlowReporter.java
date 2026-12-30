@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +37,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.citrusframework.ReceivedMessageAware;
@@ -54,6 +56,7 @@ import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.log.CitrusLogSettings;
 import org.citrusframework.log.LogModifier;
 import org.citrusframework.report.AbstractTestReporter;
 import org.citrusframework.report.ReportMasker;
@@ -63,11 +66,13 @@ import org.citrusframework.report.TestContextAwareListener;
 import org.citrusframework.report.TestListener;
 import org.citrusframework.report.TestResourceResult;
 import org.citrusframework.report.TestResults;
+import org.citrusframework.report.TestVariableListener;
 import org.citrusframework.util.TestUtils;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageAwareTestAction;
+import org.citrusframework.message.MessageHeaders;
 import org.citrusframework.message.MessagePayloadUtils;
 import org.citrusframework.util.yaml.YamlNodeStringBuilder;
 import org.citrusframework.util.yaml.YamlStringBuilder;
@@ -85,10 +90,17 @@ import org.citrusframework.util.yaml.YamlStringBuilder;
  * so concurrent runs of tests with the same name do not mix their actions. The report holds one entry per test name:
  * the entry of the run that started or completed most recently.
  */
-public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestContextAwareListener, TestActionListener, TestActionContainerListener, ShutdownPhase {
+public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestContextAwareListener, TestActionListener, TestActionContainerListener,
+        TestVariableListener, ShutdownPhase {
 
     /** Longer details are cut off */
     private static final int MAX_DETAIL_LENGTH = 2048;
+
+    /** Shorter secrets are masked where they have a name, but not searched elsewhere, because they can be there by chance */
+    private static final int MIN_SECRET_LENGTH = 6;
+
+    /** Prefix of the details that show a test variable */
+    private static final String VARIABLE_DETAIL_PREFIX = "variables.";
 
     private final TestFlowReport flowReport = new TestFlowReport();
 
@@ -134,7 +146,36 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     /** One iteration of a loop. The status is not known before the iteration has ended. */
-    private record Iteration(RESULT status, Timing timing) {
+    private record Iteration(RESULT status, Timing timing, List<TestActionDetail> details) {
+    }
+
+    /** Variables that one execution of a test action has set. */
+    private static final class StepVariables {
+        private final Map<String, String> texts = Collections.synchronizedMap(new LinkedHashMap<>());
+        /** Names of the variables whose value is a secret, although the name does not tell */
+        private final Set<String> secrets = ConcurrentHashMap.newKeySet();
+
+        private void set(String name, String text) {
+            if (text == null) {
+                // the report must not show the value that the variable had before
+                texts.remove(name);
+            } else {
+                texts.put(name, text);
+            }
+        }
+
+        private Map<String, String> texts() {
+            synchronized (texts) {
+                return new LinkedHashMap<>(texts);
+            }
+        }
+
+        private List<TestActionDetail> details() {
+            return texts().entrySet().stream()
+                    .map(variable -> new TestActionDetail(VARIABLE_DETAIL_PREFIX + variable.getKey(),
+                            secrets.contains(variable.getKey()) ? CitrusLogSettings.getLogMaskValue() : variable.getValue()))
+                    .toList();
+        }
     }
 
     /** One execution of a test action, nested in a container or on the top level of the test. */
@@ -158,6 +199,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private Timing timing;
         private String error;
         private ValidationSnapshot validation;
+        /** The variables that this execution has set, without those of its nested executions */
+        private final StepVariables variables = new StepVariables();
+        /** The message of this execution while it runs, only for the thread that runs it */
+        private Message comparedMessage;
+        private MaskedMessage maskedMessage;
         private List<TestActionDetail> details = List.of();
         private List<TestResource> resources;
         private boolean resourcesRecorded;
@@ -196,7 +242,21 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             }
         }
 
-        private void startIteration() {
+        /** Compares the message only once for all variables that are read from it. */
+        private MaskedMessage masked(Message message, ReportEntry reportEntry) {
+            if (maskedMessage == null || comparedMessage != message) {
+                comparedMessage = message;
+                maskedMessage = new MaskedMessage(message, reportEntry.masker());
+            }
+            return maskedMessage;
+        }
+
+        private void releaseMessage() {
+            comparedMessage = null;
+            maskedMessage = null;
+        }
+
+        private void startIteration(List<TestActionDetail> details) {
             synchronized (iterations) {
                 if (status != null) {
                     // the loop has ended, a late callback of an abandoned worker must not add iterations
@@ -204,7 +264,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 }
                 iterating = true;
                 // only the thread that runs the loop starts iterations
-                iterations.add(new Iteration(null, Timing.start()));
+                iterations.add(new Iteration(null, Timing.start(), details));
                 currentIteration = iterations.size() - 1;
             }
         }
@@ -217,7 +277,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 }
                 if (currentIteration != NO_ITERATION) {
                     Iteration iteration = iterations.get(currentIteration);
-                    iterations.set(currentIteration, new Iteration(status, iteration.timing().end()));
+                    iterations.set(currentIteration, new Iteration(status, iteration.timing().end(), iteration.details()));
                 }
                 currentIteration = NO_ITERATION;
             }
@@ -477,7 +537,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         applyValidationSnapshot(tar, validation);
 
         if (execution != null) {
-            execution.details = detailsOf(execution, reportEntry);
+            execution.details = detailsOf(execution, messageOf(testAction, validation), reportEntry);
             tar.setDetails(execution.details);
         }
 
@@ -646,6 +706,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             // an iteration that still runs when its loop has failed was cut off by the timeout of the loop
             iterationResult.setStatus(iteration.status() == null && tar.isFailed() ? RESULT.FAILURE : iteration.status());
             Timing.apply(iteration.timing(), iterationResult);
+            iterationResult.setDetails(iteration.details());
             tar.addIteration(iterationResult);
         }
 
@@ -762,25 +823,62 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     /**
-     * Reads what the action tells about this execution. The details of an action that did not start belong to an earlier execution.
+     * Reads what the action tells about this execution and adds the variables that it has set. The details of an action
+     * that did not start belong to an earlier execution.
      */
-    private List<TestActionDetail> detailsOf(NestedExecution execution, ReportEntry reportEntry) {
-        if (!execution.started || !isEnabled() || !(execution.action() instanceof TestActionDetailsAware detailsAware)) {
+    private List<TestActionDetail> detailsOf(NestedExecution execution, Optional<Message> message, ReportEntry reportEntry) {
+        if (!execution.started || !isEnabled() || reportEntry == null) {
             return List.of();
         }
 
+        // finds the secrets of this step first, because its details can have them, too
+        List<TestActionDetail> variables = masked(() -> {
+            message.ifPresent(source -> findSecretVariables(execution, source, reportEntry));
+            return TestFlowReporterSettings.isVariablesEnabled() ? execution.variables.details() : List.of();
+        }, reportEntry);
+        List<TestActionDetail> details = new ArrayList<>(masked(() -> actionDetails(execution.action()), reportEntry));
+        details.addAll(variables);
+        execution.releaseMessage();
+        return List.copyOf(details);
+    }
+
+    /**
+     * Finds the variables that hold a value which is masked in the message of the same step. The value has another name
+     * now, so the name of the variable does not tell that it is a secret. The message can be another one than it was when
+     * the variable was set, so it is compared again.
+     */
+    private void findSecretVariables(NestedExecution execution, Message message, ReportEntry reportEntry) {
+        Map<String, String> variables = execution.variables.texts();
+        if (variables.isEmpty() || !isMasked()) {
+            return;
+        }
+
+        MaskedMessage masked = new MaskedMessage(message, reportEntry.masker());
+        variables.forEach((name, value) -> {
+            if (masked.hides(name, value)) {
+                execution.variables.secrets.add(name);
+                reportEntry.addSecret(value);
+            }
+        });
+    }
+
+    private static List<TestActionDetail> actionDetails(TestAction action) {
+        return action instanceof TestActionDetailsAware detailsAware ? detailsAware.getTestActionDetails() : List.of();
+    }
+
+    private static List<TestActionDetail> masked(Supplier<List<TestActionDetail>> source, ReportEntry reportEntry) {
         try {
-            List<TestActionDetail> details = detailsAware.getTestActionDetails();
+            List<TestActionDetail> details = source.get();
             if (details == null || details.isEmpty()) {
                 return List.of();
             }
 
             // masks first, so the cut can not remove the part of a value that identifies a secret
-            ReportMasker masker = reportEntry == null ? new ReportMasker(null) : reportEntry.masker();
+            ReportMasker masker = reportEntry.detailsMasker();
             return details.stream()
                     .filter(Objects::nonNull)
                     .map(detail -> new TestActionDetail(detail.getName(),
-                            truncate(String.valueOf(masker.value(detail.getName(), detail.getValue())))))
+                            truncate(String.valueOf(masker.detail(detail.getName(), detail.getValue())))))
                     .toList();
         } catch (RuntimeException | Error e) {
             TestActionDetails.logFailure(e);
@@ -906,7 +1004,20 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                         .put(Thread.currentThread(), loop);
             }
         }
-        loop.startIteration();
+        loop.startIteration(indexOf(container, context));
+    }
+
+    /** The index belongs to the iteration and not to the loop, which sets it again for each iteration. */
+    private List<TestActionDetail> indexOf(IteratingActionContainer container, TestContext context) {
+        if (!isEnabled() || !TestFlowReporterSettings.isVariablesEnabled()
+                || !(container instanceof AbstractIteratingActionContainer loop)) {
+            return List.of();
+        }
+
+        ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(context));
+        String text = VariableText.of(context.getVariables().get(loop.getIndexName()));
+        return reportEntry == null || text == null ? List.of() : masked(
+                () -> List.of(new TestActionDetail(VARIABLE_DETAIL_PREFIX + loop.getIndexName(), text)), reportEntry);
     }
 
     @Override
@@ -924,6 +1035,98 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         if (loop != null) {
             loop.endIteration(status);
         }
+    }
+
+    /**
+     * Adds the variable to the step that sets it: the innermost one that runs in the current thread. A variable that no
+     * step sets is not in the report, for example a global variable.
+     */
+    @Override
+    public void onVariableSet(String name, Object value, TestContext context) {
+        // Citrus itself sets these variables to find the reply of a message
+        if (!isEnabled() || name.startsWith(MessageHeaders.MESSAGE_PREFIX)) {
+            return;
+        }
+
+        String testId = TestUtils.getTestId(context);
+        ReportEntry reportEntry = getReportEntry(testId);
+        if (reportEntry == null) {
+            return;
+        }
+
+        String text = VariableText.of(value);
+        NestedExecution execution = findRunningExecution(testId);
+        StepVariables variables = reportEntry.variablesOf(execution);
+        if (reportEntry.isSecret(name) || variables.secrets.contains(name) || isSecretOfMessage(name, text, execution, reportEntry)) {
+            reportEntry.addSecret(VariableText.ofSecret(value, context));
+        }
+        if (execution == null || !isIndex(name, execution.action())) {
+            variables.set(name, text);
+        }
+    }
+
+    /** Other steps that run at the same time can use the variable before this step ends. */
+    private boolean isSecretOfMessage(String name, String text, NestedExecution execution, ReportEntry reportEntry) {
+        return text != null && execution != null && isMasked() && messageOf(execution.action(), ValidationSnapshot.EMPTY)
+                .map(message -> execution.masked(message, reportEntry).hides(name, text))
+                .orElse(false);
+    }
+
+    private static boolean isMasked() {
+        return TestFlowReporterSettings.isMaskEnabled() && CitrusLogSettings.isLogModifierEnabled();
+    }
+
+    /**
+     * Masks a variable of the step that runs in the current thread, although the name of the variable does not tell that
+     * it is a secret. Without such a step, for example in a wait action, only the following steps can show the value.
+     */
+    void maskVariable(String testId, String name) {
+        ReportEntry reportEntry = getReportEntry(testId);
+        if (reportEntry == null || !isMasked()) {
+            return;
+        }
+
+        NestedExecution execution = findRunningExecution(testId);
+        StepVariables variables = reportEntry.variablesOf(execution);
+        variables.secrets.add(name);
+        reportEntry.addSecret(variables.texts().get(name));
+    }
+
+    /**
+     * Gets the secrets that the given test run has used so far. The set grows while the test runs.
+     */
+    Set<String> secretsOf(String testId) {
+        ReportEntry reportEntry = getReportEntry(testId);
+        return reportEntry == null ? Set.of() : reportEntry.secrets;
+    }
+
+    /**
+     * Finds the flow reporter that listens to the test with the given context.
+     */
+    static Optional<TestFlowReporter> of(TestContext context) {
+        return context.getTestActionListeners() == null ? Optional.empty()
+                : context.getTestActionListeners().getTestActionListeners().stream()
+                        .filter(TestFlowReporter.class::isInstance)
+                        .map(TestFlowReporter.class::cast)
+                        .findFirst();
+    }
+
+    private static boolean isIndex(String variable, TestAction action) {
+        return action instanceof AbstractIteratingActionContainer loop && variable.equals(loop.getIndexName());
+    }
+
+    /** Finds the innermost execution that has started and not yet ended in the current thread. */
+    private NestedExecution findRunningExecution(String testId) {
+        synchronized (openNestedExecutions) {
+            List<NestedExecution> executions = openNestedExecutions.getOrDefault(testId, List.of());
+            for (int i = executions.size() - 1; i >= 0; i--) {
+                NestedExecution execution = executions.get(i);
+                if (execution.thread == Thread.currentThread() && execution.started && execution.status == null) {
+                    return execution;
+                }
+            }
+        }
+        return null;
     }
 
     /** Snapshots one execution before a reused action can overwrite its validation fields or resource. */
@@ -944,7 +1147,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         execution.resources = resourcesOf(action);
         execution.failureCandidate = error != null;
         String testId = TestUtils.getTestId(context);
-        execution.details = detailsOf(execution, getReportEntry(testId));
+        execution.details = detailsOf(execution, messageOf(action, execution.validation), getReportEntry(testId));
         addNestedExecution(testId, execution);
         closeOpenExecution(testId, execution);
         return execution;
@@ -1159,6 +1362,14 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(test));
         if (reportEntry != null) {
             reportEntry.setLogModifier(context.getLogModifier());
+            if (isEnabled()) {
+                // no event tells about variables that exist before the test, such as global variables
+                context.getVariables().forEach((name, value) -> {
+                    if (reportEntry.isSecret(name)) {
+                        reportEntry.addSecret(VariableText.ofSecret(value, context));
+                    }
+                });
+            }
         }
     }
 
@@ -1175,7 +1386,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestEnd(TestCase test) {
-        runs.remove(TestUtils.getTestId(test));
+        ReportEntry reportEntry = runs.remove(TestUtils.getTestId(test));
+        if (reportEntry != null) {
+            reportEntry.secrets.clear();
+            reportEntry.variablesWithoutStep.clear();
+        }
         finalActionsTests.remove(TestUtils.getTestId(test));
         synchronized (nestedExecutions) {
             nestedExecutions.remove(TestUtils.getTestId(test));
@@ -1291,6 +1506,10 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private final List<TestResourceResult> containers = Collections.synchronizedList(new ArrayList<>());
         private volatile TestActionResult firstFailedAction;
         private volatile LogModifier logModifier;
+        /** Secrets that the test has used, kept until the test ends. A secret can get to other steps under any name. */
+        private final Set<String> secrets = ConcurrentHashMap.newKeySet();
+        /** Variables that threads without a step have set. The report does not show them, but they can be secrets. */
+        private final Map<Thread, StepVariables> variablesWithoutStep = new ConcurrentHashMap<>();
 
         public ReportEntry(String name) {
             this.name = name;
@@ -1377,6 +1596,29 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         private ReportMasker masker() {
             return TestFlowReporterSettings.isMaskEnabled() ? new ReportMasker(logModifier) : ReportMasker.NONE;
+        }
+
+        /** Masks the details of a step, which can have a secret of an earlier step. */
+        private ReportMasker detailsMasker() {
+            return TestFlowReporterSettings.isMaskEnabled() ? new ReportMasker(logModifier, secrets) : ReportMasker.NONE;
+        }
+
+        /** Gets the variables of the given execution, or those of the current thread when it runs no step. */
+        private StepVariables variablesOf(NestedExecution execution) {
+            return execution == null
+                    ? variablesWithoutStep.computeIfAbsent(Thread.currentThread(), thread -> new StepVariables())
+                    : execution.variables;
+        }
+
+        /** Tells if the name of a variable identifies a secret. */
+        private boolean isSecret(String variable) {
+            return !"value".equals(masker().value(variable, "value"));
+        }
+
+        private void addSecret(String secret) {
+            if (secret != null && secret.length() >= MIN_SECRET_LENGTH && !secret.isBlank()) {
+                secrets.add(secret);
+            }
         }
 
         public String toJson() {

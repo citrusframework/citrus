@@ -148,6 +148,9 @@ public class SendMessageAction extends AbstractTestAction implements Completable
             throw e;
         }
 
+        // save message for later reference, also when the following steps fail
+        this.processedMessage = message;
+
         // extract variables from before sending message so we can save dynamic message ids
         for (VariableExtractor variableExtractor : variableExtractors) {
             variableExtractor.extractVariables(message, context);
@@ -156,8 +159,6 @@ public class SendMessageAction extends AbstractTestAction implements Completable
         final Endpoint messageEndpoint = getOrCreateEndpoint(context);
         recording.endpointName(messageEndpoint);
 
-        // save message for later reference
-        this.processedMessage = message;
         if (hasText(message.getName())) {
             context.getMessageStore().storeMessage(message.getName(), message);
         } else {

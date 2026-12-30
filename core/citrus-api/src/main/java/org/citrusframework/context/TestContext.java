@@ -259,7 +259,12 @@ public class TestContext implements ReferenceResolverAware, TestActionListenerAw
             logger.trace("Setting variable: {} with value: '{}'", VariableUtils.cutOffVariablesPrefix(variableName), value);
         }
 
-        variables.put(VariableUtils.cutOffVariablesPrefix(variableName), value);
+        String name = VariableUtils.cutOffVariablesPrefix(variableName);
+        variables.put(name, value);
+
+        if (testActionListeners != null) {
+            testActionListeners.onVariableSet(name, value, this);
+        }
     }
 
     /**

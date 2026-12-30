@@ -18,6 +18,7 @@ package org.citrusframework.playwright.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -27,7 +28,10 @@ import static org.mockito.Mockito.when;
 import java.lang.reflect.Proxy;
 import java.util.List;
 
+import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.base.report.TestFlowReporter;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.playwright.model.LocatorSpec;
 import org.citrusframework.playwright.support.MockPlaywrightBrowser;
@@ -272,5 +276,25 @@ class ExtractActionTest {
                 () -> new ExtractAction.Builder().ariaSnapshot("ai").timeout(-1D).variable("out").build());
         assertThrows(CitrusRuntimeException.class,
                 () -> new ExtractAction.Builder().ariaSnapshot("unknown").variable("out").build());
+    }
+
+    @Test
+    void shouldMaskCookieInFlowReport() {
+        when(browser.context().cookies()).thenReturn(List.of(new Cookie("lang", "en")));
+        TestFlowReporter reporter = new TestFlowReporter();
+        context = TestContextFactory.newInstance().getObject();
+        context.getTestListeners().addTestListener(reporter);
+        context.getTestActionListeners().addTestActionListener(reporter);
+        PlaywrightBrowserScope.bind(browser, context);
+        DefaultTestCase test = new DefaultTestCase();
+        test.setName("ExtractActionTest");
+        test.addTestAction(new ExtractAction.Builder().cookie("lang").variable("language").build());
+
+        test.execute(context);
+        test.finish(context);
+
+        String report = reporter.getJsonReport().replaceAll("\\s", "");
+        assertTrue(report.contains("{\"name\":\"variables.language\",\"value\":\"****\"}"), report);
+        assertEquals("en", context.getVariable("language"));
     }
 }

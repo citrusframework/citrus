@@ -25,7 +25,10 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.base.report.TestFlowReporter;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.playwright.support.MockPlaywrightBrowser;
@@ -221,5 +224,27 @@ class CookieActionTest {
         new CookieAction.Builder().verify("", "raw-token").build().execute(context);
 
         assertEquals("raw-token", context.getVariable("nameless"));
+    }
+
+    @Test
+    void shouldMaskValueInFlowReport() {
+        browser.createContext("admin");
+        Cookie cookie = new Cookie("session", "abc123");
+        when(browser.context().cookies()).thenReturn(List.of(cookie));
+        TestFlowReporter reporter = new TestFlowReporter();
+        context = TestContextFactory.newInstance().getObject();
+        context.getTestListeners().addTestListener(reporter);
+        context.getTestActionListeners().addTestActionListener(reporter);
+        PlaywrightBrowserScope.bind(browser, context);
+        DefaultTestCase test = new DefaultTestCase();
+        test.setName("CookieActionTest");
+        test.addTestAction(new CookieAction.Builder().read("session").variable("sessionValue").build());
+
+        test.execute(context);
+        test.finish(context);
+
+        String report = reporter.getJsonReport().replaceAll("\\s", "");
+        assertTrue(report.contains("{\"name\":\"variables.sessionValue\",\"value\":\"****\"}"), report);
+        assertEquals("abc123", context.getVariable("sessionValue"));
     }
 }
