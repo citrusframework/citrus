@@ -267,7 +267,7 @@ public class ResourcePathTypeResolver implements TypeResolver {
 
         if (rootIsNotCitrusApiJar() && nonNull(rootFs)) {
             return getZipEntries().stream()
-                .filter(entry -> entry.startsWith(path))
+                .filter(entry -> entry.startsWith(path) && !entry.endsWith("/"))
                 .map(classLoader::getResource)
                 .filter(Objects::nonNull)
                 .map(entry -> {

@@ -40,3 +40,6 @@ nb-configuration.xml
 
 # Claude Code
 settings.local.json
+
+# Maven shade plugin
+dependency-reduced-pom.xml
