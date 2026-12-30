@@ -25,7 +25,6 @@ import org.citrusframework.api.actions.SendActionBuilder;
 import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
-import org.citrusframework.endpoint.resolver.EndpointUriResolver;
 import org.citrusframework.endpoint.EndpointUriBuilder;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
@@ -159,9 +158,7 @@ public class SendMessageAction extends AbstractTestAction implements Completable
 
         final Endpoint messageEndpoint = getOrCreateEndpoint(context);
         recording.endpointName(messageEndpoint);
-        if (message.getHeader(EndpointUriResolver.ENDPOINT_URI_HEADER_NAME) == null) {
-            recording.endpointAddress(messageEndpoint, context);
-        }
+        recording.endpointAddress(messageEndpoint, context, message);
 
         if (hasText(message.getName())) {
             context.getMessageStore().storeMessage(message.getName(), message);

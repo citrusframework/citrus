@@ -64,8 +64,9 @@ class TestFlowReporterAddressTest {
             "http://joe:topsecret@localhost/orders, http://****@localhost/orders",
             "http://joe:top/secret@localhost/orders, http://****@localhost/orders",
             "ftp:joe:topsecret@localhost, ftp:****@localhost",
-            // the at sign is no user info, because this is no URI
-            "orders@europe, orders@europe"
+            // the at sign is no user info, and the question mark is no query, because this is no URI
+            "orders@europe, orders@europe",
+            "topic?with?question, topic?with?question"
     })
     void reportsAddress(String address, String expected) {
         assertThat(addressOf(send(new AddressEndpoint(() -> address), new DefaultMessage("hello")))).containsExactly(expected);
@@ -107,6 +108,15 @@ class TestFlowReporterAddressTest {
     }
 
     @Test
+    void reportsAddressWhenMessageUsesSameEndpointWithQuery() {
+        Message message = new DefaultMessage("hello")
+                .setHeader(EndpointUriResolver.ENDPOINT_URI_HEADER_NAME, "http://localhost/orders?query=1");
+
+        assertThat(addressOf(send(new AddressEndpoint(() -> "http://localhost/orders"), message)))
+                .containsExactly("http://localhost/orders");
+    }
+
+    @Test
     void reportsAddressOfReceive() {
         AddressEndpoint endpoint = new AddressEndpoint(() -> "orders");
         FlowReportFixture fixture = new FlowReportFixture("receive",
@@ -125,6 +135,16 @@ class TestFlowReporterAddressTest {
                 new SendMessageAction.Builder().endpoint(endpoint).message(new DefaultMessage("hello")).build()).execute();
 
         assertThat(addressOf(fixture.action(1))).containsExactly("http://localhost/****/orders");
+    }
+
+    @Test
+    void masksUserInfoWhenKnownSecretHasQuestionMark() {
+        AddressEndpoint endpoint = new AddressEndpoint(() -> "http://joe:top?secret@localhost/orders");
+        FlowReportFixture fixture = new FlowReportFixture("secretUserInfo",
+                FlowReportFixture.step("set", context -> context.setVariable("password", "top?secret")),
+                new SendMessageAction.Builder().endpoint(endpoint).message(new DefaultMessage("hello")).build()).execute();
+
+        assertThat(addressOf(fixture.action(1))).containsExactly("http://****@localhost/orders");
     }
 
     @Test

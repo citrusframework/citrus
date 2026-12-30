@@ -41,4 +41,24 @@ class CamelEndpointAddressTest {
 
         assertThat(endpoint.getEndpointAddress()).isEqualTo("direct://invoices");
     }
+
+    @Test
+    void knowsUriWhenEndpointAndUriMatch() {
+        Endpoint camelEndpoint = new DefaultCamelContext().getEndpoint("direct:invoices");
+        CamelSyncEndpoint endpoint = new CamelSyncEndpoint();
+        endpoint.getEndpointConfiguration().setEndpoint(camelEndpoint);
+        endpoint.getEndpointConfiguration().setEndpointUri("direct://invoices");
+
+        assertThat(endpoint.getEndpointAddress()).isEqualTo("direct://invoices");
+    }
+
+    @Test
+    void leavesOutAddressWhenEndpointAndUriDiffer() {
+        Endpoint camelEndpoint = new DefaultCamelContext().getEndpoint("direct:invoices");
+        CamelSyncEndpoint endpoint = new CamelSyncEndpoint();
+        endpoint.getEndpointConfiguration().setEndpoint(camelEndpoint);
+        endpoint.getEndpointConfiguration().setEndpointUri("seda:orders");
+
+        assertThat(endpoint.getEndpointAddress()).isNull();
+    }
 }

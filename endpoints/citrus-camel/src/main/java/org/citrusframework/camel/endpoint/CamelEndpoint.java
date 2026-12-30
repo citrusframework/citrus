@@ -75,11 +75,17 @@ public class CamelEndpoint extends AbstractEndpoint implements AddressableEndpoi
     @Override
     public String getEndpointAddress() {
         CamelEndpointConfiguration configuration = getEndpointConfiguration();
-        if (configuration.getEndpoint() != null) {
-            return configuration.getEndpoint().getEndpointUri();
+        String endpointUri = configuration.getEndpointUri();
+        if (configuration.getEndpoint() == null) {
+            return endpointUri;
         }
 
-        return configuration.getEndpointUri();
+        String uri = configuration.getEndpoint().getEndpointUri();
+        if (endpointUri != null && !endpointUri.equals(uri)) {
+            return null;
+        }
+
+        return uri;
     }
 
     @Override

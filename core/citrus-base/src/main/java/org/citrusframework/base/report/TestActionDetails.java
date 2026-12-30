@@ -22,12 +22,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import org.citrusframework.TestActionDetail;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.endpoint.Endpoint;
+import org.citrusframework.endpoint.resolver.EndpointUriResolver;
 import org.citrusframework.log.CitrusLogSettings;
+import org.citrusframework.message.Message;
 import org.citrusframework.report.ReportMasker;
 import org.citrusframework.util.StringUtils;
 import org.citrusframework.util.TestUtils;
@@ -49,6 +52,9 @@ public final class TestActionDetails {
     private static final Logger logger = LoggerFactory.getLogger(TestActionDetails.class);
 
     private static final String ENDPOINT_ADDRESS = "endpoint.address";
+
+    /** An address with a URI scheme, such as http://host or jms:queue, can have query parameters. */
+    private static final Pattern URI_ADDRESS = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:(?!\\d+(?:[/?#]|$)).*");
 
     private static final Recording DISABLED = new Recording(null, variable -> { });
 
@@ -169,6 +175,14 @@ public final class TestActionDetails {
          * Records the address of the endpoint without its query, unless the endpoint does not know its address.
          */
         public void endpointAddress(Endpoint endpoint, TestContext context) {
+            endpointAddress(endpoint, context, null);
+        }
+
+        /**
+         * Records the address of the endpoint without its query, unless the endpoint does not know its address
+         * or the message goes to another endpoint.
+         */
+        public void endpointAddress(Endpoint endpoint, TestContext context, Message message) {
             safely(() -> {
                 if (!(endpoint instanceof AddressableEndpoint addressable)) {
                     return;
@@ -180,22 +194,51 @@ public final class TestActionDetails {
                 }
 
                 String address = VariableUtils.replaceVariablesInString(configured, context, false);
-                if (!hasFunction(address, context)) {
-                    put(ENDPOINT_ADDRESS, maskAddress(address));
+                if (hasFunction(address, context)) {
+                    return;
                 }
+
+                String masked = maskAddress(address);
+                if (masked == null || !goesTo(message, masked, context)) {
+                    return;
+                }
+
+                put(ENDPOINT_ADDRESS, masked);
             });
+        }
+
+        /**
+         * @return true when the message has no endpoint URI header or points to the given address
+         */
+        private boolean goesTo(Message message, String address, TestContext context) {
+            if (message == null) {
+                return true;
+            }
+
+            Object target = message.getHeader(EndpointUriResolver.ENDPOINT_URI_HEADER_NAME);
+            if (target == null) {
+                return true;
+            }
+
+            String resolved = VariableUtils.replaceVariablesInString(target.toString(), context, false);
+            return !hasFunction(resolved, context) && address.equals(maskAddress(resolved));
         }
 
         /**
          * @return the address, or null when it can have a user info that the masker does not recognize
          */
         private String maskAddress(String address) {
-            // replaces known secrets, too, because a secret with a question mark is cut in two below
-            String masked = String.valueOf(masker.detail(ENDPOINT_ADDRESS, masker.uri(address)));
+            // replaces known secrets first, so a secret with a question mark is masked before the user info check
+            String masked = String.valueOf(masker.detail(ENDPOINT_ADDRESS, address));
+            masked = masker.uri(masked);
             boolean masking = masker != ReportMasker.NONE && CitrusLogSettings.isLogModifierEnabled();
             if (masking && masked.contains(":")
                     && masked.replace(CitrusLogSettings.getLogMaskValue() + "@", "").contains("@")) {
                 return null;
+            }
+
+            if (!URI_ADDRESS.matcher(masked).matches()) {
+                return masked;
             }
 
             int query = masked.indexOf('?');
