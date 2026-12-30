@@ -22,6 +22,7 @@
     <module>maven</module>
     <module>cucumber-steps</module>
     <module>jbang</module>
+    <module>launcher</module>
     <module>agent</module>
     <module>archetypes</module>
     <module>mcp-server</module>

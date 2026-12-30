@@ -1,0 +1,10 @@
+name: launcher-sample.citrus.it
+author: Citrus
+status: FINAL
+description: Sample test run by the Citrus launcher jar
+variables:
+  - name: message
+    value: Citrus rocks! With the launcher jar!
+actions:
+  - echo:
+      message: "${message}"
