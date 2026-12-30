@@ -29,9 +29,11 @@ import org.citrusframework.http.client.HttpEndpointConfiguration;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageConverter;
 import org.citrusframework.message.MessageHeaderUtils;
+import org.citrusframework.message.MessageType;
 import org.citrusframework.spi.Resource;
 import org.citrusframework.message.MessageHeaders;
 import org.citrusframework.util.StringUtils;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -79,6 +81,14 @@ public class HttpMessageConverter implements MessageConverter<HttpEntity<?>, Htt
 
         Object payload = httpMessage.getPayload();
         if (payload instanceof InputStream || payload instanceof Resource) {
+            if (isStreamingPayload(httpMessage)) {
+                if (payload instanceof InputStream inputStream) {
+                    payload = new InputStreamResource(inputStream);
+                }
+            } else {
+                payload = httpMessage.getPayload(byte[].class);
+            }
+        } else if (MessageType.isBinary(httpMessage.getType())) {
             payload = httpMessage.getPayload(byte[].class);
         }
         if (httpMessage.getStatusCode() != null) {
@@ -253,6 +263,16 @@ public class HttpMessageConverter implements MessageConverter<HttpEntity<?>, Htt
             httpMessage = new HttpMessage(message);
         }
         return httpMessage;
+    }
+
+    /**
+     * Whether the message type requests stream payload handling, so that {@link InputStream} and
+     * {@link Resource} payloads are not materialized as byte array before writing them to the wire.
+     * @param httpMessage The message to check
+     * @return Whether payloads are streamed without buffering
+     */
+    private static boolean isStreamingPayload(HttpMessage httpMessage) {
+        return MessageType.STREAM.name().equalsIgnoreCase(httpMessage.getType());
     }
 
     /**

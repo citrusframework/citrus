@@ -441,6 +441,19 @@ binary payload or media type is processed with a custom message converter list t
 `ByteArrayHttpMessageConverter`, processing fails with an `HttpMessageNotReadableException` or
 `HttpMessageNotWritableException` instead of silently falling back to textual conversion.
 
+On the outbound path the message type drives the wire conversion, too: a message explicitly set
+to `MessageType.BINARY` is written as raw bytes regardless of the media type and without any
+*binary-media-types* registration on the endpoint. This also covers String payloads, which are
+encoded as bytes with the configured file encoding before sending. On the inbound path there is
+no message type yet when the payload is read from the wire, so unregistered `application/*`
+media types keep textual (String) handling there and need the *binary-media-types* registration
+on the endpoint that reads the payload.
+
+Setting the message type to `MessageType.STREAM` streams `InputStream` and Citrus `Resource`
+payloads directly to the HTTP output stream when sending, without loading the whole payload into
+memory as a byte array first. This applies to the Http server response path as well as to the
+Http client request path.
+
 Now we can send and receive messages as Http client with specific test actions. Now let's move on to the Http server.
 
 [[http-client-interceptors]]

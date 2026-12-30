@@ -16,6 +16,8 @@
 
 package org.citrusframework.http.message;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -27,8 +29,10 @@ import jakarta.servlet.http.Cookie;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.http.client.HttpEndpointConfiguration;
 import org.citrusframework.message.DefaultMessage;
+import org.citrusframework.message.MessageType;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.message.Message;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -90,6 +94,64 @@ public class HttpMessageConverterTest {
         // GIVEN
         byte[] binaryData = new byte[] {0x00, 0x01, 0x02, (byte) 0xFF};
         Message message = new DefaultMessage(new Resources.ByteArrayResource(binaryData));
+
+        // WHEN
+        final HttpEntity<?> httpEntity = messageConverter.convertOutbound(message, endpointConfiguration, testContext);
+
+        // THEN
+        Assertions.assertArrayEquals(binaryData, (byte[]) httpEntity.getBody());
+    }
+
+    @Test
+    public void testBinaryMessageTypeConvertsStringPayloadToBytesOnOutbound() {
+        // GIVEN
+        Message message = new DefaultMessage("Hello Citrus!");
+        message.setType(MessageType.BINARY.name());
+
+        // WHEN
+        final HttpEntity<?> httpEntity = messageConverter.convertOutbound(message, endpointConfiguration, testContext);
+
+        // THEN
+        Assertions.assertEquals(byte[].class, httpEntity.getBody().getClass());
+    }
+
+    @Test
+    public void testStreamMessageTypeKeepsResourcePayloadOnOutbound() {
+        // GIVEN
+        byte[] binaryData = new byte[] {0x00, 0x01, 0x02, (byte) 0xFF};
+        Resources.ByteArrayResource resource = new Resources.ByteArrayResource(binaryData);
+        Message message = new DefaultMessage(resource);
+        message.setType(MessageType.STREAM.name());
+
+        // WHEN
+        final HttpEntity<?> httpEntity = messageConverter.convertOutbound(message, endpointConfiguration, testContext);
+
+        // THEN
+        Assertions.assertSame(resource, httpEntity.getBody());
+    }
+
+    @Test
+    public void testStreamMessageTypeKeepsInputStreamPayloadOnOutbound() throws Exception {
+        // GIVEN
+        byte[] binaryData = new byte[] {0x00, 0x01, 0x02, (byte) 0xFF};
+        InputStream inputStream = new ByteArrayInputStream(binaryData);
+        Message message = new DefaultMessage(inputStream);
+        message.setType(MessageType.STREAM.name());
+
+        // WHEN
+        final HttpEntity<?> httpEntity = messageConverter.convertOutbound(message, endpointConfiguration, testContext);
+
+        // THEN
+        Assertions.assertEquals(InputStreamResource.class, httpEntity.getBody().getClass());
+        Assertions.assertArrayEquals(binaryData, ((InputStreamResource) httpEntity.getBody()).getInputStream().readAllBytes());
+    }
+
+    @Test
+    public void testNonStreamMessageResourcePayloadIsConvertedOnOutbound() {
+        // GIVEN
+        byte[] binaryData = new byte[] {0x00, 0x01, 0x02, (byte) 0xFF};
+        Message message = new DefaultMessage(new Resources.ByteArrayResource(binaryData));
+        message.setType(MessageType.JSON.name());
 
         // WHEN
         final HttpEntity<?> httpEntity = messageConverter.convertOutbound(message, endpointConfiguration, testContext);

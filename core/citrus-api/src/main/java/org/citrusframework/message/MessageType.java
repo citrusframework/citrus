@@ -34,7 +34,8 @@ public enum MessageType {
     BINARY_BASE64,
     GZIP,
     GZIP_BASE64,
-    MSCONS;
+    MSCONS,
+    STREAM;
 
     public static final String FORM_URL_ENCODED = "x-www-form-urlencoded";
 
