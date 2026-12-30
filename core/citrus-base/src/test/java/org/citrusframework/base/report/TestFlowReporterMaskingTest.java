@@ -47,6 +47,8 @@ import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageAwareTestAction;
 import org.citrusframework.report.TestResults;
+import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
+import org.citrusframework.validation.context.DefaultMessageValidationContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -217,6 +219,25 @@ class TestFlowReporterMaskingTest {
             assertThat(report.at("/result/cause").asString().strip()).endsWith(": {\"password\": \"****\"}");
         }
         assertNotInReport("topsecret");
+    }
+
+    @Test
+    void shouldMaskJsonThatValidationMessageQuotesInPart() {
+        String received = "{ \"id\": 1, \"password\": \"topsecret\" }";
+        test.addTestAction(builder(context -> new DefaultTextEqualsMessageValidator().validateMessage(
+                new DefaultMessage(received), new DefaultMessage("{ \"id\": 2 }"), context, new DefaultMessageValidationContext())));
+
+        runFailing();
+
+        String expected = "Validation failed - message payload not equal at position 9 expected '2 }', but was '1, \"password\": \"****\"";
+        for (JsonNode report : reports()) {
+            assertThat(report.at("/actions/0/error").asString().strip()).isEqualTo(expected);
+            assertThat(report.at("/result/errorMessage").asString().strip()).isEqualTo(expected);
+            assertThat(report.at("/result/cause").asString().strip()).endsWith(": " + expected);
+            assertThat(report.at("/result/failureStack").asString()).contains(expected + "\n\tat ");
+        }
+        assertNotInReport("topsecret");
+        assertThat(test.getTestResult().getErrorMessage()).contains("topsecret");
     }
 
     @Test
