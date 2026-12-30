@@ -133,8 +133,14 @@ public class DefaultLogModifier implements LogMessageModifier {
             }
 
             // the end of a value is optional, because an error message can quote only a part of the JSON. For the
-            // same reason the name can follow the single quote of the message.
-            String regex = "([\"'](?>" + keywordExpression + ")\"\\s*:\\s*+)(\"[^\",]*+[\",]?|[^\",]*+[\",]|[^\\s\"',{}\\[\\]]++)";
+            // same reason the name can follow the single quote of the message. Quoted values may contain escaped
+            // quotes, and object or array values are masked as a whole.
+            String regex = "([\"'](?>" + keywordExpression + ")\"\\s*:\\s*+)"
+                    + "(\"(?:[^\"\\\\]++|\\\\.)*+\"?"
+                    + "|\\{(?:[^{}]++|\\{(?:[^{}]++|\\{[^{}]*+\\})*+\\})*+\\}"
+                    + "|\\[(?:[^\\[\\]]++|\\[(?:[^\\[\\]]++|\\[[^\\[\\]]*+\\])*+\\])*+\\]"
+                    + "|[^\\s\"',{}\\[\\]]++"
+                    + "|[{\\[][\\s\\S]*+)";
             jsonPattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
         }
 

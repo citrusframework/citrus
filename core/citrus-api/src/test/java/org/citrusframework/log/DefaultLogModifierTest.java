@@ -140,6 +140,26 @@ public class DefaultLogModifierTest {
     }
 
     @Test
+    public void testMaskJsonWithEscapedQuotesAndNestedValues() {
+        DefaultLogModifier logModifier = new DefaultLogModifier();
+
+        Assertions.assertEquals("{\"password\": \"****\"}", logModifier.mask("{\"password\": \"foo\\\"bar\"}"));
+        Assertions.assertEquals("{\"password\": \"****\"}", logModifier.mask("{\"password\": {\"value\": \"topsecret\"}}"));
+        Assertions.assertEquals("{\"password\": \"****\"}", logModifier.mask("{\"password\": [\"a\", \"topsecret\"]}"));
+        Assertions.assertEquals("{\"password\": \"****\", \"user\": \"joe\"}",
+                logModifier.mask("{\"password\": {\"value\": \"topsecret\"}, \"user\": \"joe\"}"));
+
+        Assertions.assertEquals("but was '1, \"password\": \"****\"'",
+                logModifier.mask("but was '1, \"password\": \"foo\\\"bar\"'"));
+        Assertions.assertEquals("but was '1, \"password\": \"****\"'",
+                logModifier.mask("but was '1, \"password\": {\"value\": \"topsecret\"}'"));
+        Assertions.assertEquals("but was '1, \"password\": \"****\"",
+                logModifier.mask("but was '1, \"password\": {\"value\": \"topsecret'"));
+        Assertions.assertEquals("but was '1, \"password\": \"****\"'",
+                logModifier.mask("but was '1, \"password\": [\"a\", \"topsecret\"]'"));
+    }
+
+    @Test
     public void testMaskLongJsonInLinearTime() {
         DefaultLogModifier logModifier = new DefaultLogModifier();
         String blank = " ".repeat(500_000);

@@ -223,8 +223,9 @@ Same properties are settable via environment variables.
 == Log settings
 
 Citrus provides settings to control message content logging and sensitive data masking. The log modifier automatically masks
-sensitive values (such as passwords and secrets) in message payloads before they are written to the log output. These settings
-can be configured via system properties or environment variables.
+sensitive values (such as passwords and secrets) in message payloads before they are written to the log output. JSON fields
+quoted inside plain text, for example in validation error messages, are masked as well, including values that are cut. These
+settings can be configured via system properties or environment variables.
 
 .System properties
 |===
@@ -243,7 +244,7 @@ can be configured via system properties or environment variables.
 | Enable/disable log masking for XML message payloads (default="true")
 
 | citrus.logger.mask.json
-| Enable/disable log masking for JSON message payloads (default="true")
+| Enable/disable log masking for JSON message payloads and JSON quoted in plain text (default="true")
 
 | citrus.logger.mask.yaml
 | Enable/disable log masking for YAML message payloads (default="true")
@@ -290,7 +291,7 @@ can be configured via system properties or environment variables.
 | Enable/disable log masking for XML message payloads (default="true")
 
 | CITRUS_LOG_MASK_JSON
-| Enable/disable log masking for JSON message payloads (default="true")
+| Enable/disable log masking for JSON message payloads and JSON quoted in plain text (default="true")
 
 | CITRUS_LOG_MASK_YAML
 | Enable/disable log masking for YAML message payloads (default="true")
