@@ -70,7 +70,7 @@ class ConfigKeysTest {
             assertTrue(exception.getMessage().contains("Invalid value"),
                     () -> "Expected invalid version error: " + exception.getMessage());
         }
-        for (String validVersion : List.of("5.3.0-SNAPSHOT", "4.10.3", "5.0.0-M1")) {
+        for (String validVersion : List.of("5.3.0", "4.10.3", "5.0.0-M1")) {
             assertEquals(validVersion, ConfigKeys.normalize(CITRUS_VERSION, " " + validVersion + " "));
         }
     }

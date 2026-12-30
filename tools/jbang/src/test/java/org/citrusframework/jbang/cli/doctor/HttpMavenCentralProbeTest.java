@@ -55,7 +55,7 @@ public class HttpMavenCentralProbeTest {
         try {
             HttpMavenCentralProbe probe = new HttpMavenCentralProbe(
                     "http://127.0.0.1:" + server.getAddress().getPort(), Duration.ofSeconds(5));
-            Assertions.assertFalse(probe.isReachable("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", true));
+            Assertions.assertFalse(probe.isReachable("org.citrusframework:citrus-api:5.3.0", true));
         } finally {
             server.stop(0);
         }
@@ -75,9 +75,9 @@ public class HttpMavenCentralProbeTest {
             String base = "http://127.0.0.1:" + server.getAddress().getPort();
             HttpMavenCentralProbe probe = new HttpMavenCentralProbe(
                     base + "/release", base + "/snapshot", Duration.ofSeconds(5));
-            Assertions.assertTrue(probe.isReachable("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", true));
+            Assertions.assertTrue(probe.isReachable("org.citrusframework:citrus-api:5.3.0", true));
             Assertions.assertEquals(
-                    "/snapshot/org/citrusframework/citrus-api/5.3.0-SNAPSHOT/citrus-api-5.3.0-SNAPSHOT.pom",
+                    "/snapshot/org/citrusframework/citrus-api/5.3.0/citrus-api-5.3.0.pom",
                     requestedPath.get());
         } finally {
             server.stop(0);

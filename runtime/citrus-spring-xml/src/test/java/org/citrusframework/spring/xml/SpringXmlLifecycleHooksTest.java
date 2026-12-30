@@ -41,7 +41,7 @@ class SpringXmlLifecycleHooksTest {
     private final TestContextFactory contextFactory = TestContextFactory.newInstance();
 
     @ParameterizedTest
-    @ValueSource(strings = { "", "-5.3.0-SNAPSHOT" })
+    @ValueSource(strings = { "", "-5.3.0" })
     void shouldParseAndExecuteXmlActionsInAllLifecycleHooks(String schemaSuffix) throws IOException {
         var fixture = new ClassPathResource("org/citrusframework/spring/xml/lifecycle-hooks-ctx.xml");
         String xml = fixture.getContentAsString(UTF_8)

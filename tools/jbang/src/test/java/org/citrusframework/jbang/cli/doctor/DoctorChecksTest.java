@@ -70,7 +70,7 @@ public class DoctorChecksTest {
         CheckResult result = checks.checkMavenCentral();
 
         Assertions.assertEquals(CheckStatus.OK, result.status());
-        Assertions.assertEquals("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", requestedGav.get());
+        Assertions.assertEquals("org.citrusframework:citrus-api:5.3.0", requestedGav.get());
         Assertions.assertTrue(snapshotsRequested.get());
     }
 
@@ -84,7 +84,7 @@ public class DoctorChecksTest {
         CheckResult result = checks.checkMavenCentral();
 
         Assertions.assertEquals(CheckStatus.OK, result.status(), result.details());
-        Assertions.assertEquals("org.citrusframework:citrus-api:5.3.0-SNAPSHOT resolved", result.details());
+        Assertions.assertEquals("org.citrusframework:citrus-api:5.3.0 resolved", result.details());
     }
 
     @Test
@@ -368,12 +368,12 @@ public class DoctorChecksTest {
     }
 
     private DoctorEnvironment env(int javaFeatureVersion, String javaVersion, Map<String, String> variables) {
-        return env(javaFeatureVersion, javaVersion, "5.3.0-SNAPSHOT", variables, HOME_DIR);
+        return env(javaFeatureVersion, javaVersion, "5.3.0", variables, HOME_DIR);
     }
 
     private DoctorEnvironment env(int javaFeatureVersion, String javaVersion, Map<String, String> variables,
             Path homeDir) {
-        return env(javaFeatureVersion, javaVersion, "5.3.0-SNAPSHOT", variables, homeDir);
+        return env(javaFeatureVersion, javaVersion, "5.3.0", variables, homeDir);
     }
 
     private DoctorEnvironment env(int javaFeatureVersion, String javaVersion, String citrusVersion,
@@ -384,7 +384,7 @@ public class DoctorChecksTest {
 
     private DoctorEnvironment envWithJBang(String jbangVersion) {
         return new DoctorEnvironment(21, "21.0.2", "Test", jbangVersion,
-                "5.3.0-SNAPSHOT", Map.of(), Path.of("/tmp"), HOME_DIR);
+                "5.3.0", Map.of(), Path.of("/tmp"), HOME_DIR);
     }
 
     private CommandRunner silentRunner() {

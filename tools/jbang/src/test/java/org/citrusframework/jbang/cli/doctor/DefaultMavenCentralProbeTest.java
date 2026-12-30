@@ -85,7 +85,7 @@ public class DefaultMavenCentralProbeTest {
                 return Collections.emptyList();
             }, new HttpMavenCentralProbe(baseUrl(server), Duration.ofSeconds(5)));
 
-            MavenCentralProbe.Result result = probe.probe("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", true);
+            MavenCentralProbe.Result result = probe.probe("org.citrusframework:citrus-api:5.3.0", true);
 
             Assertions.assertTrue(snapshotsRequested.get());
             Assertions.assertFalse(result.resolved());
@@ -102,7 +102,7 @@ public class DefaultMavenCentralProbeTest {
                 new HttpMavenCentralProbe("http://127.0.0.1:1", Duration.ofMillis(500)));
 
         Assertions.assertThrows(IOException.class,
-                () -> probe.probe("org.citrusframework:citrus-api:5.3.0-SNAPSHOT", true));
+                () -> probe.probe("org.citrusframework:citrus-api:5.3.0", true));
     }
 
     private HttpServer startServer(int statusCode) throws IOException {

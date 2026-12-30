@@ -121,7 +121,7 @@ class SpringXmlCompatibilityTest {
         var schemaFactory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
         for (String xsd : new String[]{
                 "org/citrusframework/schema/xml/testcase/citrus-testcase.xsd",
-                "org/citrusframework/schema/xml/testcase/citrus-testcase-5.3.0-SNAPSHOT.xsd"
+                "org/citrusframework/schema/xml/testcase/citrus-testcase-5.3.0.xsd"
         }) {
             var schema = schemaFactory.newSchema(getClass().getClassLoader().getResource(xsd));
             assertDoesNotThrow(() -> schema.newValidator().validate(new StreamSource(new StringReader(xml))));
