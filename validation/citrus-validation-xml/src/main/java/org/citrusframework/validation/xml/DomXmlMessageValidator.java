@@ -262,6 +262,12 @@ public class DomXmlMessageValidator extends AbstractMessageValidator<XmlMessageV
      */
     private void validateXmlTree(Node received, Node source,
             XmlMessageValidationContext validationContext, NamespaceContext namespaceContext, TestContext context) {
+        if (source.getNodeType() == Node.COMMENT_NODE || source.getNodeType() == Node.PROCESSING_INSTRUCTION_NODE) {
+            validateXmlTree(received, source.getNextSibling(),
+                    validationContext, namespaceContext, context);
+            return;
+        }
+
         switch(received.getNodeType()) {
             case Node.DOCUMENT_TYPE_NODE:
                 doDocumentTypeDefinition(received, source, validationContext, namespaceContext, context);
@@ -281,6 +287,8 @@ public class DomXmlMessageValidator extends AbstractMessageValidator<XmlMessageV
                 break;
             case Node.PROCESSING_INSTRUCTION_NODE:
                 doPI(received);
+                validateXmlTree(received.getNextSibling(), source,
+                        validationContext, namespaceContext, context);
                 break;
         }
     }
