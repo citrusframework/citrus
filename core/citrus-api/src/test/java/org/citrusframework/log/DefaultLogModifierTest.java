@@ -16,6 +16,8 @@
 
 package org.citrusframework.log;
 
+import java.time.Duration;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -107,6 +109,65 @@ public class DefaultLogModifierTest {
                 logModifier.mask("{\"password\": \"foo\", \"secret\": \"foo\", \"secretKey\": \"foo\"}"));
         Assertions.assertEquals("{\"a\": \"foo\", \"b\": \"foo\", \"secretKey\": \"****\"}",
                 logModifier.mask("{\"a\": \"foo\", \"b\": \"foo\", \"secretKey\": \"foo\"}"));
+    }
+
+    @Test
+    public void testMaskIncompleteJson() {
+        DefaultLogModifier logModifier = new DefaultLogModifier();
+
+        Assertions.assertEquals("{\"id\": 1, \"password\": \"****\"", logModifier.mask("{\"id\": 1, \"password\": \"foo"));
+        Assertions.assertEquals("{\"id\": 1, \"password\": \"****\"", logModifier.mask("{\"id\": 1, \"password\": 12345"));
+        Assertions.assertEquals("{\"password\": \"****\"}", logModifier.mask("{\"password\": 12345}"));
+        Assertions.assertEquals("{\"id\": 1, \"password\": ", logModifier.mask("{\"id\": 1, \"password\": "));
+    }
+
+    @Test
+    public void testMaskJsonWithinText() {
+        DefaultLogModifier logModifier = new DefaultLogModifier();
+
+        Assertions.assertEquals("expected '2 }', but was '1, \"password\": \"****\"",
+                logModifier.mask("expected '2 }', but was '1, \"password\": \"foo'"));
+        Assertions.assertEquals("but was '{\"password\": \"****\", \"user\": \"joe\"}'",
+                logModifier.mask("but was '{\"password\": \"foo\", \"user\": \"joe\"}'"));
+        Assertions.assertEquals("expected 'user\": \"joe\"}', but was 'password\": \"****\"}'",
+                logModifier.mask("expected 'user\": \"joe\"}', but was 'password\": \"foo\"}'"));
+        Assertions.assertEquals("GET /?a=1&b=2 returned {\"password\": \"****\"}",
+                logModifier.mask("GET /?a=1&b=2 returned {\"password\": \"foo\"}"));
+        Assertions.assertEquals("the \"password\" is \"foo\"", logModifier.mask("the \"password\" is \"foo\""));
+
+        logModifier.setMaskJson(false);
+        Assertions.assertEquals("but was '{\"password\": \"foo\"}'", logModifier.mask("but was '{\"password\": \"foo\"}'"));
+    }
+
+    @Test
+    public void testMaskJsonWithEscapedQuotesAndNestedValues() {
+        DefaultLogModifier logModifier = new DefaultLogModifier();
+
+        Assertions.assertEquals("{\"password\": \"****\"}", logModifier.mask("{\"password\": \"foo\\\"bar\"}"));
+        Assertions.assertEquals("{\"password\": \"****\"}", logModifier.mask("{\"password\": {\"value\": \"topsecret\"}}"));
+        Assertions.assertEquals("{\"password\": \"****\"}", logModifier.mask("{\"password\": [\"a\", \"topsecret\"]}"));
+        Assertions.assertEquals("{\"password\": \"****\", \"user\": \"joe\"}",
+                logModifier.mask("{\"password\": {\"value\": \"topsecret\"}, \"user\": \"joe\"}"));
+
+        Assertions.assertEquals("but was '1, \"password\": \"****\"'",
+                logModifier.mask("but was '1, \"password\": \"foo\\\"bar\"'"));
+        Assertions.assertEquals("but was '1, \"password\": \"****\"'",
+                logModifier.mask("but was '1, \"password\": {\"value\": \"topsecret\"}'"));
+        Assertions.assertEquals("but was '1, \"password\": \"****\"",
+                logModifier.mask("but was '1, \"password\": {\"value\": \"topsecret'"));
+        Assertions.assertEquals("but was '1, \"password\": \"****\"'",
+                logModifier.mask("but was '1, \"password\": [\"a\", \"topsecret\"]'"));
+    }
+
+    @Test
+    public void testMaskLongJsonInLinearTime() {
+        DefaultLogModifier logModifier = new DefaultLogModifier();
+        String blank = " ".repeat(500_000);
+
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            Assertions.assertEquals("text \"password\": \"****\"", logModifier.mask("text \"password\": \"" + "x".repeat(500_000)));
+            Assertions.assertEquals("text \"password\":" + blank, logModifier.mask("text \"password\":" + blank));
+        });
     }
 
     @Test

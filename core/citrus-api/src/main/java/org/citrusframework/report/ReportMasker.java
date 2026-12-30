@@ -59,6 +59,9 @@ public final class ReportMasker {
     /** Put before a line that must not be mistaken for the start of a JSON, XML or YAML document */
     private static final String TEXT_PREFIX = "> ";
 
+    /** Put after a value that has been cut before it is masked again */
+    private static final String TRUNCATED = "... (truncated)";
+
     /** User info after two slashes, also with a password that should have been encoded. Never a port with a path behind it. */
     private static final Pattern URI_USER_INFO = Pattern.compile("//(?:[^/?#:]*:(?!\\d+(?:[/?#]|$))[^?#&]*|[^/?#]*)@");
 
@@ -122,7 +125,10 @@ public final class ReportMasker {
             }
 
             String text = String.valueOf(value);
-            String masked = maskText(text);
+            // a secret that has been cut has no end, so the modifier would remove the marker with it
+            String masked = text.endsWith(TRUNCATED)
+                    ? maskText(text.substring(0, text.length() - TRUNCATED.length())) + TRUNCATED
+                    : maskText(text);
             return text.equals(masked) ? value : masked;
         });
     }

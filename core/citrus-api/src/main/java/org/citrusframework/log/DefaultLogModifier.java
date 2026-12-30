@@ -67,10 +67,17 @@ public class DefaultLogModifier implements LogMessageModifier {
             masked = createJsonPattern(keywords).matcher(masked).replaceAll("$1\"" + logMaskValue + "\"");
         } else if (yaml) {
             masked = createYamlPattern(keywords).matcher(masked).replaceAll("$1" + logMaskValue);
-        } else if (formUrlEncoded) {
-            masked = createFormUrlEncodedPattern(keywords).matcher(masked).replaceAll("$1" + logMaskValue);
-        } else if (maskKeyValue) {
-            masked = createKeyValuePattern(keywords).matcher(masked).replaceAll("$1" + logMaskValue);
+        } else {
+            if (maskJson) {
+                // plain text such as an error message can quote JSON
+                masked = createJsonPattern(keywords).matcher(masked).replaceAll("$1\"" + logMaskValue + "\"");
+            }
+
+            if (formUrlEncoded) {
+                masked = createFormUrlEncodedPattern(keywords).matcher(masked).replaceAll("$1" + logMaskValue);
+            } else if (maskKeyValue) {
+                masked = createKeyValuePattern(keywords).matcher(masked).replaceAll("$1" + logMaskValue);
+            }
         }
 
         return masked;
@@ -125,7 +132,15 @@ public class DefaultLogModifier implements LogMessageModifier {
                 return null;
             }
 
-            String regex = "(\"(?>" + keywordExpression + ")\"\\s*:\\s*)(\"?[^\",]*[\",])";
+            // the end of a value is optional, because an error message can quote only a part of the JSON. For the
+            // same reason the name can follow the single quote of the message. Quoted values may contain escaped
+            // quotes, and object or array values are masked as a whole.
+            String regex = "([\"'](?>" + keywordExpression + ")\"\\s*:\\s*+)"
+                    + "(\"(?:[^\"\\\\]++|\\\\.)*+\"?"
+                    + "|\\{(?:[^{}]++|\\{(?:[^{}]++|\\{[^{}]*+\\})*+\\})*+\\}"
+                    + "|\\[(?:[^\\[\\]]++|\\[(?:[^\\[\\]]++|\\[[^\\[\\]]*+\\])*+\\])*+\\]"
+                    + "|[^\\s\"',{}\\[\\]]++"
+                    + "|[{\\[][\\s\\S]*+)";
             jsonPattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
         }
 
