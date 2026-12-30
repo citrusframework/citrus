@@ -196,8 +196,8 @@ public final class MessageSupport {
         }
 
         if (value.getBinary() != null) {
-            if (StringUtils.hasText(value.getGzip().getEncoding())) {
-                builder.process(processors.toBinary().encoding(value.getGzip().getEncoding()));
+            if (StringUtils.hasText(value.getBinary().getEncoding())) {
+                builder.process(processors.toBinary().encoding(value.getBinary().getEncoding()));
             } else {
                 builder.process(processors.toBinary());
             }
