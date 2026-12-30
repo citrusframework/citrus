@@ -21,9 +21,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import org.apache.camel.catalog.CamelCatalog;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.citrusframework.TestResource;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.junit.jupiter.api.Assertions;
@@ -188,6 +197,25 @@ public class CamelReuseInfraActionTest extends org.citrusframework.junit.jupiter
     }
 
     @Test
+    public void shouldIgnoreRunningServiceWithNullConnectionData() throws IOException {
+        serviceFile("my-service", ALIVE_PID, "null");
+
+        run("my-service").reuse(true).build().execute(context);
+
+        assertServiceStarted();
+    }
+
+    @Test
+    public void shouldLogNullServiceProperty() throws IOException {
+        serviceFile("my-service", ALIVE_PID, "{\"host\": null}");
+
+        List<String> logs = captureLogs(() -> run("my-service").reuse(true).build().execute(context));
+
+        Assertions.assertEquals("", context.getVariable("CITRUS_CAMEL_INFRA_MY_SERVICE_HOST"));
+        Assertions.assertTrue(logs.stream().anyMatch(log -> log.contains("host='null'")), "Unexpected logs: " + logs);
+    }
+
+    @Test
     public void shouldExplainConflictWithRunningService() throws IOException {
         serviceFile("conflict", ALIVE_PID, SERVICE_DATA);
 
@@ -234,6 +262,42 @@ public class CamelReuseInfraActionTest extends org.citrusframework.junit.jupiter
 
     private Path serviceFile(String service, long pid, String content) throws IOException {
         return Files.writeString(camelDir.resolve("infra-%s-%d.json".formatted(service, pid)), content);
+    }
+
+    private List<String> captureLogs(Runnable action) {
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(CamelRunInfraAction.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            action.run();
+            return appender.messages;
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    private static class TestAppender extends AbstractAppender {
+
+        private final long threadId = Thread.currentThread().threadId();
+        private final List<String> messages = new ArrayList<>();
+
+        TestAppender() {
+            super("camel-reuse-test", null, PatternLayout.createDefaultLayout(), false, Property.EMPTY_ARRAY);
+        }
+
+        @Override
+        public void append(LogEvent event) {
+            // only record logs from the test thread - the logger is shared with parallel test classes
+            if (event.getThreadId() == threadId) {
+                messages.add(event.getLevel() + ": " + event.getMessage().getFormattedMessage());
+            }
+        }
     }
 
     /** Fails like a container service whose fixed container name is in use */

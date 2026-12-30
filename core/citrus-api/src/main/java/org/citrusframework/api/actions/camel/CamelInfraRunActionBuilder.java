@@ -34,8 +34,14 @@ public interface CamelInfraRunActionBuilder<T extends TestAction, B extends Came
     /**
      * When enabled the test uses a running service that has been started with the Camel CLI, and does not stop it.
      * Starts the service when it is not running.
+     *
+     * <p>Default throws: out-of-tree builder implementations written before this method existed keep compiling
+     * on upgrade and fail loudly only if actually called with reuse enabled.
      */
-    B reuse(boolean reuse);
+    default B reuse(boolean reuse) {
+        throw new UnsupportedOperationException("Reusing running Camel infra services is not supported by "
+                + getClass().getName() + "; override reuse(boolean)");
+    }
 
     B autoRemove(boolean autoRemove);
 

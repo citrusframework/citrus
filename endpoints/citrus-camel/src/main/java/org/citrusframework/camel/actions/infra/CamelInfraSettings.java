@@ -16,8 +16,11 @@
 
 package org.citrusframework.camel.actions.infra;
 
+import java.nio.file.Path;
+
 import org.citrusframework.config.CitrusConfigProperties;
 import org.citrusframework.config.CitrusConfigProperty;
+import org.citrusframework.util.StringUtils;
 
 @CitrusConfigProperties(prefix = "citrus.camel.infra", description = "Camel infrastructure service settings")
 public final class CamelInfraSettings {
@@ -53,6 +56,10 @@ public final class CamelInfraSettings {
     private static final String REUSE_PROPERTY = CAMEL_INFRA_PROPERTY_PREFIX + "reuse";
     private static final String REUSE_ENV = CAMEL_INFRA_ENV_PREFIX + "REUSE";
     private static final String REUSE_DEFAULT = "false";
+
+    @CitrusConfigProperty(description = "Directory where the Camel CLI saves the state of running infra services. Uses the directory .camel in the user home by default.")
+    private static final String WORKING_DIR_PROPERTY = CAMEL_INFRA_PROPERTY_PREFIX + "working.dir";
+    private static final String WORKING_DIR_ENV = CAMEL_INFRA_ENV_PREFIX + "WORKING_DIR";
 
     @CitrusConfigProperty(description = "Camel runtime infra port property.", type = "java.lang.Integer")
     public static final String CAMEL_INFRA_PORT_PROPERTY = "camel.infra.port";
@@ -102,6 +109,15 @@ public final class CamelInfraSettings {
     public static boolean isReuse() {
         return Boolean.parseBoolean(System.getProperty(REUSE_PROPERTY,
                 System.getenv(REUSE_ENV) != null ? System.getenv(REUSE_ENV) : REUSE_DEFAULT));
+    }
+
+    /**
+     * Directory where the Camel CLI saves the state of running infra services.
+     * Uses the directory .camel in the user home by default.
+     */
+    public static Path getWorkingDir() {
+        String workingDir = System.getProperty(WORKING_DIR_PROPERTY, System.getenv(WORKING_DIR_ENV));
+        return StringUtils.hasText(workingDir) ? Path.of(workingDir) : RunningInfraService.getDefaultCamelDir();
     }
 
     /**

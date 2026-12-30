@@ -322,7 +322,7 @@ public class CamelRunInfraAction extends AbstractCamelAction implements TestReso
         private boolean fixedPort = CamelInfraSettings.isFixedPort();
 
         private boolean reuse = CamelInfraSettings.isReuse();
-        private Path camelDir = RunningInfraService.getDefaultCamelDir();
+        private Path camelDir = CamelInfraSettings.getWorkingDir();
 
         private String catalogName;
         private CamelCatalog catalog;

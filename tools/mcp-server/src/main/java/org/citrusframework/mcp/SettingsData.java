@@ -490,6 +490,9 @@ public class SettingsData {
         settings.add(new SettingEntry("citrus.camel.infra.reuse", "CITRUS_CAMEL_INFRA_REUSE",
                 "false", BOOLEAN,
                 "Use infrastructure services that have been started with the Camel CLI before the test"));
+        settings.add(new SettingEntry("citrus.camel.infra.working.dir", "CITRUS_CAMEL_INFRA_WORKING_DIR",
+                null, STRING,
+                "Directory where the Camel CLI saves the state of running infrastructure services"));
 
         return new SettingsGroup("camel:infra", "Camel Infrastructure Settings",
                 "Camel infrastructure service settings from CamelInfraSettings", "citrus-camel", settings);

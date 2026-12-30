@@ -2732,6 +2732,8 @@ NOTE: Only services started with the Camel CLI (`camel infra run`) on the same m
 
 NOTE: The Camel CLI does not provide the implementation of a running service (e.g. `strimzi`). Citrus finds the running service by its service name only. Make sure that the running service uses the implementation that the test expects.
 
+NOTE: Citrus finds a running service by its Camel CLI state file and checks that the recorded process id is alive. If the operating system reuses that process id for another process, the stale state file may be treated as a running service. Remove stale files from the Camel directory when this happens.
+
 You can also enable the reuse for all tests on your local machine with the environment variable `CITRUS_CAMEL_INFRA_REUSE=true` (see <<camel-infra-settings>>).
 
 [[camel-infra-stop]]
@@ -2816,6 +2818,9 @@ The Camel infrastructure services support the following environment settings.
 | citrus.camel.infra.reuse
 | When set to true tests use infra services that have been started with the Camel CLI before the test, and do not stop them. Services that are not running get started by the test. (default="false")
 
+| citrus.camel.infra.working.dir
+| Directory where the Camel CLI saves the state of running infra services. Citrus uses it to find the services to reuse. (default="~/.camel")
+
 | citrus.camel.infra.<service>.port
 | Sets a fixed port for a specific service. The service name is the full service name (e.g. `citrus.camel.infra.postgres.port=5432`).
 
@@ -2839,6 +2844,9 @@ The Camel infrastructure services support the following environment settings.
 
 | CITRUS_CAMEL_INFRA_REUSE
 | When set to true tests use infra services that have been started with the Camel CLI before the test, and do not stop them. Services that are not running get started by the test. (default="false")
+
+| CITRUS_CAMEL_INFRA_WORKING_DIR
+| Directory where the Camel CLI saves the state of running infra services. Citrus uses it to find the services to reuse. (default="~/.camel")
 
 | CITRUS_CAMEL_INFRA_<SERVICE>_PORT
 | Sets a fixed port for a specific service. The service name uses upper case and non-alphanumeric characters are replaced with underscores (e.g. `CITRUS_CAMEL_INFRA_POSTGRES_PORT=5432`).
