@@ -18,8 +18,8 @@
 
 //JAVA 21+
 //REPOS mavenlocal,mavencentral
-//DEPS org.citrusframework:citrus-bom:${citrus.jbang.version:5.2.1}@pom
-//DEPS org.citrusframework:citrus-jbang:${citrus.jbang.version:5.2.1}
+//DEPS org.citrusframework:citrus-bom:${citrus.jbang.version:5.3.0}@pom
+//DEPS org.citrusframework:citrus-jbang:${citrus.jbang.version:5.3.0}
 package main;
 
 import org.citrusframework.jbang.cli.CitrusJBangMain;
