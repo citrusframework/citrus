@@ -245,7 +245,7 @@ You simply define the <validate> entry with the column name as the "column" attr
 
 Looking at the first SELECT statement in the example you will see that test variables are supported in the SQL statements. The framework will replace the variable with its respective value before sending it to the database.
 
-In the validation section variables can be used too. Look at the third validation entry, where the variable "${rowsCount}" is used. The last validation in this example shows, that *_NULL_* values are also supported as expected values.
+In the validation section variables can be used too. Look at the third validation entry, where the variable "${rowsCount}" is used. Variables are also supported in the column name, for example `column="${columnName}"`. The last validation in this example shows, that *_NULL_* values are also supported as expected values.
 
 If a single validation happens to fail, the whole action will fail with respective validation errors.
 

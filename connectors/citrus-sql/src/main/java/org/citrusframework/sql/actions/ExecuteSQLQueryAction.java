@@ -318,7 +318,8 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
         if (columnValuesMap.isEmpty()) {
             for (Entry<String, List<String>> controlEntry : controlResultSet.entrySet()) {
                 if (!controlEntry.getValue().isEmpty()) {
-                    throw new CitrusRuntimeException("Validation failed for column: '" + controlEntry.getKey() + "' " +
+                    String columnName = context.replaceDynamicContentInString(controlEntry.getKey());
+                    throw new CitrusRuntimeException("Validation failed for column: '" + columnName + "' " +
                             "expected rows count: " + controlEntry.getValue().size() + " but was 0");
                 }
             }
@@ -326,7 +327,8 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
         }
 
         for (Entry<String, List<String>> controlEntry : controlResultSet.entrySet()) {
-            String columnName = controlEntry.getKey();
+            //check if column name is variable or function (and resolve it)
+            String columnName = context.replaceDynamicContentInString(controlEntry.getKey());
 
             if (columnValuesMap.containsKey(columnName.toLowerCase(Locale.ROOT))) {
                 columnName = columnName.toLowerCase(Locale.ROOT);
