@@ -25,8 +25,11 @@ import java.util.function.Consumer;
 
 import org.citrusframework.TestActionDetail;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.endpoint.Endpoint;
+import org.citrusframework.log.CitrusLogSettings;
 import org.citrusframework.report.ReportMasker;
+import org.citrusframework.util.StringUtils;
 import org.citrusframework.util.TestUtils;
 import org.citrusframework.variable.VariableUtils;
 import org.slf4j.Logger;
@@ -44,6 +47,8 @@ import org.slf4j.LoggerFactory;
 public final class TestActionDetails {
 
     private static final Logger logger = LoggerFactory.getLogger(TestActionDetails.class);
+
+    private static final String ENDPOINT_ADDRESS = "endpoint.address";
 
     private static final Recording DISABLED = new Recording(null, variable -> { });
 
@@ -142,10 +147,7 @@ public final class TestActionDetails {
             if (endpoint == null && endpointUri != null) {
                 safely(() -> {
                     String uri = VariableUtils.replaceVariablesInString(endpointUri, context, false);
-                    // a function can give another result each time, so the URI in use is not known
-                    boolean function = context.getFunctionRegistry().getFunctionLibraries().stream()
-                            .anyMatch(library -> uri.contains(library.getPrefix()));
-                    if (uri.contains(":") && !function) {
+                    if (uri.contains(":") && !hasFunction(uri, context)) {
                         put("endpoint.uri", masker.uri(uri));
                     }
                 });
@@ -161,6 +163,51 @@ public final class TestActionDetails {
                     details.putFirst("endpoint.name", masker.uri(endpoint.getName()));
                 }
             });
+        }
+
+        /**
+         * Records the address of the endpoint without its query, unless the endpoint does not know its address.
+         */
+        public void endpointAddress(Endpoint endpoint, TestContext context) {
+            safely(() -> {
+                if (!(endpoint instanceof AddressableEndpoint addressable)) {
+                    return;
+                }
+
+                String configured = addressable.getEndpointAddress();
+                if (!StringUtils.hasText(configured)) {
+                    return;
+                }
+
+                String address = VariableUtils.replaceVariablesInString(configured, context, false);
+                if (!hasFunction(address, context)) {
+                    put(ENDPOINT_ADDRESS, maskAddress(address));
+                }
+            });
+        }
+
+        /**
+         * @return the address, or null when it can have a user info that the masker does not recognize
+         */
+        private String maskAddress(String address) {
+            // replaces known secrets, too, because a secret with a question mark is cut in two below
+            String masked = String.valueOf(masker.detail(ENDPOINT_ADDRESS, masker.uri(address)));
+            boolean masking = masker != ReportMasker.NONE && CitrusLogSettings.isLogModifierEnabled();
+            if (masking && masked.contains(":")
+                    && masked.replace(CitrusLogSettings.getLogMaskValue() + "@", "").contains("@")) {
+                return null;
+            }
+
+            int query = masked.indexOf('?');
+            return query < 0 ? masked : masked.substring(0, query);
+        }
+
+        /**
+         * A function can give another result each time, so the value that the test uses is not known.
+         */
+        private static boolean hasFunction(String text, TestContext context) {
+            return context.getFunctionRegistry().getFunctionLibraries().stream()
+                    .anyMatch(library -> text.contains(library.getPrefix()));
         }
 
         private void put(String name, String value) {

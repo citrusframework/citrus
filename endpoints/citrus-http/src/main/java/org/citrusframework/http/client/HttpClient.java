@@ -22,6 +22,7 @@ import java.util.Optional;
 import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.http.interceptor.LoggingClientInterceptor;
 import org.citrusframework.http.message.DelegatingHttpEntityMessageConverter;
@@ -52,7 +53,7 @@ import static org.apache.commons.lang3.exception.ExceptionUtils.getRootCause;
  *
  * @since 1.4
  */
-public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsumer, InitializingPhase {
+public class HttpClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer, InitializingPhase {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(HttpClient.class);
@@ -80,6 +81,11 @@ public class HttpClient extends AbstractEndpoint implements Producer, ReplyConsu
     @Override
     public HttpEndpointConfiguration getEndpointConfiguration() {
         return (HttpEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getRequestUrl();
     }
 
     @Override

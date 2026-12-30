@@ -25,6 +25,7 @@ import io.grpc.Grpc;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import org.citrusframework.base.server.AbstractServer;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.endpoint.direct.DirectEndpointAdapter;
 import org.citrusframework.endpoint.direct.DirectSyncEndpointConfiguration;
 import org.citrusframework.grpc.descriptor.GrpcDescriptorRegistry;
@@ -44,7 +45,7 @@ import org.slf4j.LoggerFactory;
  * every incoming call into a Citrus message on its inbound queue; the test receives the call and
  * sends responses, stream messages or a final status.
  */
-public class GrpcServer extends AbstractServer {
+public class GrpcServer extends AbstractServer implements AddressableEndpoint {
 
     private static final Logger LOG = LoggerFactory.getLogger(GrpcServer.class);
 
@@ -74,6 +75,11 @@ public class GrpcServer extends AbstractServer {
     @Override
     public GrpcServerEndpointConfiguration getEndpointConfiguration() {
         return configuration;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return configuration.getPort() > 0 ? "localhost:" + configuration.getPort() : null;
     }
 
     @Override

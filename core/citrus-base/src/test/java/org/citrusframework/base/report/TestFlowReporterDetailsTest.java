@@ -108,8 +108,10 @@ class TestFlowReporterDetailsTest {
                 new SendMessageAction.Builder().endpoint(endpoint("orderClient")).message(new DefaultMessage("hello")).build(),
                 new ReceiveMessageAction.Builder().endpoint(endpoint("orderServer")).build()).execute();
 
-        assertThat(details(fixture.action(0))).containsExactly("endpoint.name=orderClient", "endpoint.direction=outbound");
-        assertThat(details(fixture.action(1))).containsExactly("endpoint.name=orderServer", "endpoint.direction=inbound");
+        assertThat(details(fixture.action(0)))
+                .containsExactly("endpoint.name=orderClient", "endpoint.direction=outbound", "endpoint.address=orders");
+        assertThat(details(fixture.action(1)))
+                .containsExactly("endpoint.name=orderServer", "endpoint.direction=inbound", "endpoint.address=orders");
     }
 
     @Test
@@ -118,7 +120,8 @@ class TestFlowReporterDetailsTest {
                 new ReceiveMessageAction.Builder().endpoint(endpoint("orderServer")).timeout(10).build()).execute();
 
         assertThat(fixture.action(0).isFailed()).isTrue();
-        assertThat(details(fixture.action(0))).containsExactly("endpoint.name=orderServer", "endpoint.direction=inbound");
+        assertThat(details(fixture.action(0)))
+                .containsExactly("endpoint.name=orderServer", "endpoint.direction=inbound", "endpoint.address=orders");
     }
 
     @Test
@@ -137,7 +140,8 @@ class TestFlowReporterDetailsTest {
                 new SendMessageAction.Builder().endpoint(endpoint("orderClient")).fork(true)
                         .message(new DefaultMessage("hello")).build()).execute();
 
-        assertThat(details(fixture.action(0))).containsExactly("endpoint.name=orderClient", "endpoint.direction=outbound");
+        assertThat(details(fixture.action(0)))
+                .containsExactly("endpoint.name=orderClient", "endpoint.direction=outbound", "endpoint.address=orders");
     }
 
     @Test
@@ -151,7 +155,8 @@ class TestFlowReporterDetailsTest {
         fixture.execute();
 
         String expected = "endpoint.uri=test://****@localhost:8080/orders?user=joe&password=****&url=http://****@c";
-        assertThat(details(fixture.action(0))).containsExactly("endpoint.name=dynamic", "endpoint.direction=outbound", expected);
+        assertThat(details(fixture.action(0)))
+                .containsExactly("endpoint.name=dynamic", "endpoint.direction=outbound", expected, "endpoint.address=orders");
         assertThat(details(fixture.action(1))).containsExactly("endpoint.direction=outbound", expected);
     }
 
@@ -165,8 +170,10 @@ class TestFlowReporterDetailsTest {
         bindEndpoint(fixture.context, "test", endpoint("dynamic"));
         fixture.execute();
 
-        assertThat(details(fixture.action(0))).containsExactly("endpoint.name=orderClient", "endpoint.direction=outbound");
-        assertThat(details(fixture.action(1))).containsExactly("endpoint.name=dynamic", "endpoint.direction=outbound");
+        assertThat(details(fixture.action(0)))
+                .containsExactly("endpoint.name=orderClient", "endpoint.direction=outbound", "endpoint.address=orders");
+        assertThat(details(fixture.action(1)))
+                .containsExactly("endpoint.name=dynamic", "endpoint.direction=outbound", "endpoint.address=orders");
     }
 
     @Test

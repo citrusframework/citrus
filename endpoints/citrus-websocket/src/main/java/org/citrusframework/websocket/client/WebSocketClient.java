@@ -16,12 +16,13 @@
 
 package org.citrusframework.websocket.client;
 
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.websocket.endpoint.WebSocketEndpoint;
 
 /**
  * @since 2.5
  */
-public class WebSocketClient extends WebSocketEndpoint {
+public class WebSocketClient extends WebSocketEndpoint implements AddressableEndpoint {
 
     /**
      * Default constructor.
@@ -33,6 +34,11 @@ public class WebSocketClient extends WebSocketEndpoint {
     @Override
     public WebSocketClientEndpointConfiguration getEndpointConfiguration() {
         return (WebSocketClientEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getEndpointUri();
     }
 
     /**

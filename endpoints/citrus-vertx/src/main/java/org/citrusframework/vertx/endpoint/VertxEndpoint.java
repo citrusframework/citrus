@@ -17,6 +17,7 @@
 package org.citrusframework.vertx.endpoint;
 
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.messaging.Consumer;
 import org.citrusframework.messaging.Producer;
 import org.citrusframework.vertx.factory.VertxInstanceFactory;
@@ -24,7 +25,7 @@ import org.citrusframework.vertx.factory.VertxInstanceFactory;
 /**
  * @since 1.4.1
  */
-public class VertxEndpoint extends AbstractEndpoint {
+public class VertxEndpoint extends AbstractEndpoint implements AddressableEndpoint {
 
     /** Vert.x instance */
     private VertxInstanceFactory vertxInstanceFactory;
@@ -60,6 +61,11 @@ public class VertxEndpoint extends AbstractEndpoint {
     @Override
     public VertxEndpointConfiguration getEndpointConfiguration() {
         return (VertxEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getAddress();
     }
 
     /**

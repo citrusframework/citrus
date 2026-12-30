@@ -17,6 +17,8 @@
 package org.citrusframework.endpoint.direct;
 
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.message.MessageQueue;
 import org.citrusframework.messaging.Producer;
 import org.citrusframework.messaging.SelectiveConsumer;
 
@@ -25,7 +27,7 @@ import org.citrusframework.messaging.SelectiveConsumer;
  *
  * @since 3.0
  */
-public class DirectEndpoint extends AbstractEndpoint {
+public class DirectEndpoint extends AbstractEndpoint implements AddressableEndpoint {
 
     /** Cached producer or consumer */
     private DirectConsumer channelConsumer;
@@ -67,5 +69,11 @@ public class DirectEndpoint extends AbstractEndpoint {
     @Override
     public DirectEndpointConfiguration getEndpointConfiguration() {
         return (DirectEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        MessageQueue queue = getEndpointConfiguration().getQueue();
+        return queue != null ? queue.getName() : getEndpointConfiguration().getQueueName();
     }
 }

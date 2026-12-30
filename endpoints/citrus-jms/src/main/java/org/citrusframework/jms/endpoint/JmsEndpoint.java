@@ -20,6 +20,7 @@ import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.spring.context.TestContextFactoryBean;
 import org.citrusframework.endpoint.AbstractEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -35,7 +36,7 @@ import org.citrusframework.util.StringUtils;
  *
  * @since 1.4
  */
-public class JmsEndpoint extends AbstractEndpoint implements InitializingPhase, ShutdownPhase, ReferenceResolverAware {
+public class JmsEndpoint extends AbstractEndpoint implements AddressableEndpoint, InitializingPhase, ShutdownPhase, ReferenceResolverAware {
 
     /** Cached producer or consumer */
     private JmsProducer jmsProducer;
@@ -103,6 +104,11 @@ public class JmsEndpoint extends AbstractEndpoint implements InitializingPhase, 
     @Override
     public JmsEndpointConfiguration getEndpointConfiguration() {
         return (JmsEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getConfiguredDestinationName();
     }
 
     @Override

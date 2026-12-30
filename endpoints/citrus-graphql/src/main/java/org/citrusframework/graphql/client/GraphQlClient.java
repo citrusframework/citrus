@@ -35,4 +35,9 @@ public class GraphQlClient extends HttpClient {
     public GraphQlEndpointConfiguration getEndpointConfiguration() {
         return (GraphQlEndpointConfiguration) super.getEndpointConfiguration();
     }
+
+    @Override
+    public String getEndpointAddress() {
+        return GraphQlEndpointConfiguration.appendPath(super.getEndpointAddress(), getEndpointConfiguration().getPath());
+    }
 }
