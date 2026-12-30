@@ -19,11 +19,15 @@ package org.citrusframework.base.report;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import org.citrusframework.TestActionDetail;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.report.ReportMasker;
+import org.citrusframework.util.TestUtils;
 import org.citrusframework.variable.VariableUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,12 +37,15 @@ import org.slf4j.LoggerFactory;
  * same time, so each execution has a recording of its own, which is available in the thread that runs the execution.
  * <p>
  * Recording never fails and does nothing when the flow report is disabled.
+ * <p>
+ * The report adds the test variables that the action has set as {@code variables.<name>}. Names that start with
+ * {@code variables.} or {@code endpoint.} are reserved for Citrus.
  */
 public final class TestActionDetails {
 
     private static final Logger logger = LoggerFactory.getLogger(TestActionDetails.class);
 
-    private static final Recording DISABLED = new Recording(null);
+    private static final Recording DISABLED = new Recording(null, variable -> { });
 
     private final ThreadLocal<Recording> recording = new ThreadLocal<>();
 
@@ -51,8 +58,12 @@ public final class TestActionDetails {
             return DISABLED;
         }
 
+        String testId = TestUtils.getTestId(context);
+        Optional<TestFlowReporter> reporter = TestFlowReporter.of(context);
+        Set<String> secrets = reporter.map(it -> it.secretsOf(testId)).orElseGet(Set::of);
         Recording started = new Recording(TestFlowReporterSettings.isMaskEnabled()
-                ? new ReportMasker(context.getLogModifier()) : ReportMasker.NONE);
+                ? new ReportMasker(context.getLogModifier(), secrets) : ReportMasker.NONE,
+                variable -> reporter.ifPresent(it -> it.maskVariable(testId, variable)));
         recording.set(started);
         return started;
     }
@@ -79,10 +90,12 @@ public final class TestActionDetails {
 
         /** Null when the recording is disabled */
         private final ReportMasker masker;
+        private final Consumer<String> variableMasking;
         private final LinkedHashMap<String, String> details = new LinkedHashMap<>();
 
-        private Recording(ReportMasker masker) {
+        private Recording(ReportMasker masker, Consumer<String> variableMasking) {
             this.masker = masker;
+            this.variableMasking = variableMasking;
         }
 
         /**
@@ -104,6 +117,17 @@ public final class TestActionDetails {
          */
         public void add(String name, Object value) {
             safely(() -> put(name, value == null ? null : value.toString()));
+        }
+
+        /**
+         * Masks the value of a test variable that this execution sets. Needed only when the action knows that the value is
+         * a secret, but the name of the variable does not tell, for example the value of a cookie. The value is masked in
+         * the following steps of the test, too.
+         * @param name the name of the variable, which can be set before or after this call. When its value is no text, number
+         *             or other simple value, it has to be set after this call.
+         */
+        public void maskVariable(String name) {
+            safely(() -> variableMasking.accept(VariableUtils.cutOffVariablesPrefix(name)));
         }
 
         /**

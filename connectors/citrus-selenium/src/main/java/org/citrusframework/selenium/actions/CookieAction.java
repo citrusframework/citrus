@@ -142,6 +142,7 @@ public class CookieAction extends AbstractSeleniumAction {
         }
 
         Cookie cookie = requireCookie(browser, context);
+        reportDetails().maskVariable(variable);
         context.setVariable(variable, cookie.getValue());
     }
 

@@ -148,6 +148,13 @@
       "description": "Add the result rows of SQL queries to the flow reports",
       "sourceType": "org.citrusframework.base.report.TestFlowReporterSettings",
       "defaultValue": true
+    },
+    {
+      "name": "citrus.test.flow.report.variables",
+      "type": "java.lang.Boolean",
+      "description": "Add the test variables that a test action sets to the flow reports",
+      "sourceType": "org.citrusframework.base.report.TestFlowReporterSettings",
+      "defaultValue": true
     }
   ],
   "hints": []

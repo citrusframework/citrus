@@ -83,6 +83,7 @@ public class CookieAction extends AbstractPlaywrightAction {
             case CLEAR -> clearCookies(browser.getCurrentContext(), context);
             case READ -> {
                 Cookie actual = findCookie(browser, context);
+                reportDetails().maskVariable(variable);
                 context.setVariable(variable, actual.value);
             }
             case VERIFY -> {

@@ -317,6 +317,9 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | citrus.test.flow.report.sql.rows
 | Add the result rows of SQL queries to the test flow report (default="true")
+
+| citrus.test.flow.report.variables
+| Add the test variables that a test action sets to the test flow report (default="true")
 |===
 
 .Environment variables
@@ -337,6 +340,9 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | CITRUS_TEST_FLOW_REPORT_SQL_ROWS
 | Add the result rows of SQL queries to the test flow report (default="true")
+
+| CITRUS_TEST_FLOW_REPORT_VARIABLES
+| Add the test variables that a test action sets to the test flow report (default="true")
 |===
 
 With history preservation enabled, each report generation writes its flow report files with a timestamp suffix
@@ -352,6 +358,10 @@ a container becomes `+****+`. The messages and errors that the test itself uses 
 
 The log modifier finds a secret by its name, for example in `password=...`, in `"password": "..."` or in a header or test
 parameter with the name `password`. A secret without such a name stays in the report. Binary message payloads are not masked.
+The name of a header, a test parameter, a test variable or a column of a SQL query only has to contain a keyword, so
+`DB_SECRET_KEY` and `password2` are masked, too. Names such as `token` or `apiKey` are not in the default list. Add them
+with `citrus.logger.mask.keywords=password,secret,secretKey,token,apiKey`.
+
 Test names are part of the report file names, so do not put secrets into the name of a test.
 
 Set `citrus.test.flow.report.mask` to `false` to write the original values. The stack trace of a failure and the test
@@ -555,15 +565,21 @@ The following test actions provide details. A failed test action lists the detai
 |
 | `waitedTime`
 | How long the test action has waited, for example `1250 ms`.
+
+| any test action
+| `variables.<name>`
+| A test variable that the test action has set, see <<test-flow-report-variables>>.
 |===
 
-Details are masked by their name like all other values in the report. In a URI the user info and all parameters with the name
-of a secret are masked, too. A value with more than 2048 characters is cut off and ends with `+... (truncated)+`.
+Details are masked by their name like all other values in the report. The name of a detail has to end with a keyword. In a
+URI the user info and all parameters with the name of a secret are masked, too. A value with more than 2048 characters is cut
+off and ends with `+... (truncated)+`.
 
 A SQL test action with several statements numbers them. The details of the second statement are `statement.2`,
 `statement.2.rowCount`, `statement.2.rows.1` and so on. The report shows the first 20 statements of a test action and the first
 20 rows of each query. Further statements are counted in `statements.omitted`, but a failed statement is always present. The
 columns of a row are masked by their name. Set `citrus.test.flow.report.sql.rows` to `false` to leave the rows out of the report.
+The test variables that a query extracts are masked then.
 
 NOTE: Masking needs a name next to the value. It finds the secret in `SET password = 'secret'`, but not in
 `INSERT INTO users (password) VALUES ('secret')`. Rows can also hold personal data that is not masked, so check who can read the report.
@@ -582,6 +598,9 @@ public class PublishAction extends AbstractTestAction {
     }
 }
 ----
+
+The names must not start with `endpoint.` or `variables.`, because Citrus uses them. When the action sets a test variable
+and knows that its value is a secret, `reportDetails().maskVariable("session")` masks the variable `session` whatever its name is.
 
 Any other test action implements the interface `org.citrusframework.TestActionDetailsAware`:
 
@@ -605,6 +624,52 @@ public class PublishAction implements TestAction, TestActionDetailsAware {
 ----
 
 The report reads the details after the test action has finished or failed.
+
+[[test-flow-report-variables]]
+==== Test variables
+
+The details of a test action list the test variables that it has set, for example with `create-variables`, by extracting a
+value from a message or in a script:
+
+[source,json]
+----
+{
+  "name": "receive",
+  "path": "actions.3.receive",
+  "status": "SUCCESS",
+  "startTime": "2026-01-15T10:15:30.450Z",
+  "duration": 35,
+  "details": [
+    { "name": "endpoint.name", "value": "orderClient" },
+    { "name": "endpoint.direction", "value": "inbound" },
+    { "name": "variables.orderId", "value": "1001" },
+    { "name": "variables.accessPassword", "value": "****" }
+  ]
+}
+----
+
+* A variable is listed at the test action that sets it, not at the container around it. When a test action sets a variable
+several times, the report shows the last value.
+* The index of a loop is listed in the `details` of each iteration.
+* Variables that no test action in the report sets are left out. These are global variables, the variables and parameters of
+the test itself, and variables that are set in a thread of their own, by a timer or by a test action that a `wait` runs.
+* The report shows texts, numbers, booleans, dates, URIs and similar simple values. A variable with any other object is left out.
+
+A variable is masked when its name contains a keyword, see <<test-flow-report-masking>>. A variable with any other name is
+masked, too, in these cases:
+
+* Its value is masked in the message of the same test action. When the report cannot read the message, it masks all variables
+of this test action.
+* A SQL query has extracted it from a column with the name of a secret.
+* A Selenium or Playwright test action for cookies or the browser storage has read it, or a Playwright `extract` of a cookie
+or a storage value.
+
+After that, the report masks the same value in the details of all following test actions of the test, for example in the text
+of an `echo`. This works for values with at least six characters.
+
+NOTE: The report cannot find a secret in a variable with a harmless name when nothing else tells that it is a secret, for
+example the result of a script. It does not find a secret that was changed either, for example with Base64 or by using only a
+part of it. Set `citrus.test.flow.report.variables` to `false` to leave the variables out of the report.
 
 A container holds its nested test actions in `actions`. A loop such as `iterate`, `repeat` or `repeat-on-error` holds one
 entry per iteration in `iterations` instead, and each iteration lists only the test actions that it has executed. An

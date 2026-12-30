@@ -76,6 +76,9 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
     /** SQL result set validator with plain Java, runs with or without a script validation context */
     private final SqlResultSetValidator resultSetValidator;
 
+    /** Details of the statements that run in the current thread */
+    private final ThreadLocal<SqlDetails> queryDetails = new ThreadLocal<>();
+
     /** NULL value representation in SQL */
     private static final String NULL_VALUE = "NULL";
 
@@ -121,14 +124,23 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
                 executeStatements(statementsToUse, allResultRows, columnValuesMap, context);
             }
 
-            // perform validation
-            performValidation(columnValuesMap, allResultRows, context);
+            try {
+                // perform validation
+                performValidation(columnValuesMap, allResultRows, context);
 
-            // fill the request test context variables (extract tag)
-            fillContextVariables(columnValuesMap, context);
+                // fill the request test context variables (extract tag)
+                fillContextVariables(columnValuesMap, context);
+            } finally {
+                // validators and extracted variables can show that a value in the rows is a secret
+                if (queryDetails.get() != null) {
+                    queryDetails.get().recordRowsAgain();
+                }
+            }
         } catch (DataAccessException e) {
             logger.error("Failed to execute SQL statement", e);
             throw new CitrusRuntimeException(e);
+        } finally {
+            queryDetails.remove();
         }
     }
 
@@ -145,6 +157,7 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
         }
 
         SqlDetails sqlDetails = new SqlDetails(reportDetails(), statements.size());
+        queryDetails.set(sqlDetails);
         for (String statement : statements) {
             sqlDetails.next(statement);
             final List<Map<String, Object>> results;
@@ -185,6 +198,9 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
             throws CitrusRuntimeException {
         for (Entry<String, String> variableEntry : extractVariables.entrySet()) {
             String columnName = variableEntry.getKey();
+            if (SqlDetails.isSecretColumn(columnName, reportDetails())) {
+                reportDetails().maskVariable(variableEntry.getValue());
+            }
             if (columnValuesMap.containsKey(columnName.toLowerCase(Locale.ROOT))) {
                 context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toLowerCase(Locale.ROOT))));
             } else if (columnValuesMap.containsKey(columnName.toUpperCase(Locale.ROOT))) {

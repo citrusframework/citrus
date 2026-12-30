@@ -279,7 +279,7 @@ class TestFlowReporterStepStatusTest {
         for (Map<String, Object> report : List.of(fixture.json(), fixture.yaml())) {
             assertThat((List<?>) actionsOf(report).get(0).get("iterations")).allSatisfy(iteration ->
                     assertThat(((Map<?, ?>) iteration).keySet().stream().map(String::valueOf))
-                            .containsExactly("name", "path", "status", "startTime", "duration", "actions"));
+                            .containsExactly("name", "path", "status", "startTime", "duration", "details", "actions"));
         }
     }
 

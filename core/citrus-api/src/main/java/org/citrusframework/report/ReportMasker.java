@@ -22,10 +22,13 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,14 +50,15 @@ import org.slf4j.LoggerFactory;
  * report, so the report stays valid, and never changes the messages and exceptions the values come from.
  * <p>
  * A log modifier recognizes a secret by its name, so a value that has a name is masked together with that name.
- * A value that cannot be masked is replaced as a whole. Never throws.
+ * A name that comes from the test, such as the name of a header or a variable, only has to contain a keyword of the
+ * log modifier: {@code DB_SECRET_KEY} is a secret, too. A value that cannot be masked is replaced as a whole. Never throws.
  */
 public final class ReportMasker {
 
     private static final Logger logger = LoggerFactory.getLogger(ReportMasker.class);
 
     /** Writes all values as they are */
-    public static final ReportMasker NONE = new ReportMasker(null, false);
+    public static final ReportMasker NONE = new ReportMasker(null, Set.of(), List.of(), false);
 
     /** Put before a line that must not be mistaken for the start of a JSON, XML or YAML document */
     private static final String TEXT_PREFIX = "> ";
@@ -72,7 +76,20 @@ public final class ReportMasker {
     private static final Pattern URI_PARAMETER = Pattern.compile(
             "(?<=[?&#])([^?&#=]+)=(RAW\\(.*?\\)(?=&|$)|RAW\\{.*?}(?=&|$)|[^&]*)");
 
+    /** Text that is one URI and nothing else. Starts with at least two letters, so the drive of a file path is no scheme. */
+    private static final Pattern SINGLE_URI = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]+:\\S+");
+
+    /** The URI patterns are slow on long text. The user info is at the start of a URI, so the rest is masked like text. */
+    private static final int MAX_URI_LENGTH = 8192;
+
+    private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
+
+    /** Prefix of the details that show a test variable */
+    private static final String VARIABLE_DETAIL_PREFIX = "variables.";
+
     private final LogModifier logModifier;
+    private final Set<String> secrets;
+    private final List<String> keywords;
     private final boolean enabled;
     private boolean failureLogged;
 
@@ -80,12 +97,29 @@ public final class ReportMasker {
      * Creates a masker that uses the given log modifier, or the default log modifier when there is none.
      */
     public ReportMasker(LogModifier logModifier) {
-        this(logModifier != null ? logModifier : new DefaultLogModifier(), true);
+        this(logModifier, Set.of());
     }
 
-    private ReportMasker(LogModifier logModifier, boolean enabled) {
+    /**
+     * Creates a masker that also replaces secrets that are already known, wherever they are in a value that has a name.
+     * @param secrets the known secrets. Secrets that are added later on are replaced, too.
+     */
+    public ReportMasker(LogModifier logModifier, Set<String> secrets) {
+        this(logModifier != null ? logModifier : new DefaultLogModifier(), secrets, keywords(), true);
+    }
+
+    private ReportMasker(LogModifier logModifier, Set<String> secrets, List<String> keywords, boolean enabled) {
         this.logModifier = logModifier;
+        this.secrets = secrets;
+        this.keywords = keywords;
         this.enabled = enabled;
+    }
+
+    private static List<String> keywords() {
+        return CitrusLogSettings.getLogMaskKeywords().stream()
+                .map(ReportMasker::normalize)
+                .filter(keyword -> !keyword.isEmpty())
+                .toList();
     }
 
     /**
@@ -111,43 +145,98 @@ public final class ReportMasker {
     }
 
     /**
-     * Masks a value that has a name. The whole value is masked when the name identifies a secret, else the secrets
-     * within the value.
+     * Masks a value whose name comes from the test. The whole value is masked when the name contains a keyword, ignoring
+     * case and separators, else the secrets within the value. A value that is one URI is masked like {@link #uri(String)}.
      * @return the masked text, or the given value when there is nothing to mask
      */
     public Object value(String name, Object value) {
-        return masked(value, () -> {
-            String prefix = name + "=";
-            String probe = prefix + "value";
-            String maskedProbe = mask(probe);
-            if (!probe.equals(maskedProbe)) {
-                return withoutPrefix(maskedProbe, prefix);
-            }
+        return masked(value, () -> maskValue(name, value, true));
+    }
 
-            String text = String.valueOf(value);
-            // a secret that has been cut has no end, so the modifier would remove the marker with it
-            String masked = text.endsWith(TRUNCATED)
-                    ? maskText(text.substring(0, text.length() - TRUNCATED.length())) + TRUNCATED
-                    : maskText(text);
-            return text.equals(masked) ? value : masked;
-        });
+    /**
+     * Masks a detail of a test action. The whole value is masked when the name ends with a keyword, else the secrets
+     * within the value. The name of a test variable follows the rules of {@link #value(String, Object)}.
+     * @param name the name of the detail, {@code variables.<name>} for a test variable
+     * @return the masked text, or the given value when there is nothing to mask
+     */
+    public Object detail(String name, Object value) {
+        if (name != null && name.startsWith(VARIABLE_DETAIL_PREFIX)) {
+            return value(name.substring(VARIABLE_DETAIL_PREFIX.length()), value);
+        }
+
+        return masked(value, () -> maskValue(name, value, false));
+    }
+
+    private Object maskValue(String name, Object value, boolean nameOfTest) {
+        String prefix = name + "=";
+        String probe = prefix + "value";
+        String maskedProbe = mask(probe);
+        if (!probe.equals(maskedProbe)) {
+            return withoutPrefix(maskedProbe, prefix);
+        }
+        if (nameOfTest && containsKeyword(name)) {
+            return CitrusLogSettings.getLogMaskValue();
+        }
+
+        String text = String.valueOf(value);
+        // a secret that has been cut has no end, so the modifier would remove the marker with it
+        String marker = text.endsWith(TRUNCATED) ? TRUNCATED : "";
+        // known secrets first, because the modifier can cut a secret in two
+        String masked = replaceSecrets(text.substring(0, text.length() - marker.length()));
+        if (nameOfTest && SINGLE_URI.matcher(masked).matches()) {
+            int end = Math.min(masked.length(), MAX_URI_LENGTH);
+            masked = maskUri(masked.substring(0, end)) + masked.substring(end);
+        }
+        masked = maskText(masked) + marker;
+        return text.equals(masked) ? value : masked;
+    }
+
+    private boolean containsKeyword(String name) {
+        if (name == null || !CitrusLogSettings.isLogModifierEnabled()) {
+            return false;
+        }
+
+        String normalized = normalize(name);
+        return keywords.stream().anyMatch(normalized::contains);
+    }
+
+    private static String normalize(String name) {
+        return SEPARATORS.matcher(name).replaceAll("").toLowerCase(Locale.ROOT);
+    }
+
+    private String replaceSecrets(String text) {
+        if (secrets.isEmpty()) {
+            return text;
+        }
+
+        // a secret can be a part of another one, so the longest comes first
+        List<String> longestFirst = secrets.stream()
+                .sorted(Comparator.comparingInt(String::length).reversed())
+                .toList();
+        String replaced = text;
+        for (String secret : longestFirst) {
+            replaced = replaced.replace(secret, CitrusLogSettings.getLogMaskValue());
+        }
+        return replaced;
     }
 
     /**
      * Masks the user info and the parameters of the given URI, the parameters by their name.
      */
     public String uri(String uri) {
-        return masked(uri, () -> {
-            if (!CitrusLogSettings.isLogModifierEnabled()) {
-                return uri;
-            }
+        return masked(uri, () -> maskUri(uri));
+    }
 
-            String mask = Matcher.quoteReplacement(CitrusLogSettings.getLogMaskValue());
-            String masked = URI_USER_INFO.matcher(uri).replaceAll("//" + mask + "@");
-            masked = OPAQUE_URI_USER_INFO.matcher(masked).replaceAll("$1" + mask + "@");
-            return URI_PARAMETER.matcher(masked).replaceAll(parameter -> Matcher.quoteReplacement(
-                    parameter.group(1) + "=" + value(decode(parameter.group(1)), parameter.group(2))));
-        });
+    private String maskUri(String uri) {
+        if (!CitrusLogSettings.isLogModifierEnabled()) {
+            return uri;
+        }
+
+        String mask = Matcher.quoteReplacement(CitrusLogSettings.getLogMaskValue());
+        String masked = URI_USER_INFO.matcher(uri).replaceAll("//" + mask + "@");
+        masked = OPAQUE_URI_USER_INFO.matcher(masked).replaceAll("$1" + mask + "@");
+        return URI_PARAMETER.matcher(masked).replaceAll(parameter -> Matcher.quoteReplacement(
+                parameter.group(1) + "=" + value(decode(parameter.group(1)), parameter.group(2))));
     }
 
     private static String decode(String parameterName) {
