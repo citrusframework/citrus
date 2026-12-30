@@ -109,6 +109,12 @@
       "defaultValue": false
     },
     {
+      "name": "citrus.camel.infra.working.dir",
+      "type": "java.lang.String",
+      "description": "Directory where the Camel CLI saves the state of running infra services. Uses the directory .camel in the user home by default.",
+      "sourceType": "org.citrusframework.camel.actions.infra.CamelInfraSettings"
+    },
+    {
       "name": "camel.infra.port",
       "type": "java.lang.Integer",
       "description": "Camel runtime infra port property.",

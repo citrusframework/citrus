@@ -56,7 +56,19 @@ public record RunningInfraService(String serviceName, long pid, Map<String, Obje
      * Default directory where the Camel CLI saves the state of running services.
      */
     static Path getDefaultCamelDir() {
-        return Path.of(System.getProperty("user.home"), ".camel");
+        return Path.of(resolveHomeDir(System.getProperty("user.home"), System.getenv("HOME")), ".camel");
+    }
+
+    /**
+     * Resolves the user home directory like Camel CLI does, including the fallback to the HOME environment
+     * variable when the user.home system property is missing, blank or unresolved.
+     * Uses the current directory when none of them is set.
+     */
+    static String resolveHomeDir(String userHome, String homeEnv) {
+        if (userHome == null || userHome.isBlank() || userHome.startsWith("?")) {
+            return homeEnv != null ? homeEnv : "";
+        }
+        return userHome;
     }
 
     /**
@@ -89,7 +101,12 @@ public record RunningInfraService(String serviceName, long pid, Map<String, Obje
         }
 
         try {
-            Map<String, Object> properties = new HashMap<>(jsonMapper.readValue(Files.readString(file), new TypeReference<Map<String, Object>>() {}));
+            Map<String, Object> connectionData = jsonMapper.readValue(Files.readString(file), new TypeReference<Map<String, Object>>() {});
+            if (connectionData == null) {
+                logger.warn("Ignoring running Camel infra service '{}' (PID: {}), because its connection data is not readable", serviceName, pid);
+                return null;
+            }
+            Map<String, Object> properties = new HashMap<>(connectionData);
             CLI_PROPERTIES.forEach(properties::remove);
             return new RunningInfraService(serviceName, pid, properties);
         } catch (IOException e) {
