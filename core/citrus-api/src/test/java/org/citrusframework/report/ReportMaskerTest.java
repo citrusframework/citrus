@@ -70,6 +70,13 @@ public class ReportMaskerTest {
     }
 
     @Test
+    public void shouldKeepTruncationMarkerAfterSecret() {
+        assertThat(masker.value("row", "{ \"password\": \"tops... (truncated)")).isEqualTo("{ \"password\": \"****\"... (truncated)");
+        assertThat(masker.value("row", "{ \"user\": \"jo... (truncated)")).isEqualTo("{ \"user\": \"jo... (truncated)");
+        assertThat(masker.value("password", "tops... (truncated)")).isEqualTo("****");
+    }
+
+    @Test
     public void shouldKeepStackFramesAfterSecret() {
         Exception failure = new IllegalStateException("password=topsecret");
         String stack = failure + "\n\tat org.sample.Login.run(Login.java:5)";
