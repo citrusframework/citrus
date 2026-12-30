@@ -17,6 +17,7 @@
 package org.citrusframework.yaml.actions;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
@@ -319,5 +320,33 @@ public class SendTest extends AbstractYamlActionTest {
         SendMessageAction action = (SendMessageAction) testLoader.getTestCase().getTestAction(0);
         Assertions.assertEquals(1, action.getMessageProcessors().size());
         Assertions.assertTrue(action.getMessageProcessors().get(0) instanceof BinaryMessageProcessor);
+    }
+
+    @Test
+    public void shouldSendWithBinaryProcessor() throws IOException {
+        Message receivedMessage = sendToBinaryQueue("classpath:org/citrusframework/yaml/actions/send-binary-processor.citrus.it.yaml");
+
+        Assertions.assertEquals(MessageType.BINARY.name(), receivedMessage.getType());
+        Assertions.assertArrayEquals("Hello Citrus!".getBytes(StandardCharsets.UTF_8),
+                Assertions.assertInstanceOf(byte[].class, receivedMessage.getPayload()));
+    }
+
+    @Test
+    public void shouldSendWithBinaryProcessorEncoding() throws IOException {
+        Message receivedMessage = sendToBinaryQueue("classpath:org/citrusframework/yaml/actions/send-binary-processor-encoding.citrus.it.yaml");
+
+        Assertions.assertEquals(MessageType.BINARY.name(), receivedMessage.getType());
+        Assertions.assertArrayEquals("Grüße von Citrus!".getBytes(StandardCharsets.UTF_16BE),
+                Assertions.assertInstanceOf(byte[].class, receivedMessage.getPayload()));
+    }
+
+    private Message sendToBinaryQueue(String testFile) throws IOException {
+        YamlTestLoader testLoader = createTestLoader(testFile);
+        MessageQueue binaryQueue = new DefaultMessageQueue("binaryQueue");
+        context.getReferenceResolver().bind("binaryEndpoint", direct().asynchronous().queue(binaryQueue).build());
+
+        testLoader.load();
+
+        return binaryQueue.receive();
     }
 }
