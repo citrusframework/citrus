@@ -222,6 +222,14 @@ public final class Discovery {
     private void walk(Path directory) throws IOException {
         Files.walkFileTree(directory, new SimpleFileVisitor<>() {
             @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attributes) {
+                if (!dir.equals(directory) && dir.getFileName().toString().startsWith(".")) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
             public FileVisitResult visitFile(Path path, BasicFileAttributes attributes) {
                 if (format(path) != null && (attributes.isRegularFile() || attributes.isSymbolicLink())) {
                     try {
