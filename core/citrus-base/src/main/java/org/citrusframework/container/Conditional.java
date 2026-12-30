@@ -16,13 +16,20 @@
 
 package org.citrusframework.container;
 
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.ConditionExpression;
 import org.citrusframework.api.container.ConditionalContainerBuilder;
+import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.ValidationException;
+import org.citrusframework.log.CitrusLogSettings;
+import org.citrusframework.report.ReportMasker;
 import org.citrusframework.util.BooleanExpressionParser;
 import org.citrusframework.validation.matcher.ValidationMatcherUtils;
 import org.slf4j.Logger;
@@ -37,6 +44,9 @@ public class Conditional extends AbstractActionContainer {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(Conditional.class);
+
+    /** A variable in the condition */
+    private static final Pattern VARIABLE = Pattern.compile("\\$\\{([^{}]+)}");
 
     /** Boolean condition expression string */
     private final String condition;
@@ -56,7 +66,19 @@ public class Conditional extends AbstractActionContainer {
 
     @Override
     public void doExecute(final TestContext context) {
-        if (checkCondition(context)) {
+        TestActionDetails.Recording recording = reportDetails();
+        if (conditionExpression == null) {
+            recording.add("condition", condition);
+        }
+
+        boolean conditionMet = checkCondition(context, resolved -> {
+            if (!Objects.equals(resolved, condition)) {
+                recording.add("condition.resolved", hasSecretVariable(recording.masker()) ? CitrusLogSettings.getLogMaskValue() : resolved);
+            }
+        });
+        recording.add("result", conditionMet);
+
+        if (conditionMet) {
             logger.debug("Condition [ {} ] evaluates to true, executing nested actions", condition);
 
             for (TestActionBuilder<?> actionBuilder : actions) {
@@ -68,17 +90,29 @@ public class Conditional extends AbstractActionContainer {
     }
 
     /**
+     * Tells if the condition uses a variable whose name identifies a secret. The resolved condition has the value of
+     * the variable but no longer its name, so the report could not mask it later on.
+     */
+    private boolean hasSecretVariable(ReportMasker masker) {
+        return VARIABLE.matcher(condition).results()
+                .map(variable -> variable.group(1))
+                .anyMatch(name -> !"value".equals(masker.value(name, "value")));
+    }
+
+    /**
      * Evaluates condition expression and returns boolean representation.
      * @param context
+     * @param resolvedCondition receives the condition with all variables and functions resolved
      * @return
      */
-    private boolean checkCondition(TestContext context) {
+    private boolean checkCondition(TestContext context, Consumer<String> resolvedCondition) {
         if (conditionExpression != null) {
             return conditionExpression.evaluate(context);
         }
 
         // replace dynamic content with each iteration
         String conditionString = context.replaceDynamicContentInString(condition);
+        resolvedCondition.accept(conditionString);
         if (ValidationMatcherUtils.isValidationMatcherExpression(conditionString)) {
             try {
                 ValidationMatcherUtils.resolveValidationMatcher("iteratingCondition", "", conditionString, context);
@@ -93,7 +127,7 @@ public class Conditional extends AbstractActionContainer {
 
     @Override
     public boolean isDone(TestContext context) {
-        return super.isDone(context) || !checkCondition(context);
+        return super.isDone(context) || !checkCondition(context, resolved -> { });
     }
 
     /**

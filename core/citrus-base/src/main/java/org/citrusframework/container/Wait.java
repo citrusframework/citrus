@@ -17,7 +17,7 @@
 package org.citrusframework.container;
 
 import java.time.Duration;
-import java.util.concurrent.Callable;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -27,8 +27,10 @@ import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.actions.AbstractTestAction;
 import org.citrusframework.api.container.WaitContainerBuilder;
-import org.citrusframework.condition.ActionCondition;
 import org.citrusframework.api.condition.Condition;
+import org.citrusframework.base.report.TestActionDetails;
+import org.citrusframework.condition.ActionCondition;
+import org.citrusframework.condition.ConditionCheck;
 import org.citrusframework.condition.FileCondition;
 import org.citrusframework.condition.HttpCondition;
 import org.citrusframework.condition.MessageCondition;
@@ -71,6 +73,17 @@ public class Wait extends AbstractTestAction {
 
     @Override
     public void doExecute(final TestContext context) {
+        Progress progress = new Progress(reportDetails());
+        progress.recording.add("condition", getConditionKind());
+
+        try {
+            waitForCondition(context, progress);
+        } finally {
+            progress.record();
+        }
+    }
+
+    private void waitForCondition(TestContext context, Progress progress) {
         Boolean conditionSatisfied = null;
         long timeLeft = getWaitTimeMs(context);
         long intervalMs = getIntervalMs(context);
@@ -79,20 +92,21 @@ public class Wait extends AbstractTestAction {
             intervalMs = timeLeft;
         }
 
-        Callable<Boolean> callable = () -> condition.isSatisfied(context);
-
         while (timeLeft > 0) {
             timeLeft -= intervalMs;
 
             logger.debug("Waiting for condition {}", condition.getName());
 
+            ConditionCheck check = progress.next();
             var executor = newSingleThreadExecutor();
             long checkStartTime = System.currentTimeMillis();
             try {
-                Future<Boolean> future = executor.submit(callable);
+                Future<Boolean> future = executor.submit(() -> check.run(() -> condition.isSatisfied(context)));
                 conditionSatisfied = future.get(intervalMs, TimeUnit.MILLISECONDS);
+                progress.checked(check, conditionSatisfied);
             } catch (InterruptedException | TimeoutException | ExecutionException e) {
                 logger.warn("Condition check interrupted with '{}'", e.getClass().getSimpleName());
+                progress.interrupted(check, e, intervalMs);
             } finally {
                 executor.shutdownNow();
             }
@@ -113,6 +127,19 @@ public class Wait extends AbstractTestAction {
         }
 
         throw new CitrusRuntimeException(condition.getErrorMessage(context));
+    }
+
+    private String getConditionKind() {
+        if (condition instanceof HttpCondition) {
+            return "http";
+        } else if (condition instanceof FileCondition) {
+            return "file";
+        } else if (condition instanceof MessageCondition) {
+            return "message";
+        } else if (condition instanceof ActionCondition) {
+            return "action";
+        }
+        return condition.getName();
     }
 
     /**
@@ -143,6 +170,57 @@ public class Wait extends AbstractTestAction {
 
     public String getInterval() {
         return interval;
+    }
+
+    /**
+     * The checks of one execution. Takes over the state of a check when it ends or when it takes too long, so nothing
+     * that such a check does later can change the report.
+     */
+    private static final class Progress {
+
+        private final TestActionDetails.Recording recording;
+        private final long start = System.nanoTime();
+        private Map<String, Object> state = Map.of();
+        private int attempts;
+
+        private Progress(TestActionDetails.Recording recording) {
+            this.recording = recording;
+        }
+
+        private ConditionCheck next() {
+            attempts++;
+            return new ConditionCheck();
+        }
+
+        private void checked(ConditionCheck check, boolean satisfied) {
+            state = check.getState();
+            if (state.keySet().stream().noneMatch(name -> name.startsWith("last"))) {
+                state.put("lastState", satisfied ? "satisfied" : "not satisfied");
+            }
+        }
+
+        private void interrupted(ConditionCheck check, Exception e, long intervalMs) {
+            state = check.getState();
+            if (e instanceof ExecutionException) {
+                state.put("lastError", e.getCause());
+            } else if (e instanceof TimeoutException) {
+                state.put("lastState", "no result within " + intervalMs + " ms");
+            } else {
+                state.put("lastState", "interrupted");
+            }
+        }
+
+        private void record() {
+            state.forEach((name, value) -> {
+                if (name.equals("url")) {
+                    recording.add(name, recording.masker().uri(value.toString()));
+                } else {
+                    recording.add(name, value);
+                }
+            });
+            recording.add("attempts", attempts);
+            recording.add("waitedTime", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) + " ms");
+        }
     }
 
     /**

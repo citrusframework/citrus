@@ -62,15 +62,16 @@ public class ActionCondition extends AbstractCondition {
             return false;
         }
 
+        ConditionCheck.record("action", getActionName());
         if (!doExecute(context)) {
+            ConditionCheck.record("lastState", "failed");
+            ConditionCheck.record("lastError", caughtException);
             return false;
         }
 
-        if (action instanceof Completable completable) {
-            return completable.isDone(context);
-        }
-
-        return true;
+        boolean done = !(action instanceof Completable completable) || completable.isDone(context);
+        ConditionCheck.record("lastState", done ? "completed" : "not completed");
+        return done;
     }
 
     /**

@@ -57,7 +57,10 @@ public class HttpCondition extends AbstractCondition {
 
     @Override
     public boolean isSatisfied(TestContext context) {
-        return getHttpResponseCode(context) == invokeUrl(context);
+        ConditionCheck.record("url", url);
+        int expectedStatus = getHttpResponseCode(context);
+        ConditionCheck.record("expectedStatus", expectedStatus);
+        return expectedStatus == invokeUrl(context);
     }
 
     @Override
@@ -77,6 +80,7 @@ public class HttpCondition extends AbstractCondition {
      */
     private int invokeUrl(TestContext context) {
         URL contextUrl = getUrl(context);
+        ConditionCheck.record("url", contextUrl.toExternalForm());
         logger.debug("Probing Http request url '{}'", contextUrl.toExternalForm());
 
         int responseCode = -1;
@@ -86,10 +90,14 @@ public class HttpCondition extends AbstractCondition {
             httpURLConnection = openConnection(contextUrl);
             httpURLConnection.setConnectTimeout(getTimeout(context));
             httpURLConnection.setReadTimeout(getTimeout(context));
-            httpURLConnection.setRequestMethod(context.resolveDynamicValue(method));
+            String requestMethod = context.resolveDynamicValue(method);
+            ConditionCheck.record("method", requestMethod);
+            httpURLConnection.setRequestMethod(requestMethod);
 
             responseCode = httpURLConnection.getResponseCode();
+            ConditionCheck.record("lastStatus", responseCode);
         } catch (IOException e) {
+            ConditionCheck.record("lastError", e);
             logger.warn("Could not access Http url '{}' - {}", contextUrl.toExternalForm(), e.getMessage());
         } finally {
             if (httpURLConnection != null) {

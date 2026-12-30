@@ -19,12 +19,14 @@ package org.citrusframework.container;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.AbstractIteratingContainerBuilder;
 import org.citrusframework.TestActionBuilder;
 import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.api.container.IteratingConditionExpression;
+import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -74,6 +76,9 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
      */
     private final Duration timeout;
 
+    /** The loop that runs in the current thread, which is another thread when the container has a timeout */
+    private final ThreadLocal<Loop> currentLoop = new ThreadLocal<>();
+
     protected AbstractIteratingActionContainer(String name, AbstractIteratingContainerBuilder<?, ?> builder) {
         super(name, builder);
 
@@ -89,36 +94,70 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
     public final void doExecute(TestContext context) {
         index = start;
 
+        Loop loop = new Loop();
+        TestActionDetails.Recording recording = reportDetails();
+        if (conditionExpression == null) {
+            recording.add("condition", condition);
+        }
+
         onContainerStart(context);
         notifyTestActionListeners(context, listeners -> listeners.onContainerStart(this, context));
         try {
             if (nonNull(timeout) && timeout.toMillis() > 0) {
-                executeIterationWithTimeout(context);
+                executeIterationWithTimeout(context, loop, recording);
             } else {
-                executeIteration(context);
+                executeLoop(context, loop);
             }
         } catch (RuntimeException | Error e) {
+            loop.recordEnd(recording, "error");
             onContainerFailed(context, e);
             notifyTestActionListeners(context, listeners -> listeners.onContainerFailed(this, context, e));
             throw e;
         }
+        loop.recordEnd(recording, null);
         onContainerSuccess(context);
         notifyTestActionListeners(context, listeners -> listeners.onContainerSuccess(this, context));
     }
 
-    private void executeIterationWithTimeout(TestContext context) {
+    private void executeLoop(TestContext context, Loop loop) {
+        currentLoop.set(loop);
+        try {
+            executeIteration(context);
+        } finally {
+            currentLoop.remove();
+        }
+    }
+
+    private void executeIterationWithTimeout(TestContext context, Loop loop, TestActionDetails.Recording recording) {
         var executor = newSingleThreadExecutor();
 
         try {
-            var future = executor.submit(() -> executeIteration(context));
+            var future = executor.submit(() -> executeLoop(context, loop));
             future.get(timeout.toMillis(), MILLISECONDS);
         } catch (ExecutionException | TimeoutException e) {
+            if (e instanceof TimeoutException) {
+                loop.recordEnd(recording, "timeout");
+            } else {
+                // the failure of this container always tells about a timeout, so the report names the real cause
+                loop.recordEnd(recording, "error");
+                recording.add("error", e.getCause());
+            }
             throw new CitrusRuntimeException("Iteration reached timeout!", e);
         } catch (InterruptedException e) {
             currentThread().interrupt();
             throw new RuntimeException(e);
         } finally {
             executor.shutdown();
+        }
+    }
+
+    /**
+     * Tells the flow report why the loop has ended, before {@link #executeIteration(TestContext)} returns or fails.
+     */
+    void endedBy(String reason) {
+        Loop loop = currentLoop.get();
+        if (loop != null) {
+            loop.endReason = reason;
         }
     }
 
@@ -182,6 +221,10 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
      */
     protected void executeActions(TestContext context) {
         iterations++;
+        Loop loop = currentLoop.get();
+        if (loop != null) {
+            loop.attempts.incrementAndGet();
+        }
         context.setVariable(indexName, String.valueOf(index));
 
         int iterationIndex = index;
@@ -273,5 +316,29 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
      */
     public int getIterations() {
         return iterations;
+    }
+
+    /**
+     * One execution of this container. The loop can still run after its timeout, so the end is recorded only once.
+     */
+    private static final class Loop {
+
+        private final AtomicInteger attempts = new AtomicInteger();
+        private volatile String endReason;
+        private boolean recorded;
+
+        /**
+         * @param defaultReason the reason when the loop did not tell one, or null when it is not known
+         */
+        private void recordEnd(TestActionDetails.Recording recording, String defaultReason) {
+            if (recorded) {
+                return;
+            }
+
+            recorded = true;
+            String reason = endReason;
+            recording.add("attempts", attempts.get());
+            recording.add("endReason", reason == null || "timeout".equals(defaultReason) ? defaultReason : reason);
+        }
     }
 }
