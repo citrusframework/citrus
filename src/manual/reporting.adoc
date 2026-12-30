@@ -356,7 +356,7 @@ The test flow report masks the same secrets as the log output. It uses the log m
 (`citrus.logger.mask.keywords`) and its mask value, so a password in a message, an error, a test parameter or the output of
 a container becomes `+****+`. The messages and errors that the test itself uses do not change.
 
-The log modifier finds a secret by its name, for example in `password=...`, in `"password": "..."` or in a header or test
+The log modifier finds a secret by its name, for example in `password=changeit`, in `"password": "changeit"` or in a header or test
 parameter with the name `password`. A secret without such a name stays in the report. Binary message payloads are not masked.
 The name of a header, a test parameter, a test variable or a column of a SQL query only has to contain a keyword, so
 `DB_SECRET_KEY` and `password2` are masked, too. Names such as `token` or `apiKey` are not in the default list. Add them
