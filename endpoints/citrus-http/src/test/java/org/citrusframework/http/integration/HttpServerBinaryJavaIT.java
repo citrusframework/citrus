@@ -33,6 +33,7 @@ import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.MessageType;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.spring.config.CitrusSpringConfig;
+import org.citrusframework.util.FileUtils;
 import org.apache.hc.core5.http.ContentType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -55,11 +56,26 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
     @HttpServerConfig(binaryMediaTypes = { MEDIA_TYPE_APPLICATION_CUSTOM })
     private HttpServer httpServer;
 
+    @CitrusEndpoint(name = "plainHttpClient")
+    @HttpClientConfig(requestUrl = "http://localhost:%s/test")
+    private HttpClient plainHttpClient;
+
+    @CitrusEndpoint(name = "plainHttpServer")
+    @HttpServerConfig
+    private HttpServer plainHttpServer;
+
     private void startHttpServerOnDynamicPort(GherkinTestActionRunner runner) {
         httpServer.setPort(0);
         runner.given(start(httpServer));
         httpClient.getEndpointConfiguration().setRequestUrl(String.format("http://localhost:%s/test", httpServer.getPort()));
         runner.run(doFinally().actions(stop(httpServer)));
+    }
+
+    private void startPlainHttpServerOnDynamicPort(GherkinTestActionRunner runner) {
+        plainHttpServer.setPort(0);
+        runner.given(start(plainHttpServer));
+        plainHttpClient.getEndpointConfiguration().setRequestUrl(String.format("http://localhost:%s/test", plainHttpServer.getPort()));
+        runner.run(doFinally().actions(stop(plainHttpServer)));
     }
 
     @Test
@@ -257,6 +273,79 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
                 .receive()
                 .response(HttpStatus.OK)
                 .message(new DefaultMessage(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png")))
+                .type(MessageType.BINARY)
+                .contentType(MediaType.IMAGE_PNG_VALUE));
+    }
+
+    @Test
+    @CitrusTest
+    public void binaryMessageTypeWithoutBinaryMediaTypesRegistration(@CitrusResource GherkinTestActionRunner runner) {
+        byte[] binaryData = new byte[] {0x00, 0x01, 0x02, (byte) 0xFF, (byte) 0x89, 0x50, 0x4E, 0x47};
+
+        startPlainHttpServerOnDynamicPort(runner);
+
+        runner.given(http().client(plainHttpClient)
+                .send()
+                .post()
+                .fork(true)
+                .message(new DefaultMessage(binaryData))
+                .type(MessageType.BINARY)
+                .contentType(MEDIA_TYPE_APPLICATION_CUSTOM));
+
+        runner.when(http().server(plainHttpServer)
+                .receive()
+                .post("/test")
+                .message(new DefaultMessage(new String(binaryData, StandardCharsets.ISO_8859_1)))
+                .contentType(MEDIA_TYPE_APPLICATION_CUSTOM));
+
+        runner.then(http().server(plainHttpServer)
+                .send()
+                .response(HttpStatus.OK.value())
+                .message(new DefaultMessage(binaryData))
+                .type(MessageType.BINARY)
+                .contentType(MEDIA_TYPE_APPLICATION_CUSTOM));
+
+        runner.then(http().client(plainHttpClient)
+                .receive()
+                .response(HttpStatus.OK)
+                .message(new DefaultMessage(new String(binaryData, StandardCharsets.ISO_8859_1)))
+                .contentType(MEDIA_TYPE_APPLICATION_CUSTOM));
+    }
+
+    @Test
+    @CitrusTest
+    public void httpServerStreamResponsePayload(@CitrusResource GherkinTestActionRunner runner) throws Exception {
+        byte[] imageData = FileUtils.copyToByteArray(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"));
+
+        startPlainHttpServerOnDynamicPort(runner);
+
+        runner.given(http().client(plainHttpClient)
+                .send()
+                .post()
+                .fork(true)
+                .message()
+                .body("Request the stream payload")
+                .contentType(MediaType.TEXT_PLAIN_VALUE)
+                .accept(MediaType.IMAGE_PNG_VALUE));
+
+        runner.when(http().server(plainHttpServer)
+                .receive()
+                .post("/test")
+                .message()
+                .body("Request the stream payload")
+                .contentType(MediaType.TEXT_PLAIN_VALUE));
+
+        runner.then(http().server(plainHttpServer)
+                .send()
+                .response(HttpStatus.OK.value())
+                .message(new DefaultMessage(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png")))
+                .type(MessageType.STREAM)
+                .contentType(MediaType.IMAGE_PNG_VALUE));
+
+        runner.then(http().client(plainHttpClient)
+                .receive()
+                .response(HttpStatus.OK)
+                .message(new DefaultMessage(imageData))
                 .type(MessageType.BINARY)
                 .contentType(MediaType.IMAGE_PNG_VALUE));
     }

@@ -146,6 +146,16 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
     @Override
     @SuppressWarnings("unchecked")
     protected void writeInternal(Object responseBody, HttpOutputMessage outputMessage) throws IOException, HttpMessageNotWritableException {
+        if (responseBody instanceof InputStream inputStream) {
+            streamBody(inputStream, outputMessage);
+            return;
+        } else if (responseBody instanceof Resource resource) {
+            try (InputStream inputStream = resource.getInputStream()) {
+                streamBody(inputStream, outputMessage);
+            }
+            return;
+        }
+
         Optional<HttpMessageConverter<?>> matchingConverter = responseMessageConverters.stream()
                 .filter(converter -> converter.getSupportedMediaTypes()
                         .stream()
@@ -184,6 +194,12 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
 
     private static HttpMessageConverters defaultMultipartPartConverters() {
         return HttpMessageConverters.forClient().registerDefaults().build();
+    }
+
+    private static void streamBody(InputStream inputStream, HttpOutputMessage outputMessage) throws IOException {
+        try (inputStream) {
+            inputStream.transferTo(outputMessage.getBody());
+        }
     }
 
     private static boolean isBinaryBody(Object responseBody) {

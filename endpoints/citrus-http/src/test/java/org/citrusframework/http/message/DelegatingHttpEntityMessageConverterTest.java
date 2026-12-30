@@ -180,7 +180,9 @@ public class DelegatingHttpEntityMessageConverterTest {
                 Arguments.of(imageData, (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("application/custom")),
                 Arguments.of("<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Hello Citrus!</text></svg>", (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertEquals("<svg xmlns=\"http://www.w3.org/2000/svg\"><text>Hello Citrus!</text></svg>", new String(outStream.toByteArray())), MediaType.valueOf("image/svg+xml")),
                 Arguments.of(new ByteArrayInputStream(imageData), (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("image/tiff")),
+                Arguments.of(new ByteArrayInputStream(imageData), (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("application/custom")),
                 Arguments.of(new org.citrusframework.spi.Resources.ByteArrayResource(imageData), (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("image/tiff")),
+                Arguments.of(new org.citrusframework.spi.Resources.ByteArrayResource(imageData), (Consumer<ByteArrayOutputStream>) outStream -> Assertions.assertArrayEquals(imageData, outStream.toByteArray()), MediaType.valueOf("application/custom")),
                 Arguments.of(formData, (Consumer<ByteArrayOutputStream>) outStream -> {
                     String body = new String(outStream.toByteArray());
                     Assertions.assertTrue(body.contains("Content-Disposition: form-data; name=\"message\""));
