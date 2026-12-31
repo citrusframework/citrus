@@ -58,7 +58,7 @@ public class MailEndpointComponent extends AbstractEndpointComponent {
         enrichEndpointConfiguration(client.getEndpointConfiguration(), parameters, context);
 
         // parameters may have changed the protocol or added credentials, so apply all settings to the mail properties
-        client.initialize();
+        client.initialize(context);
         return client;
     }
 }
