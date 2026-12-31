@@ -298,7 +298,12 @@ public class MailServer extends AbstractServer implements AddressableEndpoint {
 
     @Override
     public String getEndpointAddress() {
-        return customServer ? null : EndpointAddresses.localUrl("smtp", port);
+        if (customServer) {
+            return null;
+        }
+
+        int boundPort = isRunning() && smtpServer != null ? smtpServer.getSmtp().getPort() : port;
+        return EndpointAddresses.localUrl("smtp", boundPort);
     }
 
     /**

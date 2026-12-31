@@ -169,7 +169,7 @@ public class SftpServer extends SshServer implements ScpTransferEventListener, S
 
     @Override
     public String getEndpointAddress() {
-        return EndpointAddresses.localUrl("sftp", getPort());
+        return EndpointAddresses.localUrl("sftp", getBoundPort());
     }
 
     @Override

@@ -51,4 +51,15 @@ class SeleniumBrowserAddressTest {
 
         assertThat(browser.getEndpointAddress()).isNull();
     }
+
+    @Test
+    void knowsRemoteAddressAfterCustomWebDriverWasStopped() {
+        SeleniumBrowser browser = new SeleniumBrowser();
+        browser.getEndpointConfiguration().setRemoteServerUrl("http://localhost:4444/wd/hub");
+        browser.setWebDriver(mock(WebDriver.class));
+        assertThat(browser.getEndpointAddress()).isNull();
+
+        browser.stop();
+        assertThat(browser.getEndpointAddress()).isEqualTo("http://localhost:4444/wd/hub");
+    }
 }
