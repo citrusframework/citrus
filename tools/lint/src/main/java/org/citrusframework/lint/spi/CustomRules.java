@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -33,7 +34,6 @@ import org.citrusframework.lint.model.Diagnostic;
 import org.citrusframework.lint.model.DslFile;
 import org.citrusframework.lint.rules.Rule;
 import org.citrusframework.spi.ClasspathResourceResolver;
-import org.citrusframework.spi.ResourcePathTypeResolver;
 import org.citrusframework.spi.TypeResolver;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.slf4j.Logger;
@@ -53,46 +53,73 @@ public final class CustomRules {
     }
 
     public static CustomRules discover() {
+        return discover(null);
+    }
+
+    /**
+     * Discovers custom rules with the given class loader. A null class loader uses the context class loader and
+     * the resolver class loader.
+     */
+    public static CustomRules discover(ClassLoader loader) {
         var discovered = new CustomRules();
+        ClassLoader classLoader = loader != null ? loader : ClassLoaderHelper.getContextClassLoader();
+        if (classLoader == null) {
+            classLoader = CustomRules.class.getClassLoader();
+        }
         List<String> resources;
         try {
-            resources = new ClasspathResourceResolver().getResources(RESOURCE_PATH).stream()
+            resources = new ClasspathResourceResolver(loader).getResources(RESOURCE_PATH).stream()
                     .map(path -> path.toString().replace('\\', '/')).sorted().toList();
         } catch (IOException | RuntimeException e) {
             logger.debug("Failed to look up custom lint rules", e);
-            discovered.failures.add("Cannot look up custom lint rules: " + e.getMessage());
+            discovered.failures.add("Cannot look up custom lint rules: " + e.getClass().getName());
             return discovered;
         }
-        var resolver = new ResourcePathTypeResolver(RESOURCE_PATH);
         for (String resource : resources) {
-            discovered.load(resolver, resource);
+            discovered.load(classLoader, resource);
         }
         return discovered;
     }
 
-    private void load(TypeResolver resolver, String resource) {
+    private void load(ClassLoader loader, String resource) {
         String name = resource.substring(resource.lastIndexOf('/') + 1);
         try {
-            String type = resolver.resolveProperty(resource, TypeResolver.DEFAULT_TYPE_PROPERTY);
+            String type = type(loader, resource);
             if (type == null || type.isBlank()) {
-                throw new IllegalArgumentException("Missing property '" + TypeResolver.DEFAULT_TYPE_PROPERTY + "'");
+                throw new InvalidRuleException("Missing property '" + TypeResolver.DEFAULT_TYPE_PROPERTY + "'");
             }
-            Object instance = ClassLoaderHelper.instantiateType(type.strip());
+            Object instance = ClassLoaderHelper.instantiateType(type.strip(), loader);
             if (!(instance instanceof LintRule rule)) {
-                throw new IllegalArgumentException("Type '" + type + "' does not implement " + LintRule.class.getName());
+                throw new InvalidRuleException("Type '" + type + "' does not implement " + LintRule.class.getName());
             }
             String id = rule.id();
             if (id == null || !ID.matcher(id).matches()) {
-                throw new IllegalArgumentException("Rule identifier '" + id + "' is not in kebab-case");
+                throw new InvalidRuleException("Rule identifier '" + id + "' is not in kebab-case");
             }
             if (Arrays.stream(Rule.values()).anyMatch(builtIn -> builtIn.id().equals(id)) || rules.containsKey(id)) {
-                throw new IllegalArgumentException("Rule identifier '" + id + "' is already in use");
+                throw new InvalidRuleException("Rule identifier '" + id + "' is already in use");
             }
+            String description = rule.description();
             rules.put(id, rule);
-            logger.debug("Loaded custom lint rule '{}': {}", id, rule.description());
-        } catch (Exception | LinkageError e) {
+            logger.debug("Loaded custom lint rule '{}': {}", id, description);
+        } catch (InvalidRuleException e) {
             logger.debug("Failed to load custom lint rule '{}'", name, e);
             failures.add("Cannot load custom lint rule '" + name + "': " + e.getMessage());
+        } catch (Throwable e) {
+            logger.debug("Failed to load custom lint rule '{}'", name, e);
+            // The exception message can include test content.
+            failures.add("Cannot load custom lint rule '" + name + "': " + e.getClass().getName());
+        }
+    }
+
+    private static String type(ClassLoader loader, String resource) throws IOException {
+        try (var stream = loader.getResourceAsStream(resource)) {
+            if (stream == null) {
+                throw new IOException("Cannot find resource");
+            }
+            var properties = new Properties();
+            properties.load(stream);
+            return properties.getProperty(TypeResolver.DEFAULT_TYPE_PROPERTY);
         }
     }
 
@@ -112,10 +139,13 @@ public final class CustomRules {
         var issues = new ArrayList<Diagnostic>();
         rules.forEach((id, rule) -> {
             try {
-                var findings = List.copyOf(rule.analyze(context));
+                List<Diagnostic> findings;
+                synchronized (rule) {
+                    findings = List.copyOf(rule.analyze(context));
+                }
                 findings.forEach(finding -> verify(id, finding));
                 issues.addAll(findings);
-            } catch (Exception | LinkageError | StackOverflowError e) {
+            } catch (Throwable e) {
                 logger.debug("Custom lint rule '{}' failed on {}", id, file.path(), e);
                 // The exception message can include test content.
                 issues.add(Diagnostic.at(Rule.LINT_CUSTOM_RULE, file.path(),
@@ -132,5 +162,11 @@ public final class CustomRules {
         Objects.requireNonNull(finding.severity());
         Objects.requireNonNull(finding.message());
         Objects.requireNonNull(finding.path());
+    }
+
+    private static final class InvalidRuleException extends Exception {
+        private InvalidRuleException(String message) {
+            super(message);
+        }
     }
 }

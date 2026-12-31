@@ -148,7 +148,7 @@ class CustomRulesTest {
     @Test
     void continuesAfterFailingRules() throws IOException {
         for (var rule : List.of(ThrowingRule.class, NullRule.class, ForeignIdRule.class, LinkageRule.class,
-                NullMessageRule.class)) {
+                NullMessageRule.class, AssertionRule.class)) {
             register(rule.getSimpleName(), rule.getName());
         }
         register("no-hardcoded-urls", NoHardcodedUrlsRule.class.getName());
@@ -160,8 +160,9 @@ class CustomRulesTest {
         assertEquals(1, result.errors());
         assertEquals(2, result.warnings());
         var failures = messages(result);
-        assertEquals(5, failures.size(), failures::toString);
+        assertEquals(6, failures.size(), failures::toString);
         assertTrue(failures.contains("Custom lint rule 'throwing-rule' failed: java.lang.IllegalStateException"), failures::toString);
+        assertTrue(failures.contains("Custom lint rule 'assertion-rule' failed: java.lang.AssertionError"), failures::toString);
         // Exception messages can quote test content.
         assertFalse(TextReport.lines(result).toString().contains("sensitive"));
     }
@@ -200,6 +201,31 @@ class CustomRulesTest {
         runner.run(LintRequest.defaults(base));
         runner.run(LintRequest.defaults(base));
         assertEquals(1, CountingRule.instances);
+    }
+
+    @Test
+    void sanitizesLoadFailuresAndDoesNotRegisterInvalidRules() throws IOException {
+        for (var rule : List.of(ThrowingIdRule.class, ThrowingDescriptionRule.class,
+                ThrowingConstructorRule.class, ErrorIdRule.class)) {
+            register(rule.getSimpleName(), rule.getName());
+        }
+        source("Order.citrus.yaml", "name: Order\nactions:\n  - echo: {message: hi}\n");
+
+        var result = lint();
+
+        assertEquals(INCOMPLETE, result.outcome(), result::toString);
+        var failures = messages(result);
+        assertEquals(4, failures.size(), failures::toString);
+        assertEquals(4, result.diagnostics().size(), result::toString);
+        for (String failure : List.of(
+                "Cannot load custom lint rule 'ThrowingIdRule': java.lang.IllegalStateException",
+                "Cannot load custom lint rule 'ThrowingDescriptionRule': java.lang.IllegalStateException",
+                "Cannot load custom lint rule 'ThrowingConstructorRule': org.citrusframework.exceptions.CitrusRuntimeException",
+                "Cannot load custom lint rule 'ErrorIdRule': java.lang.AssertionError")) {
+            assertTrue(failures.contains(failure), failures::toString);
+        }
+        // Exception messages can contain test content.
+        assertFalse(TextReport.lines(result).toString().contains("sensitive"));
     }
 
     private void register(String name, String type) throws IOException {
@@ -326,6 +352,17 @@ class CustomRulesTest {
         }
     }
 
+    public static class AssertionRule extends TestRule {
+        public AssertionRule() {
+            super("assertion-rule");
+        }
+
+        @Override
+        public List<Diagnostic> analyze(LintRuleContext context) {
+            throw new AssertionError("sensitive");
+        }
+    }
+
     public static class BuiltInIdRule extends TestRule {
         public BuiltInIdRule() {
             super("variable-undefined");
@@ -335,6 +372,52 @@ class CustomRulesTest {
     public static class BadIdRule extends TestRule {
         public BadIdRule() {
             super("Bad Id");
+        }
+    }
+
+    public static class ThrowingIdRule extends TestRule {
+        public ThrowingIdRule() {
+            super("throwing-id");
+        }
+
+        @Override
+        public String id() {
+            throw new IllegalStateException("sensitive");
+        }
+    }
+
+    public static class ThrowingDescriptionRule extends TestRule {
+        public ThrowingDescriptionRule() {
+            super("throwing-description");
+        }
+
+        @Override
+        public String description() {
+            throw new IllegalStateException("sensitive");
+        }
+
+        @Override
+        public List<Diagnostic> analyze(LintRuleContext context) {
+            return List.of(context.diagnostic(severity(), id(),
+                    new Span(context.source().path(), 0, 1), "ran"));
+        }
+    }
+
+    public static class ThrowingConstructorRule extends TestRule {
+        public ThrowingConstructorRule() {
+            super("throwing-constructor");
+            throw new IllegalStateException("sensitive");
+        }
+    }
+
+    public static class ErrorIdRule extends TestRule {
+        public ErrorIdRule() {
+            super("error-id");
+        }
+
+        @Override
+        public String id() {
+            throw new AssertionError("sensitive");
         }
     }
 

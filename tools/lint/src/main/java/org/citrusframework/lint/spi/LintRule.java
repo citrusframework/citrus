@@ -28,6 +28,7 @@ import org.citrusframework.lint.rules.Rule;
  * type=com.example.lint.MyCustomCheckRule
  * </pre>
  * Lint creates one instance per runner and uses it for all files, so implementations should not keep state.
+ * Calls to {@link #analyze(LintRuleContext)} on the same instance are serialized.
  */
 public interface LintRule {
 

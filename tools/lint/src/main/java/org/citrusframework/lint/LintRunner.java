@@ -41,18 +41,24 @@ import org.citrusframework.lint.model.Span;
 import org.citrusframework.lint.report.Results;
 import org.citrusframework.lint.rules.Rule;
 import org.citrusframework.lint.spi.CustomRules;
+import org.citrusframework.util.ClassLoaderHelper;
 
 /** The shared entry point for local, offline DSL analysis. */
 public final class LintRunner {
     private final ClassLoader loader;
-    private final CustomRules customRules = CustomRules.discover();
+    private final CustomRules customRules;
 
     public LintRunner() {
-        this(LintRunner.class.getClassLoader());
+        this(LintRunner.class.getClassLoader(), ClassLoaderHelper.getContextClassLoader());
     }
 
     LintRunner(ClassLoader loader) {
+        this(loader, loader);
+    }
+
+    private LintRunner(ClassLoader loader, ClassLoader customRulesLoader) {
         this.loader = loader;
+        this.customRules = CustomRules.discover(customRulesLoader);
     }
 
     public LintResult run(LintRequest request) {

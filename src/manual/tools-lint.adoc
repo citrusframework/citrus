@@ -300,4 +300,7 @@ src/test/resources/OrderTest.citrus.yaml:[4,15] warning [no-hardcoded-urls] Hard
 ----
 
 A rule that cannot be loaded or throws an exception is reported as `lint-custom-rule`.
+The report names only the exception class, because exception messages can contain test content.
 All other rules still run, but the check is incomplete and fails.
+Lint creates one rule instance per runner and reuses it for all files.
+Calls to `analyze` on the same instance are serialized, but rules should not keep state.
