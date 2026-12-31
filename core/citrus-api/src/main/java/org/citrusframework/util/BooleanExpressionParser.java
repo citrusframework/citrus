@@ -112,7 +112,7 @@ public final class BooleanExpressionParser {
                 } else if (SeparatorToken.CLOSE_PARENTHESIS.value == currentCharacter) {
                     evaluateSubexpression(operators, values);
                     currentCharacterIndex += moveCursor(SeparatorToken.CLOSE_PARENTHESIS.toString());
-                } else if (!Character.isDigit(currentCharacter)) {
+                } else if (!isStartOfNumber(expression, currentCharacterIndex)) {
                     final String parsedNonDigit = parseNonDigits(expression, currentCharacterIndex);
                     if (isBoolean(parsedNonDigit)) {
                         values.push(replaceBooleanStringByIntegerRepresentation(parsedNonDigit));
@@ -120,7 +120,7 @@ public final class BooleanExpressionParser {
                         operators.push(validateOperator(parsedNonDigit));
                     }
                     currentCharacterIndex += moveCursor(parsedNonDigit);
-                } else if (Character.isDigit(currentCharacter)) {
+                } else {
                     final String parsedDigits = parseDigits(expression, currentCharacterIndex);
                     values.push(parsedDigits);
                     currentCharacterIndex += moveCursor(parsedDigits);
@@ -169,7 +169,7 @@ public final class BooleanExpressionParser {
     }
 
     /**
-     * This method reads digit characters from a given string, starting at a given index.
+     * This method reads digit characters from a given string, starting at a given index with a digit or a minus sign.
      * It will read till the end of the string or up until it encounters a non-digit character
      *
      * @param expression The string to parse
@@ -195,6 +195,23 @@ public final class BooleanExpressionParser {
     }
 
     /**
+     * Checks whether a number starts at the given index. This is a digit or a minus sign that is followed by a digit
+     * and that does not itself follow a digit.
+     *
+     * @param expression The string to parse
+     * @param index The index to check
+     * @return True in case a number starts at the index, false otherwise
+     */
+    private static boolean isStartOfNumber(final String expression, final int index) {
+        if (Character.isDigit(expression.charAt(index))) {
+            return true;
+        }
+        return expression.charAt(index) == '-'
+                && index + 1 < expression.length() && Character.isDigit(expression.charAt(index + 1))
+                && (index == 0 || !Character.isDigit(expression.charAt(index - 1)));
+    }
+
+    /**
      * This method reads non-digit characters from a given string, starting at a given index.
      * It will read till the end of the string or up until it encounters
      * <p>
@@ -217,7 +234,7 @@ public final class BooleanExpressionParser {
             if (subExpressionIndex < expression.length()) {
                 currentCharacter = expression.charAt(subExpressionIndex);
             }
-        } while (subExpressionIndex < expression.length() && !Character.isDigit(currentCharacter) && !isSeparatorToken(currentCharacter));
+        } while (subExpressionIndex < expression.length() && !isStartOfNumber(expression, subExpressionIndex) && !isSeparatorToken(currentCharacter));
 
         return operatorBuffer.toString();
     }

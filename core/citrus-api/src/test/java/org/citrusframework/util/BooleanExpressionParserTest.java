@@ -99,6 +99,17 @@ public class BooleanExpressionParserTest {
     }
 
     @Test
+    public void testExpressionParserWithNegativeNumbers() {
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("-1 lt 0"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("0 gt -1"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("0>-1"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("-10 = -10"));
+        Assertions.assertFalse(BooleanExpressionParser.evaluate("-1 = 1"));
+        Assertions.assertTrue(BooleanExpressionParser.evaluate("(-2 lt= -1) and (1 != -1)"));
+        Assertions.assertThrows(CitrusRuntimeException.class, () -> BooleanExpressionParser.evaluate("5-3 = 2"));
+    }
+
+    @Test
     public void testExpressionParserWithUnknownOperator() {
         try {
             BooleanExpressionParser.evaluate("wahr");
