@@ -83,12 +83,18 @@ public class MailEndpointConfiguration extends AbstractEndpointConfiguration {
 
     /**
      * Set the mail server port.
-     * Default is the Java mail port for SMTP (25).
+     * Values of 0 or less select the default port of the mail protocol (25 for SMTP).
      * @param port the mail server port.
      */
     public void setPort(int port) {
         this.port = port;
-        getJavaMailProperties().put("mail."+getProtocol()+".port", "25");
+
+        String portProperty = "mail." + getProtocol() + ".port";
+        if (port > 0) {
+            getJavaMailProperties().setProperty(portProperty, String.valueOf(port));
+        } else {
+            getJavaMailProperties().remove(portProperty);
+        }
     }
 
     /**
