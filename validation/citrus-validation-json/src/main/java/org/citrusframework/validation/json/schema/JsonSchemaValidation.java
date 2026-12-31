@@ -152,7 +152,7 @@ public class JsonSchemaValidation implements SchemaValidator<MessageValidationCo
     private List<Error> validate(Message message, SimpleJsonSchema simpleJsonSchema) {
         try {
             JsonNode receivedJson = JsonMapper.shared().readTree(message.getPayload(String.class));
-            if (receivedJson.isEmpty()) {
+            if (receivedJson.isMissingNode()) {
                 return emptyList();
             } else {
                 return simpleJsonSchema.getSchema().validate(

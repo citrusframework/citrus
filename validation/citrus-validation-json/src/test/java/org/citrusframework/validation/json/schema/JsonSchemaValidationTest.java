@@ -37,6 +37,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -248,6 +250,64 @@ public class JsonSchemaValidationTest {
 
         assertTrue(report.isSuccess());
         assertEquals(1, report.getValidationMessages().size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "[]", "null", "42", "\"foo\""})
+    public void testJsonWithoutChildrenIsValidated(String payload) {
+        SimpleJsonSchema schema = new SimpleJsonSchema(
+                Resources.fromClasspath("org/citrusframework/validation/BookSchema.json"));
+        schema.initialize();
+
+        when(jsonSchemaFilterMock.filter(Collections.emptyList(), validationContextMock, referenceResolverMock))
+                .thenReturn(Collections.singletonList(schema));
+
+        GraciousProcessingReport report = fixture.validate(
+                new DefaultMessage(payload),
+                Collections.emptyList(),
+                validationContextMock,
+                referenceResolverMock);
+
+        assertFalse(report.isSuccess());
+        assertFalse(report.getValidationMessages().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  "})
+    public void testMessageWithoutContentIsNotValidated(String payload) {
+        SimpleJsonSchema schema = new SimpleJsonSchema(
+                Resources.fromClasspath("org/citrusframework/validation/BookSchema.json"));
+        schema.initialize();
+
+        when(jsonSchemaFilterMock.filter(Collections.emptyList(), validationContextMock, referenceResolverMock))
+                .thenReturn(Collections.singletonList(schema));
+
+        GraciousProcessingReport report = fixture.validate(
+                new DefaultMessage(payload),
+                Collections.emptyList(),
+                validationContextMock,
+                referenceResolverMock);
+
+        assertTrue(report.isSuccess());
+    }
+
+    @Test
+    public void testEmptyArrayIsValidIfSchemaAllowsIt() {
+        SimpleJsonSchema schema = new SimpleJsonSchema(
+                Resources.fromClasspath("org/citrusframework/validation/ProductsSchema.json"));
+        schema.initialize();
+
+        when(jsonSchemaFilterMock.filter(Collections.emptyList(), validationContextMock, referenceResolverMock))
+                .thenReturn(Collections.singletonList(schema));
+
+        GraciousProcessingReport report = fixture.validate(
+                new DefaultMessage("[]"),
+                Collections.emptyList(),
+                validationContextMock,
+                referenceResolverMock);
+
+        assertTrue(report.isSuccess());
+        assertEquals(0, report.getValidationMessages().size());
     }
 
     @Test
