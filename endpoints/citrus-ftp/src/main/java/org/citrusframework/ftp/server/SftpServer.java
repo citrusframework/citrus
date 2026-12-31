@@ -25,6 +25,7 @@ import org.apache.sshd.server.session.ServerSession;
 import org.apache.sshd.sftp.server.FileHandle;
 import org.apache.sshd.sftp.server.SftpEventListener;
 import org.citrusframework.endpoint.AbstractPollableEndpointConfiguration;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.ftp.client.SftpEndpointConfiguration;
 import org.citrusframework.ftp.message.FtpMessage;
@@ -164,6 +165,11 @@ public class SftpServer extends SshServer implements ScpTransferEventListener, S
     @Override
     public AbstractPollableEndpointConfiguration getEndpointConfiguration() {
         return endpointConfiguration;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return EndpointAddresses.localUrl("sftp", getPort());
     }
 
     @Override

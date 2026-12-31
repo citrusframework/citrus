@@ -16,6 +16,8 @@
 
 package org.citrusframework.docker.client;
 
+import java.util.Objects;
+
 import com.github.dockerjava.core.DefaultDockerClientConfig;
 import com.github.dockerjava.core.DockerClientConfig;
 import com.github.dockerjava.core.DockerClientImpl;
@@ -34,6 +36,9 @@ public class DockerEndpointConfiguration extends AbstractPollableEndpointConfigu
 
     /** Java docker client */
     private com.github.dockerjava.api.DockerClient dockerClient;
+
+    /** The Docker client is not created from the client configuration, so its host is not known */
+    private boolean customClient;
 
     /** Reply message correlator */
     private MessageCorrelator correlator = new DefaultMessageCorrelator();
@@ -67,6 +72,7 @@ public class DockerEndpointConfiguration extends AbstractPollableEndpointConfigu
      */
     public void setDockerClient(com.github.dockerjava.api.DockerClient dockerClient) {
         this.dockerClient = dockerClient;
+        this.customClient = dockerClient != null;
     }
 
     /**
@@ -103,5 +109,13 @@ public class DockerEndpointConfiguration extends AbstractPollableEndpointConfigu
      */
     public MessageCorrelator getCorrelator() {
         return correlator;
+    }
+
+    /**
+     * Gets the host of the Docker daemon, without creating the Docker client.
+     * @return the host, or null when the Docker client was set as an object
+     */
+    String getDockerHost() {
+        return customClient ? null : Objects.toString(getDockerClientConfig().getDockerHost(), null);
     }
 }

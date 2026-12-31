@@ -353,4 +353,12 @@ public class JmxEndpointConfiguration extends AbstractPollableEndpointConfigurat
     public ReferenceResolver getReferenceResolver() {
         return referenceResolver;
     }
+
+    /**
+     * Gets the server URL when it tells where the server is.
+     * @return the URL, or null when it has no valid port
+     */
+    public String getServerAddress() {
+        return StringUtils.hasText(serverUrl) || port > 0 ? getServerUrl() : null;
+    }
 }

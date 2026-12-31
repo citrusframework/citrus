@@ -22,6 +22,7 @@ import java.util.Map;
 
 import jakarta.servlet.Filter;
 import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.context.ParentDelegatingWebApplicationContext;
@@ -759,14 +760,6 @@ public class HttpServer extends AbstractServer implements AddressableEndpoint {
     @Override
     public String getEndpointAddress() {
         boolean customConnector = connector != null || (connectors != null && connectors.length > 0);
-        if (customConnector || port <= 0) {
-            return null;
-        }
-
-        String baseUrl = "http://localhost:" + port;
-        if (!hasText(contextPath) || "/".equals(contextPath)) {
-            return baseUrl;
-        }
-        return baseUrl + (contextPath.startsWith("/") ? "" : "/") + contextPath;
+        return customConnector ? null : EndpointAddresses.appendPath(EndpointAddresses.localUrl("http", port), contextPath);
     }
 }

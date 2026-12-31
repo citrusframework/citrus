@@ -18,6 +18,7 @@ package org.citrusframework.kubernetes.client;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.kubernetes.command.KubernetesCommand;
 import org.citrusframework.kubernetes.endpoint.KubernetesEndpointConfiguration;
@@ -35,7 +36,7 @@ import org.slf4j.LoggerFactory;
  *
  * @since 2.7
  */
-public class KubernetesClient extends AbstractEndpoint implements Producer, ReplyConsumer {
+public class KubernetesClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(KubernetesClient.class);
@@ -63,6 +64,11 @@ public class KubernetesClient extends AbstractEndpoint implements Producer, Repl
     @Override
     public KubernetesEndpointConfiguration getEndpointConfiguration() {
         return (KubernetesEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getMasterUrl();
     }
 
     @Override

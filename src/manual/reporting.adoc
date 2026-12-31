@@ -651,8 +651,24 @@ place where a server listens.
 | HTTP, SOAP, GraphQL and WebSocket server
 | The URL with port and path on `localhost`. Not present when the server uses a connector of its own, for example for HTTPS.
 
-| gRPC server
+| gRPC, ZooKeeper server
 | The port on `localhost`.
+
+| FTP, SFTP, SCP and SSH client
+| The protocol, host and port, for example `sftp://example.org:22`.
+
+| FTP, SFTP and SSH server
+| The protocol and port on `localhost`.
+
+| Mail client, mail server
+| The protocol and host, with the port when it is set.
+
+| JMX
+| The server URL.
+
+| RMI
+| The host, port and binding, for example `rmi://localhost:1099/orders`. The host is
+`localhost` when none is set.
 
 | JMS, Kafka
 | The name of the queue or topic.
@@ -665,13 +681,20 @@ place where a server listens.
 
 | Direct endpoint, Spring Integration
 | The name of the message queue or channel.
+
+| Docker, Kubernetes
+| The host of the Docker daemon, the URL of the Kubernetes API server.
+
+| Selenium
+| The URL of the remote server. A local browser has no address.
 |===
 
 * The address is the one that is configured. A message can go to another address because of its headers, for example with a
-request path, a Kafka topic or a JMS destination name. These headers are in the message of the report. A `send` with the
+request path, a Kafka topic, a JMS destination name or an RMI binding. These headers are in the message of the report. A `send` with the
 header `citrus_endpoint_uri` has no address when the header points to another endpoint.
 * Query parameters are removed from URI addresses, and a user name and password in an address are masked. An address that can
 have a password which the report does not recognize is left out.
+* A server or client that you create yourself and set on the endpoint often does not tell its address, so the address is left out.
 * The address is left out when it has a function, because a function can give another result each time.
 
 An endpoint of your own shows its address when it implements the interface `org.citrusframework.endpoint.AddressableEndpoint`:

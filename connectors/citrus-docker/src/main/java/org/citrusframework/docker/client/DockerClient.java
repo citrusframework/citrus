@@ -19,6 +19,7 @@ package org.citrusframework.docker.client;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.docker.command.DockerCommand;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
@@ -37,7 +38,7 @@ import java.util.Objects;
  *
  * @since 2.4
  */
-public class DockerClient extends AbstractEndpoint implements Producer, ReplyConsumer {
+public class DockerClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer {
 
     private static final Logger logger = LoggerFactory.getLogger(DockerClient.class);
 
@@ -65,6 +66,11 @@ public class DockerClient extends AbstractEndpoint implements Producer, ReplyCon
     @Override
     public DockerEndpointConfiguration getEndpointConfiguration() {
         return (DockerEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getDockerHost();
     }
 
     @Override

@@ -18,6 +18,7 @@ package org.citrusframework.jmx.client;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.jmx.endpoint.JmxEndpointConfiguration;
@@ -57,7 +58,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * @since 2.5
  */
-public class JmxClient extends AbstractEndpoint implements Producer, ReplyConsumer, NotificationListener {
+public class JmxClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer, NotificationListener {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(JmxClient.class);
@@ -97,6 +98,11 @@ public class JmxClient extends AbstractEndpoint implements Producer, ReplyConsum
     @Override
     public JmxEndpointConfiguration getEndpointConfiguration() {
         return (JmxEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getServerAddress();
     }
 
     @Override
