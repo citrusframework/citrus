@@ -166,6 +166,7 @@ public class SeleniumBrowser extends AbstractEndpoint implements AddressableEndp
             }
 
             webDriver = null;
+            customWebDriver = false;
         } else {
             logger.warn("Browser already stopped");
         }

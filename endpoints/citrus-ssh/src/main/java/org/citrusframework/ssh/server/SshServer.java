@@ -235,7 +235,15 @@ public class SshServer extends AbstractServer implements AddressableEndpoint {
 
     @Override
     public String getEndpointAddress() {
-        return EndpointAddresses.localUrl("ssh", port);
+        return EndpointAddresses.localUrl("ssh", getBoundPort());
+    }
+
+    /**
+     * Gets the port the server is bound to, which can differ from the configured port when the port is dynamic.
+     * @return the bound port
+     */
+    protected int getBoundPort() {
+        return isRunning() && sshd != null ? sshd.getPort() : port;
     }
 
     /**

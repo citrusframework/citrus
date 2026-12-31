@@ -17,6 +17,7 @@
 package org.citrusframework.graphql;
 
 import org.citrusframework.graphql.client.GraphQlClient;
+import org.citrusframework.graphql.client.GraphQlEndpointConfiguration;
 import org.citrusframework.graphql.server.GraphQlServer;
 import org.junit.jupiter.api.Test;
 
@@ -50,5 +51,11 @@ class GraphQlEndpointAddressTest {
 
         server.setPort(0);
         assertThat(server.getEndpointAddress()).isNull();
+    }
+
+    @Test
+    void keepsPublicAppendPathMethod() {
+        assertThat(GraphQlEndpointConfiguration.appendPath("http://localhost:8080/", "/api"))
+                .isEqualTo("http://localhost:8080/api");
     }
 }

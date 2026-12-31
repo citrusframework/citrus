@@ -19,6 +19,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.graphql.document.GraphQlSchemaLoader;
 import org.citrusframework.http.client.HttpEndpointConfiguration;
 
@@ -54,6 +55,17 @@ public class GraphQlEndpointConfiguration extends HttpEndpointConfiguration {
      */
     public static String defaultPath(String requestUrl) {
         return hasPath(requestUrl) ? "" : DEFAULT_PATH;
+    }
+
+    /**
+     * Appends the GraphQL path to a URL, with one slash in between.
+     * @param url the URL, can be null
+     * @return the URL with the path, or null when there is no URL
+     * @deprecated use {@link EndpointAddresses#appendPath(String, String)}
+     */
+    @Deprecated
+    public static String appendPath(String url, String path) {
+        return EndpointAddresses.appendPath(url, path);
     }
 
     public void setPath(String path) {

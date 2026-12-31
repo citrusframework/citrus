@@ -77,6 +77,22 @@ class FtpEndpointAddressTest {
     }
 
     @Test
+    void knowsBoundPortOfSftpServerWithDynamicPort() {
+        SftpServer server = new SftpServer();
+        server.setUser("user");
+        server.setPassword("password");
+        server.setPort(0);
+
+        assertThat(server.getEndpointAddress()).isNull();
+        server.start();
+        try {
+            assertThat(server.getEndpointAddress()).matches("sftp://localhost:\\d+");
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
     void doesNotKnowAddressOfConnectedCustomClient() {
         FTPClient connected = mock(FTPClient.class);
         when(connected.isConnected()).thenReturn(true);

@@ -42,4 +42,20 @@ class SshEndpointAddressTest {
         server.setPort(0);
         assertThat(server.getEndpointAddress()).isNull();
     }
+
+    @Test
+    void knowsBoundPortOfServerWithDynamicPort() {
+        SshServer server = new SshServer();
+        server.setUser("user");
+        server.setPassword("password");
+        server.setPort(0);
+
+        assertThat(server.getEndpointAddress()).isNull();
+        server.start();
+        try {
+            assertThat(server.getEndpointAddress()).matches("ssh://localhost:\\d+");
+        } finally {
+            server.stop();
+        }
+    }
 }

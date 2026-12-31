@@ -51,6 +51,20 @@ class MailEndpointAddressTest {
     }
 
     @Test
+    void knowsBoundPortOfServerWithDynamicPort() {
+        MailServer server = new MailServer();
+        server.setPort(0);
+
+        assertThat(server.getEndpointAddress()).isNull();
+        server.start();
+        try {
+            assertThat(server.getEndpointAddress()).matches("smtp://localhost:\\d+");
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
     void doesNotKnowPortOfCustomServer() {
         MailServer server = new MailServer();
         server.setSmtpServer(mock(GreenMail.class));
