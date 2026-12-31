@@ -85,6 +85,19 @@ class TestFlowReporterDisabledTest {
     }
 
     @Test
+    void removesEarlierEntryWhenReportIsDisabled() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        systemProperties.set("citrus.test.flow.report.enabled", "true");
+        FlowReportFixture enabled = new FlowReportFixture(reporter, "same-name", step("recorded")).execute();
+        assertThat(enabled.entry().getActions()).extracting(TestActionResult::getName).containsExactly("recorded");
+
+        systemProperties.set("citrus.test.flow.report.enabled", "false");
+        new FlowReportFixture(reporter, "same-name", step("ignored")).execute();
+
+        assertThat(reporter.getFlowReport().get("same-name")).isEmpty();
+    }
+
+    @Test
     void keepsRecordingWhenReportIsDisabledDuringTest() {
         systemProperties.set("citrus.test.flow.report.enabled", "true");
         FlowReportFixture fixture = new FlowReportFixture("disabled-later",

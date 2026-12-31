@@ -89,8 +89,8 @@ import org.citrusframework.util.yaml.YamlStringBuilder;
  * <p>
  * The reporter is shared by all tests, which may run concurrently. Each test case run records into its own report entry,
  * so concurrent runs of tests with the same name do not mix their actions. The report holds one entry per test name:
- * the entry of the run that started or completed most recently. The reporter ignores a test that starts while the report
- * is disabled.
+ * the entry of the run that started or completed most recently. A test that starts while the report is disabled records
+ * nothing and removes an earlier entry with the same name.
  */
 public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestContextAwareListener, TestActionListener, TestActionContainerListener,
         TestVariableListener, ShutdownPhase {
@@ -365,10 +365,6 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         /** Gets the nested executions of all executions of the given container. */
         private synchronized List<NestedExecution> nestedExecutionsOf(TestActionContainer container) {
             return List.copyOf(nestedExecutions.getOrDefault(container, List.of()));
-        }
-
-        private synchronized int countNestedExecutionsOf(TestActionContainer container) {
-            return nestedExecutions.getOrDefault(container, List.of()).size();
         }
 
         private synchronized void suppressFailureCandidates(NestedExecution execution) {
@@ -875,11 +871,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             return new RenderSelection(List.of(), false);
         }
         boolean legacyFallback = containerExecution == null;
+        List<NestedExecution> recorded = run.nestedExecutionsOf(container);
         if (containerExecution != null) {
-            int recorded = run.countNestedExecutionsOf(container);
             List<NestedExecution> linked = run.nestedExecutionsOf(containerExecution);
             boolean nested = containerExecution.parent() != null;
-            if (nested && !linked.isEmpty() || containerExecution.started && linked.size() < recorded) {
+            if (nested && !linked.isEmpty() || containerExecution.started && linked.size() < recorded.size()) {
                 // Recorded children that are not linked belong to other executions of the same container.
                 return new RenderSelection(linked, false);
             }
@@ -889,7 +885,6 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             legacyFallback = nested;
         }
 
-        List<NestedExecution> recorded = run.nestedExecutionsOf(container);
         List<TestAction> executed = container.getExecutedActions();
         if (recorded.size() == executed.size()) {
             return new RenderSelection(recorded, legacyFallback);
@@ -1324,6 +1319,8 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         TestRun run = startRun(test);
         if (run != null) {
             flowReport.add(test.getName(), run.reportEntry);
+        } else {
+            flowReport.remove(test.getName());
         }
     }
 
@@ -1398,6 +1395,10 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         public void add(String name, ReportEntry entry) {
             entries.put(name, entry);
+        }
+
+        void remove(String name) {
+            entries.remove(name);
         }
 
         public Optional<ReportEntry> get(String name) {

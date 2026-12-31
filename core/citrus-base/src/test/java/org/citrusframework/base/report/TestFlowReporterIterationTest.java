@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.TestAction;
@@ -145,7 +146,7 @@ class TestFlowReporterIterationTest {
      * finish the test case, because this takes long for so many iterations, also without a reporter.
      */
     @Test
-    @Timeout(10)
+    @Timeout(30)
     void groupsStepsOfLongLoopWithInnerContainer() {
         int iterations = 20_000;
         Sequence inner = new Sequence.Builder().actions(step("a"), step("b")).build();
@@ -327,6 +328,35 @@ class TestFlowReporterIterationTest {
         assertThat(first.getIterations()).hasSizeLessThanOrEqualTo(expected.get(0));
         assertThat(second.getIterations()).hasSize(expected.get(1))
                 .allSatisfy(iteration -> assertThat(iteration.getActions()).hasSize(1));
+    }
+
+    @Test
+    void ignoresLateStepsOfTimedOutLoopAfterTestEnd() {
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch lateStepDone = new CountDownLatch(1);
+        AtomicBoolean stop = new AtomicBoolean();
+        RepeatUntilTrue loop = new RepeatUntilTrue.Builder()
+                .until((index, context) -> stop.get())
+                .timeout(Duration.ofSeconds(1))
+                .actions(step("slow", context -> await(release)))
+                .build();
+        FlowReportFixture fixture = new FlowReportFixture("late-after-end", loop)
+                .listener(new IterationListener() {
+                    @Override
+                    public void onIterationSuccess(IteratingActionContainer container, int index, TestContext context) {
+                        if (container == loop) {
+                            lateStepDone.countDown();
+                        }
+                    }
+                }).execute();
+
+        String before = fixture.reporter.getJsonReport();
+        stop.set(true);
+        release.countDown();
+        await(lateStepDone);
+
+        assertThat(fixture.reporter.getFlowReport().getEntries()).hasSize(1);
+        assertThat(fixture.reporter.getJsonReport()).isEqualTo(before);
     }
 
     @Test

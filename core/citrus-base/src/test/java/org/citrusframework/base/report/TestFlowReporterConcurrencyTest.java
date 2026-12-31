@@ -102,6 +102,31 @@ class TestFlowReporterConcurrencyTest {
         });
     }
 
+    @Test
+    void shouldRecordNestedStepsOfConcurrentSameNamedTests() throws InterruptedException {
+        TestFlowReporter reporter = new TestFlowReporter();
+        AtomicInteger ids = new AtomicInteger();
+
+        List<Throwable> errors = runConcurrently(() -> {
+            for (int run = 0; run < 20; run++) {
+                String prefix = "run" + ids.incrementAndGet() + "-";
+                new FlowReportFixture(reporter, TEST_NAME,
+                        new Parallel.Builder().actions(loop(prefix + "a"), loop(prefix + "b"), loop(prefix + "c")).build()).execute();
+            }
+        });
+
+        assertThat(errors).isEmpty();
+        TestActionResult parallel = publishedEntry(reporter).getActions().get(0);
+        assertThat(parallel.isSuccess()).isTrue();
+        assertThat(parallel.getActions()).hasSize(3);
+        String firstStep = stepNames(parallel.getActions().get(0)).get(0).get(0);
+        String prefix = firstStep.substring(0, firstStep.length() - "a1".length());
+        assertThat(parallel.getActions()).extracting(TestFlowReporterConcurrencyTest::stepNames).containsExactlyInAnyOrder(
+                Collections.nCopies(10, List.of(prefix + "a1", prefix + "a2")),
+                Collections.nCopies(10, List.of(prefix + "b1", prefix + "b2")),
+                Collections.nCopies(10, List.of(prefix + "c1", prefix + "c2")));
+    }
+
     private static Iterate loop(String name) {
         return new Iterate.Builder().times(10).actions(
                 new Sequence.Builder().actions(step(name + "1"), step(name + "2")).build()).build();
