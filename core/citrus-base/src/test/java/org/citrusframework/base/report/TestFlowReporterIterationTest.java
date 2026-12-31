@@ -140,6 +140,25 @@ class TestFlowReporterIterationTest {
                 List.of("0.a", "1.b", "2.c"));
     }
 
+    /**
+     * The timeout fails when the reporter searches all steps of the test for each inner container. The test does not
+     * finish the test case, because this takes long for so many iterations, also without a reporter.
+     */
+    @Test
+    @Timeout(10)
+    void groupsStepsOfLongLoopWithInnerContainer() {
+        int iterations = 20_000;
+        Sequence inner = new Sequence.Builder().actions(step("a"), step("b")).build();
+        FlowReportFixture fixture = new FlowReportFixture("long-loop",
+                new Iterate.Builder().times(iterations).actions(inner).build());
+        fixture.test.execute(fixture.context);
+
+        List<TestActionResult> recorded = fixture.action(0).getIterations();
+        assertThat(recorded).hasSize(iterations);
+        assertThat(recorded).allSatisfy(iteration -> assertThat(iteration.getActions()).singleElement()
+                .satisfies(sequence -> assertThat(steps(sequence)).containsExactly("0.a", "1.b")));
+    }
+
     @Test
     void groupsStepsWhenSameContainerRunsTwiceInTest() {
         RepeatOnErrorUntilTrue retry = retry(3, step("a"), failing("b", 1), step("c"));
