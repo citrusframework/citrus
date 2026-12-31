@@ -28,6 +28,7 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jms.endpoint.resolver.DynamicDestinationNameResolver;
 import org.citrusframework.jms.message.JmsMessageConverter;
 import org.citrusframework.jms.message.JmsMessageHeaderMapper;
+import org.citrusframework.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jms.core.JmsTemplate;
@@ -81,6 +82,36 @@ public class JmsEndpointConfiguration extends AbstractPollableEndpointConfigurat
 
     /** Enable/disable filtering of Citrus internal headers */
     private boolean filterInternalHeaders = true;
+
+    /**
+     * Gets the name of the queue or topic that this endpoint uses, also when only the JMS template knows it. Does not create
+     * the JMS template.
+     * @return the name, or null when it is not known
+     */
+    String getConfiguredDestinationName() {
+        if (destination != null) {
+            return nameOf(destination);
+        } else if (StringUtils.hasText(destinationName)) {
+            return destinationName;
+        } else if (jmsTemplate == null) {
+            return null;
+        } else if (jmsTemplate.getDefaultDestination() != null) {
+            return nameOf(jmsTemplate.getDefaultDestination());
+        }
+
+        return jmsTemplate.getDefaultDestinationName();
+    }
+
+    private static String nameOf(Destination destination) {
+        try {
+            if (destination instanceof Queue queue) {
+                return queue.getQueueName();
+            }
+            return destination instanceof Topic topic ? topic.getTopicName() : null;
+        } catch (JMSException e) {
+            return null;
+        }
+    }
 
     /**
      * Get the destination name (either a queue name or a topic name).

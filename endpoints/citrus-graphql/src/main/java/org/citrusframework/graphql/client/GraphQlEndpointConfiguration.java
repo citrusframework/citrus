@@ -56,6 +56,19 @@ public class GraphQlEndpointConfiguration extends HttpEndpointConfiguration {
         return hasPath(requestUrl) ? "" : DEFAULT_PATH;
     }
 
+    /**
+     * Appends the GraphQL path to a URL, with one slash in between.
+     * @param url the URL, can be null
+     * @return the URL with the path, or null when there is no URL
+     */
+    public static String appendPath(String url, String path) {
+        if (url == null || path == null || path.isEmpty()) {
+            return url;
+        }
+
+        return url.replaceAll("/+$", "") + "/" + path.replaceAll("^/+", "");
+    }
+
     public void setPath(String path) {
         this.path = path;
     }

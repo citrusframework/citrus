@@ -238,6 +238,7 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
     private Message receive(TestContext context) {
         Endpoint messageEndpoint = getOrCreateEndpoint(context);
         reportDetails().endpointName(messageEndpoint);
+        reportDetails().endpointAddress(messageEndpoint, context);
         long timeout = getReceiveTimeout(messageEndpoint);
         logWaiting(messageEndpoint, timeout);
         return messageEndpoint.createConsumer().receive(context, timeout);
@@ -263,6 +264,7 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
 
         Endpoint messageEndpoint = getOrCreateEndpoint(context);
         reportDetails().endpointName(messageEndpoint);
+        reportDetails().endpointAddress(messageEndpoint, context);
         Consumer consumer = messageEndpoint.createConsumer();
         if (consumer instanceof SelectiveConsumer) {
             long timeout = getReceiveTimeout(messageEndpoint);

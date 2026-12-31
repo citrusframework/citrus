@@ -29,6 +29,7 @@ import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.dsl.DefaultTestActions;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.kafka.endpoint.selector.KafkaMessageSelector;
 import org.citrusframework.kafka.endpoint.selector.KafkaMessageSelectorFactory;
 import static java.lang.Boolean.TRUE;
@@ -47,7 +48,7 @@ import static org.springframework.util.CollectionUtils.isEmpty;
  *
  * @since 2.8
  */
-public class KafkaEndpoint extends AbstractEndpoint implements InitializingPhase, ShutdownPhase {
+public class KafkaEndpoint extends AbstractEndpoint implements AddressableEndpoint, InitializingPhase, ShutdownPhase {
 
     /**
      * Cached producer or consumer
@@ -162,6 +163,11 @@ public class KafkaEndpoint extends AbstractEndpoint implements InitializingPhase
     @Override
     public KafkaEndpointConfiguration getEndpointConfiguration() {
         return (KafkaEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getTopic();
     }
 
     @Override

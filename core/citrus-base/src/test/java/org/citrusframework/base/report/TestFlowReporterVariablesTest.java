@@ -243,7 +243,7 @@ class TestFlowReporterVariablesTest {
                 .process(new MessageHeaderVariableExtractor.Builder().header("operation", "${kind}").build()).build()).execute();
 
         assertThat(details(fixture.action(0)))
-                .containsExactly("endpoint.name=orders", "endpoint.direction=inbound", "variables.kind=create");
+                .containsExactly("endpoint.name=orders", "endpoint.direction=inbound", "endpoint.address=orders", "variables.kind=create");
     }
 
     @Test

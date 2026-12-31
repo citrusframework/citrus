@@ -459,7 +459,8 @@ A test action can also tell what it did. The property `details` holds an ordered
   "duration": 250,
   "details": [
     { "name": "endpoint.name", "value": "orderClient" },
-    { "name": "endpoint.direction", "value": "outbound" }
+    { "name": "endpoint.direction", "value": "outbound" },
+    { "name": "endpoint.address", "value": "http://localhost:8080/orders" }
   ]
 }
 ----
@@ -485,6 +486,10 @@ The following test actions provide details. A failed test action lists the detai
 |
 | `endpoint.uri`
 | The endpoint URI. Present only when the test action uses an endpoint URI instead of an endpoint, and the URI has no functions.
+
+|
+| `endpoint.address`
+| The address that is configured for the endpoint, see <<test-flow-report-addresses>>.
 
 | `sql`, `sql-query`, `plsql`
 | `statement`
@@ -625,6 +630,67 @@ public class PublishAction implements TestAction, TestActionDetailsAware {
 
 The report reads the details after the test action has finished or failed.
 
+[[test-flow-report-addresses]]
+==== Endpoint addresses
+
+The detail `endpoint.address` tells where the endpoint of a `send` or `receive` is. It is the remote side of a client, or the
+place where a server listens.
+
+|===
+|Endpoint |Address
+
+| HTTP, SOAP and WebSocket client
+| The request URL.
+
+| GraphQL client
+| The request URL with the GraphQL path.
+
+| gRPC client
+| The target, for example `localhost:9090`.
+
+| HTTP, SOAP, GraphQL and WebSocket server
+| The URL with port and path on `localhost`. Not present when the server uses a connector of its own, for example for HTTPS.
+
+| gRPC server
+| The port on `localhost`.
+
+| JMS, Kafka
+| The name of the queue or topic.
+
+| Vert.x
+| The event bus address.
+
+| Apache Camel
+| The Camel endpoint URI.
+
+| Direct endpoint, Spring Integration
+| The name of the message queue or channel.
+|===
+
+* The address is the one that is configured. A message can go to another address because of its headers, for example with a
+request path, a Kafka topic or a JMS destination name. These headers are in the message of the report. A `send` with the
+header `citrus_endpoint_uri` has no address when the header points to another endpoint.
+* Query parameters are removed from URI addresses, and a user name and password in an address are masked. An address that can
+have a password which the report does not recognize is left out.
+* The address is left out when it has a function, because a function can give another result each time.
+
+An endpoint of your own shows its address when it implements the interface `org.citrusframework.endpoint.AddressableEndpoint`:
+
+[source,java]
+----
+public class PublishEndpoint extends AbstractEndpoint implements AddressableEndpoint {
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getTopic();
+    }
+
+    // more methods of the endpoint
+}
+----
+
+The method returns `null` when the address is not known. It must not open a connection.
+
 [[test-flow-report-variables]]
 ==== Test variables
 
@@ -642,6 +708,7 @@ value from a message or in a script:
   "details": [
     { "name": "endpoint.name", "value": "orderClient" },
     { "name": "endpoint.direction", "value": "inbound" },
+    { "name": "endpoint.address", "value": "http://localhost:8080/orders" },
     { "name": "variables.orderId", "value": "1001" },
     { "name": "variables.accessPassword", "value": "****" }
   ]

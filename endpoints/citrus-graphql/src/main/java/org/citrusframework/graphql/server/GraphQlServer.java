@@ -90,4 +90,9 @@ public class GraphQlServer extends HttpServer {
     public void setStrict(boolean strict) {
         this.strict = strict;
     }
+
+    @Override
+    public String getEndpointAddress() {
+        return GraphQlEndpointConfiguration.appendPath(super.getEndpointAddress(), path);
+    }
 }
