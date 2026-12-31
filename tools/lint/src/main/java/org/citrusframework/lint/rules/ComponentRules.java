@@ -41,49 +41,135 @@ public final class ComponentRules {
     private JsonNode containers;
     private JsonNode endpoints;
     private JsonNode matchers;
+    private Diagnostic catalogError;
 
     public ComponentRules(Source source) {
         this.source = source;
     }
 
-    public List<Diagnostic> check(ActionNode node, CatalogBundle assets) {
-        return check(node, assets, false);
+    /** The finding that reports a catalog which cannot be loaded, or null when the catalog is available. */
+    public Diagnostic catalogError(CatalogBundle assets) {
+        ensureCatalog(assets);
+        return catalogError;
     }
 
-    public List<Diagnostic> checkContainer(ActionNode node, CatalogBundle assets) {
-        return check(node, assets, true);
+    private boolean ensureCatalog(CatalogBundle assets) {
+        if (loaded == assets) {
+            return true;
+        }
+        try {
+            actions = assets.entries("actions");
+            containers = assets.entries("containers");
+            endpoints = assets.entries("endpoints");
+            matchers = assets.entries("validationMatcher");
+            loaded = assets;
+            catalogError = null;
+            return true;
+        } catch (IOException e) {
+            catalogError = Diagnostic.at(Rule.LINT_CATALOG, source.path(), e.getMessage());
+            return false;
+        }
     }
 
-    private List<Diagnostic> check(ActionNode node, CatalogBundle assets, boolean containerOnly) {
-        if (loaded != assets) {
-            try {
-                actions = assets.entries("actions");
-                containers = assets.entries("containers");
-                endpoints = assets.entries("endpoints");
-                matchers = assets.entries("validationMatcher");
-                loaded = assets;
-            } catch (IOException e) {
-                return List.of(Diagnostic.at(Rule.LINT_CATALOG, source.path(), e.getMessage()));
-            }
+    /** True when the action or container name of the node is known in the catalog. */
+    public boolean known(ActionNode node, CatalogBundle assets, boolean containerOnly) {
+        if (!ensureCatalog(assets)) {
+            return false;
         }
         String key = YamlSpelling.property(node.kind());
-        boolean known = !containerOnly && source.format() == Source.Format.XML
+        return !containerOnly && source.format() == Source.Format.XML
                 ? assets.isXmlAction(node.kind())
                 : containers.has(key) || (!containerOnly && actions.has(key));
-        if (!known) {
-            return List.of(Diagnostic.at(containerOnly ? Rule.CONTAINER_UNKNOWN : Rule.ACTION_UNKNOWN,
-                    source, node.span(), (containerOnly ? "Unknown container '" : "Unknown action '") + node.kind() + "'"));
+    }
+
+    /** The finding for a node in a container slot whose name is not in the catalog. */
+    public List<Diagnostic> checkContainer(ActionNode node, CatalogBundle assets) {
+        if (known(node, assets, true)) {
+            return List.of();
+        }
+        var error = catalogError(assets);
+        if (error != null) {
+            return List.of(error);
+        }
+        return List.of(Diagnostic.at(Rule.CONTAINER_UNKNOWN, source, node.span(),
+                "Unknown container '" + node.kind() + "'"));
+    }
+
+    /** Findings for endpoint types of the create-endpoint node that are not in the catalog. */
+    public List<Diagnostic> endpointTypes(ActionNode node, CatalogBundle assets) {
+        if (!node.kind().equals("create-endpoint") || !ensureCatalog(assets)) {
+            return List.of();
         }
         var findings = new ArrayList<Diagnostic>();
-        if ("create-endpoint".equals(node.kind())) {
-            checkEndpoint(node, findings);
-        } else if ("receive".equals(node.kind())) {
-            for (var field : node.values()) {
-                if (field.key().equals("message") || field.key().equals("validate")) {
-                    checkMatchers(field, findings);
-                }
+        var type = node.field("type");
+        if (type.isPresent()) {
+            var value = type.get();
+            String raw = value.text();
+            int separator = raw.indexOf(':');
+            String name = separator > 0 && separator < raw.length() - 1 ? raw.substring(0, separator) : raw;
+            if (literal(name) && !endpoints.has(name) && !source.hasEndpointBuilder(name)) {
+                findings.add(Diagnostic.at(Rule.ENDPOINT_TYPE_UNKNOWN, source, value.span(),
+                        "Unknown endpoint type '" + raw + "'"));
+            }
+            return List.copyOf(findings);
+        }
+        for (var group : node.values()) {
+            if (ENDPOINT_FIELDS.contains(group.key())) {
+                continue;
+            }
+            String name = group.key().equals("web-socket") ? "websocket" : group.key();
+            if (!endpoints.has(name) && !source.hasEndpointBuilder(name)) {
+                findings.add(Diagnostic.at(Rule.ENDPOINT_TYPE_UNKNOWN, source, group.keySpan(),
+                        "Unknown endpoint type '" + name + "'"));
             }
         }
+        return List.copyOf(findings);
+    }
+
+    /** Findings for endpoint properties of the create-endpoint node that conflict with the catalog schema. */
+    public List<Diagnostic> endpointProperties(ActionNode node, CatalogBundle assets) {
+        if (!node.kind().equals("create-endpoint") || !ensureCatalog(assets)) {
+            return List.of();
+        }
+        var type = node.field("type");
+        if (type.isEmpty()) {
+            return List.of();
+        }
+        var value = type.get();
+        String raw = value.text();
+        int separator = raw.indexOf(':');
+        String name = separator > 0 && separator < raw.length() - 1 ? raw.substring(0, separator) : raw;
+        if (!endpoints.has(name)) {
+            return List.of();
+        }
+        var findings = new ArrayList<Diagnostic>();
+        var schema = endpoints.path(name).path("propertiesSchema").path("properties");
+        node.entries("properties").forEach(entry -> entry.field("value").ifPresent(valueNode ->
+                checkProperty(schema, entry.text("name"), valueNode, findings)));
+        return List.copyOf(findings);
+    }
+
+    /** The message and validate values of the receive action whose validation matchers are checked. */
+    public List<ValueNode> matcherFields(ActionNode node) {
+        if (!node.kind().equals("receive")) {
+            return List.of();
+        }
+        var fields = new ArrayList<ValueNode>();
+        for (var field : node.values()) {
+            if (field.key().equals("message") || field.key().equals("validate")) {
+                fields.add(field);
+            }
+        }
+        return List.copyOf(fields);
+    }
+
+    /** Findings for validation matchers in the given values that are not in the catalog. */
+    public List<Diagnostic> matchers(List<ValueNode> fields, CatalogBundle assets) {
+        if (!ensureCatalog(assets)) {
+            return List.of();
+        }
+        var findings = new ArrayList<Diagnostic>();
+        fields.forEach(field -> checkMatchers(field, findings));
         return List.copyOf(findings);
     }
 
@@ -126,35 +212,6 @@ public final class ComponentRules {
             }
         }
         return -1;
-    }
-
-    private void checkEndpoint(ActionNode node, List<Diagnostic> findings) {
-        var type = node.field("type");
-        if (type.isPresent()) {
-            var value = type.get();
-            String raw = value.text();
-            int separator = raw.indexOf(':');
-            String name = separator > 0 && separator < raw.length() - 1 ? raw.substring(0, separator) : raw;
-            if (literal(name) && !endpoints.has(name) && !source.hasEndpointBuilder(name)) {
-                findings.add(Diagnostic.at(Rule.ENDPOINT_TYPE_UNKNOWN, source, value.span(),
-                        "Unknown endpoint type '" + raw + "'"));
-            } else if (endpoints.has(name)) {
-                var schema = endpoints.path(name).path("propertiesSchema").path("properties");
-                node.entries("properties").forEach(entry -> entry.field("value").ifPresent(valueNode ->
-                        checkProperty(schema, entry.text("name"), valueNode, findings)));
-            }
-            return;
-        }
-        for (var group : node.values()) {
-            if (ENDPOINT_FIELDS.contains(group.key())) {
-                continue;
-            }
-            String name = group.key().equals("web-socket") ? "websocket" : group.key();
-            if (!endpoints.has(name) && !source.hasEndpointBuilder(name)) {
-                findings.add(Diagnostic.at(Rule.ENDPOINT_TYPE_UNKNOWN, source, group.keySpan(),
-                        "Unknown endpoint type '" + name + "'"));
-            }
-        }
     }
 
     // Generic endpoint properties are strings. Only compare constraints with unambiguous scalar semantics.

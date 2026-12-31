@@ -35,6 +35,7 @@ import org.citrusframework.lint.parser.Limits;
 import org.citrusframework.lint.parser.Lowering;
 import org.citrusframework.lint.parser.XmlParser;
 import org.citrusframework.lint.parser.YamlParser;
+import org.citrusframework.lint.spi.DefaultLintRuleContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +47,7 @@ class ComponentRulesTest {
     private static CatalogBundle assets;
     private ComponentRules rules;
     private Operations operations;
+    private Source source;
 
     @BeforeAll
     static void load() throws IOException {
@@ -62,18 +64,20 @@ class ComponentRulesTest {
                 "actions/trace-variables", "container/do-finally")) {
             var actions = parse(Files.readString(dir.resolve(name + ".citrus.it.xml"))).actions();
             assertFalse(actions.isEmpty(), name);
-            actions.forEach(action -> assertEquals(List.of(), rules.check(action, assets), name));
+            actions.forEach(action -> assertTrue(rules.known(action, assets, false), name));
+            actions.forEach(action -> assertEquals(List.of(), rules.endpointTypes(action, assets), name));
+            actions.forEach(action -> assertEquals(List.of(), rules.endpointProperties(action, assets), name));
         }
         var unknown = parse("<test><actions><inpoot/></actions></test>").actions().getFirst();
-        assertEquals(List.of("action-unknown"), ids(rules.check(unknown, assets)));
+        assertFalse(rules.known(unknown, assets, false));
         var receive = parse("""
                 <test><actions><receive endpoint="direct:in">
                   <message><data>@typo()@</data></message>
                 </receive></actions></test>
                 """).actions().getFirst();
-        assertEquals(List.of("matcher-unknown"), ids(rules.check(receive, assets)));
+        assertEquals(List.of("matcher-unknown"), ids(rules.matchers(rules.matcherFields(receive), assets)));
         var yaml = parse("name: t\nactions: [{inpoot: {}}]").actions().getFirst();
-        assertEquals(List.of("action-unknown"), ids(rules.check(yaml, assets)));
+        assertFalse(rules.known(yaml, assets, false));
     }
 
     @Test
@@ -106,10 +110,10 @@ class ComponentRulesTest {
                   - sequential: {actions: []}
                 """;
         var actions = parse(text).actions();
-        assertEquals(List.of("action-unknown"), ids(rules.check(actions.get(0), assets)));
+        assertFalse(rules.known(actions.get(0), assets, false));
         assertEquals(List.of("container-unknown"), ids(rules.checkContainer(actions.get(0), assets)));
-        assertEquals(List.of("endpoint-type-unknown"), ids(rules.check(actions.get(1), assets)));
-        var matcher = rules.check(actions.get(2), assets);
+        assertEquals(List.of("endpoint-type-unknown"), ids(rules.endpointTypes(actions.get(1), assets)));
+        var matcher = rules.matchers(rules.matcherFields(actions.get(2)), assets);
         assertEquals(List.of("matcher-unknown"), ids(matcher));
         assertEquals(text.indexOf("@typo"), matcher.getFirst().span().start());
         assertTrue(read(actions.get(3)).isEmpty());
@@ -143,7 +147,7 @@ class ComponentRulesTest {
                           data: "@typo('user@example.org')@ @contains(')@ @fake()@')@ @oops(')@')@"
                 """;
         var action = parse(text).actions().getFirst();
-        var findings = rules.check(action, assets);
+        var findings = rules.matchers(rules.matcherFields(action), assets);
         assertEquals(List.of("matcher-unknown", "matcher-unknown"), ids(findings));
         assertEquals(List.of("@typo('user@example.org')@", "@oops(')@')@"), findings.stream()
                 .map(issue -> text.substring(issue.span().start(), issue.span().end())).toList());
@@ -166,7 +170,8 @@ class ComponentRulesTest {
         assertEquals(List.of("ok"), symbols(actions.get(0)));
         assertTrue(read(actions.get(1)).isEmpty());
         assertEquals(List.of("target"), symbols(actions.get(2)));
-        assertEquals(List.of("arg", "function-unknown"), symbols(actions.get(3)));
+        assertEquals(List.of("arg"), symbols(actions.get(3)));
+        assertEquals(List.of("function-unknown"), ids(functionFindings()));
     }
 
     @Test
@@ -242,6 +247,13 @@ class ComponentRulesTest {
         assertEquals(List.of("@queue", "+src", "+id"), symbols(test.actions().getLast()));
     }
 
+    private List<Diagnostic> functionFindings() {
+        var checks = new FunctionChecks();
+        return checks.findings(new DefaultLintRuleContext(file, assets, List.of(), List.of(), operations.scanData()));
+    }
+
+    private DslFile file;
+
     private List<String> ids(List<Diagnostic> findings) {
         return findings.stream().map(d -> d.rule().id()).toList();
     }
@@ -265,10 +277,11 @@ class ComponentRulesTest {
 
     private TestCase parse(String text) {
         boolean xml = text.startsWith("<");
-        var source = new Source(Path.of("test"), xml ? Source.Format.XML : Source.Format.YAML, text);
+        source = new Source(Path.of("test"), xml ? Source.Format.XML : Source.Format.YAML, text);
         rules = new ComponentRules(source);
         operations = new Operations(source);
         var parsed = xml ? XmlParser.parse(source, Limits.defaults()) : YamlParser.parse(source, Limits.defaults());
-        return (TestCase) Lowering.lower(source, parsed, DslFile.Kind.TEST, List.of()).root();
+        file = (DslFile) Lowering.lower(source, parsed, DslFile.Kind.TEST, List.of());
+        return (TestCase) file.root();
     }
 }

@@ -21,12 +21,15 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.citrusframework.lint.analysis.Discovery;
+import org.citrusframework.lint.analysis.FileScan;
 import org.citrusframework.lint.analysis.Operations;
 import org.citrusframework.lint.analysis.State;
 import org.citrusframework.lint.analysis.SuiteAnalysis;
@@ -39,14 +42,17 @@ import org.citrusframework.lint.model.DslFile;
 import org.citrusframework.lint.model.Source;
 import org.citrusframework.lint.model.Span;
 import org.citrusframework.lint.report.Results;
+import org.citrusframework.lint.rules.BuiltInRules;
 import org.citrusframework.lint.rules.Rule;
 import org.citrusframework.lint.spi.CustomRules;
+import org.citrusframework.lint.spi.DefaultLintRuleContext;
 import org.citrusframework.util.ClassLoaderHelper;
 
 /** The shared entry point for local, offline DSL analysis. */
 public final class LintRunner {
     private final ClassLoader loader;
     private final CustomRules customRules;
+    private final BuiltInRules builtInRules = new BuiltInRules();
 
     public LintRunner() {
         this(LintRunner.class.getClassLoader(), ClassLoaderHelper.getContextClassLoader());
@@ -91,7 +97,9 @@ public final class LintRunner {
             var inventory = Discovery.scan(inputs, assets, excluded, inline);
             formats = inventory.formats();
             issues.addAll(inventory.issues());
+            var scans = new HashMap<Path, FileScan>();
             var templates = TemplateAnalysis.build(inventory, assets);
+            scans.putAll(templates.scans());
             issues.addAll(templates.issues());
             for (var file : inventory.files().values()) {
                 if (file.kind() != DslFile.Kind.TEMPLATE) {
@@ -103,15 +111,23 @@ public final class LintRunner {
                                 initial = initial.define(variable, false);
                             }
                         }
-                        issues.addAll(SuiteAnalysis.check(file, initial, templates, assets,
-                                new Operations(file.source(), inventory.propertyNames())));
+                        var operations = new Operations(file.source(), inventory.propertyNames());
+                        issues.addAll(SuiteAnalysis.check(file, initial, templates, assets, operations));
+                        scans.put(file.path(), operations.scanData());
                     } catch (RuntimeException e) {
                         issues.add(Diagnostic.at(Rule.LINT_INTERNAL, file.path(), "Cannot analyze test"));
                     }
                 }
             }
             for (var file : inventory.files().values()) {
-                issues.addAll(customRules.analyze(file, assets, inputs));
+                var bindings = inputs.bindings().get(file.path());
+                var variables = bindings == null ? inputs.externalVariables()
+                        : Stream.concat(inputs.externalVariables().stream(), bindings.variables().stream())
+                                .distinct().toList();
+                var context = new DefaultLintRuleContext(file, assets, variables, inputs.externalEndpoints(),
+                        scans.computeIfAbsent(file.path(), path -> new FileScan()));
+                issues.addAll(builtInRules.analyze(context));
+                issues.addAll(customRules.analyze(context));
             }
         } catch (IllegalArgumentException e) {
             issues.add(Diagnostic.at(Rule.LINT_INPUT, base, "Invalid lint input or blank external allowance"));

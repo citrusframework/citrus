@@ -53,6 +53,8 @@ public final class Operations {
             "properties", "uri", "statements", "source", "value", "args", "command", "url", "data");
     private final ComponentRules components;
     private final FunctionRules functions;
+    private final FileScan scanData = new FileScan();
+    private boolean scanFailed;
 
     private final Map<Span, List<String>> propertyNames;
 
@@ -66,15 +68,30 @@ public final class Operations {
         functions = new FunctionRules(source);
     }
 
+    /** The actions, values and expressions this instance visited while reading the file. */
+    public FileScan scanData() {
+        return scanData;
+    }
+
     public List<Operation> read(ActionNode node, CatalogBundle assets) {
+        scanFailed = false;
+        scanData.action(node);
         var result = new ArrayList<Operation>();
-        var findings = components.check(node, assets);
-        for (var issue : findings) {
-            result.add(new Finding(issue));
-            switch (issue.rule()) {
-                case Rule.ACTION_UNKNOWN, Rule.CONTAINER_UNKNOWN, Rule.LINT_CATALOG -> { return List.copyOf(result); }
-                default -> { }
+        if (!components.known(node, assets, false)) {
+            var error = components.catalogError(assets);
+            if (error != null) {
+                return List.of(new Finding(error));
             }
+            return List.of();
+        }
+        boolean failed = false;
+        if (node.kind().equals("create-endpoint")) {
+            failed |= !components.endpointTypes(node, assets).isEmpty();
+            components.endpointProperties(node, assets).forEach(issue -> result.add(new Finding(issue)));
+        } else if (node.kind().equals("receive")) {
+            var fields = components.matcherFields(node);
+            fields.forEach(scanData::matcher);
+            failed |= !components.matchers(fields, assets).isEmpty();
         }
         boolean loop = LOOPS.contains(node.kind());
         var condition = new ArrayList<Operation>();
@@ -109,7 +126,7 @@ public final class Operations {
             }
         }
 
-        boolean invalid = node.invalid() || failed(result);
+        boolean invalid = node.invalid() || failed || scanFailed || failed(result);
         for (var target : extracts) {
             var wrapped = TARGET.matcher(target.text());
             String name = wrapped.matches() ? wrapped.group(1) : target.text();
@@ -251,10 +268,11 @@ public final class Operations {
     }
 
     private List<Operation> assignment(ValueNode entry, CatalogBundle assets, boolean invalid) {
+        scanFailed = false;
         var result = new ArrayList<Operation>();
         entry.field("value").ifPresent(value -> result.addAll(inputs(value, assets)));
         entry.field("name").filter(name -> literal(name.text())).ifPresent(name ->
-                result.add(new Write(name.text(), name.span(), false, invalid || failed(result))));
+                result.add(new Write(name.text(), name.span(), false, invalid || failed(result) || scanFailed)));
         return List.copyOf(result);
     }
 
@@ -280,8 +298,13 @@ public final class Operations {
     private void scanScalar(ValueNode value, CatalogBundle assets, List<Operation> result) {
         if (!value.text().isEmpty()) {
             Expressions.variables(value).forEach(variable -> result.add(new Read(variable.name(), variable.span(), false)));
-            Expressions.scan(value).forEach(expression ->
-                    functions.check(expression, assets).forEach(issue -> result.add(new Finding(issue))));
+            var expressions = Expressions.scan(value);
+            scanData.expressions(expressions);
+            for (var expression : expressions) {
+                if (!functions.check(expression, assets).isEmpty()) {
+                    scanFailed = true;
+                }
+            }
         }
     }
 }

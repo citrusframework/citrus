@@ -36,6 +36,7 @@ public final class TemplateAnalysis implements Flow.Calls {
     // Separate reads can share a fallback source position.
     private final Map<Span, Operation.Read> reads = new IdentityHashMap<>();
     private final Map<Path, TemplateSummary> summaries = new HashMap<>();
+    private final Map<Path, FileScan> scans = new HashMap<>();
     private final List<Diagnostic> issues = new ArrayList<>();
 
     private TemplateAnalysis(Inventory inventory) {
@@ -58,8 +59,14 @@ public final class TemplateAnalysis implements Flow.Calls {
             if (!inventory.graph().cyclic().contains(path)) {
                 analysis.summaries.put(path, analysis.summarize(file.source(), template, defaults, body));
             }
+            analysis.scans.put(path, reader.scanData());
         }
         return analysis;
+    }
+
+    /** The actions, values and expressions the template analysis visited per file. */
+    public Map<Path, FileScan> scans() {
+        return Map.copyOf(scans);
     }
 
     TemplateSummary summarize(Source source, Template template, Map<String, List<Operation>> defaults,
