@@ -70,7 +70,10 @@ public class MailEndpointConfiguration extends AbstractEndpointConfiguration {
      */
     public void setHost(String host) {
         this.host = host;
-        getJavaMailProperties().setProperty("mail."+ getProtocol()+".host", host);
+        String protocol = getProtocol();
+        if (protocol != null && !protocol.isBlank()) {
+            getJavaMailProperties().setProperty("mail." + protocol + ".host", host);
+        }
     }
 
     /**
@@ -89,7 +92,12 @@ public class MailEndpointConfiguration extends AbstractEndpointConfiguration {
     public void setPort(int port) {
         this.port = port;
 
-        String portProperty = "mail." + getProtocol() + ".port";
+        String protocol = getProtocol();
+        if (protocol == null || protocol.isBlank()) {
+            return;
+        }
+
+        String portProperty = "mail." + protocol + ".port";
         if (port > 0) {
             getJavaMailProperties().setProperty(portProperty, String.valueOf(port));
         } else {
@@ -163,13 +171,36 @@ public class MailEndpointConfiguration extends AbstractEndpointConfiguration {
      * @param protocol the mailing protocol.
      */
     public void setProtocol(String protocol) {
+        String previousProtocol = this.protocol;
         this.protocol = protocol;
+
+        if (previousProtocol != null && !previousProtocol.equals(protocol)) {
+            removeHostAndPortProperties(previousProtocol);
+        }
+
+        if (protocol == null || protocol.isBlank()) {
+            return;
+        }
 
         if (host != null) {
             setHost(host);
         }
         if (port > 0) {
             setPort(port);
+        }
+    }
+
+    private void removeHostAndPortProperties(String protocol) {
+        Properties properties = getJavaMailProperties();
+
+        String hostProperty = "mail." + protocol + ".host";
+        if (host != null && host.equals(properties.getProperty(hostProperty))) {
+            properties.remove(hostProperty);
+        }
+
+        String portProperty = "mail." + protocol + ".port";
+        if (port > 0 && String.valueOf(port).equals(properties.getProperty(portProperty))) {
+            properties.remove(portProperty);
         }
     }
 
