@@ -187,12 +187,45 @@ Operational rules mean analysis could not complete, so they always fail the chec
 |`variable-duplicate` |Same variable is declared more than once. |warning
 |`variable-possibly-undefined` |Variable is defined on only some paths to a read. |warning
 |`endpoint-possibly-unresolved` |Endpoint is defined on only some paths to a read. |warning
-|`lint-input` |Input path is invalid or an external variable or endpoint allowance is blank. |operational
-|`lint-io` |Input, property resource, or lint file cannot be read. |operational
+|`lint-input` |Input path is invalid, an external variable or endpoint allowance is blank, or the rule configuration file is invalid. |operational
+|`lint-io` |Input, property resource, or rule configuration file cannot be read. |operational
 |`lint-catalog` |Bundled lint schemas or catalogs cannot be loaded. |operational
 |`lint-internal` |Parser or analysis fails unexpectedly. |operational
 |`lint-custom-rule` |Custom rule cannot be loaded or fails during analysis. |operational
 |===
+
+[[tools-lint-rule-configuration]]
+=== Configure rules
+
+Create `.citrus-lint.yaml` in the base directory, the Maven module directory, the working directory of the CLI,
+or the base directory of the MCP tool, to turn rules off or change their severity.
+The key is the rule identifier as shown in the report, the value is `off`, `warning` or `error`.
+Built-in rules and custom rules can be configured.
+
+[cols="1,3",options="header"]
+|===
+|Value |Effect
+|`off` |Removes the findings of a built-in rule. A custom rule that is `off` does not run at all.
+|`warning` or `error` |Replaces the severity of all findings of the rule, for a custom rule too.
+|===
+
+[source,yaml]
+----
+rules:
+  variable-duplicate: off
+  variable-possibly-undefined: error
+  my-custom-check: warning
+----
+
+Rules that are not listed keep the severity they have today.
+The configured severity counts for the failure thresholds and for the error and warning totals.
+
+Invalid configuration is reported as `lint-input`, so the check is incomplete and fails:
+the file cannot be parsed, has unknown keys or values, names an unknown rule identifier,
+or configures an operational rule.
+The operational rules, including `dsl-parse-error`, cannot be configured, so that an incomplete check
+cannot look like a success.
+Write `off` with or without quotes, because YAML parsers read a plain `off` as the boolean `false`.
 
 [[tools-lint-custom-rules]]
 === Custom lint rules
