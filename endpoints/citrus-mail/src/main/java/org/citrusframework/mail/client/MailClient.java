@@ -22,6 +22,7 @@ import jakarta.mail.PasswordAuthentication;
 import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.RawMessage;
@@ -38,7 +39,7 @@ import java.io.IOException;
 /**
  * @since 1.4
  */
-public class MailClient extends AbstractEndpoint implements Producer, InitializingPhase {
+public class MailClient extends AbstractEndpoint implements AddressableEndpoint, Producer, InitializingPhase {
 
     private static final Logger logger = LoggerFactory.getLogger(MailClient.class);
 
@@ -61,6 +62,20 @@ public class MailClient extends AbstractEndpoint implements Producer, Initializi
     @Override
     public MailEndpointConfiguration getEndpointConfiguration() {
         return (MailEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        MailEndpointConfiguration configuration = getEndpointConfiguration();
+        // the mail session uses these properties, not the host and port of the configuration
+        String prefix = "mail." + configuration.getProtocol();
+        String host = configuration.getJavaMailProperties().getProperty(prefix + ".host");
+        String port = configuration.getJavaMailProperties().getProperty(prefix + ".port");
+        if (!StringUtils.hasText(host)) {
+            return null;
+        }
+
+        return configuration.getProtocol() + "://" + host + (StringUtils.hasText(port) ? ":" + port : "");
     }
 
     @Override

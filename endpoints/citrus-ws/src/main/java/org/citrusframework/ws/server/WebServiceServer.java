@@ -17,6 +17,7 @@
 package org.citrusframework.ws.server;
 
 import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.report.MessageListeners;
@@ -607,14 +608,6 @@ public class WebServiceServer extends AbstractServer implements AddressableEndpo
     @Override
     public String getEndpointAddress() {
         boolean customConnector = connector != null || (connectors != null && connectors.length > 0);
-        if (customConnector || port <= 0) {
-            return null;
-        }
-
-        String baseUrl = "http://localhost:" + port;
-        if (!StringUtils.hasText(contextPath) || "/".equals(contextPath)) {
-            return baseUrl;
-        }
-        return baseUrl + (contextPath.startsWith("/") ? "" : "/") + contextPath;
+        return customConnector ? null : EndpointAddresses.appendPath(EndpointAddresses.localUrl("http", port), contextPath);
     }
 }

@@ -15,6 +15,7 @@
  */
 package org.citrusframework.graphql.client;
 
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.http.client.HttpClient;
 
 /**
@@ -38,6 +39,6 @@ public class GraphQlClient extends HttpClient {
 
     @Override
     public String getEndpointAddress() {
-        return GraphQlEndpointConfiguration.appendPath(super.getEndpointAddress(), getEndpointConfiguration().getPath());
+        return EndpointAddresses.appendPath(super.getEndpointAddress(), getEndpointConfiguration().getPath());
     }
 }

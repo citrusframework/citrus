@@ -26,6 +26,8 @@ import org.apache.ftpserver.ftplet.Ftplet;
 import org.apache.ftpserver.ftplet.UserManager;
 import org.apache.ftpserver.listener.ListenerFactory;
 import org.apache.ftpserver.usermanager.PropertiesUserManagerFactory;
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.ftp.client.FtpEndpointConfiguration;
 import org.citrusframework.base.server.AbstractServer;
@@ -34,13 +36,16 @@ import org.citrusframework.spi.Resource;
 /**
  * @since 2.0
  */
-public class FtpServer extends AbstractServer {
+public class FtpServer extends AbstractServer implements AddressableEndpoint {
 
     /** Apache ftp server */
     private FtpServerFactory serverFactory;
     private ListenerFactory listenerFactory;
     private UserManager userManager;
     private org.apache.ftpserver.FtpServer ftpServer;
+
+    /** The FTP server is not created by this endpoint, so its port is not known */
+    private boolean customServer;
 
     private final FtpEndpointConfiguration endpointConfiguration;
 
@@ -118,6 +123,12 @@ public class FtpServer extends AbstractServer {
     }
 
     @Override
+    public String getEndpointAddress() {
+        boolean otherInterface = listenerFactory != null && listenerFactory.getServerAddress() != null;
+        return customServer || otherInterface ? null : EndpointAddresses.localUrl("ftp", endpointConfiguration.getPort());
+    }
+
+    @Override
     public void initialize() {
         if (ftpServer == null) {
             if (serverFactory == null) {
@@ -138,6 +149,7 @@ public class FtpServer extends AbstractServer {
      */
     public void setFtpServer(org.apache.ftpserver.FtpServer ftpServer) {
         this.ftpServer = ftpServer;
+        this.customServer = ftpServer != null;
     }
 
     /**

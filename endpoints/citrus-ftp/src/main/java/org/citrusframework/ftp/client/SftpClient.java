@@ -29,6 +29,7 @@ import org.apache.commons.net.ftp.FTPReply;
 import org.apache.ftpserver.ftplet.DataType;
 import org.apache.sshd.client.keyverifier.KnownHostsServerKeyVerifier;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.ftp.message.FtpMessage;
 import org.citrusframework.ftp.model.CommandType;
@@ -90,6 +91,11 @@ public class SftpClient extends FtpClient {
     @Override
     public SftpEndpointConfiguration getEndpointConfiguration() {
         return (SftpEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return EndpointAddresses.url("sftp", getEndpointConfiguration().getHost(), getEndpointConfiguration().getPort());
     }
 
     @Override

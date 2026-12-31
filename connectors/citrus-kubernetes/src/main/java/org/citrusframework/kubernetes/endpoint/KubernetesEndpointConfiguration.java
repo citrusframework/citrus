@@ -16,6 +16,8 @@
 
 package org.citrusframework.kubernetes.endpoint;
 
+import java.util.Objects;
+
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.ConfigBuilder;
 import io.fabric8.kubernetes.client.DefaultKubernetesClient;
@@ -157,5 +159,17 @@ public class KubernetesEndpointConfiguration extends AbstractPollableEndpointCon
      */
     public void setJsonMapper(JsonMapper jsonMapper) {
         this.jsonMapper = jsonMapper;
+    }
+
+    /**
+     * Gets the URL of the Kubernetes API server, without creating the Kubernetes client.
+     * @return the URL, or null when it is not known
+     */
+    public String getMasterUrl() {
+        if (kubernetesClient != null) {
+            return Objects.toString(kubernetesClient.getMasterUrl(), null);
+        }
+
+        return getKubernetesClientConfig().getMasterUrl();
     }
 }

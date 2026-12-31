@@ -18,6 +18,7 @@ package org.citrusframework.graphql.server;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.graphql.client.GraphQlEndpointConfiguration;
 import org.citrusframework.graphql.document.GraphQlSchemaLoader;
 import org.citrusframework.http.server.HttpServer;
@@ -93,6 +94,6 @@ public class GraphQlServer extends HttpServer {
 
     @Override
     public String getEndpointAddress() {
-        return GraphQlEndpointConfiguration.appendPath(super.getEndpointAddress(), path);
+        return EndpointAddresses.appendPath(super.getEndpointAddress(), path);
     }
 }

@@ -28,6 +28,8 @@ import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.ftp.message.FtpMessage;
@@ -68,7 +70,7 @@ import static org.apache.commons.net.ftp.FTPReply.FILE_ACTION_OK;
 /**
  * @since 2.7.5
  */
-public class FtpClient extends AbstractEndpoint implements Producer, ReplyConsumer, InitializingPhase, ShutdownPhase {
+public class FtpClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer, InitializingPhase, ShutdownPhase {
 
     /**
      * Logger
@@ -79,6 +81,9 @@ public class FtpClient extends AbstractEndpoint implements Producer, ReplyConsum
      * Apache ftp client
      */
     private FTPClient ftpClient;
+
+    /** The FTP client was connected before it was set, so the address of its server is not known */
+    private boolean customConnection;
 
     /**
      * Store of reply messages
@@ -106,6 +111,12 @@ public class FtpClient extends AbstractEndpoint implements Producer, ReplyConsum
     @Override
     public FtpEndpointConfiguration getEndpointConfiguration() {
         return (FtpEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return customConnection ? null
+                : EndpointAddresses.url("ftp", getEndpointConfiguration().getHost(), getEndpointConfiguration().getPort());
     }
 
     @Override
@@ -537,6 +548,7 @@ public class FtpClient extends AbstractEndpoint implements Producer, ReplyConsum
      */
     public void setFtpClient(FTPClient ftpClient) {
         this.ftpClient = ftpClient;
+        this.customConnection = ftpClient != null && ftpClient.isConnected();
     }
 
     /**
