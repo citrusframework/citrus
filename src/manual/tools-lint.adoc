@@ -20,6 +20,7 @@ src/test/resources/OrderTest.citrus.yaml:[12,18] error [variable-undefined] Unde
 Lint uses bundled schemas and catalogs of built-in components.
 It checks syntax, action and function names, variable and endpoint references, and template dependencies.
 It does not run tests, load project classes, resolve Spring beans or fetch remote resources.
+To add your own checks, see <<tools-lint-custom-rules>>.
 Maven and JBang may need network access to cache the tools and dependencies on first use.
 Once cached, you can run the Maven goal offline with `mvn -o citrus:lint`.
 
@@ -124,6 +125,7 @@ jbang citrus@citrusframework/citrus lint --resource-root shared/templates \
 
 Variable names match exactly. Endpoint patterns match the entire name, are case-sensitive and support only `*` as a wildcard for zero or more characters.
 Blank entries are invalid. These settings cannot register custom actions, endpoint types, functions or matchers.
+Custom rules can add findings, but they cannot extend the catalog of known components either.
 
 Lint recognizes local endpoint builders registered under `META-INF/citrus/endpoint/builder` in the test resource directory.
 It reads registration metadata without instantiating project classes.
@@ -156,7 +158,7 @@ Incomplete checks always fail. A missing template referenced by a readable test 
 
 === Lint rules
 
-Each finding names one of the rules below.
+Each finding names one of the rules below or a <<tools-lint-custom-rules,custom rule>>.
 The default severity determines how lint reports and fails on the finding.
 Operational rules mean analysis could not complete, so they always fail the check.
 
@@ -189,4 +191,113 @@ Operational rules mean analysis could not complete, so they always fail the chec
 |`lint-io` |Input, property resource, or lint file cannot be read. |operational
 |`lint-catalog` |Bundled lint schemas or catalogs cannot be loaded. |operational
 |`lint-internal` |Parser or analysis fails unexpectedly. |operational
+|`lint-custom-rule` |Custom rule cannot be loaded or fails during analysis. |operational
 |===
+
+[[tools-lint-custom-rules]]
+=== Custom lint rules
+
+Add your own rules to check conventions of your project, for example to forbid hardcoded URLs.
+Create a separate Maven module with a dependency on `org.citrusframework:citrus-lint` and implement the `LintRule` interface.
+
+[source,java]
+----
+package com.example.lint;
+
+public class NoHardcodedUrlsRule implements LintRule {
+
+    @Override
+    public String id() {
+        return "no-hardcoded-urls";
+    }
+
+    @Override
+    public Rule.Severity severity() {
+        return Rule.Severity.WARNING;
+    }
+
+    @Override
+    public String description() {
+        return "Flags hardcoded HTTP URLs that should use variables or properties";
+    }
+
+    @Override
+    public List<Diagnostic> analyze(LintRuleContext context) {
+        var findings = new ArrayList<Diagnostic>();
+        for (var action : context.file().actions()) {
+            action.values().stream().flatMap(ValueNode::stream)
+                    .filter(value -> value.text().matches("https?://[^$].*"))
+                    .forEach(value -> findings.add(context.diagnostic(severity(), id(), value.span(),
+                            "Hardcoded URL '" + value.text() + "'")));
+        }
+        return findings;
+    }
+}
+----
+
+Register the rule with a property file in the resources of the module.
+The file name is up to you, but it must be unique on the classpath.
+
+.META-INF/citrus/lint/rule/no-hardcoded-urls
+[source,properties]
+----
+type=com.example.lint.NoHardcodedUrlsRule
+----
+
+The rule class needs a public default constructor.
+The identifier must be in kebab-case and must differ from all built-in and other custom rules.
+Every finding must use the identifier of the rule that reports it.
+
+Lint calls the rule once for each test, suite and template, after the built-in analysis.
+Files that cannot be parsed are skipped.
+The context gives read-only access to the following information.
+
+[cols="1,3",options="header"]
+|===
+|Method |Provides
+|`source()` |Path, format and original text of the file.
+|`file()` |Parsed model of the file. `file().actions()` returns all actions including nested actions, cleanup actions and suite hooks. `file().root()` gives the test, suite or template with its variables, endpoints and parameters.
+|`catalog()` |Catalog of built-in actions, containers, endpoints, functions and validation matchers.
+|`externalVariables()` |Variables supplied at runtime for this file.
+|`externalEndpoints()` |Endpoint names and patterns supplied at runtime.
+|`diagnostic(...)` |Creates a finding at the given position in the file.
+|===
+
+YAML and XML files share the same model. Action and property names use kebab-case, such as `create-variables`.
+
+Lint finds registered rules when the module is on the classpath of the tool that runs lint. No further configuration is needed.
+With Maven, add the module as a dependency of the plugin. Dependencies and test classes of the project itself are not visible to the plugin.
+
+[source,xml]
+----
+<plugin>
+  <groupId>org.citrusframework.mvn</groupId>
+  <artifactId>citrus-maven-plugin</artifactId>
+  <version>${citrus.version}</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>lint-rules</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+  </dependencies>
+</plugin>
+----
+
+With JBang, use the `--deps` option. This works for the CLI and for the <<citrus-mcp-server-tools-lint,MCP server>>.
+
+[source,shell]
+----
+jbang --deps com.example:lint-rules:1.0.0 citrus@citrusframework/citrus lint src/test/resources
+jbang --quiet --deps com.example:lint-rules:1.0.0 org.citrusframework:citrus-mcp-server:${citrus.version}:runner
+----
+
+Custom findings appear in the same report as built-in findings and count towards the same failure thresholds.
+
+[source,text]
+----
+src/test/resources/OrderTest.citrus.yaml:[4,15] warning [no-hardcoded-urls] Hardcoded URL 'http://localhost:8080'
+----
+
+A rule that cannot be loaded or throws an exception is reported as `lint-custom-rule`.
+All other rules still run, but the check is incomplete and fails.

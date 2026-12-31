@@ -17,13 +17,21 @@
 package org.citrusframework.mcp;
 
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 import io.quarkiverse.mcp.server.ToolCallException;
+import org.citrusframework.lint.model.Diagnostic;
+import org.citrusframework.lint.rules.Rule;
+import org.citrusframework.lint.spi.LintRule;
+import org.citrusframework.lint.spi.LintRuleContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -338,5 +346,60 @@ class LintToolsTest {
                 List.of(" "), null, null, null, null, null, null))
                 .isInstanceOf(ToolCallException.class)
                 .hasMessage("Source path must not be blank");
+    }
+
+    @Test
+    void shouldApplyCustomRulesFromClasspath(@TempDir Path classpath) throws Throwable {
+        withRule(classpath, () -> {
+            LintTools.LintResultInfo result = lintTools.citrus_lint_content(
+                    "name: Order\nactions:\n  - echo: {message: HELLO}\n", null, null, null, null, null, null, null);
+
+            assertThat(result.warnings()).isEqualTo(1);
+            assertThat(result.findings()).singleElement().satisfies(finding -> {
+                assertThat(finding.severity()).isEqualTo("warning");
+                assertThat(finding.rule()).isEqualTo("shouting-echo");
+                assertThat(finding.message()).isEqualTo("Do not shout");
+            });
+        });
+    }
+
+    private static void withRule(Path classpath, Executable test) throws Throwable {
+        var directory = Files.createDirectories(classpath.resolve("META-INF/citrus/lint/rule"));
+        Files.writeString(directory.resolve("shouting-echo"), "type=" + ShoutingRule.class.getName());
+        var thread = Thread.currentThread();
+        var original = thread.getContextClassLoader();
+        try (var loader = new URLClassLoader(new URL[] {classpath.toUri().toURL()}, original)) {
+            thread.setContextClassLoader(loader);
+            test.execute();
+        } finally {
+            thread.setContextClassLoader(original);
+        }
+    }
+
+    public static class ShoutingRule implements LintRule {
+        @Override
+        public String id() {
+            return "shouting-echo";
+        }
+
+        @Override
+        public Rule.Severity severity() {
+            return Rule.Severity.WARNING;
+        }
+
+        @Override
+        public String description() {
+            return "Flags echo messages in upper case";
+        }
+
+        @Override
+        public List<Diagnostic> analyze(LintRuleContext context) {
+            return context.file().actions().stream()
+                    .filter(action -> action.kind().equals("echo"))
+                    .flatMap(action -> action.field("message").stream())
+                    .filter(message -> message.text().equals(message.text().toUpperCase(Locale.ROOT)))
+                    .map(message -> context.diagnostic(severity(), id(), message.span(), "Do not shout"))
+                    .toList();
+        }
     }
 }
