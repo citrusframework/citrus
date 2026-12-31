@@ -158,11 +158,19 @@ public class MailEndpointConfiguration extends AbstractEndpointConfiguration {
     }
 
     /**
-     * Set the mailing protocol. Default is "smtp".
+     * Set the mailing protocol used to send mails, "smtp" or "smtps". Default is "smtp".
+     * Host and port that have been set before also apply to the new protocol.
      * @param protocol the mailing protocol.
      */
     public void setProtocol(String protocol) {
         this.protocol = protocol;
+
+        if (host != null) {
+            setHost(host);
+        }
+        if (port > 0) {
+            setPort(port);
+        }
     }
 
     /**

@@ -75,6 +75,8 @@ public class MailMessageConverter implements MessageConverter<MimeMailMessage, M
         try {
             Session session = Session.getInstance(endpointConfiguration.getJavaMailProperties(), endpointConfiguration.getAuthenticator());
             session.setDebug(logger.isDebugEnabled());
+            // Java mail sends with smtp unless told otherwise, property mail.transport.protocol.rfc822 still takes precedence
+            session.setProtocolForAddress("rfc822", endpointConfiguration.getProtocol());
 
             MimeMessage mimeMessage = new MimeMessage(session);
             MimeMailMessage mimeMailMessage = new MimeMailMessage(new MimeMessageHelper(mimeMessage,
