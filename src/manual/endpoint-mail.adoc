@@ -70,6 +70,25 @@ public MailClient simpleMailClient() {
 
 This is how a Citrus mail client component is defined in the Spring application context. You can use this client referenced by its id or name in your test case in a message sending action. The client defines a host and port attribute which should connect the client to some SMTP server instance.
 
+[[mail-client-endpoint-uri]]
+=== Mail client endpoint uri
+
+You can also create a mail client at test runtime using a dynamic endpoint uri. The host and optional port are part of the resource path. Additional client settings can be given as uri parameters.
+
+[source,xml]
+----
+mail:localhost:25000
+smtp://localhost:25000
+smtp://localhost?timeout=10000&username=foo&password=1234&mailMessageMapper=myMapper
+smtp://localhost:25000?protocol=smtps&username=foo&password=1234
+----
+
+The port in the uri selects the port of the mail server. When the port is omitted or set to `0` or less, Citrus uses the default port of the selected mail protocol, for example `25` for SMTP. The `protocol` parameter selects the mail protocol and defaults to `smtp`.
+
+When `username` or `password` is given as uri parameter, Citrus enables authentication on the mail session (`mail.<protocol>.auth=true`) and logs in with these credentials. If the mail server rejects the credentials, the send operation fails.
+
+NOTE: URI parameters named `username` or `password` now trigger mail authentication. Remove them when the mail server does not expect authentication.
+
 We all know mail message contents. The mail message has some general properties set by the user:
 
 [horizontal]

@@ -94,6 +94,20 @@ public class MailEndpointComponentTest {
     }
 
     @Test
+    public void testCreateClientEndpointResolvesContextVariables() {
+        MailEndpointComponent component = new MailEndpointComponent();
+        context.setVariable("mailUser", "foo");
+        context.setVariable("mailPassword", "1234");
+
+        MailClient client = (MailClient) component.createEndpoint("smtp://localhost?username=${mailUser}&password=${mailPassword}", context);
+
+        Assertions.assertEquals("foo", client.getEndpointConfiguration().getUsername());
+        Assertions.assertEquals("1234", client.getEndpointConfiguration().getPassword());
+        Assertions.assertEquals("true", client.getEndpointConfiguration().getJavaMailProperties().getProperty("mail.smtp.auth"));
+        Assertions.assertNotNull(client.getEndpointConfiguration().getAuthenticator());
+    }
+
+    @Test
     public void testCreateClientEndpointWithProtocol() {
         MailEndpointComponent component = new MailEndpointComponent();
 
