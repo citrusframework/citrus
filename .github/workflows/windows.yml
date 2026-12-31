@@ -18,8 +18,8 @@ name: windows
 
 on:
   schedule:
-    # Nightly, away from nightly.yml's 01:30 UTC run.
-    - cron: '0 3 * * *'
+    # Weekly on Monday, away from nightly.yml's 01:30 UTC run.
+    - cron: '0 3 * * 1'
   workflow_dispatch:
     inputs:
       inventory:
@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-nightly
+  group: windows-weekly
   cancel-in-progress: false
 
 jobs:
@@ -199,19 +199,19 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RESULTS: shards=${{ needs.shards.result }} compile=${{ needs.compile.result }} test=${{ needs.test.result }}
         run: |
-          gh label create windows-nightly --repo "$GITHUB_REPOSITORY" \
-            --description "Windows nightly CI failures" --color FBCA04 || true
+          gh label create windows-weekly --repo "$GITHUB_REPOSITORY" \
+            --description "Windows weekly CI failures" --color FBCA04 || true
           FAILED_JOBS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
             --paginate \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name' \
             | sort -u | paste -sd ',' - | sed 's/,/, /g')
           RESULTS=$(printf '%s\nFailed jobs: %s' "$RESULTS" "${FAILED_JOBS:-unknown}")
-          NUMBER=$(gh issue list --repo "$GITHUB_REPOSITORY" --label windows-nightly \
+          NUMBER=$(gh issue list --repo "$GITHUB_REPOSITORY" --label windows-weekly \
             --state open --limit 1 --json number --jq '.[0].number // empty')
           BODY=$(printf '%s\n\n%s\n' "$RUN_URL" "$RESULTS")
           if [ -n "$NUMBER" ]; then
             gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$BODY"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --label windows-nightly \
-              --title "Windows nightly failed ($(date -u +%F))" --body "$BODY"
+            gh issue create --repo "$GITHUB_REPOSITORY" --label windows-weekly \
+              --title "Windows weekly failed ($(date -u +%F))" --body "$BODY"
           fi
