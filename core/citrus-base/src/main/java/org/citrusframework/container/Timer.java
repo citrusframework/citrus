@@ -101,7 +101,7 @@ public class Timer extends AbstractActionContainer implements StopTimer {
                         logger.debug("Timer complete: {} iterations reached", repeatCount);
                         stopTimer();
                     }
-                } catch (Exception e) {
+                } catch (Exception | Error e) {
                     handleException(e);
                 }
             }
@@ -110,7 +110,7 @@ public class Timer extends AbstractActionContainer implements StopTimer {
                 context.setVariable(getTimerId() + INDEX_SUFFIX, String.valueOf(indexCount));
             }
 
-            private void handleException(Exception e) {
+            private void handleException(Throwable e) {
                 if (e instanceof CitrusRuntimeException) {
                     timerException = (CitrusRuntimeException) e;
                 } else {

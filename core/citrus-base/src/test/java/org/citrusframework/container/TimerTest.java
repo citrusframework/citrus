@@ -16,6 +16,8 @@
 
 package org.citrusframework.container;
 
+import java.time.Duration;
+
 import org.citrusframework.TestAction;
 import org.citrusframework.base.UnitTestSupport;
 import org.citrusframework.actions.FailAction;
@@ -28,7 +30,9 @@ import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -101,6 +105,37 @@ public class TimerTest extends UnitTestSupport {
 
         assertTimerIndex(1, timer);
         assertNotNull(timer.timerException);
+    }
+
+    @Test
+    public void shouldFailWhenNestedActionRaisesAssertionError() {
+        AssertionError error = new AssertionError("Values not equal");
+        Timer timer = createDefaultTimerWithNestedAction(false, failingWith(error));
+
+        CitrusRuntimeException exception = assertThrows(CitrusRuntimeException.class,
+                () -> assertTimeoutPreemptively(Duration.ofSeconds(5), () -> timer.execute(context)));
+
+        assertSame(error, exception.getCause());
+        assertTimerIndex(1, timer);
+    }
+
+    @Test
+    public void shouldReportAssertionErrorOfForkedTimerInTestContext() {
+        AssertionError error = new AssertionError("Values not equal");
+        Timer timer = createDefaultTimerWithNestedAction(true, failingWith(error));
+        timer.execute(context);
+
+        allowForkedTimerToComplete(defaultInterval);
+
+        assertTimerIndex(1, timer);
+        assertEquals(1, context.getExceptions().size());
+        assertSame(error, context.getExceptions().get(0).getCause());
+    }
+
+    private TestAction failingWith(Error error) {
+        return context -> {
+            throw error;
+        };
     }
 
     private Timer createDefaultTimerWithNestedActionThatFails(boolean forked) {
