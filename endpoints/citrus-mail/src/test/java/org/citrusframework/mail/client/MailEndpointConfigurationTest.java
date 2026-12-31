@@ -41,4 +41,32 @@ public class MailEndpointConfigurationTest {
 
         Assertions.assertNull(configuration.getJavaMailProperties().getProperty("mail.smtp.port"));
     }
+
+    @Test
+    public void shouldApplyHostAndPortToNewProtocol() {
+        configuration.setHost("localhost");
+        configuration.setPort(2525);
+
+        configuration.setProtocol("smtps");
+
+        Assertions.assertEquals("localhost", configuration.getJavaMailProperties().getProperty("mail.smtps.host"));
+        Assertions.assertEquals("2525", configuration.getJavaMailProperties().getProperty("mail.smtps.port"));
+        Assertions.assertNull(configuration.getJavaMailProperties().getProperty("mail.smtp.host"));
+        Assertions.assertNull(configuration.getJavaMailProperties().getProperty("mail.smtp.port"));
+    }
+
+    @Test
+    public void shouldNotKeepPropertiesWithoutProtocol() {
+        configuration.setHost("localhost");
+        configuration.setPort(2525);
+
+        configuration.setProtocol(null);
+        configuration.setHost("other");
+        configuration.setPort(2526);
+
+        Assertions.assertFalse(configuration.getJavaMailProperties().containsKey("mail.smtp.host"));
+        Assertions.assertFalse(configuration.getJavaMailProperties().containsKey("mail.smtp.port"));
+        Assertions.assertFalse(configuration.getJavaMailProperties().containsKey("mail.null.host"));
+        Assertions.assertFalse(configuration.getJavaMailProperties().containsKey("mail.null.port"));
+    }
 }

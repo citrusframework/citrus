@@ -70,6 +70,8 @@ public MailClient simpleMailClient() {
 
 This is how a Citrus mail client component is defined in the Spring application context. You can use this client referenced by its id or name in your test case in a message sending action. The client defines a host and port attribute which should connect the client to some SMTP server instance.
 
+The mail client supports the `protocol` option. Supported values are `smtp` (default) and `smtps` (TLS). When using `smtps`, the server certificate is verified. For a self-signed certificate, set the mail property `mail.smtps.ssl.trust` and, if the host name does not match, `mail.smtps.ssl.checkserveridentity=false`. Sending with `smtps` to a plain SMTP server fails; use `smtp` there. The Java mail property `mail.transport.protocol.rfc822` overrides the configured protocol.
+
 [[mail-client-endpoint-uri]]
 === Mail client endpoint uri
 

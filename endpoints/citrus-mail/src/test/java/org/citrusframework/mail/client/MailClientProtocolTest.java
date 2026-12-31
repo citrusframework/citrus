@@ -19,6 +19,7 @@ package org.citrusframework.mail.client;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetup;
 import jakarta.mail.AuthenticationFailedException;
+import jakarta.mail.NoSuchProviderException;
 import jakarta.mail.internet.MimeMessage;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
@@ -50,6 +51,18 @@ public class MailClientProtocolTest extends AbstractUnitTest {
     @AfterEach
     public void stopServer() {
         server.stop();
+    }
+
+    @Test
+    public void shouldFailForUnsupportedProtocol() {
+        MailClient client = smtpsClient(server.getSmtps().getPort())
+                .protocol("invalid")
+                .initialize()
+                .build();
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class, () -> send(client));
+        Assertions.assertInstanceOf(NoSuchProviderException.class, exception.getCause());
+        Assertions.assertEquals(0, server.getReceivedMessages().length);
     }
 
     @Test
@@ -91,9 +104,10 @@ public class MailClientProtocolTest extends AbstractUnitTest {
 
     @Test
     public void shouldPreferTransportSetInMailProperties() throws Exception {
-        MailClientBuilder builder = smtpsClient(server.getSmtps().getPort());
+        MailClientBuilder builder = smtpsClient(server.getSmtp().getPort());
         Properties properties = builder.build().getEndpointConfiguration().getJavaMailProperties();
         properties.setProperty("mail.transport.protocol.rfc822", "smtp");
+        properties.setProperty("mail.smtp.host", "localhost");
         properties.setProperty("mail.smtp.port", String.valueOf(server.getSmtp().getPort()));
 
         send(builder.initialize().build());
