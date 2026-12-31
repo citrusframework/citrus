@@ -343,7 +343,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         private synchronized void addNestedExecution(NestedExecution execution) {
             nestedExecutions.computeIfAbsent(execution.container(), key -> new ArrayList<>()).add(execution);
-            execution.parent().nestedExecutions.add(execution);
+            if (execution.parent() != null) {
+                execution.parent().nestedExecutions.add(execution);
+            }
         }
 
         private synchronized void discardNestedExecution(NestedExecution execution) {
@@ -351,7 +353,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 executions.remove(execution);
                 return executions.isEmpty() ? null : executions;
             });
-            execution.parent().nestedExecutions.remove(execution);
+            if (execution.parent() != null) {
+                execution.parent().nestedExecutions.remove(execution);
+            }
         }
 
         private synchronized List<NestedExecution> nestedExecutionsOf(NestedExecution parent) {
