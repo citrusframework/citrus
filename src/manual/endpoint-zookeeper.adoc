@@ -167,14 +167,46 @@ public void testZookeeper() {
               ]]>
             </zookeeper:result>
           </zookeeper:expect>
-        </zookeeper:getData>
+        </zookeeper:get>
 
         <zookeeper:set zookeeper-client="zookeeperClient" path="/${randomString}">
           <zookeeper:data>bar</zookeeper:data>
-        </zookeeper:setData>
+        </zookeeper:set>
     </actions>
   </testcase>
 </spring:beans>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: ZookeeperNodeTest
+variables:
+  - name: nodeName
+    value: "citrus:randomString(10)"
+actions:
+  - zookeeper:
+      client: zookeeperClient
+      create:
+        path: '/${nodeName}'
+        data: "foo"
+        mode: PERSISTENT
+        acl: OPEN_ACL_UNSAFE
+      validate:
+        - path: $.responseData.path
+          value: '/${nodeName}'
+  - zookeeper:
+      client: zookeeperClient
+      get:
+        path: '/${nodeName}'
+      validate:
+        - path: $.responseData.data
+          value: "foo"
+  - zookeeper:
+      client: zookeeperClient
+      set:
+        path: '/${nodeName}'
+        data: "bar"
 ----
 
 NOTE: We added the Zookeeper specific namespace with prefix *zookeeper:* in the Spring XML application context,

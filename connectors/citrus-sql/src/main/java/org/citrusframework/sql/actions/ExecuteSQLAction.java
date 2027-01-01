@@ -79,8 +79,10 @@ public class ExecuteSQLAction extends AbstractDatabaseConnectingTestAction {
             throw new CitrusRuntimeException("No JdbcTemplate configured for sql execution!");
         }
 
+        SqlDetails sqlDetails = new SqlDetails(reportDetails(), statements.size());
         for (String statement : statements) {
             try {
+                sqlDetails.next(statement);
                 final String toExecute;
 
                 if (statement.trim().endsWith(";")) {
@@ -93,10 +95,13 @@ public class ExecuteSQLAction extends AbstractDatabaseConnectingTestAction {
                     logger.debug("Executing SQL statement: " + toExecute);
                 }
 
+                sqlDetails.resolved(toExecute);
                 getJdbcTemplate().execute(toExecute);
+                sqlDetails.succeeded();
 
                 logger.debug("SQL statement execution successful");
             } catch (Exception e) {
+                sqlDetails.failed(e);
                 if (ignoreErrors) {
                     logger.error("Ignoring error while executing SQL statement: " + e.getLocalizedMessage());
                 } else {

@@ -59,6 +59,13 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
     }
 
     @XmlAttribute
+    public void setBackground(Boolean background) {
+        if (background != null) {
+            delegate.background(background);
+        }
+    }
+
+    @XmlAttribute
     public void setIndex(Integer index) {
         this.index = index;
     }

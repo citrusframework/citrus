@@ -273,9 +273,12 @@ class TestFlowReporterExecutionTest {
         assertThat(fixture.entry().getIntegrations())
                 .extracting(result -> result.getResource().getName())
                 .containsExactly("receive-resource-1", "receive-resource-2");
+        assertThat(fixture.entry().getActions().get(0).getActions())
+                .extracting(TestActionResult::getPath)
+                .containsExactly("actions.0.parallel.actions.0.receive");
         assertThat(fixture.entry().getActions().get(1).getActions())
                 .extracting(TestActionResult::getPath)
-                .containsExactly("actions.1.parallel.actions.0.receive", "actions.1.parallel.actions.1.receive");
+                .containsExactly("actions.1.parallel.actions.0.receive");
     }
 
     @Test
@@ -382,7 +385,7 @@ class TestFlowReporterExecutionTest {
         reporter.onTestFailure(test, failure);
 
         TestFlowReporter.ReportEntry entry = reporter.getFlowReport().get("skipped-before").orElseThrow();
-        assertThat(entry.getBeforeTestActions()).isEmpty();
+        assertThat(entry.getBeforeTestActions()).extracting(TestActionResult::getStatus).containsExactly(TestResult.RESULT.SKIP);
         TestActionResult nested = entry.getActions().get(0).getActions().get(0);
         assertThat(nested.getError()).isEqualTo("receive-error-1");
         assertThat(entry.getResult().getFailedActionName()).isEqualTo("receive");

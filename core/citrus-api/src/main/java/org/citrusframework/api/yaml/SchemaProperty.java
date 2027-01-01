@@ -49,6 +49,12 @@ public @interface SchemaProperty {
     String name() default "";
 
     /**
+     * Zero-based position of the property in the function or validation matcher invocation.
+     * A negative value means the position is unspecified.
+     */
+    int position() default -1;
+
+    /**
      * Title of the property
      */
     String title() default "";

@@ -17,6 +17,8 @@
 package org.citrusframework;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -25,8 +27,11 @@ import java.util.Map;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
+import org.citrusframework.report.ReportMasker;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -39,6 +44,55 @@ public class TestActionResultTest {
         var fixture = new TestActionResult("echo", "actions.0.echo");
 
         assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"echo\", \"path\": \"actions.0.echo\" }");
+    }
+
+    @Test
+    public void shouldWriteStatusAndTimes() {
+        var fixture = new TestActionResult("echo", "actions.0.echo");
+        fixture.setStatus(TestResult.RESULT.SUCCESS);
+        fixture.setStartTime(Instant.parse("2026-01-15T10:15:30.000987Z"));
+        fixture.setDuration(Duration.ofNanos(250_900_000));
+
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"echo\", \"path\": \"actions.0.echo\", \"status\": \"SUCCESS\", " +
+                "\"startTime\": \"2026-01-15T10:15:30.000Z\", \"duration\": 250 }");
+        Map<String, Object> yaml = new Yaml().load(fixture.toYaml());
+        assertThat(yaml).containsEntry("status", "SUCCESS")
+                .containsEntry("startTime", "2026-01-15T10:15:30.000Z")
+                .containsEntry("duration", 250);
+    }
+
+    @Test
+    public void shouldWriteDetailsInOrder() {
+        var fixture = new TestActionResult("echo", "actions.0.echo");
+        fixture.setDetails(List.of(new TestActionDetail("b", "say \"hi\"\n"), new TestActionDetail("a", "2"),
+                new TestActionDetail("password", "topsecret")));
+
+        assertThat(fixture.toJson()).isEqualTo("{ \"name\": \"echo\", \"path\": \"actions.0.echo\", " +
+                "\"details\": [ { \"name\": \"b\", \"value\": \"say \\\"hi\\\"\\n\" }," +
+                "{ \"name\": \"a\", \"value\": \"2\" },{ \"name\": \"password\", \"value\": \"topsecret\" } ] }");
+        ReportMasker masker = new ReportMasker(null);
+        Map<String, Object> json = new Yaml().load(fixture.toJson(masker));
+        Map<String, Object> yaml = new Yaml().load(fixture.toYaml(masker));
+        assertThat(json.get("details")).isEqualTo(List.of(
+                Map.of("name", "b", "value", "say \"hi\"\n"),
+                Map.of("name", "a", "value", "2"),
+                Map.of("name", "password", "value", "****")));
+        assertThat(yaml.get("details")).isEqualTo(json.get("details"));
+    }
+
+    @Test
+    public void shouldTellStatus() {
+        var fixture = new TestActionResult("echo", "actions.0.echo");
+        assertThat(fixture.isSuccess()).isTrue();
+
+        fixture.setStatus(TestResult.RESULT.SKIP);
+        assertThat(fixture.isSkipped()).isTrue();
+        assertThat(fixture.isSuccess()).isFalse();
+        assertThat(fixture.isFailed()).isFalse();
+
+        fixture.setStatus(TestResult.RESULT.FAILURE);
+        assertThat(fixture.isFailed()).isTrue();
+        assertThat(fixture.isSuccess()).isFalse();
     }
 
     @Test
@@ -462,5 +516,48 @@ public class TestActionResultTest {
     public void toYamlWithoutValidationFields() {
         assertThat(new TestActionResult("echo", "given.1.echo").toYaml())
                 .doesNotContain("expected").doesNotContain("actual").doesNotContain("validator");
+    }
+
+    @Test
+    public void specialCharactersInNamesCanBeParsed() {
+        String name = "echo \"a, b\" C:\\dir\n\u0001";
+        String header = "X-\"Quoted\"\\";
+        TestActionResult result = new TestActionResult(name, "actions.0." + name);
+        var message = mock(Message.class);
+        when(message.getHeaders()).thenReturn(Map.of(header, "foo"));
+        when(message.getPayload(String.class)).thenReturn("Hello");
+        result.setMessage(message);
+
+        JsonNode json = JsonMapper.shared().readTree(result.toJson());
+        assertThat(json.at("/name").asString()).isEqualTo(name);
+        assertThat(json.at("/path").asString()).isEqualTo("actions.0." + name);
+        assertThat(json.at("/message/headers").valueStream().map(node -> node.get("name").asString())).contains(header);
+
+        Map<String, Object> yaml = new Yaml().load(result.toYaml());
+        assertThat(yaml).containsEntry("name", name).containsEntry("path", "actions.0." + name);
+        assertThat(result.toYaml()).contains("- name: \"X-\\\"Quoted\\\"\\\\\"\n");
+    }
+
+    @Test
+    public void headerValuesCanBeParsedAsYaml() {
+        Map<String, Object> headers = new LinkedHashMap<>();
+        headers.put("path", "C:\\temp");
+        headers.put("regex", "\\d+");
+        headers.put("quoted", "say \"hi\"");
+        headers.put("multiline", "first \"line\"\nsecond line\r\n");
+        headers.put("object", List.of("a \"b\"", "c\nd"));
+        headers.put("number", 5);
+        headers.put("missing", null);
+        var message = mock(Message.class);
+        when(message.getHeaders()).thenReturn(headers);
+        when(message.getPayload(String.class)).thenReturn("Hello");
+
+        TestActionResult result = new TestActionResult("send", "actions.0.send");
+        result.setMessage(message);
+
+        JsonNode yaml = JsonMapper.shared().valueToTree(new Yaml().load(result.toYaml()));
+        JsonNode json = JsonMapper.shared().readTree(result.toJson());
+        assertThat(yaml.at("/message/headers").size()).isEqualTo(headers.size());
+        assertThat(yaml.at("/message/headers")).isEqualTo(json.at("/message/headers"));
     }
 }

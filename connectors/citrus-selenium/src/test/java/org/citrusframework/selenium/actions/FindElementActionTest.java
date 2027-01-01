@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,7 @@ import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 import org.openqa.selenium.By;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 
@@ -139,6 +141,40 @@ public class FindElementActionTest extends AbstractUnitTest {
         Assertions.assertEquals(context.getVariableObject("button"), element);
     }
 
+    @Test
+    public void testExecuteFindByValidationUsesLegacyLiveAttributeValue() {
+        when(element.getDomAttribute("href")).thenReturn("/docs");
+        when(element.getAttribute("href")).thenReturn("http://localhost:8080/docs");
+
+        when(webDriver.findElement(any(By.class))).thenReturn(element);
+
+        FindElementAction action = new FindElementAction.Builder()
+                .browser(seleniumBrowser)
+                .element("id", "docs")
+                .attribute("href", "http://localhost:8080/docs")
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals(context.getVariableObject("button"), element);
+    }
+
+    @Test
+    public void testExecuteFindByValidationFallsBackToLegacyAttribute() {
+        when(element.getDomAttribute("data-state")).thenReturn(null);
+        when(element.getAttribute("data-state")).thenReturn("legacy");
+
+        when(webDriver.findElement(any(By.class))).thenReturn(element);
+
+        FindElementAction action = new FindElementAction.Builder()
+                .browser(seleniumBrowser)
+                .element("id", "status")
+                .attribute("data-state", "legacy")
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals(context.getVariableObject("button"), element);
+    }
+
     @ParameterizedTest(name = "validationErrorProvider={0}")
     @MethodSource("validationErrorProvider")
     public void testExecuteFindByValidationFailed(String tagName, String text, String attribute, String cssStyle, boolean displayed, boolean enabled, String errorMsg) {
@@ -212,5 +248,33 @@ public class FindElementActionTest extends AbstractUnitTest {
         action.execute(context);
     });
         Assertions.assertTrue(e.getMessage().matches("Unknown selector type: unsupported"), e.getMessage());
+    }
+
+    @Test
+    public void testExecuteFindWithShadowRootLocator() {
+        WebElement host = Mockito.mock(WebElement.class);
+        SearchContext shadowRoot = Mockito.mock(SearchContext.class);
+        when(webDriver.findElement(By.id("host"))).thenReturn(host);
+        when(host.getShadowRoot()).thenReturn(shadowRoot);
+        when(shadowRoot.findElement(By.cssSelector(".save"))).thenReturn(element);
+
+        ElementLocator locator = ElementLocator.of("css-selector", ".save")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+
+        FindElementAction action = new FindElementAction.Builder()
+                .browser(seleniumBrowser)
+                .element(locator)
+                .build();
+        action.execute(context);
+
+        Assertions.assertEquals(context.getVariableObject("button"), element);
+        Mockito.verify(shadowRoot).findElement(By.cssSelector(".save"));
+    }
+
+    @Test
+    public void testInvalidElementIdentifierObject() {
+        var e = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> new FindElementAction.Builder().element((Object) "invalid"));
+        Assertions.assertEquals("Invalid element identifier object, expected By or ElementLocator object but got java.lang.String", e.getMessage());
     }
 }

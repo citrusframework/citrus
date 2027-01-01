@@ -18,24 +18,24 @@ package org.citrusframework.cucumber.steps.openapi.model;
 
 import java.util.Arrays;
 
-import io.apicurio.datamodels.openapi.models.OasDocument;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Document;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Document;
+import io.apitomy.datamodels.models.openapi.OpenApiDocument;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Document;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Document;
 
 /**
  * List of supported OpenAPI specification versions and their corresponding model document types.
  */
 public enum OpenApiVersion {
-    V2("2.0", Oas20Document.class),
-    V3("3.0", Oas30Document.class);
+    V2("2.0", OpenApi20Document.class),
+    V3("3.0", OpenApi30Document.class);
 
-    private final Class<? extends OasDocument> documentType;
+    private final Class<? extends OpenApiDocument> documentType;
 
-    OpenApiVersion(String majorVersion, Class<? extends OasDocument> documentType) {
+    OpenApiVersion(String majorVersion, Class<? extends OpenApiDocument> documentType) {
         this.documentType = documentType;
     }
 
-    static OpenApiVersion fromDocumentType(OasDocument model) {
+    static OpenApiVersion fromDocumentType(OpenApiDocument model) {
         return Arrays.stream(values())
             .filter(version -> version.documentType.isInstance(model))
             .findFirst()

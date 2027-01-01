@@ -89,9 +89,18 @@ public class WeekdayValidationMatcher implements ParameterizedValidationMatcher<
     public List<String> extractControlValues(String controlExpression, Character delimiter) {
         List<String> parameters = new ArrayList<>();
 
-        if (controlExpression.contains("(")) {
-            parameters.add(controlExpression.substring(0, controlExpression.indexOf("('")));
-            parameters.add(controlExpression.substring(controlExpression.indexOf("('") + 2, controlExpression.length() - 2));
+        int bodyStart = controlExpression.indexOf('(');
+        if (bodyStart >= 0) {
+            parameters.add(controlExpression.substring(0, bodyStart));
+
+            String dateFormat = controlExpression.substring(bodyStart + 1, controlExpression.length() - 1);
+            if (dateFormat.length() >= 2 && dateFormat.startsWith("'") && dateFormat.endsWith("'")) {
+                dateFormat = dateFormat.substring(1, dateFormat.length() - 1);
+            }
+
+            if (!dateFormat.isEmpty()) {
+                parameters.add(dateFormat);
+            }
         } else {
             parameters.add(controlExpression);
         }
@@ -147,7 +156,7 @@ public class WeekdayValidationMatcher implements ParameterizedValidationMatcher<
             return weekday;
         }
 
-        @SchemaProperty(required = true, description = "The expected weekday.")
+        @SchemaProperty(position = 0, required = true, description = "The expected weekday.")
         public void setWeekday(Weekday weekday) {
             this.weekday = weekday;
         }
@@ -156,7 +165,7 @@ public class WeekdayValidationMatcher implements ParameterizedValidationMatcher<
             return dateFormat;
         }
 
-        @SchemaProperty(description = "The date format string.", defaultValue = "dd.MM.yyyy")
+        @SchemaProperty(position = 1, description = "The date format string.", defaultValue = "dd.MM.yyyy")
         public void setDateFormat(String dateFormat) {
             this.dateFormat = dateFormat;
         }

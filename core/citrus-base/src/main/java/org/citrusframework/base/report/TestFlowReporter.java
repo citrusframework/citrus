@@ -22,44 +22,58 @@ import java.nio.charset.StandardCharsets;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.citrusframework.ReceivedMessageAware;
 import org.citrusframework.TestAction;
+import org.citrusframework.TestActionDetail;
+import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.TestActionResult;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestResource;
 import org.citrusframework.TestResourceAware;
 import org.citrusframework.TestResult;
+import org.citrusframework.TestResult.RESULT;
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.container.AbstractIteratingActionContainer;
+import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.log.CitrusLogSettings;
+import org.citrusframework.log.LogModifier;
 import org.citrusframework.report.AbstractTestReporter;
+import org.citrusframework.report.ReportMasker;
 import org.citrusframework.report.TestActionContainerListener;
 import org.citrusframework.report.TestActionListener;
+import org.citrusframework.report.TestContextAwareListener;
 import org.citrusframework.report.TestListener;
 import org.citrusframework.report.TestResourceResult;
 import org.citrusframework.report.TestResults;
+import org.citrusframework.report.TestVariableListener;
 import org.citrusframework.util.TestUtils;
-import org.citrusframework.util.json.JsonNodeStringBuilder;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.message.Message;
 import org.citrusframework.message.MessageAwareTestAction;
+import org.citrusframework.message.MessageHeaders;
 import org.citrusframework.message.MessagePayloadUtils;
 import org.citrusframework.util.yaml.YamlNodeStringBuilder;
 import org.citrusframework.util.yaml.YamlStringBuilder;
@@ -75,22 +89,27 @@ import org.citrusframework.util.yaml.YamlStringBuilder;
  * <p>
  * The reporter is shared by all tests, which may run concurrently. Each test case run records into its own report entry,
  * so concurrent runs of tests with the same name do not mix their actions. The report holds one entry per test name:
- * the entry of the run that started or completed most recently.
+ * the entry of the run that started or completed most recently. A test that starts while the report is disabled records
+ * nothing and removes an earlier entry with the same name.
  */
-public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestActionListener, TestActionContainerListener, ShutdownPhase {
+public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestContextAwareListener, TestActionListener, TestActionContainerListener,
+        TestVariableListener, ShutdownPhase {
+
+    /** Longer details are cut off */
+    private static final int MAX_DETAIL_LENGTH = 2048;
+
+    /** Shorter secrets are masked where they have a name, but not searched elsewhere, because they can be there by chance */
+    private static final int MIN_SECRET_LENGTH = 6;
+
+    /** Prefix of the details that show a test variable */
+    private static final String VARIABLE_DETAIL_PREFIX = "variables.";
 
     private final TestFlowReport flowReport = new TestFlowReport();
 
-    /** Report entry of each test case run that has started and not yet ended */
-    private final Map<String, ReportEntry> runs = new ConcurrentHashMap<>();
+    /** Test case runs that have started and not yet ended. A test that starts while the report is disabled has none. */
+    private final Map<String, TestRun> runs = new ConcurrentHashMap<>();
 
     private final Set<String> finalActionsTests = ConcurrentHashMap.newKeySet();
-
-    /** Per-execution snapshots of nested actions, keyed by test run and rendered with their container. */
-    private final Map<String, List<NestedExecution>> nestedExecutions = new HashMap<>();
-
-    /** Open container/action executions, linked by execution identity across worker threads. */
-    private final Map<String, List<NestedExecution>> openNestedExecutions = new HashMap<>();
 
     private enum TestPhase { BEFORE_TEST, AFTER_TEST }
 
@@ -101,13 +120,86 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     private record PayloadSnapshot(String text, Message reportMessage) {
     }
 
+    /** Start time and duration of a step. The duration is not known before the step has ended. */
+    private record Timing(Instant startTime, long startNanos, Duration duration) {
+        private static Timing start() {
+            return new Timing(Instant.now(), System.nanoTime(), null);
+        }
+
+        private Timing end() {
+            return new Timing(startTime, startNanos, Duration.ofNanos(System.nanoTime() - startNanos));
+        }
+
+        private static void apply(Timing timing, TestActionResult result) {
+            if (timing != null) {
+                result.setStartTime(timing.startTime());
+                result.setDuration(timing.duration());
+            }
+        }
+    }
+
+    /** One iteration of a loop. The status is not known before the iteration has ended. */
+    private record Iteration(RESULT status, Timing timing, List<TestActionDetail> details) {
+    }
+
+    /** Variables that one execution of a test action has set. */
+    private static final class StepVariables {
+        private final Map<String, String> texts = Collections.synchronizedMap(new LinkedHashMap<>());
+        /** Names of the variables whose value is a secret, although the name does not tell */
+        private final Set<String> secrets = ConcurrentHashMap.newKeySet();
+
+        private void set(String name, String text) {
+            if (text == null) {
+                // the report must not show the value that the variable had before
+                texts.remove(name);
+            } else {
+                texts.put(name, text);
+            }
+        }
+
+        private Map<String, String> texts() {
+            synchronized (texts) {
+                return new LinkedHashMap<>(texts);
+            }
+        }
+
+        private List<TestActionDetail> details() {
+            return texts().entrySet().stream()
+                    .map(variable -> new TestActionDetail(VARIABLE_DETAIL_PREFIX + variable.getKey(),
+                            secrets.contains(variable.getKey()) ? CitrusLogSettings.getLogMaskValue() : variable.getValue()))
+                    .toList();
+        }
+    }
+
+    /** One execution of a test action, nested in a container or on the top level of the test. */
     private static final class NestedExecution {
+        private static final int NO_ITERATION = -1;
+
         private final TestActionContainer container;
         private final TestAction action;
         private final NestedExecution parent;
         private final Thread thread = Thread.currentThread();
+        /** Iteration of the parent that runs this execution */
+        private final int iteration;
+        /** The start callback of this execution has reached the reporter, so its nested executions are linked to it */
+        private boolean started;
+        /** The iteration callbacks of this loop execution reach the reporter */
+        private volatile boolean iterating;
+        private final List<Iteration> iterations = Collections.synchronizedList(new ArrayList<>());
+        private volatile int currentIteration = NO_ITERATION;
+        /** The nested executions that have ended, guarded by the test run */
+        private final List<NestedExecution> nestedExecutions = new ArrayList<>();
+        /** Unknown until the execution has ended */
+        private RESULT status;
+        private Timing timing;
         private String error;
         private ValidationSnapshot validation;
+        /** The variables that this execution has set, without those of its nested executions */
+        private final StepVariables variables = new StepVariables();
+        /** The message of this execution while it runs, only for the thread that runs it */
+        private Message comparedMessage;
+        private MaskedMessage maskedMessage;
+        private List<TestActionDetail> details = List.of();
         private List<TestResource> resources;
         private boolean resourcesRecorded;
         private boolean failureCandidate;
@@ -116,6 +208,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             this.container = container;
             this.action = action;
             this.parent = parent;
+            this.iteration = parent == null ? NO_ITERATION : parent.currentIteration;
         }
 
         private NestedExecution(TestActionContainer container, TestAction action, String error,
@@ -125,6 +218,70 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             this.validation = validation;
             this.resources = resources;
             this.failureCandidate = error != null;
+        }
+
+        private void start() {
+            started = true;
+            timing = Timing.start();
+        }
+
+        private void end(RESULT status) {
+            synchronized (iterations) {
+                if (this.status != null) {
+                    return;
+                }
+                if (timing != null) {
+                    timing = timing.end();
+                }
+                this.status = status;
+            }
+        }
+
+        /** Compares the message only once for all variables that are read from it. */
+        private MaskedMessage masked(Message message, ReportEntry reportEntry) {
+            if (maskedMessage == null || comparedMessage != message) {
+                comparedMessage = message;
+                maskedMessage = new MaskedMessage(message, reportEntry.masker());
+            }
+            return maskedMessage;
+        }
+
+        private void releaseMessage() {
+            comparedMessage = null;
+            maskedMessage = null;
+        }
+
+        private void startIteration(List<TestActionDetail> details) {
+            synchronized (iterations) {
+                if (status != null) {
+                    // the loop has ended, a late callback of an abandoned worker must not add iterations
+                    return;
+                }
+                iterating = true;
+                // only the thread that runs the loop starts iterations
+                iterations.add(new Iteration(null, Timing.start(), details));
+                currentIteration = iterations.size() - 1;
+            }
+        }
+
+        private void endIteration(RESULT status) {
+            synchronized (iterations) {
+                if (this.status != null) {
+                    // the loop has ended, a late callback of an abandoned worker must not change iterations
+                    return;
+                }
+                if (currentIteration != NO_ITERATION) {
+                    Iteration iteration = iterations.get(currentIteration);
+                    iterations.set(currentIteration, new Iteration(status, iteration.timing().end(), iteration.details()));
+                }
+                currentIteration = NO_ITERATION;
+            }
+        }
+
+        private List<Iteration> iterations() {
+            synchronized (iterations) {
+                return List.copyOf(iterations);
+            }
         }
 
         private TestActionContainer container() {
@@ -149,6 +306,116 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         private List<TestResource> resources() {
             return resources;
+        }
+    }
+
+    /**
+     * What the reporter knows about one test case run while it runs. Several threads can use it, for example those of a
+     * parallel container. Tests that run at the same time do not wait for each other.
+     */
+    private static final class TestRun {
+        private final ReportEntry reportEntry;
+
+        /** Executions that have started and not yet ended, of all threads. */
+        private final List<NestedExecution> openExecutions = new ArrayList<>();
+
+        /** Loop executions that run their iterations in a worker thread. */
+        private final Map<Thread, NestedExecution> workerLoops = new HashMap<>();
+
+        /** Nested executions that have ended, by the container that holds the action. */
+        private final Map<TestActionContainer, List<NestedExecution>> nestedExecutions = new IdentityHashMap<>();
+
+        private TestRun(ReportEntry reportEntry) {
+            this.reportEntry = reportEntry;
+        }
+
+        private synchronized void open(NestedExecution execution) {
+            openExecutions.add(execution);
+        }
+
+        private synchronized void close(NestedExecution execution) {
+            openExecutions.remove(execution);
+        }
+
+        private synchronized void addWorkerLoop(NestedExecution loop) {
+            workerLoops.put(Thread.currentThread(), loop);
+        }
+
+        private synchronized void addNestedExecution(NestedExecution execution) {
+            nestedExecutions.computeIfAbsent(execution.container(), key -> new ArrayList<>()).add(execution);
+            if (execution.parent() != null) {
+                execution.parent().nestedExecutions.add(execution);
+            }
+        }
+
+        private synchronized void discardNestedExecution(NestedExecution execution) {
+            nestedExecutions.computeIfPresent(execution.container(), (container, executions) -> {
+                executions.remove(execution);
+                return executions.isEmpty() ? null : executions;
+            });
+            if (execution.parent() != null) {
+                execution.parent().nestedExecutions.remove(execution);
+            }
+        }
+
+        private synchronized List<NestedExecution> nestedExecutionsOf(NestedExecution parent) {
+            return List.copyOf(parent.nestedExecutions);
+        }
+
+        /** Gets the nested executions of all executions of the given container. */
+        private synchronized List<NestedExecution> nestedExecutionsOf(TestActionContainer container) {
+            return List.copyOf(nestedExecutions.getOrDefault(container, List.of()));
+        }
+
+        private synchronized void suppressFailureCandidates(NestedExecution execution) {
+            execution.failureCandidate = false;
+            execution.nestedExecutions.forEach(this::suppressFailureCandidates);
+        }
+
+        /** Finds the innermost execution that has started and not yet ended in the current thread. */
+        private synchronized NestedExecution findRunningExecution() {
+            return findLastOpenExecution(execution -> execution.thread == Thread.currentThread()
+                    && execution.started && execution.status == null);
+        }
+
+        private synchronized NestedExecution findOpenExecution(TestActionContainer container) {
+            // The worker of a loop that ran into its timeout keeps running. Its actions stay with the loop
+            // execution that started the worker, also when the same container is already executed again.
+            NestedExecution workerLoop = workerLoops.get(Thread.currentThread());
+            if (workerLoop != null && workerLoop.action() == container) {
+                return workerLoop;
+            }
+
+            return findOpenExecutionPreferCurrentThread(execution -> execution.action() == container);
+        }
+
+        private synchronized NestedExecution findCurrentExecution(TestActionContainer container, TestAction action) {
+            return findOpenExecutionPreferCurrentThread(
+                    execution -> execution.container() == container && execution.action() == action);
+        }
+
+        private synchronized NestedExecution findOrCreateParentExecution(TestActionContainer container) {
+            NestedExecution parent = findOpenExecution(container);
+            if (parent == null) {
+                parent = new NestedExecution(container, container, null);
+                openExecutions.add(parent);
+            }
+            return parent;
+        }
+
+        private NestedExecution findOpenExecutionPreferCurrentThread(Predicate<NestedExecution> filter) {
+            NestedExecution execution = findLastOpenExecution(
+                    filter.and(candidate -> candidate.thread == Thread.currentThread()));
+            return execution != null ? execution : findLastOpenExecution(filter);
+        }
+
+        private NestedExecution findLastOpenExecution(Predicate<NestedExecution> filter) {
+            for (int i = openExecutions.size() - 1; i >= 0; i--) {
+                if (filter.test(openExecutions.get(i))) {
+                    return openExecutions.get(i);
+                }
+            }
+            return null;
         }
     }
 
@@ -287,7 +554,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             File outputFile = new File(targetDirectory, fileName);
 
             try (Writer fileWriter = new FileWriter(outputFile)) {
-                fileWriter.append(output);
+                fileWriter.append(reportEntry.masker().output(output));
                 fileWriter.flush();
                 result.setOutputFile(outputFile.getAbsolutePath());
                 logger.debug("Generated test report: {}{}{}", targetDirectory, File.separator, fileName);
@@ -316,34 +583,58 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestActionStart(TestCase test, TestAction testAction) {
-        if (testAction instanceof TestActionContainer container) {
-            NestedExecution execution = new NestedExecution(container, testAction, null);
-            synchronized (openNestedExecutions) {
-                openNestedExecutions.computeIfAbsent(TestUtils.getTestId(test), key -> new ArrayList<>()).add(execution);
-            }
+        TestRun run = getRun(test);
+        if (run == null) {
+            return;
         }
+
+        NestedExecution execution = new NestedExecution(asContainer(testAction), testAction, null);
+        run.open(execution);
+        execution.start();
+    }
+
+    /** A container on the top level of the test is its own container, any other action there has none. */
+    private static TestActionContainer asContainer(TestAction action) {
+        return action instanceof TestActionContainer container ? container : null;
     }
 
     @Override
     public void onTestActionFinish(TestCase test, TestAction testAction) {
-        recordTestAction(test, testAction, null);
+        recordTestAction(test, testAction, RESULT.SUCCESS, null);
     }
 
     @Override
     public void onTestActionFailed(TestCase test, TestAction testAction, Throwable cause) {
-        recordTestAction(test, testAction, Optional.ofNullable(cause.getMessage()).orElse(""));
+        recordTestAction(test, testAction, RESULT.FAILURE, Optional.ofNullable(cause.getMessage()).orElse(""));
     }
 
-    private void recordTestAction(TestCase test, TestAction testAction, String error) {
-        boolean finalAction = finalActionsTests.contains(TestUtils.getTestId(test));
-        ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(test));
-        if (reportEntry == null) {
+    private void recordTestAction(TestCase test, TestAction testAction, RESULT status, String error) {
+        TestRun run = getRun(test);
+        if (run == null) {
             return;
         }
-        String actionPath = finalAction
-                ? "finally.%d.%s".formatted(reportEntry.getFinalActions().size(), testAction.getName())
-                : "actions.%d.%s".formatted(reportEntry.getActions().size(), testAction.getName());
+
+        NestedExecution execution = run.findCurrentExecution(asContainer(testAction), testAction);
+        if (execution != null) {
+            execution.end(status);
+        }
+
+        try {
+            recordTestAction(run, test, testAction, status, error, execution);
+        } finally {
+            if (execution != null) {
+                run.close(execution);
+            }
+        }
+    }
+
+    private void recordTestAction(TestRun run, TestCase test, TestAction testAction, RESULT status, String error, NestedExecution execution) {
+        boolean finalAction = finalActionsTests.contains(TestUtils.getTestId(test));
+        ReportEntry reportEntry = run.reportEntry;
+        String actionPath = topLevelPath(reportEntry, testAction, finalAction);
         TestActionResult tar = new TestActionResult(testAction.getName(), actionPath);
+        tar.setStatus(status);
+        Timing.apply(execution == null ? null : execution.timing, tar);
         ValidationSnapshot validation = error == null ? ValidationSnapshot.EMPTY : validationSnapshot(testAction);
 
         messageOf(testAction, validation).ifPresent(tar::setMessage);
@@ -354,6 +645,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         applyValidationSnapshot(tar, validation);
 
+        if (execution != null) {
+            execution.details = detailsOf(execution, messageOf(testAction, validation), reportEntry);
+            tar.setDetails(execution.details);
+        }
+
         if (finalAction) {
             reportEntry.addFinalAction(tar);
         } else {
@@ -363,20 +659,22 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         recordResources(reportEntry, testAction, actionPath);
 
         if (testAction instanceof TestActionContainer actionContainer) {
-            NestedExecution containerExecution = findCurrentExecution(TestUtils.getTestId(test), actionContainer, testAction);
-            if (error == null && containerExecution != null) {
-                suppressNestedFailureCandidates(TestUtils.getTestId(test), containerExecution);
+            if (error == null && execution != null) {
+                run.suppressFailureCandidates(execution);
             }
-            addNestedTestActions(reportEntry, TestUtils.getTestId(test), actionPath, containerExecution, actionContainer, tar, false, false);
-            if (containerExecution != null) {
-                closeOpenExecution(TestUtils.getTestId(test), containerExecution);
-            }
+            addNestedTestActions(run, actionPath, execution, actionContainer, tar, false, false);
         }
 
         if (error != null) {
             // a failed nested action is registered first, so it wins over the container that holds it
             reportEntry.addFirstFailedAction(tar);
         }
+    }
+
+    private static String topLevelPath(ReportEntry reportEntry, TestAction testAction, boolean finalAction) {
+        return finalAction
+                ? "finally.%d.%s".formatted(reportEntry.getFinalActions().size(), testAction.getName())
+                : "actions.%d.%s".formatted(reportEntry.getActions().size(), testAction.getName());
     }
 
     /**
@@ -462,13 +760,19 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             return List.of();
         }
 
-        return resources.stream().filter(java.util.Objects::nonNull).toList();
+        return resources.stream().filter(Objects::nonNull).toList();
     }
 
-    private void addNestedTestActions(ReportEntry reportEntry, String testId, String actionPath,
+    private void addNestedTestActions(TestRun run, String actionPath,
             NestedExecution containerExecution, TestActionContainer container, TestActionResult tar,
             boolean absorbedByAncestor, boolean legacyFallbackByAncestor) {
-        RenderSelection selection = nestedExecutionsForRender(testId, container, containerExecution);
+        if (containerExecution != null && containerExecution.iterating) {
+            addIterations(run, actionPath, containerExecution, tar,
+                    absorbedByAncestor || tar.isSuccess(), legacyFallbackByAncestor);
+            return;
+        }
+
+        RenderSelection selection = nestedExecutionsForRender(run, container, containerExecution);
         List<NestedExecution> executions = selection.executions();
         // An ancestor completed successfully when its rendered result (top-level tar from the finish
         // callback, nested result from its captured execution) has no error. Legacy matching cannot
@@ -479,6 +783,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         boolean legacyFallbackForChildren = legacyFallbackByAncestor || selection.legacyFallback();
 
         if (container instanceof AbstractIteratingActionContainer iteratingActionContainer) {
+            // no iteration callbacks have reached the reporter, so assume that every iteration has run all actions
             int iterations = iteratingActionContainer.getIterations();
             int actionsSize = iteratingActionContainer.getActions().size();
             for (int iteration = 0; iteration < iterations; iteration++) {
@@ -486,20 +791,45 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 int iterationStart = iteration * actionsSize;
                 int iterationEnd = Math.min(executions.size(), (iteration + 1) * actionsSize);
                 for (int i = iterationStart; i < iterationEnd; i++) {
-                    addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, iterationResult,
+                    addNestedExecution(run, actionPath, tar, executions.get(i), i, iterationResult,
                             absorbedForChildren, legacyFallbackForChildren);
                 }
                 tar.addIteration(iterationResult);
             }
         } else {
             for (int i = 0; i < executions.size(); i++) {
-                addNestedExecution(reportEntry, testId, actionPath, tar, executions.get(i), i, null,
+                addNestedExecution(run, actionPath, tar, executions.get(i), i, null,
                         absorbedForChildren, legacyFallbackForChildren);
             }
         }
     }
 
-    private void addNestedExecution(ReportEntry reportEntry, String testId, String actionPath, TestActionResult tar,
+    /** Adds the nested actions of one loop execution to the iterations that have executed them. */
+    private void addIterations(TestRun run, String actionPath, NestedExecution loop,
+            TestActionResult tar, boolean absorbedByAncestor, boolean legacyFallbackByAncestor) {
+        // A loop that ran into its timeout may still be running. Read the executions first,
+        // because the iteration of an execution always starts before the execution ends.
+        List<NestedExecution> executions = run.nestedExecutionsOf(loop);
+        for (Iteration iteration : loop.iterations()) {
+            TestActionResult iterationResult = new TestActionResult(String.valueOf(tar.getIterations().size()), actionPath);
+            // an iteration that still runs when its loop has failed was cut off by the timeout of the loop
+            iterationResult.setStatus(iteration.status() == null && tar.isFailed() ? RESULT.FAILURE : iteration.status());
+            Timing.apply(iteration.timing(), iterationResult);
+            iterationResult.setDetails(iteration.details());
+            tar.addIteration(iterationResult);
+        }
+
+        for (int i = 0; i < executions.size(); i++) {
+            NestedExecution execution = executions.get(i);
+            // actions that a custom loop runs between its iterations belong to the loop itself
+            TestActionResult iterationResult = execution.iteration == NestedExecution.NO_ITERATION
+                    ? null : tar.getIterations().get(execution.iteration);
+            addNestedExecution(run, actionPath, tar, execution, i, iterationResult,
+                    absorbedByAncestor, legacyFallbackByAncestor);
+        }
+    }
+
+    private void addNestedExecution(TestRun run, String actionPath, TestActionResult tar,
             NestedExecution execution, int executionIndex, TestActionResult iterationResult,
             boolean absorbedByAncestor, boolean legacyFallbackByAncestor) {
         String nestedActionPath = actionPath + ".actions.%d.%s".formatted(executionIndex, execution.action().getName());
@@ -512,12 +842,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         synchronized (execution) {
             if (!execution.resourcesRecorded) {
-                recordResources(reportEntry, execution.resources(), nestedActionPath);
+                recordResources(run.reportEntry, execution.resources(), nestedActionPath);
                 execution.resourcesRecorded = true;
             }
         }
         if (execution.action() instanceof TestActionContainer actionContainer) {
-            addNestedTestActions(reportEntry, testId, nestedActionPath, execution, actionContainer, nested,
+            addNestedTestActions(run, nestedActionPath, execution, actionContainer, nested,
                     absorbedByAncestor, legacyFallbackByAncestor);
         }
         if (nested.isFailed() && execution.failureCandidate
@@ -525,7 +855,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             // the deepest failed action is registered first, so it wins over the containers above it;
             // in the legacy fallback path a successful ancestor absorbed this failure (its execution
             // could not be cleared by execution-keyed suppression), so it must not win over a later failure
-            reportEntry.addFirstFailedAction(nested);
+            run.reportEntry.addFirstFailedAction(nested);
         }
     }
 
@@ -534,21 +864,27 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     /** Uses callback order when complete, and matches legacy partial listener data by action occurrence. */
-    private RenderSelection nestedExecutionsForRender(String testId, TestActionContainer container,
+    private RenderSelection nestedExecutionsForRender(TestRun run, TestActionContainer container,
             NestedExecution containerExecution) {
+        if (containerExecution != null && containerExecution.status == RESULT.SKIP) {
+            // a skipped container has done nothing, so it must not render children of an earlier execution
+            return new RenderSelection(List.of(), false);
+        }
         boolean legacyFallback = containerExecution == null;
-        if (containerExecution != null && containerExecution.parent() != null) {
-            List<NestedExecution> linked = findNestedExecutions(testId, containerExecution);
-            if (!linked.isEmpty()) {
+        List<NestedExecution> recorded = run.nestedExecutionsOf(container);
+        if (containerExecution != null) {
+            List<NestedExecution> linked = run.nestedExecutionsOf(containerExecution);
+            boolean nested = containerExecution.parent() != null;
+            if (nested && !linked.isEmpty() || containerExecution.started && linked.size() < recorded.size()) {
+                // Recorded children that are not linked belong to other executions of the same container.
                 return new RenderSelection(linked, false);
             }
-            // No children linked to this execution: its start callback never reached the reporter,
+            // A nested container without linked children: its start callback never reached the reporter,
             // so children were recorded under a synthetic parent instead. Fall through to the legacy
             // matching below to render those slices; failure suppression stays execution-keyed.
-            legacyFallback = true;
+            legacyFallback = nested;
         }
 
-        List<NestedExecution> recorded = findNestedExecutions(testId, container);
         List<TestAction> executed = container.getExecutedActions();
         if (recorded.size() == executed.size()) {
             return new RenderSelection(recorded, legacyFallback);
@@ -573,18 +909,117 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     private TestActionResult createNestedTestActionResult(NestedExecution execution, String actionPath) {
         TestActionResult nested = new TestActionResult(execution.action().getName(), actionPath);
+        applyExecution(nested, execution);
 
-        messageOf(execution.action(), execution.validation()).ifPresent(nested::setMessage);
+        return nested;
+    }
+
+    private void applyExecution(TestActionResult result, NestedExecution execution) {
+        result.setStatus(execution.status);
+        if (result.isSkipped()) {
+            // a skipped action has done nothing, so all it could tell belongs to an earlier execution
+            return;
+        }
+
+        Timing.apply(execution.timing, result);
+        messageOf(execution.action(), execution.validation()).ifPresent(result::setMessage);
 
         if (execution.error() != null) {
-            nested.setError(execution.error());
+            result.setError(execution.error());
         }
-        applyValidationSnapshot(nested, execution.validation());
-        return nested;
+        applyValidationSnapshot(result, execution.validation());
+        result.setDetails(execution.details);
+    }
+
+    /**
+     * Reads what the action tells about this execution and adds the variables that it has set. The details of an action
+     * that did not start belong to an earlier execution.
+     */
+    private List<TestActionDetail> detailsOf(NestedExecution execution, Optional<Message> message, ReportEntry reportEntry) {
+        if (!execution.started) {
+            return List.of();
+        }
+
+        // finds the secrets of this step first, because its details can have them, too
+        List<TestActionDetail> variables = masked(() -> {
+            message.ifPresent(source -> findSecretVariables(execution, source, reportEntry));
+            return TestFlowReporterSettings.isVariablesEnabled() ? execution.variables.details() : List.of();
+        }, reportEntry);
+        List<TestActionDetail> details = new ArrayList<>(masked(() -> actionDetails(execution.action()), reportEntry));
+        details.addAll(variables);
+        execution.releaseMessage();
+        return List.copyOf(details);
+    }
+
+    /**
+     * Finds the variables that hold a value which is masked in the message of the same step. The value has another name
+     * now, so the name of the variable does not tell that it is a secret. The message can be another one than it was when
+     * the variable was set, so it is compared again.
+     */
+    private void findSecretVariables(NestedExecution execution, Message message, ReportEntry reportEntry) {
+        Map<String, String> variables = execution.variables.texts();
+        if (variables.isEmpty() || !isMasked()) {
+            return;
+        }
+
+        MaskedMessage masked = new MaskedMessage(message, reportEntry.masker());
+        variables.forEach((name, value) -> {
+            if (masked.hides(name, value)) {
+                execution.variables.secrets.add(name);
+                reportEntry.addSecret(value);
+            }
+        });
+    }
+
+    private static List<TestActionDetail> actionDetails(TestAction action) {
+        return action instanceof TestActionDetailsAware detailsAware ? detailsAware.getTestActionDetails() : List.of();
+    }
+
+    private static List<TestActionDetail> masked(Supplier<List<TestActionDetail>> source, ReportEntry reportEntry) {
+        try {
+            List<TestActionDetail> details = source.get();
+            if (details == null || details.isEmpty()) {
+                return List.of();
+            }
+
+            // masks first, so the cut can not remove the part of a value that identifies a secret
+            ReportMasker masker = reportEntry.detailsMasker();
+            return details.stream()
+                    .filter(Objects::nonNull)
+                    .map(detail -> new TestActionDetail(detail.getName(),
+                            truncate(String.valueOf(masker.detail(detail.getName(), detail.getValue())))))
+                    .toList();
+        } catch (RuntimeException | Error e) {
+            TestActionDetails.logFailure(e);
+            return List.of();
+        }
+    }
+
+    private static String truncate(String value) {
+        if (value.length() <= MAX_DETAIL_LENGTH) {
+            return value;
+        }
+
+        int end = Character.isHighSurrogate(value.charAt(MAX_DETAIL_LENGTH - 1)) ? MAX_DETAIL_LENGTH - 1 : MAX_DETAIL_LENGTH;
+        return value.substring(0, end) + "... (truncated)";
     }
 
     @Override
     public void onTestActionSkipped(TestCase test, TestAction testAction) {
+        TestRun run = getRun(test);
+        if (run == null) {
+            return;
+        }
+
+        ReportEntry reportEntry = run.reportEntry;
+        boolean finalAction = finalActionsTests.contains(TestUtils.getTestId(test));
+        TestActionResult skipped = new TestActionResult(testAction.getName(), topLevelPath(reportEntry, testAction, finalAction));
+        skipped.setStatus(RESULT.SKIP);
+        if (finalAction) {
+            reportEntry.addFinalAction(skipped);
+        } else {
+            reportEntry.addAction(skipped);
+        }
     }
 
     @Override
@@ -600,8 +1035,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     @Override
     public void onBeforeTestStart(TestCase test) {
         lifecycleState.put(TestUtils.getTestId(test), TestPhase.BEFORE_TEST);
-        ReportEntry reportEntry = new ReportEntry(test.getName());
-        runs.put(TestUtils.getTestId(test), reportEntry);
+        startRun(test);
     }
 
     @Override
@@ -621,207 +1055,214 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onNestedActionSuccess(TestActionContainer container, TestAction action, TestContext context) {
-        NestedExecution execution = captureNestedExecution(container, action, null, context);
-        if (action instanceof TestActionContainer) {
-            suppressNestedFailureCandidates(TestUtils.getTestId(context), execution);
+        TestRun run = getRun(context);
+        if (run == null) {
+            return;
         }
-        recordNestedAction(execution, context);
+
+        NestedExecution execution = captureNestedExecution(run, container, action, RESULT.SUCCESS, null);
+        if (action instanceof TestActionContainer) {
+            run.suppressFailureCandidates(execution);
+        }
+        recordNestedAction(run, execution, context);
     }
 
     @Override
     public void onNestedActionFailed(TestActionContainer container, TestAction action, TestContext context, Throwable cause) {
+        TestRun run = getRun(context);
+        if (run == null) {
+            return;
+        }
+
         String error = Optional.ofNullable(cause.getMessage()).orElse("");
-        recordNestedAction(captureNestedExecution(container, action, error, context), context);
+        recordNestedAction(run, captureNestedExecution(run, container, action, RESULT.FAILURE, error), context);
     }
 
     @Override
     public void onNestedActionStart(TestActionContainer container, TestAction action, TestContext context) {
-        NestedExecution parent = findOrCreateParentExecution(container, context);
-        NestedExecution execution = new NestedExecution(container, action, parent);
-        String testId = TestUtils.getTestId(context);
-        synchronized (openNestedExecutions) {
-            openNestedExecutions.computeIfAbsent(testId, key -> new ArrayList<>()).add(execution);
+        TestRun run = getRun(context);
+        if (run == null) {
+            return;
         }
+
+        NestedExecution execution = new NestedExecution(container, action, run.findOrCreateParentExecution(container));
+        run.open(execution);
+        execution.start();
     }
 
     @Override
     public void onNestedActionSkipped(TestActionContainer container, TestAction action, TestContext context) {
-        NestedExecution execution = captureNestedExecution(container, action, null, context);
-        if (lifecycleState.containsKey(TestUtils.getTestId(context))) {
-            discardNestedExecution(TestUtils.getTestId(context), execution);
+        TestRun run = getRun(context);
+        if (run == null) {
+            return;
+        }
+
+        // a skipped action has no start callback, so an open execution of the same action belongs to another thread
+        NestedExecution execution = new NestedExecution(container, action, run.findOrCreateParentExecution(container));
+        execution.status = RESULT.SKIP;
+        execution.validation = ValidationSnapshot.EMPTY;
+        execution.resources = List.of();
+        run.addNestedExecution(execution);
+        recordNestedAction(run, execution, context);
+    }
+
+    @Override
+    public void onContainerStart(TestActionContainer container, TestContext context) {
+        TestRun run = getRun(context);
+        NestedExecution loop = run == null ? null : run.findOpenExecution(container);
+        if (loop != null) {
+            loop.iterating = true;
         }
     }
 
-    /** Snapshots one execution before a reused action can overwrite its validation fields or resource. */
-    private NestedExecution captureNestedExecution(TestActionContainer container, TestAction action,
-            String error, TestContext context) {
-        NestedExecution execution = findCurrentExecution(container, action, context);
-        if (execution == null) {
-            execution = new NestedExecution(container, action, findOrCreateParentExecution(container, context));
-            String testId = TestUtils.getTestId(context);
-            synchronized (openNestedExecutions) {
-                openNestedExecutions.computeIfAbsent(testId, key -> new ArrayList<>()).add(execution);
-            }
+    @Override
+    public void onIterationStart(IteratingActionContainer container, int index, TestContext context) {
+        TestRun run = getRun(context);
+        if (run == null) {
+            return;
         }
 
+        NestedExecution loop = run.findOrCreateParentExecution(container);
+        if (loop.thread != Thread.currentThread()) {
+            run.addWorkerLoop(loop);
+        }
+        loop.startIteration(indexOf(run, container, context));
+    }
+
+    /** The index belongs to the iteration and not to the loop, which sets it again for each iteration. */
+    private List<TestActionDetail> indexOf(TestRun run, IteratingActionContainer container, TestContext context) {
+        if (!TestFlowReporterSettings.isVariablesEnabled()
+                || !(container instanceof AbstractIteratingActionContainer loop)) {
+            return List.of();
+        }
+
+        String text = VariableText.of(context.getVariables().get(loop.getIndexName()));
+        return text == null ? List.of() : masked(
+                () -> List.of(new TestActionDetail(VARIABLE_DETAIL_PREFIX + loop.getIndexName(), text)), run.reportEntry);
+    }
+
+    @Override
+    public void onIterationSuccess(IteratingActionContainer container, int index, TestContext context) {
+        endIteration(container, context, RESULT.SUCCESS);
+    }
+
+    @Override
+    public void onIterationFailed(IteratingActionContainer container, int index, TestContext context, Throwable cause) {
+        endIteration(container, context, RESULT.FAILURE);
+    }
+
+    private void endIteration(IteratingActionContainer container, TestContext context, RESULT status) {
+        TestRun run = getRun(context);
+        NestedExecution loop = run == null ? null : run.findOpenExecution(container);
+        if (loop != null) {
+            loop.endIteration(status);
+        }
+    }
+
+    /**
+     * Adds the variable to the step that sets it: the innermost one that runs in the current thread. A variable that no
+     * step sets is not in the report, for example a global variable.
+     */
+    @Override
+    public void onVariableSet(String name, Object value, TestContext context) {
+        TestRun run = getRun(context);
+        // Citrus itself sets variables with this prefix to find the reply of a message
+        if (run == null || name.startsWith(MessageHeaders.MESSAGE_PREFIX)) {
+            return;
+        }
+
+        ReportEntry reportEntry = run.reportEntry;
+        String text = VariableText.of(value);
+        NestedExecution execution = run.findRunningExecution();
+        StepVariables variables = reportEntry.variablesOf(execution);
+        if (reportEntry.isSecret(name) || variables.secrets.contains(name) || isSecretOfMessage(name, text, execution, reportEntry)) {
+            reportEntry.addSecret(VariableText.ofSecret(value, context));
+        }
+        if (execution == null || !isIndex(name, execution.action())) {
+            variables.set(name, text);
+        }
+    }
+
+    /** Other steps that run at the same time can use the variable before this step ends. */
+    private boolean isSecretOfMessage(String name, String text, NestedExecution execution, ReportEntry reportEntry) {
+        return text != null && execution != null && isMasked() && messageOf(execution.action(), ValidationSnapshot.EMPTY)
+                .map(message -> execution.masked(message, reportEntry).hides(name, text))
+                .orElse(false);
+    }
+
+    private static boolean isMasked() {
+        return TestFlowReporterSettings.isMaskEnabled() && CitrusLogSettings.isLogModifierEnabled();
+    }
+
+    /**
+     * Masks a variable of the step that runs in the current thread, although the name of the variable does not tell that
+     * it is a secret. Without such a step, for example in a wait action, only the following steps can show the value.
+     */
+    void maskVariable(String testId, String name) {
+        TestRun run = runs.get(testId);
+        if (run == null || !isMasked()) {
+            return;
+        }
+
+        ReportEntry reportEntry = run.reportEntry;
+        NestedExecution execution = run.findRunningExecution();
+        StepVariables variables = reportEntry.variablesOf(execution);
+        variables.secrets.add(name);
+        reportEntry.addSecret(variables.texts().get(name));
+    }
+
+    /**
+     * Gets the secrets that the given test run has used so far. The set grows while the test runs.
+     */
+    Set<String> secretsOf(String testId) {
+        TestRun run = runs.get(testId);
+        return run == null ? Set.of() : run.reportEntry.secrets;
+    }
+
+    /**
+     * Finds the flow reporter that listens to the test with the given context.
+     */
+    static Optional<TestFlowReporter> of(TestContext context) {
+        return context.getTestActionListeners() == null ? Optional.empty()
+                : context.getTestActionListeners().getTestActionListeners().stream()
+                        .filter(TestFlowReporter.class::isInstance)
+                        .map(TestFlowReporter.class::cast)
+                        .findFirst();
+    }
+
+    private static boolean isIndex(String variable, TestAction action) {
+        return action instanceof AbstractIteratingActionContainer loop && variable.equals(loop.getIndexName());
+    }
+
+    /** Snapshots one execution before a reused action can overwrite its validation fields or resource. */
+    private NestedExecution captureNestedExecution(TestRun run, TestActionContainer container, TestAction action,
+            RESULT status, String error) {
+        NestedExecution execution = run.findCurrentExecution(container, action);
+        if (execution == null) {
+            execution = new NestedExecution(container, action, run.findOrCreateParentExecution(container));
+            run.open(execution);
+        }
+
+        execution.end(status);
         execution.error = error;
         execution.validation = error == null ? ValidationSnapshot.EMPTY : validationSnapshot(action);
         execution.resources = resourcesOf(action);
         execution.failureCandidate = error != null;
-        String testId = TestUtils.getTestId(context);
-        synchronized (nestedExecutions) {
-            nestedExecutions.computeIfAbsent(testId, key -> new ArrayList<>()).add(execution);
-        }
-        closeOpenExecution(testId, execution);
+        execution.details = detailsOf(execution, messageOf(action, execution.validation), run.reportEntry);
+        run.addNestedExecution(execution);
+        run.close(execution);
         return execution;
     }
 
-    private NestedExecution findOrCreateParentExecution(TestActionContainer container, TestContext context) {
-        NestedExecution parent = findOpenExecution(container, context);
-        if (parent != null) {
-            return parent;
-        }
-
-        NestedExecution execution = new NestedExecution(container, container, null);
-        String testId = TestUtils.getTestId(context);
-        synchronized (openNestedExecutions) {
-            openNestedExecutions.computeIfAbsent(testId, key -> new ArrayList<>()).add(execution);
-        }
-        return execution;
-    }
-
-    private NestedExecution findOpenExecution(TestActionContainer container, TestContext context) {
-        String testId = TestUtils.getTestId(context);
-        synchronized (openNestedExecutions) {
-            List<NestedExecution> executions = openNestedExecutions.getOrDefault(testId, List.of());
-            for (int i = executions.size() - 1; i >= 0; i--) {
-                NestedExecution execution = executions.get(i);
-                if (execution.action() == container && execution.thread == Thread.currentThread()) {
-                    return execution;
-                }
-            }
-            for (int i = executions.size() - 1; i >= 0; i--) {
-                NestedExecution execution = executions.get(i);
-                if (execution.action() == container) {
-                    return execution;
-                }
-            }
-        }
-        return null;
-    }
-
-    private NestedExecution findCurrentExecution(TestActionContainer container, TestAction action, TestContext context) {
-        return findCurrentExecution(TestUtils.getTestId(context), container, action);
-    }
-
-    private NestedExecution findCurrentExecution(String testId, TestActionContainer container, TestAction action) {
-        synchronized (openNestedExecutions) {
-            List<NestedExecution> executions = openNestedExecutions.getOrDefault(testId, List.of());
-            for (int i = executions.size() - 1; i >= 0; i--) {
-                NestedExecution execution = executions.get(i);
-                if (execution.container() == container && execution.action() == action
-                        && execution.thread == Thread.currentThread()) {
-                    return execution;
-                }
-            }
-            for (int i = executions.size() - 1; i >= 0; i--) {
-                NestedExecution execution = executions.get(i);
-                if (execution.container() == container && execution.action() == action) {
-                    return execution;
-                }
-            }
-        }
-        return null;
-    }
-
-    private void closeOpenExecution(String testId, NestedExecution execution) {
-        synchronized (openNestedExecutions) {
-            List<NestedExecution> executions = openNestedExecutions.get(testId);
-            if (executions != null) {
-                executions.remove(execution);
-                if (executions.isEmpty()) {
-                    openNestedExecutions.remove(testId);
-                }
-            }
-        }
-    }
-
-    private void discardNestedExecution(String testId, NestedExecution execution) {
-        synchronized (nestedExecutions) {
-            List<NestedExecution> executions = nestedExecutions.get(testId);
-            if (executions != null) {
-                executions.remove(execution);
-                if (executions.isEmpty()) {
-                    nestedExecutions.remove(testId);
-                }
-            }
-        }
-    }
-
-    private void suppressNestedFailureCandidates(String testId, NestedExecution containerExecution) {
-        synchronized (nestedExecutions) {
-            Set<NestedExecution> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-            suppressNestedFailureCandidates(containerExecution, nestedExecutions.getOrDefault(testId, List.of()), visited);
-        }
-    }
-
-    private void suppressNestedFailureCandidates(NestedExecution containerExecution,
-            List<NestedExecution> executions, Set<NestedExecution> visited) {
-        if (!visited.add(containerExecution)) {
-            return;
-        }
-
-        containerExecution.failureCandidate = false;
-        executions.stream()
-                .filter(execution -> execution.parent() == containerExecution)
-                .forEach(execution -> {
-                    execution.failureCandidate = false;
-                    if (execution.action() instanceof TestActionContainer) {
-                        suppressNestedFailureCandidates(execution, executions, visited);
-                    }
-                });
-    }
-
-    private List<NestedExecution> findNestedExecutions(String testId, NestedExecution parent) {
-        synchronized (nestedExecutions) {
-            List<NestedExecution> executions = nestedExecutions.get(testId);
-            if (executions == null) {
-                return List.of();
-            }
-
-            return executions.stream()
-                    .filter(execution -> execution.parent() == parent)
-                    .toList();
-        }
-    }
-
-    private List<NestedExecution> findNestedExecutions(String testId, TestActionContainer container) {
-        synchronized (nestedExecutions) {
-            List<NestedExecution> executions = nestedExecutions.get(testId);
-            if (executions == null) {
-                return List.of();
-            }
-
-            return executions.stream()
-                    .filter(execution -> execution.container() == container)
-                    .toList();
-        }
-    }
-
-    private void recordNestedAction(NestedExecution execution, TestContext context) {
-        String testId = TestUtils.getTestId(context);
-        TestPhase phase = lifecycleState.get(testId);
+    private void recordNestedAction(TestRun run, NestedExecution execution, TestContext context) {
+        TestPhase phase = lifecycleState.get(TestUtils.getTestId(context));
         if (phase == null) {
             return;
         }
 
         // Lifecycle actions render immediately; remove their record so it cannot leak into a later container.
-        discardNestedExecution(testId, execution);
-        ReportEntry reportEntry = getReportEntry(testId);
-        if (reportEntry == null) {
-            return;
-        }
-
+        run.discardNestedExecution(execution);
+        ReportEntry reportEntry = run.reportEntry;
         List<TestActionResult> targetList = phase == TestPhase.BEFORE_TEST
                 ? reportEntry.getBeforeTestActions()
                 : reportEntry.getAfterTestActions();
@@ -829,13 +1270,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         TestAction action = execution.action();
         String actionPath = "%s.%d.%s".formatted(prefix, targetList.size(), action.getName());
         TestActionResult tar = new TestActionResult(action.getName(), actionPath);
-
-        messageOf(action, execution.validation()).ifPresent(tar::setMessage);
-
-        if (execution.error() != null) {
-            tar.setError(execution.error());
-        }
-        applyValidationSnapshot(tar, execution.validation());
+        applyExecution(tar, execution);
         targetList.add(tar);
         recordResources(reportEntry, execution.resources(), actionPath);
 
@@ -845,17 +1280,28 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     /**
-     * Get the report entry of the given test case run. The entry is added to the report when no entry with the test name exists yet.
-     * Falls back to the entry with the test name for tests that did not report a test start.
+     * Starts the run of the given test case when it has not started yet and the report is enabled.
      */
-    private ReportEntry getReportEntry(String testId) {
-        return runs.get(testId);
+    private TestRun startRun(TestCase test) {
+        if (!isEnabled()) {
+            return getRun(test);
+        }
+        return runs.computeIfAbsent(TestUtils.getTestId(test), testId -> new TestRun(new ReportEntry(test.getName())));
+    }
+
+    private TestRun getRun(TestCase test) {
+        return runs.get(TestUtils.getTestId(test));
+    }
+
+    private TestRun getRun(TestContext context) {
+        return runs.get(TestUtils.getTestId(context));
     }
 
     private void completeReportEntry(TestCase test) {
         if (test.getTestResult() != null) {
-            ReportEntry reportEntry = getReportEntry(TestUtils.getTestId(test));
-            if (reportEntry != null) {
+            TestRun run = getRun(test);
+            if (run != null) {
+                ReportEntry reportEntry = run.reportEntry;
                 TestResult result = test.getTestResult();
                 TestActionResult failedAction = reportEntry.getFirstFailedAction();
                 if (result.isFailed() && failedAction != null) {
@@ -870,12 +1316,28 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestStart(TestCase test) {
-        ReportEntry reportEntry = runs.get(TestUtils.getTestId(test));
-        if (reportEntry == null) {
-            reportEntry = new ReportEntry(test.getName());
-            runs.put(TestUtils.getTestId(test), reportEntry);
+        TestRun run = startRun(test);
+        if (run != null) {
+            flowReport.add(test.getName(), run.reportEntry);
+        } else {
+            flowReport.remove(test.getName());
         }
-        flowReport.add(test.getName(), reportEntry);
+    }
+
+    @Override
+    public void onTestStart(TestCase test, TestContext context) {
+        onTestStart(test);
+        TestRun run = getRun(test);
+        if (run != null) {
+            ReportEntry reportEntry = run.reportEntry;
+            reportEntry.setLogModifier(context.getLogModifier());
+            // no event tells about variables that exist before the test, such as global variables
+            context.getVariables().forEach((name, value) -> {
+                if (reportEntry.isSecret(name)) {
+                    reportEntry.addSecret(VariableText.ofSecret(value, context));
+                }
+            });
+        }
     }
 
     @Override
@@ -891,14 +1353,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestEnd(TestCase test) {
-        runs.remove(TestUtils.getTestId(test));
+        TestRun run = runs.remove(TestUtils.getTestId(test));
+        if (run != null) {
+            run.reportEntry.secrets.clear();
+            run.reportEntry.variablesWithoutStep.clear();
+        }
         finalActionsTests.remove(TestUtils.getTestId(test));
-        synchronized (nestedExecutions) {
-            nestedExecutions.remove(TestUtils.getTestId(test));
-        }
-        synchronized (openNestedExecutions) {
-            openNestedExecutions.remove(TestUtils.getTestId(test));
-        }
     }
 
     @Override
@@ -927,12 +1387,6 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         runs.clear();
         finalActionsTests.clear();
         lifecycleState.clear();
-        synchronized (nestedExecutions) {
-            nestedExecutions.clear();
-        }
-        synchronized (openNestedExecutions) {
-            openNestedExecutions.clear();
-        }
     }
 
     public static class TestFlowReport {
@@ -941,6 +1395,10 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         public void add(String name, ReportEntry entry) {
             entries.put(name, entry);
+        }
+
+        void remove(String name) {
+            entries.remove(name);
         }
 
         public Optional<ReportEntry> get(String name) {
@@ -965,14 +1423,14 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         public String toJson() {
-            JsonNodeStringBuilder builder = new JsonStringBuilder().withArray();
-
-            entries.values()
-                    .stream()
-                    .map(ReportEntry::toJson)
-                    .forEach(builder::append);
-
-            return builder.closeArray().toString();
+            return new JsonStringBuilder()
+                    .withArray()
+                    .append(entries.values()
+                            .stream()
+                            .map(ReportEntry::toJson)
+                            .collect(Collectors.joining(",")))
+                    .closeArray()
+                    .toString();
         }
 
         public String toYaml() {
@@ -1004,6 +1462,11 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private final List<TestResourceResult> integrations = Collections.synchronizedList(new ArrayList<>());
         private final List<TestResourceResult> containers = Collections.synchronizedList(new ArrayList<>());
         private volatile TestActionResult firstFailedAction;
+        private volatile LogModifier logModifier;
+        /** Secrets that the test has used, kept until the test ends. A secret can get to other steps under any name. */
+        private final Set<String> secrets = ConcurrentHashMap.newKeySet();
+        /** Variables that threads without a step have set. The report does not show them, but they can be secrets. */
+        private final Map<Thread, StepVariables> variablesWithoutStep = new ConcurrentHashMap<>();
 
         public ReportEntry(String name) {
             this.name = name;
@@ -1081,7 +1544,42 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             }
         }
 
+        /**
+         * Sets the log modifier that masks the secrets in this report entry. The default log modifier is used when there is none.
+         */
+        public void setLogModifier(LogModifier logModifier) {
+            this.logModifier = logModifier;
+        }
+
+        private ReportMasker masker() {
+            return TestFlowReporterSettings.isMaskEnabled() ? new ReportMasker(logModifier) : ReportMasker.NONE;
+        }
+
+        /** Masks the details of a step, which can have a secret of an earlier step. */
+        private ReportMasker detailsMasker() {
+            return TestFlowReporterSettings.isMaskEnabled() ? new ReportMasker(logModifier, secrets) : ReportMasker.NONE;
+        }
+
+        /** Gets the variables of the given execution, or those of the current thread when it runs no step. */
+        private StepVariables variablesOf(NestedExecution execution) {
+            return execution == null
+                    ? variablesWithoutStep.computeIfAbsent(Thread.currentThread(), thread -> new StepVariables())
+                    : execution.variables;
+        }
+
+        /** Tells if the name of a variable identifies a secret. */
+        private boolean isSecret(String variable) {
+            return !"value".equals(masker().value(variable, "value"));
+        }
+
+        private void addSecret(String secret) {
+            if (secret != null && secret.length() >= MIN_SECRET_LENGTH && !secret.isBlank()) {
+                secrets.add(secret);
+            }
+        }
+
         public String toJson() {
+            ReportMasker masker = masker();
             List<TestActionResult> beforeTestActions = List.copyOf(this.beforeTestActions);
             List<TestActionResult> actions = List.copyOf(this.actions);
             List<TestActionResult> finalActions = List.copyOf(this.finalActions);
@@ -1090,46 +1588,46 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new JsonStringBuilder()
                 .withObject()
-                    .withProperty("name", name)
-                    .withProperty("result").append(Optional.ofNullable(result).map(TestResult::toJson).orElse("{}"));
+                    .withPropertyEscaped("name", masker.text(name))
+                    .withProperty("result").append(Optional.ofNullable(result).map(it -> it.toJson(masker)).orElse("{}"));
 
             if (!integrations.isEmpty()) {
                 builder.withProperty("integrations")
                         .withArray()
-                            .append(integrations.stream().map(TestResourceResult::toJson).collect(Collectors.joining(",")))
+                            .append(integrations.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             if (!containers.isEmpty()) {
                 builder.withProperty("containers")
                         .withArray()
-                            .append(containers.stream().map(TestResourceResult::toJson).collect(Collectors.joining(",")))
+                            .append(containers.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             if (!beforeTestActions.isEmpty()) {
                 builder.withProperty("beforeTest")
                         .withArray()
-                            .append(beforeTestActions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(beforeTestActions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             builder.withProperty("actions")
                         .withArray()
-                            .append(actions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(actions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
 
             if (!finalActions.isEmpty()) {
                 builder.withProperty("finally")
                         .withArray()
-                            .append(finalActions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(finalActions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
             if (!afterTestActions.isEmpty()) {
                 builder.withProperty("afterTest")
                         .withArray()
-                            .append(afterTestActions.stream().map(TestActionResult::toJson).collect(Collectors.joining(",")))
+                            .append(afterTestActions.stream().map(it -> it.toJson(masker)).collect(Collectors.joining(",")))
                         .closeArray();
             }
 
@@ -1137,6 +1635,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         public String toYaml() {
+            ReportMasker masker = masker();
             List<TestActionResult> beforeTestActions = List.copyOf(this.beforeTestActions);
             List<TestActionResult> actions = List.copyOf(this.actions);
             List<TestActionResult> finalActions = List.copyOf(this.finalActions);
@@ -1144,13 +1643,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> integrations = List.copyOf(this.integrations);
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new YamlStringBuilder()
-                .withProperty("name", name)
-                .withObject("result").append(Optional.ofNullable(result).map(TestResult::toYaml).orElse("{}")).closeObject();
+                .withPropertyEscaped("name", masker.text(name))
+                .withObject("result").append(Optional.ofNullable(result).map(it -> it.toYaml(masker)).orElse("{}")).closeObject();
 
             if (!integrations.isEmpty()) {
                 builder.withObject("integrations")
                     .withArray()
-                        .append(integrations.stream().map(TestResourceResult::toYaml).toList())
+                        .append(integrations.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
@@ -1158,7 +1657,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             if (!containers.isEmpty()) {
                 builder.withObject("containers")
                     .withArray()
-                        .append(containers.stream().map(TestResourceResult::toYaml).toList())
+                        .append(containers.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
@@ -1166,21 +1665,21 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             if (!beforeTestActions.isEmpty()) {
                 builder.withObject("beforeTest")
                     .withArray()
-                        .append(beforeTestActions.stream().map(TestActionResult::toYaml).toList())
+                        .append(beforeTestActions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
 
             builder.withObject("actions")
                     .withArray()
-                        .append(actions.stream().map(TestActionResult::toYaml).toList())
+                        .append(actions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                 .closeObject();
 
             if (!finalActions.isEmpty()) {
                 builder.withObject("finally")
                     .withArray()
-                        .append(finalActions.stream().map(TestActionResult::toYaml).toList())
+                        .append(finalActions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }
@@ -1188,7 +1687,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             if (!afterTestActions.isEmpty()) {
                 builder.withObject("afterTest")
                     .withArray()
-                        .append(afterTestActions.stream().map(TestActionResult::toYaml).toList())
+                        .append(afterTestActions.stream().map(it -> it.toYaml(masker)).toList())
                     .closeArray()
                     .closeObject();
             }

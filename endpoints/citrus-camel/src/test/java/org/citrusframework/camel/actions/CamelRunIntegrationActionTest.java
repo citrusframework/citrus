@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -265,6 +266,229 @@ public class CamelRunIntegrationActionTest {
     }
 
     @Test
+    public void shouldNotSetPortByDefault() {
+        CamelRunIntegrationAction action = builder()
+                .integration("test", "from('timer:tick').log('hello')")
+                .build();
+
+        assertNull(getField(action, "port"));
+    }
+
+    @Test
+    public void shouldSetPortToZero() {
+        CamelRunIntegrationAction action = builder()
+                .integration("test", "from('timer:tick').log('hello')")
+                .port(0)
+                .build();
+
+        assertEquals(0, getField(action, "port"));
+    }
+
+    @Test
+    public void shouldSetExplicitPort() {
+        CamelRunIntegrationAction action = builder()
+                .integration("test", "from('timer:tick').log('hello')")
+                .port(9090)
+                .build();
+
+        assertEquals(9090, getField(action, "port"));
+    }
+
+    @Test
+    public void shouldPassPortArgToCamelCli() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+
+        List<String> capturedArgs = new ArrayList<>();
+        when(camelCli.run(anyString(), anyString(), anyList(), anyBoolean(), any(String[].class)))
+                .thenAnswer(invocation -> {
+                    Object[] allArgs = invocation.getArguments();
+                    for (int i = 4; i < allArgs.length; i++) {
+                        capturedArgs.add((String) allArgs[i]);
+                    }
+                    return pao;
+                });
+        when(camelCli.getPlatformHttpServer(anyString())).thenReturn("");
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-port", "from('timer:tick').log('hello')")
+                .port(0)
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertTrue(capturedArgs.contains("--port=0"), "Expected --port=0 in args: " + capturedArgs);
+        }
+    }
+
+    @Test
+    public void shouldPassExplicitPortArgToCamelCli() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+
+        List<String> capturedArgs = new ArrayList<>();
+        when(camelCli.run(anyString(), anyString(), anyList(), anyBoolean(), any(String[].class)))
+                .thenAnswer(invocation -> {
+                    Object[] allArgs = invocation.getArguments();
+                    for (int i = 4; i < allArgs.length; i++) {
+                        capturedArgs.add((String) allArgs[i]);
+                    }
+                    return pao;
+                });
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-port", "from('timer:tick').log('hello')")
+                .port(9090)
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertTrue(capturedArgs.contains("--port=9090"), "Expected --port=9090 in args: " + capturedArgs);
+        }
+    }
+
+    @Test
+    public void shouldNotPassPortArgWhenNotSet() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+
+        List<String> capturedArgs = new ArrayList<>();
+        when(camelCli.run(anyString(), anyString(), anyList(), anyBoolean(), any(String[].class)))
+                .thenAnswer(invocation -> {
+                    Object[] allArgs = invocation.getArguments();
+                    for (int i = 4; i < allArgs.length; i++) {
+                        capturedArgs.add((String) allArgs[i]);
+                    }
+                    return pao;
+                });
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-no-port", "from('timer:tick').log('hello')")
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertTrue(capturedArgs.stream().noneMatch(a -> a.startsWith("--port")),
+                    "Expected no --port arg: " + capturedArgs);
+        }
+    }
+
+    @Test
+    public void shouldSetPortVariablesForExplicitPort() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+        whenCamelCliRuns(pao);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-port", "from('timer:tick').log('hello')")
+                .port(9090)
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertEquals("9090", context.getVariable("test-port.port"));
+            assertEquals("http://localhost:9090", context.getVariable("test-port.url"));
+        }
+    }
+
+    @Test
+    public void shouldSetPortVariablesFromArgs() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+        whenCamelCliRuns(pao);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-port", "from('timer:tick').log('hello')")
+                .withArg("--port=8080")
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertEquals("8080", context.getVariable("test-port.port"));
+            assertEquals("http://localhost:8080", context.getVariable("test-port.url"));
+        }
+    }
+
+    @Test
+    public void shouldResolvePortFromArgsWithPortZero() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+        whenCamelCliRuns(pao);
+        when(camelCli.getPlatformHttpServer("test-port")).thenReturn("http://0.0.0.0:57381");
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-port", "from('timer:tick').log('hello')")
+                .withArg("--port=0")
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertEquals("57381", context.getVariable("test-port.port"));
+            assertEquals("http://localhost:57381", context.getVariable("test-port.url"));
+        }
+    }
+
+    @Test
+    public void shouldResolveDslPortZeroViaPlatformHttpServer() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+        whenCamelCliRuns(pao);
+        when(camelCli.getPlatformHttpServer("test-port")).thenReturn("http://0.0.0.0:43210");
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-port", "from('timer:tick').log('hello')")
+                .port(0)
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertEquals("43210", context.getVariable("test-port.port"));
+            assertEquals("http://localhost:43210", context.getVariable("test-port.url"));
+        }
+    }
+
+    @Test
+    public void shouldNotSetPortVariablesWhenPortNotConfigured() throws Exception {
+        ProcessAndOutput pao = runningProcess("sleep 30");
+        whenCamelCliRuns(pao);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        CamelRunIntegrationAction action = builder()
+                .integration("test-no-port", "from('timer:tick').log('hello')")
+                .autoRemove(false)
+                .waitForRunningState(false)
+                .build();
+
+        synchronized (CAMEL_CLI_VERSION_LOCK) {
+            action.execute(context);
+            assertFalse(context.getVariables().containsKey("test-no-port.port"));
+            assertFalse(context.getVariables().containsKey("test-no-port.url"));
+        }
+    }
+
+    @Test
+    public void shouldExtractPortFromArgs() {
+        assertEquals(8080, CamelRunIntegrationAction.extractPortFromArgs(List.of("--name=test", "--port=8080")));
+        assertEquals(0, CamelRunIntegrationAction.extractPortFromArgs(List.of("--port=0")));
+        assertNull(CamelRunIntegrationAction.extractPortFromArgs(List.of("--name=test")));
+        assertNull(CamelRunIntegrationAction.extractPortFromArgs(List.of()));
+    }
+
+    @Test
     public void shouldNotSkipPluginsByDefault() {
         CamelRunIntegrationAction action = builder()
                 .integration("test", "from('timer:tick').log('hello')")
@@ -296,6 +520,43 @@ public class CamelRunIntegrationActionTest {
         action.autoSetComponentProperties(context, systemProperties, createTempDirectory("citrus-camel-run"));
 
         assertEquals("localhost:9092", systemProperties.get("camel.component.kafka.brokers"));
+    }
+
+    @Test
+    public void shouldDeriveNameWithoutCamelSuffixForCamelYamlFile() throws Exception {
+        CamelCli camelCli = mock(CamelCli.class);
+        ProcessAndOutput pao = mock(ProcessAndOutput.class);
+        Process process = mock(Process.class);
+        when(process.isAlive()).thenReturn(true);
+        when(pao.getProcess()).thenReturn(process);
+        when(pao.getProcessId()).thenReturn(12345L);
+        when(camelCli.run(eq("kafka-orders"), eq("kafka-orders.camel.yaml"), anyList(), anyBoolean(), any(String[].class)))
+                .thenReturn(pao);
+
+        TestContext context = TestContextFactory.newInstance().getObject();
+        context.getReferenceResolver().bind("camelCli", camelCli);
+
+        builder().withReferenceResolver(context.getReferenceResolver())
+                .integration(Resources.fromClasspath("org/citrusframework/camel/actions/kafka-orders.camel.yaml"))
+                .autoSetProperties(false)
+                .waitForRunningState(false)
+                .build()
+                .execute(context);
+
+        assertEquals(12345L, context.getVariable("kafka-orders:pid", Long.class));
+        assertEquals("kafka-orders", getField(builder().withReferenceResolver(referenceResolver)
+                .integration(Resources.fromClasspath("org/citrusframework/camel/actions/kafka-orders.camel.yaml"))
+                .build(), "integrationName"));
+    }
+
+    @Test
+    public void shouldKeepExplicitIntegrationNameForCamelYamlFile() {
+        CamelRunIntegrationAction action = builder()
+                .integrationName("my-orders")
+                .integration(Resources.fromClasspath("org/citrusframework/camel/actions/kafka-orders.camel.yaml"))
+                .build();
+
+        assertEquals("my-orders", action.getIntegrationName());
     }
 
     private void whenCamelCliRuns(ProcessAndOutput pao) {

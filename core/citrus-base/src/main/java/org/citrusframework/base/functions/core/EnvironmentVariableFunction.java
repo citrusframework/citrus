@@ -72,7 +72,7 @@ public class EnvironmentVariableFunction implements ParameterizedFunction<Enviro
             return propertyName;
         }
 
-        @SchemaProperty(required = true, description = "The environment variable name.")
+        @SchemaProperty(position = 0, required = true, description = "The environment variable name.")
         public void setPropertyName(String propertyName) {
             this.propertyName = propertyName;
         }
@@ -81,7 +81,7 @@ public class EnvironmentVariableFunction implements ParameterizedFunction<Enviro
             return defaultValue;
         }
 
-        @SchemaProperty(description = "The default value when environment variable is not set.")
+        @SchemaProperty(position = 1, description = "The default value when environment variable is not set.")
         public void setDefaultValue(String defaultValue) {
             this.defaultValue = defaultValue;
         }

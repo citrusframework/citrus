@@ -1,0 +1,14 @@
+name: ContainerTest
+author: Citrus
+status: FINAL
+actions:
+  - container:
+      ref: sharedContainer
+      actions:
+        - createEndpoint:
+            name: lateEndpoint
+            uri: "direct:late"
+        - java:
+            ref: lateEndpoint
+            method:
+              name: getName

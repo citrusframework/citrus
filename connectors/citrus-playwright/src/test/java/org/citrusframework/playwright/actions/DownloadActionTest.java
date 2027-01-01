@@ -74,7 +74,7 @@ class DownloadActionTest {
 
         verify(trigger).click();
         DownloadMetadata metadata = browser.getLatestDownloadMetadata().orElseThrow();
-        assertEquals("/tmp/export.csv", metadata.path());
+        assertEquals(Path.of("/tmp/export.csv").toString(), metadata.path());
         assertEquals("export.csv", metadata.suggestedFilename());
     }
 

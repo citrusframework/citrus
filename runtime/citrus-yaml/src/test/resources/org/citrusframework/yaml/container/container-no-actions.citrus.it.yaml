@@ -1,0 +1,21 @@
+name: ContainerTest
+author: Citrus
+status: FINAL
+actions:
+  - container:
+      ref: sharedContainer
+      actions:
+        - java:
+            ref: invocationDummy
+            method:
+              name: invoke
+              arguments:
+                - value: nested
+  - java:
+      ref: invocationDummy
+      method:
+        name: invoke
+        arguments:
+          - value: outside
+  - container:
+      ref: sharedContainer

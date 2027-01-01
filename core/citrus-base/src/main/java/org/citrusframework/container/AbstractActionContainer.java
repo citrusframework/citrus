@@ -21,14 +21,17 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.Completable;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.actions.AbstractTestAction;
 import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.context.TestContext;
@@ -58,13 +61,23 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
     /** Last executed action for error reporting reasons */
     private TestAction activeAction;
 
+    /** First nested action that failed during the current execution, if any */
+    private final AtomicReference<TestAction> failedAction = new AtomicReference<>();
+
     protected AbstractActionContainer(String name) {
         this(name, new Sequence.Builder());
     }
 
     protected AbstractActionContainer(String name, AbstractTestContainerBuilder<?, ?> builder) {
+        this(name, builder, builder.getActions());
+    }
+
+    /**
+     * Constructor for containers that are not built by a container builder.
+     */
+    protected AbstractActionContainer(String name, AbstractTestActionBuilder<?, ?> builder, List<TestActionBuilder<?>> actions) {
         super(name, builder);
-        actions = builder.getActions();
+        this.actions = actions;
     }
 
     /**
@@ -98,10 +111,22 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
         try {
             action.execute(context);
         } catch (RuntimeException | Error e) {
+            failedAction.compareAndSet(null, action);
             notifyTestActionListeners(context, listeners -> listeners.onNestedActionFailed(this, action, context, e));
             throw e;
         }
         notifyTestActionListeners(context, listeners -> listeners.onNestedActionSuccess(this, action, context));
+    }
+
+    /**
+     * Moves exceptions raised by forked actions and finally actions registered on the isolated test context
+     * to the calling test context, where the test case picks them up.
+     */
+    protected static void handBack(TestContext scope, TestContext context) {
+        context.getExceptions().addAll(scope.getExceptions());
+        scope.getExceptions().clear();
+        context.getFinalActions().addAll(scope.getFinalActions());
+        scope.getFinalActions().clear();
     }
 
     void notifyTestActionListeners(TestContext context, Consumer<TestActionListeners> notification) {
@@ -169,7 +194,7 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
 
     @Override
     public List<TestAction> getActions() {
-        return actions.stream().map(TestActionBuilder::build).collect(Collectors.toList());
+        return actions.stream().map(actionBuilder -> TestActionSourceLocations.build(actionBuilder)).collect(Collectors.toList());
     }
 
     @Override
@@ -207,6 +232,22 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
     }
 
     @Override
+    public void execute(TestContext context) {
+        failedAction.set(null);
+        super.execute(context);
+    }
+
+    @Override
+    public TestAction getFailedAction() {
+        return failedAction.get();
+    }
+
+    @Override
+    public void clearFailedAction() {
+        failedAction.set(null);
+    }
+
+    @Override
     public void setActiveAction(TestAction action) {
         this.activeAction = action;
     }
@@ -234,6 +275,6 @@ public abstract class AbstractActionContainer extends AbstractTestAction impleme
             return this.executedActions.get(index);
         }
 
-        return actions.get(index).build();
+        return TestActionSourceLocations.build(actions.get(index));
     }
 }

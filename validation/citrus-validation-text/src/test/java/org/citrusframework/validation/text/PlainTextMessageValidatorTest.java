@@ -158,6 +158,29 @@ public class PlainTextMessageValidatorTest extends AbstractUnitTest {
     }
 
     @Test
+    public void shouldIgnoreTextWithSpecialCharacters() {
+        validator.validateMessage(new DefaultMessage("Price: $100 now"),
+                new DefaultMessage("Price: @ignore(4)@ now"), context, validationContext);
+
+        validator.validateMessage(new DefaultMessage("Price: US$ now"),
+                new DefaultMessage("Price: @ignore(3)@ now"), context, validationContext);
+
+        validator.validateMessage(new DefaultMessage("Path: C:\\tmp now"),
+                new DefaultMessage("Path: @ignore(6)@ now"), context, validationContext);
+    }
+
+    @Test
+    public void shouldFailValidationWhenReceivedTextIsTooShort() {
+        for (String placeholder : new String[] {"@ignore@", "@ignore(3)@", "@variable('id')@", "@isNumber()@"}) {
+            Message receivedMessage = new DefaultMessage("Hello");
+            Message controlMessage = new DefaultMessage("Hello, my id is " + placeholder);
+
+            Assertions.assertThrows(ValidationException.class, () ->
+                validator.validateMessage(receivedMessage, controlMessage, context, validationContext), placeholder);
+        }
+    }
+
+    @Test
     public void testPlainTextValidationWithIgnoreFail() {
         Message receivedMessage = new DefaultMessage("Hello World!");
         Message controlMessage = new DefaultMessage("Hello @ignore@");

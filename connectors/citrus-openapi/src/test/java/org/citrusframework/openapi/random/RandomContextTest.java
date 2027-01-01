@@ -19,8 +19,8 @@ package org.citrusframework.openapi.random;
 import java.util.HashMap;
 import java.util.Map;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.citrusframework.openapi.OpenApiSpecification;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ public class RandomContextTest {
 
     private RandomContext randomContext;
 
-    private Map<String, OasSchema> schemaDefinitions;
+    private Map<String, Schema> schemaDefinitions;
 
     @BeforeEach
     public void setUp() {
@@ -57,17 +57,17 @@ public class RandomContextTest {
 
     @Test
     public void testGenerateWithResolvedSchema() {
-        OasSchema oasSchema = new Oas30Schema();
+        Schema oasSchema = new OpenApi30SchemaImpl();
         randomContext.generate(oasSchema);
         verify(randomContext).doGenerate(oasSchema);
     }
 
     @Test
     public void testGenerateWithReferencedSchema() {
-        OasSchema referencedSchema = new Oas30Schema();
+        Schema referencedSchema = new OpenApi30SchemaImpl();
         schemaDefinitions.put("reference", referencedSchema);
-        OasSchema oasSchema = new Oas30Schema();
-        oasSchema.$ref = "reference";
+        OpenApi30SchemaImpl oasSchema = new OpenApi30SchemaImpl();
+        oasSchema.set$ref("reference");
 
         randomContext.generate(oasSchema);
         verify(randomContext).doGenerate(referencedSchema);

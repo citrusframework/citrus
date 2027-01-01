@@ -198,6 +198,8 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
      */
     @Override
     public void doExecute(TestContext context) {
+        reportDetails().endpoint("inbound", endpoint, endpointUri, context);
+
         // the messages and the validation result of a previous execution of this action must not show up in the report of this one
         processedMessage = null;
         controlMessage = null;
@@ -235,6 +237,8 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
      */
     private Message receive(TestContext context) {
         Endpoint messageEndpoint = getOrCreateEndpoint(context);
+        reportDetails().endpointName(messageEndpoint);
+        reportDetails().endpointAddress(messageEndpoint, context);
         long timeout = getReceiveTimeout(messageEndpoint);
         logWaiting(messageEndpoint, timeout);
         return messageEndpoint.createConsumer().receive(context, timeout);
@@ -259,6 +263,8 @@ public class ReceiveMessageAction extends AbstractTestAction implements MessageA
         logger.debug("Setting message selector: '{}'", selectorString);
 
         Endpoint messageEndpoint = getOrCreateEndpoint(context);
+        reportDetails().endpointName(messageEndpoint);
+        reportDetails().endpointAddress(messageEndpoint, context);
         Consumer consumer = messageEndpoint.createConsumer();
         if (consumer instanceof SelectiveConsumer) {
             long timeout = getReceiveTimeout(messageEndpoint);

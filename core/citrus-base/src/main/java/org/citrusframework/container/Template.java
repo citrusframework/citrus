@@ -23,12 +23,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
-import org.citrusframework.actions.AbstractTestAction;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.ApplyTemplateBuilder;
 import org.citrusframework.api.container.TemplateLoader;
 import org.citrusframework.context.TestContext;
@@ -59,10 +58,7 @@ import org.slf4j.LoggerFactory;
  *
  * @since 2007
  */
-public class Template extends AbstractTestAction {
-
-    /** List of actions to be executed */
-    private final List<TestActionBuilder<?>> actions;
+public class Template extends AbstractActionContainer {
 
     private final String templateName;
 
@@ -71,6 +67,9 @@ public class Template extends AbstractTestAction {
 
     /** Should variables effect the global variables scope? */
     private final boolean globalContext;
+
+    /** Test context of the last execution, the nested actions run in it */
+    private volatile TestContext executionContext;
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(Template.class);
@@ -82,10 +81,9 @@ public class Template extends AbstractTestAction {
     public Template(AbstractTemplateBuilder<? extends Template, ?> builder) {
         super(Optional.ofNullable(builder.templateName)
                 .map(name  -> "template:" + name)
-                .orElse("template"), builder);
+                .orElse("template"), builder, builder.actions);
 
         this.templateName = builder.templateName;
-        this.actions = builder.actions;
         this.parameter = builder.parameter;
         this.globalContext = builder.globalContext;
     }
@@ -94,15 +92,22 @@ public class Template extends AbstractTestAction {
     public void doExecute(TestContext context) {
         logger.debug("Executing template '{}' with {} embedded actions", getTemplateName(), actions.size());
 
-        TestContext innerContext;
-
         //decide whether to use global test context or not
-        if (globalContext) {
-            innerContext = context;
-        } else {
-            innerContext = TestContextFactory.copyOf(context);
+        TestContext innerContext = globalContext ? context : TestContextFactory.copyOf(context);
+        executionContext = innerContext;
+
+        try {
+            executeActions(innerContext, context);
+        } finally {
+            if (innerContext != context) {
+                handBack(innerContext, context);
+            }
         }
 
+        logger.info("Template '{}' was executed successfully", getTemplateName());
+    }
+
+    private void executeActions(TestContext innerContext, TestContext context) {
         for (Entry<String, String> entry : parameter.entrySet()) {
             String param = entry.getKey();
             String paramValue = entry.getValue();
@@ -118,10 +123,24 @@ public class Template extends AbstractTestAction {
         }
 
         for (TestActionBuilder<?> action: actions) {
-            action.build().execute(innerContext);
+            executeAction(TestActionSourceLocations.build(action), innerContext);
+        }
+    }
+
+    @Override
+    public boolean isDone(TestContext context) {
+        // nested actions may need variables that only exist in the context of the template
+        TestContext innerContext = executionContext;
+        if (innerContext == null || innerContext == context) {
+            return super.isDone(context);
         }
 
-        logger.info("Template '{}' was executed successfully", getTemplateName());
+        boolean done = super.isDone(innerContext);
+        if (done) {
+            handBack(innerContext, context);
+        }
+
+        return done;
     }
 
     /**
@@ -138,14 +157,6 @@ public class Template extends AbstractTestAction {
      */
     public boolean isGlobalContext() {
         return globalContext;
-    }
-
-    /**
-     * Gets the actions.
-     * @return the actions
-     */
-    public List<TestAction> getActions() {
-        return actions.stream().map(TestActionBuilder::build).collect(Collectors.toList());
     }
 
     /**

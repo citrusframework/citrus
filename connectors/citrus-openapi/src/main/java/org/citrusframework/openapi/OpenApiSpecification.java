@@ -29,11 +29,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import io.apicurio.datamodels.core.models.Extension;
-import io.apicurio.datamodels.core.models.common.Info;
-import io.apicurio.datamodels.openapi.models.OasDocument;
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasPathItem;
+import com.fasterxml.jackson.databind.JsonNode;
+import io.apitomy.datamodels.models.Info;
+import io.apitomy.datamodels.models.openapi.OpenApiDocument;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Info;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Info;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.citrusframework.api.openapi.AutoFillType;
 import org.citrusframework.api.openapi.Specification;
@@ -112,7 +113,7 @@ public class OpenApiSpecification implements Specification {
      * path. This identifier can always be determined and is therefore safe to use, even for
      * operations without an optional operationId defined.
      */
-    private final Map<OasOperation, String> operationToUniqueId = new ConcurrentHashMap<>();
+    private final Map<OpenApiOperation, String> operationToUniqueId = new ConcurrentHashMap<>();
 
     /**
      * URL to load the OpenAPI specification
@@ -129,7 +130,7 @@ public class OpenApiSpecification implements Specification {
      * This allows for more flexible path handling where the base path is not required.
      * </p>
      *
-     * @see #getFullPath(OasPathItem) for the method affected by this flag
+     * @see #getFullPath(String) for the method affected by this flag
      */
     private boolean neglectBasePath = OpenApiSettings.isNeglectBasePathEnabled();
 
@@ -142,12 +143,12 @@ public class OpenApiSpecification implements Specification {
      * </p>
      *
      * @see #neglectBasePath for information on excluding the base path
-     * @see #getFullPath(OasPathItem) for how this path is used in constructing the full operation
+     * @see #getFullPath(String) for how this path is used in constructing the full operation
      * path
      */
     private String rootContextPath;
 
-    private OasDocument openApiDoc;
+    private OpenApiDocument openApiDoc;
     private OpenApiValidationContext openApiValidationContext;
 
     /**
@@ -250,7 +251,7 @@ public class OpenApiSpecification implements Specification {
         } else {
             rawSpec = OpenApiResourceLoader.rawFromWebResource(specUrl);
         }
-        OasDocument openApiDoc = OpenApiResourceLoader.fromString(rawSpec);
+        OpenApiDocument openApiDoc = OpenApiResourceLoader.fromString(rawSpec);
 
         specification.setOpenApiValidationContext(
             OpenApiValidationContextLoader.fromSpec(rawSpec, openApiValidationPolicy));
@@ -291,7 +292,7 @@ public class OpenApiSpecification implements Specification {
         OpenApiSpecification specification = new OpenApiSpecification(openApiValidationPolicy);
 
         String rawSpec = OpenApiResourceLoader.rawFromFile(resource);
-        OasDocument openApiDoc = OpenApiResourceLoader.fromString(rawSpec);
+        OpenApiDocument openApiDoc = OpenApiResourceLoader.fromString(rawSpec);
 
         specification.setOpenApiValidationContext(
             OpenApiValidationContextLoader.fromSpec(rawSpec, openApiValidationPolicy));
@@ -322,7 +323,7 @@ public class OpenApiSpecification implements Specification {
      */
     public static OpenApiSpecification fromString(String openApi) {
         OpenApiSpecification specification = new OpenApiSpecification();
-        OasDocument openApiDoc = OpenApiResourceLoader.fromString(openApi);
+        OpenApiDocument openApiDoc = OpenApiResourceLoader.fromString(openApi);
 
         specification.setOpenApiDoc(openApiDoc);
         specification.setOpenApiValidationContext(
@@ -354,11 +355,11 @@ public class OpenApiSpecification implements Specification {
      * Get the unique id of the given operation.
      */
     @SuppressWarnings("unused")
-    public String getUniqueId(OasOperation oasOperation) {
+    public String getUniqueId(OpenApiOperation oasOperation) {
         return operationToUniqueId.get(oasOperation);
     }
 
-    public synchronized OasDocument getOpenApiDoc(TestContext context) {
+    public synchronized OpenApiDocument getOpenApiDoc(TestContext context) {
         if (openApiDoc != null) {
             return openApiDoc;
         }
@@ -452,7 +453,7 @@ public class OpenApiSpecification implements Specification {
         }
     }
 
-    void setOpenApiDoc(OasDocument openApiDoc) {
+    void setOpenApiDoc(OpenApiDocument openApiDoc) {
         initApiDoc(openApiDoc);
     }
 
@@ -460,7 +461,7 @@ public class OpenApiSpecification implements Specification {
         initApiDoc(OpenApiResourceLoader.fromString(rawSpec));
     }
 
-    private void initApiDoc(OasDocument openApiDoc) {
+    private void initApiDoc(OpenApiDocument openApiDoc) {
         this.openApiDoc = openApiDoc;
 
         this.aliases.addAll(collectAliases(openApiDoc));
@@ -475,18 +476,13 @@ public class OpenApiSpecification implements Specification {
         determineUid();
 
         operationKeyToOperationPathAdapter.clear();
-        OasModelHelper.visitOasOperations(this.openApiDoc, (oasPathItem, oasOperation) -> {
-            String path = oasPathItem.getPath();
-
+        OasModelHelper.visitOasOperations(this.openApiDoc, (path, method, operation) -> {
             if (isEmpty(path)) {
                 logger.warn("Skipping path item without path.");
                 return;
             }
 
-            for (Map.Entry<String, OasOperation> operationEntry : OasModelHelper.getOperationMap(
-                oasPathItem).entrySet()) {
-                storeOperationPathAdapter(operationEntry.getValue(), oasPathItem);
-            }
+            storeOperationPathAdapter(path, method, operation);
         });
     }
 
@@ -505,26 +501,26 @@ public class OpenApiSpecification implements Specification {
      * operation, including the method. The full path is always determinable and thus can always be
      * safely used.
      *
-     * @param operation The {@link OperationPathAdapter} to store.
-     * @param pathItem  The path item of the operation, including the method.
+     * @param path      The path of the operation.
+     * @param method    The http method of the operation.
+     * @param operation The operation to store.
      */
-    private void storeOperationPathAdapter(OasOperation operation, OasPathItem pathItem) {
+    private void storeOperationPathAdapter(String path, String method, OpenApiOperation operation) {
 
         String fullContextPath = getFullContextPath();
-        String fullOperationPath = getFullPath(pathItem);
-        String path = pathItem.getPath();
+        String fullOperationPath = getFullPath(path);
 
-        String uniqueOperationId = OpenApiUtils.createFullPathOperationIdentifier(operation,
+        String uniqueOperationId = OpenApiUtils.createFullPathOperationIdentifier(method,
             fullOperationPath);
         operationToUniqueId.put(operation, uniqueOperationId);
 
         OperationPathAdapter operationPathAdapter = new OperationPathAdapter(path, fullContextPath,
-            appendSegmentToUrlPath(fullContextPath, path), operation, uniqueOperationId);
+            appendSegmentToUrlPath(fullContextPath, path), method, operation, uniqueOperationId);
 
         operationKeyToOperationPathAdapter.put(uniqueOperationId, operationPathAdapter);
 
-        if (hasText(operation.operationId)) {
-            operationKeyToOperationPathAdapter.put(operation.operationId, operationPathAdapter);
+        if (hasText(operation.getOperationId())) {
+            operationKeyToOperationPathAdapter.put(operation.getOperationId(), operationPathAdapter);
         }
     }
 
@@ -648,28 +644,37 @@ public class OpenApiSpecification implements Specification {
         return Collections.unmodifiableSet(aliases);
     }
 
-    private Collection<String> collectAliases(OasDocument document) {
+    private Collection<String> collectAliases(OpenApiDocument document) {
         if (document == null) {
             return emptySet();
         }
 
-        Info info = document.info;
+        Info info = document.getInfo();
         if (info == null) {
             return emptySet();
         }
 
         Set<String> set = new HashSet<>();
-        if (hasText(info.title)) {
-            set.add(info.title);
+        if (hasText(info.getTitle())) {
+            set.add(info.getTitle());
 
-            if (hasText(info.version)) {
-                set.add(info.title + "/" + info.version);
+            if (hasText(info.getVersion())) {
+                set.add(info.getTitle() + "/" + info.getVersion());
             }
         }
 
-        Extension xAlias = info.getExtension("x-citrus-alias");
-        if (xAlias != null && xAlias.value != null) {
-            set.add(xAlias.value.toString());
+        Map<String, JsonNode> extensions = null;
+        if (info instanceof OpenApi20Info oas20Info) {
+            extensions = oas20Info.getExtensions();
+        } else if (info instanceof OpenApi30Info oas30Info) {
+            extensions = oas30Info.getExtensions();
+        }
+
+        if (extensions != null) {
+            JsonNode xAlias = extensions.get("x-citrus-alias");
+            if (xAlias != null && !xAlias.isNull()) {
+                set.add(xAlias.asText());
+            }
         }
 
         return set;
@@ -694,47 +699,47 @@ public class OpenApiSpecification implements Specification {
     }
 
     /**
-     * Get the full path for the given {@link OasPathItem}.
+     * Get the full path for the given path.
      * <p>
      * The full path is constructed by concatenating the root context path, the base path (if
-     * applicable), and the path of the given {@code oasPathItem}. The resulting format is:
+     * applicable), and the path of the given {@code path}. The resulting format is:
      * </p>
      * <pre>
      * /rootContextPath/basePath/pathItemPath
      * </pre>
      * If the base path is to be neglected, it is excluded from the final constructed path.
      *
-     * @param oasPathItem the OpenAPI path item whose full path is to be constructed
+     * @param path the OpenAPI path whose full path is to be constructed
      * @return the full URL path, consisting of the root context path, base path, and the given path
      * item
      */
-    public String getFullPath(OasPathItem oasPathItem) {
+    public String getFullPath(String path) {
         return appendSegmentToUrlPath(rootContextPath,
-            getFullBasePath(oasPathItem));
+            getFullBasePath(path));
     }
 
     /**
-     * Get the full base-path for the given {@link OasPathItem}.
+     * Get the full base-path for the given path.
      * <p>
      * The full base-path is constructed by concatenating the base path (if applicable), and the
-     * path of the given {@code oasPathItem}. The resulting format is:
+     * path of the given {@code path}. The resulting format is:
      * </p>
      * <pre>
      * /basePath/pathItemPath
      * </pre>
      * If the base path is to be neglected, it is excluded from the final constructed path.
      *
-     * @param oasPathItem the OpenAPI path item whose full base-path is to be constructed
+     * @param path the OpenAPI path whose full base-path is to be constructed
      * @return the full base URL path, consisting of the base path, and the given path item
      */
-    public String getFullBasePath(OasPathItem oasPathItem) {
+    public String getFullBasePath(String path) {
         return appendSegmentToUrlPath(
-            getApplicableBasePath(), oasPathItem.getPath());
+            getApplicableBasePath(), path);
     }
 
 
     /**
-     * Constructs the full context path for the given {@link OasPathItem}.
+     * Constructs the full context path.
      * <p>
      * The full context path is constructed by appending the root context path to the base path
      * specified in the OpenAPI document. If the base path should be neglected (as indicated by
@@ -759,7 +764,7 @@ public class OpenApiSpecification implements Specification {
      *
      * @param neglectBasePath {@code true} to exclude the base path, {@code false} to include it
      * @see #neglectBasePath for the field description
-     * @see #getFullPath(OasPathItem) for the method affected by this flag
+     * @see #getFullPath(String) for the method affected by this flag
      * @see #initPathLookups() for the re-initialization of path lookups
      */
     public void setNeglectBasePath(boolean neglectBasePath) {

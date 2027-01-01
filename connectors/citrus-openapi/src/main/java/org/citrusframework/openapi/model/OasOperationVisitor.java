@@ -16,13 +16,19 @@
 
 package org.citrusframework.openapi.model;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasPathItem;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
 
 /**
  * The {@code OasOperationVisitor} interface defines a visitor pattern for operations on OAS (OpenAPI Specification) path items and operations.
  */
 public interface OasOperationVisitor {
 
-    void visit(OasPathItem oasPathItem, OasOperation oasOperation);
+    /**
+     * Visits an operation. As the data model does not know the path and method of an operation, both are provided.
+     *
+     * @param path         the path of the path item holding the operation
+     * @param method       the lower case http method of the operation
+     * @param oasOperation the operation
+     */
+    void visit(String path, String method, OpenApiOperation oasOperation);
 }

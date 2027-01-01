@@ -6,7 +6,7 @@
   <parent>
     <groupId>org.citrusframework</groupId>
     <artifactId>citrus-tools</artifactId>
-    <version>5.3.0-SNAPSHOT</version>
+    <version>5.4.0-SNAPSHOT</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -18,6 +18,11 @@
     <dependency>
       <groupId>org.citrusframework</groupId>
       <artifactId>citrus-base</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.citrusframework</groupId>
+      <artifactId>citrus-lint</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
@@ -158,10 +163,76 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.aesh</groupId>
+              <artifactId>aesh-processor</artifactId>
+              <version>${aesh.version}</version>
+            </path>
+          </annotationProcessorPaths>
           <compilerArgs combine.children="append">
             <arg>-AaeshRegistryClass=org.citrusframework.jbang.cli._AeshMetadataRegistry</arg>
           </compilerArgs>
         </configuration>
+        <executions>
+          <!-- Commands in test sources must not generate a second registry that hides the one in main classes -->
+          <execution>
+            <id>default-testCompile</id>
+            <configuration>
+              <proc>none</proc>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Copy user manual .adoc files into the JAR for runtime search -->
+      <plugin>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-user-manual</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/generated-resources/manual</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/../../src/manual</directory>
+                  <filtering>false</filtering>
+                  <includes>
+                    <include>*.adoc</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Generate index.txt listing all copied user manual filenames -->
+      <plugin>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>generate-user-manual-index</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <fileset id="doc-files" dir="${project.build.directory}/generated-resources/manual">
+                  <include name="*.adoc"/>
+                </fileset>
+                <pathconvert property="doc-list" refid="doc-files" pathsep="${line.separator}">
+                  <flattenmapper/>
+                </pathconvert>
+                <echo file="${project.build.outputDirectory}/manual/index.txt"
+                      message="${doc-list}"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>

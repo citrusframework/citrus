@@ -18,8 +18,10 @@ package org.citrusframework.openapi.random;
 
 import java.util.List;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import com.fasterxml.jackson.databind.node.TextNode;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
+import io.apitomy.datamodels.models.Schema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,14 +34,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class RandomGeneratorTest {
 
     private RandomGenerator generator;
-    private OasSchema mockSchema;
+    private OpenApi30Schema mockSchema;
 
     @BeforeEach
     public void setUp() {
-        mockSchema = mock(OasSchema.class);
+        mockSchema = new OpenApi30SchemaImpl();
         generator = new RandomGenerator(mockSchema) {
             @Override
-            void generateIntoContext(RandomContext randomContext, OasSchema schema) {
+            void generateIntoContext(RandomContext randomContext, Schema schema) {
                 // Implementation not needed for this test
             }
         };
@@ -47,96 +49,96 @@ public class RandomGeneratorTest {
 
     @Test
     public void testHandlesWithMatchingTypeAndFormat() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type1";
-        otherSchema.format = "format1";
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type1");
+        otherSchema.setFormat("format1");
 
-        mockSchema.type = "type1";
-        mockSchema.format = "format1";
+        mockSchema.setType("type1");
+        mockSchema.setFormat("format1");
 
         assertTrue(generator.handles(otherSchema));
     }
 
     @Test
     public void testHandlesWithTypeAny() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type1";
-        otherSchema.format = "format1";
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type1");
+        otherSchema.setFormat("format1");
 
-        mockSchema.type = RandomGenerator.ANY;
-        mockSchema.format = "format1";
+        mockSchema.setType(RandomGenerator.ANY);
+        mockSchema.setFormat("format1");
 
         assertTrue(generator.handles(otherSchema));
     }
 
     @Test
     public void testHandlesWithFormatAny() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type1";
-        otherSchema.format = "format1";
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type1");
+        otherSchema.setFormat("format1");
 
-        mockSchema.type = "type1";
-        mockSchema.format = RandomGenerator.ANY;
+        mockSchema.setType("type1");
+        mockSchema.setFormat(RandomGenerator.ANY);
 
         assertTrue(generator.handles(otherSchema));
     }
 
     @Test
     public void testHandlesWithPatternAny() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type1";
-        otherSchema.pattern = "pattern1";
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type1");
+        otherSchema.setPattern("pattern1");
 
-        mockSchema.type = "type1";
-        mockSchema.pattern = RandomGenerator.ANY;
+        mockSchema.setType("type1");
+        mockSchema.setPattern(RandomGenerator.ANY);
 
         assertTrue(generator.handles(otherSchema));
     }
 
     @Test
     public void testHandlesWithMatchingPattern() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type1";
-        otherSchema.pattern = "pattern1";
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type1");
+        otherSchema.setPattern("pattern1");
 
-        mockSchema.type = "type1";
-        mockSchema.pattern = "pattern1";
+        mockSchema.setType("type1");
+        mockSchema.setPattern("pattern1");
 
         assertTrue(generator.handles(otherSchema));
     }
 
     @Test
     public void testHandlesWithMatchingEnum() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type1";
-        otherSchema.enum_ = List.of("value1", "value2");
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type1");
+        otherSchema.setEnum(List.of(TextNode.valueOf("value1"), TextNode.valueOf("value2")));
 
-        mockSchema.type = "type1";
-        mockSchema.enum_ = List.of("value1", "value2");
+        mockSchema.setType("type1");
+        mockSchema.setEnum(List.of(TextNode.valueOf("value1"), TextNode.valueOf("value2")));
 
         assertTrue(generator.handles(otherSchema));
     }
 
     @Test
     public void testHandlesWithNonMatchingType() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type2";
-        otherSchema.format = "format1";
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type2");
+        otherSchema.setFormat("format1");
 
-        mockSchema.type = "type1";
-        mockSchema.format = "format1";
+        mockSchema.setType("type1");
+        mockSchema.setFormat("format1");
 
         assertFalse(generator.handles(otherSchema));
     }
 
     @Test
     public void testHandlesWithNonMatchingFormat() {
-        OasSchema otherSchema = new Oas30Schema();
-        otherSchema.type = "type1";
-        otherSchema.format = "format2";
+        OpenApi30Schema otherSchema = new OpenApi30SchemaImpl();
+        otherSchema.setType("type1");
+        otherSchema.setFormat("format2");
 
-        mockSchema.type = "type1";
-        mockSchema.format = "format1";
+        mockSchema.setType("type1");
+        mockSchema.setFormat("format1");
 
         assertFalse(generator.handles(otherSchema));
     }
@@ -150,7 +152,7 @@ public class RandomGeneratorTest {
     public void testHandlesWithNullGeneratorSchema() {
         RandomGenerator generatorWithNullSchema = new RandomGenerator() {
             @Override
-            void generateIntoContext(RandomContext randomContext, OasSchema schema) {
+            void generateIntoContext(RandomContext randomContext, Schema schema) {
                 // Do nothing
             }
         };

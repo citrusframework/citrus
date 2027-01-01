@@ -67,7 +67,7 @@ public class StringParameter implements ParameterizedFunction.FunctionParameters
         return value;
     }
 
-    @SchemaProperty(required = true, description = "The value to evaluate.")
+    @SchemaProperty(position = 0, required = true, description = "The value to evaluate.")
     public void setValue(String value) {
         this.value = value;
     }

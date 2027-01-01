@@ -53,6 +53,12 @@
       "version" : "@version@",
       "file" : "citrus-testcase.json"
     },
+    "citrus-template" : {
+      "name" : "citrus-template",
+      "description" : "Citrus Json schema for templates",
+      "version" : "@version@",
+      "file" : "citrus-template.json"
+    },
     "citrus-xml-io" : {
       "name" : "citrus-xml",
       "description" : "Citrus XSD schema for tests",

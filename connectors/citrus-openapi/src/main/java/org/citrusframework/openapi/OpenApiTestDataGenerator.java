@@ -16,7 +16,7 @@
 
 package org.citrusframework.openapi;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.openapi.random.RandomContext;
@@ -33,7 +33,7 @@ public final class OpenApiTestDataGenerator {
     /**
      * Creates payload from schema for outbound message.
      */
-    public static String createOutboundPayload(OasSchema schema, OpenApiSpecification specification) {
+    public static String createOutboundPayload(Schema schema, OpenApiSpecification specification) {
         RandomContext randomContext = new RandomContext(specification, true);
         randomContext.generate(schema);
         return randomContext.getRandomModelBuilder().writeToJson();
@@ -42,7 +42,7 @@ public final class OpenApiTestDataGenerator {
     /**
      * Use test variable with given name if present or create value from schema with random values
      */
-    public static String createRandomValueExpression(String name, OasSchema schema, OpenApiSpecification specification, TestContext context) {
+    public static String createRandomValueExpression(String name, Schema schema, OpenApiSpecification specification, TestContext context) {
         if (context.getVariables().containsKey(name)) {
             return CitrusSettings.VARIABLE_PREFIX + name + CitrusSettings.VARIABLE_SUFFIX;
         }
@@ -56,7 +56,7 @@ public final class OpenApiTestDataGenerator {
      * Use test variable with given name (if present) or create random value expression using
      * functions according to schema type and format.
      */
-    public static String createRandomValueExpression(String name, OasSchema schema, TestContext context) {
+    public static String createRandomValueExpression(String name, Schema schema, TestContext context) {
         if (context.getVariables().containsKey(name)) {
             return CitrusSettings.VARIABLE_PREFIX + name + CitrusSettings.VARIABLE_SUFFIX;
         }
@@ -64,7 +64,7 @@ public final class OpenApiTestDataGenerator {
         return createRandomValueExpression(schema);
     }
 
-    public static String createRandomValueExpression(OasSchema schema) {
+    public static String createRandomValueExpression(Schema schema) {
         RandomContext randomContext = new RandomContext();
         randomContext.generate(schema);
         return randomContext.getRandomModelBuilder().writeToJson();

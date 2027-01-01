@@ -16,8 +16,10 @@
 
 package org.citrusframework.util;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -222,8 +224,7 @@ public class StringUtils {
         if (value.trim().startsWith("{") && value.trim().endsWith("}")) {
             // Parse Json style value
             String json = value.trim().substring(1, value.trim().length() - 1);
-            String[] properties = json.split(",");
-            for (String property : properties) {
+            for (String property : splitOnUnquotedCommas(json)) {
                 String[] tokens = property.trim().split(":", 2);
                 if (tokens.length == 2) {
                     result.put(stripQuotes(tokens[0].trim()), stripQuotes(tokens[1].trim()));
@@ -232,8 +233,7 @@ public class StringUtils {
             return result;
         } else {
             // assume comma-delimited key value paris
-            String[] keyValuePairs = value.trim().split(",");
-            for (String pair : keyValuePairs) {
+            for (String pair : splitOnUnquotedCommas(value.trim())) {
                 String[] tokens = pair.trim().split("=", 2);
                 if (tokens.length == 2) {
                     result.put(stripQuotes(tokens[0].trim()), stripQuotes(tokens[1].trim()));
@@ -242,6 +242,38 @@ public class StringUtils {
         }
 
         return result;
+    }
+
+    /**
+     * Splits the given value on commas that are outside of quoted blocks, so commas inside quoted
+     * values do not break the structure. A quoted block starts and ends with a double quote. A quote
+     * escaped with a backslash inside a quoted block does not close the block. Quote characters and
+     * backslashes are kept in the resulting tokens.
+     * @param value the value to split
+     * @return list of tokens with all unquoted commas removed
+     */
+    private static List<String> splitOnUnquotedCommas(String value) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder token = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (inQuotes && c == '\\' && i + 1 < value.length()) {
+                token.append(c).append(value.charAt(i + 1));
+                i++;
+            } else if (c == '"') {
+                inQuotes = !inQuotes;
+                token.append(c);
+            } else if (c == ',' && !inQuotes) {
+                tokens.add(token.toString());
+                token.setLength(0);
+            } else {
+                token.append(c);
+            }
+        }
+
+        tokens.add(token.toString());
+        return tokens;
     }
 
     /**

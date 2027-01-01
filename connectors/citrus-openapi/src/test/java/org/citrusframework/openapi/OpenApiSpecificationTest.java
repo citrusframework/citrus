@@ -27,7 +27,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import javax.net.ssl.HttpsURLConnection;
 
-import io.apicurio.datamodels.openapi.models.OasDocument;
+import io.apitomy.datamodels.models.openapi.OpenApiDocument;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.client.HttpClient;
@@ -237,12 +237,12 @@ public class OpenApiSpecificationTest {
     public void shouldReturnOpenApiDocWhenInitialized() {
         //Given
         OpenApiSpecification specification = OpenApiSpecification.from(new ClasspathResource("classpath:org/citrusframework/openapi/ping/ping-api.yaml"));
-        OasDocument openApiDoc = specification.getOpenApiDoc(testContextMock);
+        OpenApiDocument openApiDoc = specification.getOpenApiDoc(testContextMock);
 
         //When
         OpenApiSpecification otherSpecification = new OpenApiSpecification();
         otherSpecification.setOpenApiDoc(openApiDoc);
-        OasDocument doc = otherSpecification.getOpenApiDoc(testContextMock);
+        OpenApiDocument doc = otherSpecification.getOpenApiDoc(testContextMock);
 
         // Then
         assertNotNull(doc);

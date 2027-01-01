@@ -23,16 +23,24 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.Printer;
 import org.citrusframework.jbang.cli.StringPrinter;
+import org.citrusframework.jbang.cli.config.ConfigStore;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.io.TempDir;
 
 public class CommandTest {
 
     protected final Path workingDir = Paths.get("target").toAbsolutePath();
+    @TempDir
+    Path configDir;
+    protected ConfigStore configStore;
     protected StringPrinter printer;
 
     @BeforeEach
     public void setup() {
         printer = new StringPrinter();
+        configStore = new ConfigStore(
+                configDir.resolve("global/citrus-cli.properties"),
+                configDir.resolve("local/citrus-cli.properties"));
     }
 
     /**
@@ -68,6 +76,11 @@ public class CommandTest {
             @Override
             public Printer getOut() {
                 return printer;
+            }
+
+            @Override
+            public ConfigStore getConfigStore() {
+                return configStore;
             }
         };
     }

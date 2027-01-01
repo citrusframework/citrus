@@ -409,6 +409,9 @@ public class Cli {
             @XmlAttribute
             protected String file;
 
+            @XmlAttribute
+            protected Integer port;
+
             @XmlElement
             protected String source;
 
@@ -432,6 +435,14 @@ public class Cli {
 
             public String getFile() {
                 return file;
+            }
+
+            public void setPort(Integer port) {
+                this.port = port;
+            }
+
+            public Integer getPort() {
+                return port;
             }
 
             public void setSource(String source) {
@@ -1139,7 +1150,8 @@ public class Cli {
         @XmlAccessorType(XmlAccessType.FIELD)
         @XmlType(name = "", propOrder = {
                 "headers",
-                "body"
+                "body",
+                "expect"
         })
         public static class Send {
 
@@ -1157,11 +1169,15 @@ public class Cli {
             protected String argLine;
             @XmlAttribute
             protected boolean reply;
+            @XmlAttribute(name = "save-reply")
+            protected String saveReply;
 
             @XmlElement
             protected Headers headers;
             @XmlElement
             protected Body body;
+            @XmlElement
+            protected Expect expect;
 
             public void setTimeout(String timeout) {
                 this.timeout = timeout;
@@ -1233,6 +1249,40 @@ public class Cli {
 
             public boolean isReply() {
                 return reply;
+            }
+
+            public void setSaveReply(String variable) {
+                this.saveReply = variable;
+            }
+
+            public String getSaveReply() {
+                return saveReply;
+            }
+
+            public void setExpect(Expect expect) {
+                this.expect = expect;
+            }
+
+            public Expect getExpect() {
+                return expect;
+            }
+
+            @XmlAccessorType(XmlAccessType.FIELD)
+            @XmlType(name = "", propOrder = {
+                    "body"
+            })
+            public static class Expect {
+
+                @XmlElement(required = true)
+                protected Body body;
+
+                public void setBody(Body body) {
+                    this.body = body;
+                }
+
+                public Body getBody() {
+                    return body;
+                }
             }
 
             @XmlAccessorType(XmlAccessType.FIELD)

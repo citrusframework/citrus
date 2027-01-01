@@ -38,6 +38,11 @@ public class OpenWindow extends AbstractSeleniumAction.Builder<OpenWindowAction,
         this.delegate.window(windowName);
     }
 
+    @XmlAttribute
+    public void setType(String type) {
+        this.delegate.type(type);
+    }
+
     @Override
     public OpenWindow description(String description) {
         delegate.description(description);

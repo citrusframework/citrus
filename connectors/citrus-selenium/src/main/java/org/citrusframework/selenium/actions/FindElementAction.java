@@ -47,6 +47,9 @@ public class FindElementAction extends AbstractSeleniumAction {
     private final String property;
     private final String propertyValue;
 
+    /** Element locator descriptor */
+    private final ElementLocator locator;
+
     /** Optional validation expectations on element */
     private String tagName;
     private Map<String, String> attributes = Collections.emptyMap();
@@ -79,27 +82,46 @@ public class FindElementAction extends AbstractSeleniumAction {
         this.by = builder.by;
         this.property = builder.property;
         this.propertyValue = builder.propertyValue;
+        if (builder.locator != null) {
+            this.locator = builder.locator;
+        } else if (builder.by != null) {
+            this.locator = ElementLocator.of(builder.by);
+        } else if (builder.property != null) {
+            this.locator = ElementLocator.of(builder.property, builder.propertyValue);
+        } else {
+            this.locator = null;
+        }
     }
 
     @Override
     protected final void execute(SeleniumBrowser browser, TestContext context) {
-        By findBy = createBy(context);
-
         if (!requiresElementBeforeExecute()) {
-            executeWithoutElement(findBy, browser, context);
+            executeWithoutElement(locator, browser, context);
             return;
         }
 
         WebElement element;
         try {
-            element = browser.getWebDriver().findElement(findBy);
+            element = locator.findElement(browser.getWebDriver(), context);
         } catch (NoSuchElementException e) {
-            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", findBy), e);
+            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", locator.describe(context)), e);
         }
 
         validate(element, browser, context);
 
         execute(element, browser, context);
+    }
+
+    /**
+     * Subclasses may override this method in order to perform logic without an element present on
+     * the page. This method is only invoked in case {@link #requiresElementBeforeExecute()} returns
+     * {@code false}.
+     * @param locator
+     * @param browser
+     * @param context
+     */
+    protected void executeWithoutElement(ElementLocator locator, SeleniumBrowser browser, TestContext context) {
+        executeWithoutElement(locator != null ? locator.resolve(context) : null, browser, context);
     }
 
     /**
@@ -171,15 +193,11 @@ public class FindElementAction extends AbstractSeleniumAction {
      * @return
      */
     protected By createBy(TestContext context) {
-        if (by != null) {
-            return by;
+        if (locator != null) {
+            return locator.resolve(context);
         }
 
-        if (property == null) {
-            return null;
-        }
-
-        return ElementLocator.of(property, propertyValue).resolve(context);
+        return null;
     }
 
     /**
@@ -243,6 +261,13 @@ public class FindElementAction extends AbstractSeleniumAction {
      */
     public By getBy() {
         return by;
+    }
+
+    /**
+     * Gets the element locator descriptor.
+     */
+    public ElementLocator getElementLocator() {
+        return locator;
     }
 
     /**
@@ -311,28 +336,47 @@ public class FindElementAction extends AbstractSeleniumAction {
         protected By by;
         protected String property;
         protected String propertyValue;
+        protected ElementLocator locator;
 
         public B element(By by) {
             this.by = by;
+            this.property = null;
+            this.propertyValue = null;
+            this.locator = by != null ? ElementLocator.of(by) : null;
             return self;
+        }
+
+        public B element(ElementLocator locator) {
+            this.locator = locator;
+            this.by = locator != null ? locator.getBy() : null;
+            this.property = locator != null ? locator.getProperty() : null;
+            this.propertyValue = locator != null ? locator.getPropertyValue() : null;
+            return self;
+        }
+
+        public B locator(ElementLocator locator) {
+            return element(locator);
         }
 
         @Override
         public B element(Object o) {
+            if (o instanceof ElementLocator elementLocator) {
+                return element(elementLocator);
+            }
             if (o instanceof By byElement) {
-                this.by = byElement;
-            } else {
-                throw new CitrusRuntimeException(("Invalid element identifier object, " +
-                        "expected By object but got %s").formatted(o.getClass().getName()));
+                return element(byElement);
             }
 
-            return self;
+            throw new CitrusRuntimeException(("Invalid element identifier object, " +
+                    "expected By or ElementLocator object but got %s").formatted(o != null ? o.getClass().getName() : "null"));
         }
 
         @Override
         public B element(String property, String propertyValue) {
+            this.by = null;
             this.property = property;
             this.propertyValue = propertyValue;
+            this.locator = property != null ? ElementLocator.of(property, propertyValue) : null;
             return self;
         }
     }

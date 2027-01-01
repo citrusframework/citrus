@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test name="SourceLocationNested" xmlns="http://citrusframework.org/schema/xml/testcase">
+  <actions>
+    <sequential>
+      <actions>
+        <echo message="nested"/>
+        <fail message="nested boom"/>
+      </actions>
+    </sequential>
+  </actions>
+</test>

@@ -104,6 +104,29 @@ then(receive("helloEndpoint")
 </receive>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: DirectEndpointTest
+actions:
+  - send:
+      endpoint: "helloEndpoint"
+      message:
+        body:
+          data: |
+            <v1:HelloRequest xmlns:v1="http://citrusframework.org/schemas/HelloService.xsd">
+              <v1:Text>Hello World!</v1:Text>
+            </v1:HelloRequest>
+  - receive:
+      endpoint: "helloEndpoint"
+      message:
+        body:
+          data: |
+            <v1:HelloResponse xmlns:v1="http://citrusframework.org/schemas/HelloService.xsd">
+              <v1:Text>Hello Citrus!</v1:Text>
+            </v1:HelloResponse>
+----
+
 You can send and receive messages from the same direct endpoint. As usual the receiver connects
 to the message destination and waits for messages to arrive. The user can set a receive timeout which is set to 5000 milliseconds
 by default. In case no message was received in this time frame the receiver raises timeout errors and the test fails.

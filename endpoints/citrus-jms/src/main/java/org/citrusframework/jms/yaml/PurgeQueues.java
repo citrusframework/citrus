@@ -56,7 +56,7 @@ public class PurgeQueues implements TestActionBuilder<TestAction>, ReferenceReso
         return actor;
     }
 
-    @SchemaProperty(required = true, description = "The JMS connection factory.")
+    @SchemaProperty(description = "The JMS connection factory.")
     public void setConnectionFactory(String connectionFactory) {
         this.connectionFactory = connectionFactory;
     }

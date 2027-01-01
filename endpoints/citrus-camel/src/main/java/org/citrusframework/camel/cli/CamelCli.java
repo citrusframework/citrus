@@ -318,20 +318,46 @@ public class CamelCli {
     }
 
     /**
+     * Cleans {@code camel ps} output for parsing. Removes lines starting with unprintable characters
+     * (happens on Fedora) and the "No running Camel integrations" diagnostic, which the CLI prints
+     * when no integration is running yet. That diagnostic ends up in the captured process output
+     * (stderr is merged into it), but it simply means that there are no integrations to list.
+     */
+    private String cleanPsOutput(String output) {
+        // line breaks and tabs are excluded from the character class so that a blank line does not swallow the following line
+        return output.replaceAll("(?m)^[\\p{C}&&[^\\r\\n\\t]].*\\R?", "")
+                .replaceAll("(?m)^[ \t]*No running Camel.*\\R?", "")
+                .trim();
+    }
+
+    /**
      * Get list of integrations previously run via CLI Camel app.
      */
     public List<Map<String, String>> getAll() {
         try {
-            String output = ps("--json");
-            // cleans lines starting with unprintable characters (happens on Fedora)
-            output = output.replaceAll("(?m)^\\p{C}.*\\R?","").trim();
+            String output = cleanPsOutput(ps("--json"));
 
             if (!output.startsWith("[{") && output.contains("[{")) {
                 // obviously some unexpected log output before the Json object - remove it
                 output = output.substring(output.indexOf("[{"));
             }
 
-            if (output.isBlank() || !MessagePayloadUtils.isJson(output)) {
+            if (output.isBlank()) {
+                // no Json output - fallback to extracting integration details from plaintext ascii table output
+                return parseAll();
+            }
+
+            boolean emptyJsonArray = output.lines().map(String::trim)
+                    .reduce((first, second) -> second)
+                    .orElse("")
+                    .equals("[]");
+            if (emptyJsonArray) {
+                // no integrations (yet) - e.g. while an integration is still starting up
+                logger.debug("No Camel integrations running");
+                return new ArrayList<>();
+            }
+
+            if (!MessagePayloadUtils.isJson(output)) {
                 // no proper Json output
                 // fallback to extracting integration details from plaintext ascii table output (used by older Camel versions)
                 return parseAll();
@@ -357,8 +383,10 @@ public class CamelCli {
     private List<Map<String, String>> parseAll() {
         List<Map<String, String>> integrations = new ArrayList<>();
 
-        String output = ps();
+        String output = cleanPsOutput(ps());
         if (output.isBlank()) {
+            // no integrations (yet) - e.g. while an integration is still starting up
+            logger.debug("No Camel integrations running");
             return integrations;
         }
 
@@ -381,6 +409,10 @@ public class CamelCli {
 
             // Parse table rows and values
             while ((line = reader.readLine()) != null) {
+                if (line.isBlank()) {
+                    continue;
+                }
+
                 Map<String, String> properties = new HashMap<>();
                 List<String> values = new ArrayList<>(Arrays.asList(line.trim().split("\\s+")));
                 for (int i=0; i < names.size(); i++) {
@@ -494,6 +526,42 @@ public class CamelCli {
         commandArgs.add(name);
         commandArgs.addAll(Arrays.asList(args));
         return app.runAsync("log", commandArgs.toArray(String[]::new));
+    }
+
+    /**
+     * Get platform-http server URL for a running Camel integration.
+     * Returns the server base URL (e.g. "http://0.0.0.0:57381") or empty string if unavailable.
+     */
+    public String getPlatformHttpServer(String name) {
+        try {
+            ProcessAndOutput p = app.run("get", "platform-http", name, "--json");
+            String output = p.getOutput().trim();
+
+            if (output.isBlank() || !MessagePayloadUtils.isJson(output)) {
+                return "";
+            }
+
+            List<Map<String, String>> endpoints = new JsonMapper().readValue(output, new TypeReference<>() {});
+            if (endpoints.isEmpty()) {
+                return "";
+            }
+
+            String url = endpoints.get(0).getOrDefault("url", "");
+            if (url.isBlank()) {
+                return "";
+            }
+
+            // Extract server base URL (scheme + host + port) from the first endpoint URL
+            int schemeEnd = url.indexOf("://");
+            if (schemeEnd < 0) {
+                return "";
+            }
+            int pathStart = url.indexOf('/', schemeEnd + 3);
+            return pathStart > 0 ? url.substring(0, pathStart) : url;
+        } catch (Exception e) {
+            logger.debug("Failed to get platform-http server URL for integration '{}': {}", name, e.getMessage());
+            return "";
+        }
     }
 
     public KubernetesPlugin kubernetes() {

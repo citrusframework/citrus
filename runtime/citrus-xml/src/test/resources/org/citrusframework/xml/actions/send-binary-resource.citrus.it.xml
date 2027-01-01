@@ -1,0 +1,14 @@
+<test name="BinaryResourceSendTest" author="Christoph" status="FINAL"
+      xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <actions>
+    <send endpoint="binaryEndpoint">
+      <message type="binary">
+        <body>
+          <resource file="classpath:org/citrusframework/xml/actions/response.bin"/>
+        </body>
+      </message>
+    </send>
+  </actions>
+</test>

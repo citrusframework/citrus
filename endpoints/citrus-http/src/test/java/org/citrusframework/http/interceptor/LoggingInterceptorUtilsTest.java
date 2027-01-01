@@ -153,6 +153,32 @@ public class LoggingInterceptorUtilsTest {
     }
 
     @Test
+    public void shouldRenderDeclaredIso88591CharsetAsText() {
+        String result = LoggingInterceptorUtils.getBodyContent("h\u00e9llo w\u00f6rld".getBytes(StandardCharsets.ISO_8859_1),
+                "text/plain; charset=ISO-8859-1", null);
+
+        assertThat(result).isEqualTo("h\u00e9llo w\u00f6rld");
+    }
+
+    @Test
+    public void shouldRenderDeclaredCharsetOnUnmappedMediaTypeAsText() {
+        String result = LoggingInterceptorUtils.getBodyContent("h\u00e9llo".getBytes(StandardCharsets.ISO_8859_1),
+                "application/x-custom; charset=ISO-8859-1", null);
+
+        assertThat(result).isEqualTo("h\u00e9llo");
+        assertThat(result).doesNotContain("<binary");
+    }
+
+    @Test
+    public void shouldRenderDeclaredUtf16CharsetAsText() {
+        String result = LoggingInterceptorUtils.getBodyContent("h\u00e9llo".getBytes(StandardCharsets.UTF_16),
+                "text/plain; charset=UTF-16", null);
+
+        assertThat(result).isEqualTo("h\u00e9llo");
+        assertThat(result).doesNotContain("<binary");
+    }
+
+    @Test
     public void shouldRenderEmptyTextBodyAsEmptyString() {
         String result = LoggingInterceptorUtils.getBodyContent(new byte[0], "text/plain", null);
 

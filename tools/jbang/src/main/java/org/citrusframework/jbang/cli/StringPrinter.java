@@ -26,6 +26,7 @@ import java.util.List;
 public class StringPrinter implements Printer {
 
     private final StringWriter writer = new StringWriter();
+    private final StringWriter warningWriter = new StringWriter();
 
     @Override
     public void println() {
@@ -45,6 +46,18 @@ public class StringPrinter implements Printer {
     @Override
     public void printf(String format, Object... args) {
         writer.write(format.formatted(args));
+    }
+
+    @Override
+    public void printWarn(String message) {
+        warningWriter.write("Warning: %s%n".formatted(message));
+    }
+
+    /**
+     * Provides access to the cached warning output.
+     */
+    public String getWarningOutput() {
+        return warningWriter.toString().trim();
     }
 
     /**

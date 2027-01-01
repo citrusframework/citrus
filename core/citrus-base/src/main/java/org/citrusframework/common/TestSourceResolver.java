@@ -133,9 +133,13 @@ public final class TestSourceResolver {
                 filePath = "file:" + filePath;
             }
 
-            return FileUtils.getPackagePath(filePath, packageScan);
+            return normalizePackageScanPath(FileUtils.getPackagePath(filePath, packageScan), File.separatorChar);
         } catch (IOException e) {
             throw new CitrusRuntimeException("Unable to locate file resources for test package '" + packageScan + "'", e);
         }
+    }
+
+    static String normalizePackageScanPath(String filePath, char separatorChar) {
+        return filePath.replace(separatorChar, '/');
     }
 }

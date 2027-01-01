@@ -155,6 +155,7 @@ public class MessagePayloadUtils {
         int indentNum = 2;
         int indent = 0;
         boolean inQuote = false;
+        boolean escaped = false;
         boolean isKey = true;
 
         String s = payload.trim();
@@ -166,7 +167,9 @@ public class MessagePayloadUtils {
                     if (!inQuote && isKey) {
                         sb.repeat(" ", Math.max(0, indent));
                     }
-                    inQuote = !inQuote;
+                    if (!escaped) {
+                        inQuote = !inQuote;
+                    }
                     sb.append(currentChar);
                     break;
                 case ':':
@@ -230,6 +233,8 @@ public class MessagePayloadUtils {
             if (inQuote || (!System.lineSeparator().equals(String.valueOf(currentChar)) && !(currentChar == ' '))) {
                 previousChar = currentChar;
             }
+            // A backslash inside a string escapes the next character, unless the backslash is escaped itself
+            escaped = inQuote && currentChar == '\\' && !escaped;
         }
         return sb.toString();
     }

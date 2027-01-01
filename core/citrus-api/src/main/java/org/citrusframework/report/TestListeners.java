@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.citrusframework.TestCase;
+import org.citrusframework.context.TestContext;
 
 /**
  * Class that spreads test events to all available test listeners
@@ -70,6 +71,15 @@ public class TestListeners implements TestListenerAware {
     public void onTestStart(TestCase test) {
         for (TestListener listener : testListeners) {
             listener.onTestStart(test);
+        }
+    }
+
+    public void onTestStart(TestCase test, TestContext context) {
+        for (TestListener listener : testListeners) {
+            listener.onTestStart(test);
+            if (listener instanceof TestContextAwareListener contextAwareListener) {
+                contextAwareListener.onTestStart(test, context);
+            }
         }
     }
 

@@ -1168,6 +1168,16 @@ export CITRUS_CAMEL_CLI_LAUNCHER_JAR_PATH=/path/to/camel-launcher.jar
 ----
 
 When configured, Citrus will execute Camel CLI commands as `java -jar <path-to-jar> <command> <args>` instead of using JBang.
+By default, Citrus uses the `java` executable of the running JVM (`<java.home>/bin/java`, `java.exe` on Windows, where `java.home` is the Java system property of the running JVM), falling back to `java` from the `PATH`.
+This makes sure the Camel CLI runs with the same Java version as the test itself, even when `java` is not on the `PATH`.
+To use a different Java executable, set the optional `citrus.camel.cli.launcher.java` system property (or the `CITRUS_CAMEL_CLI_LAUNCHER_JAVA` environment variable):
+
+[source,properties]
+----
+citrus.camel.cli.launcher.java=/path/to/java
+----
+
+A relative path is resolved against the current working directory when Citrus starts, so it stays valid when an integration runs in its own working directory. A bare command name without a directory part (for example `java`) is left unchanged and resolved from the `PATH`.
 
 === Run Camel integrations
 
@@ -1269,6 +1279,11 @@ actions:
 This starts the Camel integration with Camel CLI.
 The test waits for the integration to report running status.
 You can skip the waiting state with the `waitForRunningState=false` option.
+
+When no `integrationName` is given, Citrus derives the name from the file and strips the `.camel.<ext>` suffix (e.g. `kafka-orders.camel.yaml` becomes `kafka-orders`).
+The `verify` and `stop` actions also accept the older `kafka-orders.camel` name.
+The `cmd send`, `cmd receive`, `watch`, and `unwatch` actions resolve that older name to the canonical name stored in the test context.
+When the `verify` action cannot find an integration, the error message lists the running integration names.
 
 TIP: The test action has an `autoRemove` option that is enabled by default. This means that the test will automatically stop and remove the Camel integration after the test.
 
@@ -1685,6 +1700,95 @@ You can specify a send timeout with the `timeout` attribute (by default this is 
 The `reply=true/false` option makes the send operation wait for a response message from the Camel integration.
 The response data is logged to the output.
 
+==== Verify the reply
+
+You can save the body of the reply as a test variable and verify it with an expected body.
+Both options make the send operation wait for the reply, so you do not need to set the `reply` option.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+public class CamelCliTest extends TestNGCitrusSupport implements TestActionSupport {
+
+    @Test
+    @CitrusTest
+    public void shouldVerifyReply() {
+        when(camel().cli().cmd()
+                    .send()
+                    .integration("quote")
+                    .endpoint("direct:quote")
+                    .body("{\"sku\": \"CAMEL-MUG\"}")
+                    .saveReply("quote")
+                    .verifyReply("{\"sku\": \"CAMEL-MUG\", \"price\": \"@isNumber()@\"}"));
+    }
+}
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: "CamelCliTest"
+actions:
+  - camel:
+      cli:
+        cmd:
+          send:
+            integration: "quote"
+            endpoint: "direct:quote"
+            body:
+              data: '{"sku": "CAMEL-MUG"}'
+            saveReply: "quote"
+            expect:
+              body:
+                data: '{"sku": "CAMEL-MUG", "price": "@isNumber()@"}'
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="CamelCliTest" xmlns="http://citrusframework.org/schema/xml/testcase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://citrusframework.org/schema/xml/testcase http://citrusframework.org/schema/xml/testcase/citrus-testcase.xsd">
+  <actions>
+    <camel>
+      <cli>
+        <cmd>
+          <send integration="quote" endpoint="direct:quote" save-reply="quote">
+            <body>
+              <data>{"sku": "CAMEL-MUG"}</data>
+            </body>
+            <expect>
+              <body>
+                <data>{"sku": "CAMEL-MUG", "price": "@isNumber()@"}</data>
+              </body>
+            </expect>
+          </send>
+        </cmd>
+      </cli>
+    </camel>
+  </actions>
+</test>
+----
+
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans">
+    <!-- NOT SUPPORTED -->
+</spring:beans>
+----
+
+The expected body is validated in the same way as in a receive action.
+You can use test variables, functions and validation matchers, and the matching validation module (e.g. `citrus-validation-json`) must be part of the project.
+Use `file` instead of `data` to load the expected body from a file resource.
+An empty expected body accepts any reply.
+
+The action fails when the route fails to process the message or when no reply is available.
+Camel limits the size of the reply body (32 KB by default). The action also fails when the reply exceeds this limit.
+
+==== Send without an integration
+
 You can also use the Camel CLI send command without a running Camel integration.
 This can be used to send messages to any support Camel endpoint.
 Just use the endpoint uri setting on the send operation like this:
@@ -2042,6 +2146,9 @@ Settings use the `citrus.camel.cli.*` prefix. The older `citrus.camel.jbang.*` p
 | citrus.camel.cli.launcher.jar.path
 | Path to the Camel Launcher jar file. Required when `citrus.camel.cli.type` is set to `launcher`. Falls back to the `camel.launcher.jar` system property.
 
+| citrus.camel.cli.launcher.java
+| Java executable used to run the Camel Launcher jar. Optional. Defaults to the java executable of the running JVM (`java.home`), falling back to `java` on the `PATH`. Environment variable: `CITRUS_CAMEL_CLI_LAUNCHER_JAVA`.
+
 | citrus.camel.cli.app
 | Camel JBang app name. (default="camel@apache/camel")
 
@@ -2098,6 +2205,9 @@ Settings use the `citrus.camel.cli.*` prefix. The older `citrus.camel.jbang.*` p
 
 | CITRUS_CAMEL_CLI_LAUNCHER_JAR_PATH
 | Path to the Camel Launcher jar file.
+
+| CITRUS_CAMEL_CLI_LAUNCHER_JAVA
+| Java executable used to run the Camel Launcher jar.
 
 | CITRUS_CAMEL_CLI_APP
 | Camel JBang app name.
@@ -2649,6 +2759,72 @@ actions:
 
 The fixed port settings can also be configured globally via system properties or environment variables (see <<camel-infra-settings>>).
 
+[[camel-infra-reuse]]
+=== Reuse running services
+
+During development you may have an infrastructure service running all day, for instance started with `camel infra run kafka`.
+A test that starts the same service with a fixed port fails in this case, because the service container exists already.
+
+Enable the `reuse` option to use the running service in the test:
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+$(camel()
+    .infra()
+    .run()
+    .service("kafka")
+    .fixedPort(true)
+    .reuse(true));
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: "CamelInfraTest"
+actions:
+  - camel:
+      infra:
+        run:
+          service: kafka
+          fixedPort: true
+          reuse: true
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<camel>
+  <infra>
+    <run service="kafka" fixed-port="true" reuse="true"/>
+  </infra>
+</camel>
+----
+
+.Spring XML
+[source,xml,indent=0,role="secondary"]
+----
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans">
+    <!-- NOT SUPPORTED -->
+</spring:beans>
+----
+
+Citrus exposes the connection settings of the running service with the same `CITRUS_CAMEL_INFRA_*` test variables.
+When the service is not running the test starts the service as usual. This way the same test works on your local machine and on a CI server.
+
+The test never stops a service that it has not started. This is also true for an explicit stop action in the test.
+
+The connection settings always come from the running service, so the `port` and `fixedPort` options have no effect when a service is reused.
+
+NOTE: Only services started with the Camel CLI (`camel infra run`) on the same machine and by the same user can be reused.
+
+NOTE: The Camel CLI does not provide the implementation of a running service (e.g. `strimzi`). Citrus finds the running service by its service name only. Make sure that the running service uses the implementation that the test expects.
+
+NOTE: Citrus finds a running service by its Camel CLI state file and checks that the recorded process id is alive. If the operating system reuses that process id for another process, the stale state file may be treated as a running service. Remove stale files from the Camel directory when this happens.
+
+You can also enable the reuse for all tests on your local machine with the environment variable `CITRUS_CAMEL_INFRA_REUSE=true` (see <<camel-infra-settings>>).
+
 [[camel-infra-stop]]
 === Stop Camel infra services
 
@@ -2728,6 +2904,12 @@ The Camel infrastructure services support the following environment settings.
 | citrus.camel.infra.fixedPort
 | When set to true infra services use fixed ports. Otherwise, services use random ports for better isolation. (default="false")
 
+| citrus.camel.infra.reuse
+| When set to true tests use infra services that have been started with the Camel CLI before the test, and do not stop them. Services that are not running get started by the test. (default="false")
+
+| citrus.camel.infra.working.dir
+| Directory where the Camel CLI saves the state of running infra services. Citrus uses it to find the services to reuse. (default="~/.camel")
+
 | citrus.camel.infra.<service>.port
 | Sets a fixed port for a specific service. The service name is the full service name (e.g. `citrus.camel.infra.postgres.port=5432`).
 
@@ -2748,6 +2930,12 @@ The Camel infrastructure services support the following environment settings.
 
 | CITRUS_CAMEL_INFRA_FIXED_PORT
 | When set to true infra services use fixed ports. Otherwise, services use random ports for better isolation. (default="false")
+
+| CITRUS_CAMEL_INFRA_REUSE
+| When set to true tests use infra services that have been started with the Camel CLI before the test, and do not stop them. Services that are not running get started by the test. (default="false")
+
+| CITRUS_CAMEL_INFRA_WORKING_DIR
+| Directory where the Camel CLI saves the state of running infra services. Citrus uses it to find the services to reuse. (default="~/.camel")
 
 | CITRUS_CAMEL_INFRA_<SERVICE>_PORT
 | Sets a fixed port for a specific service. The service name uses upper case and non-alphanumeric characters are replaced with underscores (e.g. `CITRUS_CAMEL_INFRA_POSTGRES_PORT=5432`).

@@ -30,6 +30,8 @@ import com.jcraft.jsch.UserInfo;
 import org.apache.sshd.client.keyverifier.KnownHostsServerKeyVerifier;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.message.Message;
@@ -50,7 +52,7 @@ import org.citrusframework.util.StringUtils;
  *
  * @since 1.4
  */
-public class SshClient extends AbstractEndpoint implements Producer, ReplyConsumer {
+public class SshClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer {
 
     /** JSch session config key holding the ordered list of authentication methods */
     static final String PREFERRED_AUTHENTICATIONS = "PreferredAuthentications";
@@ -84,6 +86,11 @@ public class SshClient extends AbstractEndpoint implements Producer, ReplyConsum
     @Override
     public SshEndpointConfiguration getEndpointConfiguration() {
         return (SshEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return EndpointAddresses.url("ssh", getEndpointConfiguration().getHost(), getEndpointConfiguration().getPort());
     }
 
     /**

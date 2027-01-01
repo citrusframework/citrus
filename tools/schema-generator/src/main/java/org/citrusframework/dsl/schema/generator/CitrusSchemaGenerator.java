@@ -17,14 +17,17 @@
 package org.citrusframework.dsl.schema.generator;
 
 import java.io.IOException;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.fasterxml.classmate.AnnotationConfiguration;
@@ -43,8 +46,10 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.Resources;
 import org.citrusframework.util.FileUtils;
 import org.citrusframework.util.StringUtils;
+import org.citrusframework.yaml.container.Template;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -71,13 +76,18 @@ public class CitrusSchemaGenerator {
     private static final String GENERIC_TEST_ACTION_DEFINITION_PREFIX = "TestActionBuilder_";
 
     public static void main(String[] args) {
+        // Parallel Maven builds run this generator several times in one JVM, each with its own class loader.
+        // Cached jar connections are shared between those class loaders, so the first one to be closed
+        // would break the reads of the others with "Stream closed".
+        URLConnection.setDefaultUseCaches("jar", false);
+
         try {
             Path outputDir = Path.of(args.length > 0 ? args[0] : "target/generated-resources/citrus-catalog");
             if (!outputDir.toFile().exists() && !outputDir.toFile().mkdirs()) {
                 throw new RuntimeException("Failed to create output directory: " + outputDir);
             }
 
-            String version = args.length > 1 ? args[1] : "5.3.0-SNAPSHOT";
+            String version = args.length > 1 ? args[1] : "5.4.0-SNAPSHOT";
             if (!StringUtils.hasText(version)) {
                 throw new CitrusRuntimeException(
                         "Unable to resolve Citrus version for catalog generation. Ensure META-INF/citrus.version is on the classpath.");
@@ -105,6 +115,10 @@ public class CitrusSchemaGenerator {
             allowMultiTestRoot(jsonSchema);
             allowNameValueMapShorthand(jsonSchema);
             writeFile(versionWorkingDir, "citrus-testcase.json", jsonSchema.toString());
+
+            JsonNode templateSchema = generateSchema(Template.class, new Catalog(), Option.DEFINITIONS_FOR_ALL_OBJECTS);
+            allowNameValueMapShorthand(templateSchema);
+            writeFile(versionWorkingDir, "citrus-template.json", templateSchema.toString());
 
             String xsdSchema = FileUtils.readToString(Resources.fromClasspath("org/citrusframework/schema/xml/testcase/citrus-testcase.xsd"));
             writeFile(versionWorkingDir, "citrus-testcase.xsd", xsdSchema);
@@ -169,6 +183,7 @@ public class CitrusSchemaGenerator {
         useStrictTestActions(jsonSchema);
         addDefinitionDescriptions(jsonSchema, module);
         stripRedundantArrayItemMetadata(jsonSchema);
+        sortPropertiesByPosition(jsonSchema);
         return jsonSchema;
     }
 
@@ -257,7 +272,7 @@ public class CitrusSchemaGenerator {
     /**
      * Array items inherit their parent's title and description from the schema generator. When
      * the items metadata is identical to the parent array it adds noise without information —
-     * strip it so the schema stays clean.
+     * strip it so the schema stays clean. The invocation position only applies to the array itself.
      */
     private static void stripRedundantArrayItemMetadata(JsonNode node) {
         if (node instanceof ObjectNode objectNode) {
@@ -266,11 +281,36 @@ public class CitrusSchemaGenerator {
                 if (items instanceof ObjectNode itemsNode) {
                     stripIfRedundant(objectNode, itemsNode, TITLE);
                     stripIfRedundant(objectNode, itemsNode, DESCRIPTION);
+                    itemsNode.remove(POSITION);
                 }
             }
             objectNode.properties().forEach(entry -> stripRedundantArrayItemMetadata(entry.getValue()));
         } else if (node.isArray()) {
             node.forEach(CitrusSchemaGenerator::stripRedundantArrayItemMetadata);
+        }
+    }
+
+    private static final String POSITION = "x-position";
+
+    /**
+     * Orders schema properties by their annotated invocation position. Properties without a
+     * position keep their generated order after positioned properties.
+     */
+    private static void sortPropertiesByPosition(JsonNode node) {
+        if (node instanceof ObjectNode objectNode) {
+            if (objectNode.path(PROPERTIES) instanceof ObjectNode properties) {
+                List<Map.Entry<String, JsonNode>> entries = new ArrayList<>();
+                properties.properties().forEach(entries::add);
+                entries.sort(Comparator.comparingInt(entry -> entry.getValue().has(POSITION)
+                        ? entry.getValue().get(POSITION).asInt()
+                        : Integer.MAX_VALUE));
+                ObjectNode sorted = JsonNodeFactory.instance.objectNode();
+                entries.forEach(entry -> sorted.set(entry.getKey(), entry.getValue()));
+                objectNode.set(PROPERTIES, sorted);
+            }
+            objectNode.properties().forEach(entry -> sortPropertiesByPosition(entry.getValue()));
+        } else if (node.isArray()) {
+            node.forEach(CitrusSchemaGenerator::sortPropertiesByPosition);
         }
     }
 

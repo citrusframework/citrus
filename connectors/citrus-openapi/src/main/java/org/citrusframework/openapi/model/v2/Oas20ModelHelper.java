@@ -16,131 +16,135 @@
 
 package org.citrusframework.openapi.model.v2;
 
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiHeader;
+import io.apitomy.datamodels.models.openapi.OpenApiItems;
+import io.apitomy.datamodels.models.openapi.OpenApiParameter;
+import io.apitomy.datamodels.models.openapi.OpenApiSchema;
+import io.apitomy.datamodels.models.openapi.v2x.OpenApi2xHeader;
+import io.apitomy.datamodels.models.openapi.v2x.OpenApi2xParameter;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Document;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Operation;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Parameter;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Response;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Schema;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20SchemaImpl;
+import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.annotation.Nullable;
+import org.citrusframework.openapi.model.OasAdapter;
+import org.citrusframework.openapi.model.OasModelHelper;
+
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
-
-import io.apicurio.datamodels.openapi.models.OasHeader;
-import io.apicurio.datamodels.openapi.models.OasParameter;
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Document;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Header;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Items;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Operation;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Parameter;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Response;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Schema;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Schema.Oas20AllOfSchema;
-import io.apicurio.datamodels.openapi.v2.models.Oas20SchemaDefinition;
-import jakarta.annotation.Nullable;
-import org.citrusframework.openapi.model.OasAdapter;
-import org.citrusframework.openapi.model.OasModelHelper;
 
 import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED_VALUE;
 import static org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE;
 
 public final class Oas20ModelHelper {
 
-    private static Set<String> FORM_TYPES = Set.of(APPLICATION_FORM_URLENCODED_VALUE, MULTIPART_FORM_DATA_VALUE);
+    private static final Set<String> FORM_TYPES = Set.of(APPLICATION_FORM_URLENCODED_VALUE, MULTIPART_FORM_DATA_VALUE);
 
     private Oas20ModelHelper() {
         // utility class
     }
 
-    public static String getHost(Oas20Document openApiDoc) {
-        return openApiDoc.host;
+    public static String getHost(OpenApi20Document openApiDoc) {
+        return openApiDoc.getHost();
     }
 
-    public static List<String> getSchemes(Oas20Document openApiDoc) {
-        return openApiDoc.schemes;
+    public static List<String> getSchemes(OpenApi20Document openApiDoc) {
+        return openApiDoc.getSchemes();
     }
 
-    public static String getBasePath(Oas20Document openApiDoc) {
-        return Optional.ofNullable(openApiDoc.basePath)
+    public static String getBasePath(OpenApi20Document openApiDoc) {
+        return Optional.ofNullable(openApiDoc.getBasePath())
                 .map(basePath -> basePath.startsWith("/") ? basePath : "/" + basePath).orElse("/");
     }
 
-    public static Map<String, OasSchema> getSchemaDefinitions(Oas20Document openApiDoc) {
-        if (openApiDoc == null
-                || openApiDoc.definitions == null) {
+    public static Map<String, Schema> getSchemaDefinitions(OpenApi20Document openApiDoc) {
+        if (openApiDoc == null || openApiDoc.getDefinitions() == null) {
             return Collections.emptyMap();
         }
 
-        return openApiDoc.definitions.getDefinitions().stream().collect(Collectors.toMap(Oas20SchemaDefinition::getName, definition -> definition));
+        Map<String, Schema> definitions = new LinkedHashMap<>();
+        for (String name : openApiDoc.getDefinitions().getItemNames()) {
+            definitions.put(name, openApiDoc.getDefinitions().getItem(name));
+        }
+        return definitions;
     }
 
-    public static Optional<OasSchema> getSchema(Oas20Response response) {
-        return Optional.ofNullable(response.schema);
+    public static Optional<Schema> getSchema(OpenApi20Response response) {
+        return Optional.ofNullable(response.getSchema());
     }
 
-    public static Optional<OasAdapter<OasSchema, String>> getSchema(Oas20Operation oas20Operation, Oas20Response response, List<String> acceptedMediaTypes) {
+    public static Optional<OasAdapter<Schema, String>> getSchema(OpenApi20Operation oas20Operation, OpenApi20Response response, List<String> acceptedMediaTypes) {
         acceptedMediaTypes = OasModelHelper.resolveAllTypes(acceptedMediaTypes);
         acceptedMediaTypes = acceptedMediaTypes.isEmpty() ? OasModelHelper.DEFAULT_ACCEPTED_MEDIA_TYPES : acceptedMediaTypes;
 
-        OasSchema selectedSchema = response.schema;
+        Schema selectedSchema = response.getSchema();
         String selectedMediaType = null;
-        if (oas20Operation.produces != null && !oas20Operation.produces.isEmpty()) {
+        List<String> produces = oas20Operation.getProduces();
+        if (produces != null && !produces.isEmpty()) {
             selectedMediaType = acceptedMediaTypes.stream()
                     .filter(type -> !isFormDataMediaType(type))
-                    .filter(type -> oas20Operation.produces.contains(type)).findFirst()
+                    .filter(produces::contains).findFirst()
                     .orElse(null);
         }
 
         return selectedSchema == null && selectedMediaType == null ? Optional.empty() : Optional.of(new OasAdapter<>(selectedSchema, selectedMediaType));
     }
 
-    public static boolean isCompositeSchema(@Nullable Oas20Schema schema) {
+    public static boolean isCompositeSchema(@Nullable OpenApi20Schema schema) {
         // Note that oneOf and anyOf is not supported by Oas20.
-        return schema instanceof Oas20AllOfSchema;
+        return schema != null && schema.getAllOf() != null && !schema.getAllOf().isEmpty();
     }
 
-    public static Optional<OasSchema> getRequestBodySchema(@Nullable Oas20Document ignoredOpenApiDoc, Oas20Operation operation) {
-        return getOperationRequestBodyParameter(operation).map(oasParameter -> (OasSchema) oasParameter.schema);
+    public static Optional<Schema> getRequestBodySchema(@Nullable OpenApi20Document ignoredOpenApiDoc, OpenApi20Operation operation) {
+        return getOperationRequestBodyParameter(operation).map(OpenApiParameter::getSchema);
     }
 
-    public static boolean isOperationRequestBodyRequired(@Nullable Oas20Document ignoredOpenApiDoc, Oas20Operation operation) {
+    public static boolean isOperationRequestBodyRequired(@Nullable OpenApi20Document ignoredOpenApiDoc, OpenApi20Operation operation) {
         return getOperationRequestBodyParameter(operation).isPresent();
     }
 
-    private static Optional<OasParameter> getOperationRequestBodyParameter(Oas20Operation operation) {
-        if (operation.parameters == null) {
+    private static Optional<OpenApiParameter> getOperationRequestBodyParameter(OpenApi20Operation operation) {
+        if (operation.getParameters() == null) {
             return Optional.empty();
         }
 
-        final List<OasParameter> operationParameters = operation.parameters;
-
-        return operationParameters.stream()
-            .filter(p -> "body".equals(p.in) && p.schema != null && Boolean.TRUE == p.required)
-            .findFirst();
-
+        return operation.getParameters().stream()
+                .filter(p -> "body".equals(p.getIn()) && p.getSchema() != null && Boolean.TRUE.equals(p.isRequired()))
+                .findFirst();
     }
 
-    public static Optional<String> getRequestContentType(Oas20Operation operation) {
-        if (operation.consumes != null) {
-            return Optional.of(operation.consumes.get(0));
+    public static Optional<String> getRequestContentType(OpenApi20Operation operation) {
+        if (operation.getConsumes() != null && !operation.getConsumes().isEmpty()) {
+            return Optional.of(operation.getConsumes().get(0));
         }
 
         return Optional.empty();
     }
 
-    public static Collection<String> getResponseTypes(Oas20Operation operation, @Nullable Oas20Response ignoredResponse) {
+    public static Collection<String> getResponseTypes(OpenApi20Operation operation, @Nullable OpenApi20Response ignoredResponse) {
         if (operation == null) {
             return Collections.emptyList();
         }
-        return operation.produces;
+        return operation.getProduces();
     }
 
-    public static Map<String, OasSchema> getHeaders(Oas20Response response) {
-        if (response.headers == null) {
+    public static Map<String, Schema> getHeaders(OpenApi20Response response) {
+        if (response.getHeaders() == null) {
             return Collections.emptyMap();
         }
 
-        return response.headers.getHeaders().stream()
-                .collect(Collectors.toMap(OasHeader::getName, Oas20ModelHelper::getHeaderSchema));
+        Map<String, Schema> headers = new LinkedHashMap<>();
+        response.getHeaders().forEach((name, header) -> headers.put(name, getHeaderSchema(name, header)));
+        return headers;
     }
 
     private static boolean isFormDataMediaType(String type) {
@@ -148,57 +152,57 @@ public final class Oas20ModelHelper {
     }
 
     /**
-     * If the header already contains a schema (and it is an instance of {@link Oas20Header}), this schema is returned.
-     * Otherwise, a new {@link Oas20Header} is created based on the properties of the parameter and returned.
-     *
-     * @param header the {@link Oas20Header} from which to extract or create the schema
-     * @return an {@link Optional} containing the extracted or newly created {@link OasSchema}
+     * Creates a new {@link Schema} based on the properties of the given header.
      */
-    private static OasSchema getHeaderSchema(Oas20Header header) {
-        return createOas20Schema(header.getName(), header.type, header.format, header.items, header.multipleOf, header.default_, header.enum_, header.pattern, header.description, header.uniqueItems, header.maximum, header.maxItems, header.maxLength, header.exclusiveMaximum, header.minimum, header.minItems, header.minLength, header.exclusiveMinimum);
+    private static Schema getHeaderSchema(String name, OpenApiHeader header) {
+        OpenApi2xHeader h = (OpenApi2xHeader) header;
+        return createOas20Schema(name, h.getType(), h.getFormat(), h.getItems(), h.getMultipleOf(), h.getDefault(), h.getEnum(), h.getPattern(), h.getDescription(), h.isUniqueItems(), h.getMaximum(), h.getMaxItems(), h.getMaxLength(), h.isExclusiveMaximum(), h.getMinimum(), h.getMinItems(), h.getMinLength(), h.isExclusiveMinimum());
     }
 
     /**
-     * If the parameter already contains a schema (and it is an instance of {@link Oas20Schema}), this schema is returned.
-     * Otherwise, a new {@link Oas20Schema} is created based on the properties of the parameter and returned.
+     * If the parameter already contains a schema, this schema is returned.
+     * Otherwise, a new {@link Schema} is created based on the properties of the parameter and returned.
      *
-     * @param parameter the {@link Oas20Parameter} from which to extract or create the schema
-     * @return an {@link Optional} containing the extracted or newly created {@link OasSchema}
+     * @param parameter the {@link OpenApi20Parameter} from which to extract or create the schema
+     * @return an {@link Optional} containing the extracted or newly created {@link Schema}
      */
-    public static Optional<OasSchema> getParameterSchema(Oas20Parameter parameter) {
-        if (parameter.schema instanceof Oas20Schema oasSchema) {
-            return Optional.of(oasSchema);
+    public static Optional<Schema> getParameterSchema(OpenApi20Parameter parameter) {
+        OpenApiSchema schema = parameter.getSchema();
+        if (schema != null) {
+            return Optional.of(schema);
         }
 
-        Oas20Schema schema = createOas20Schema(parameter.getName(), parameter.type, parameter.format, parameter.items, parameter.multipleOf, parameter.default_, parameter.enum_, parameter.pattern, parameter.description, parameter.uniqueItems, parameter.maximum, parameter.maxItems, parameter.maxLength, parameter.exclusiveMaximum, parameter.minimum, parameter.minItems, parameter.minLength, parameter.exclusiveMinimum);
-        return Optional.of(schema);
+        OpenApi2xParameter p = parameter;
+        return Optional.of(createOas20Schema(p.getName(), p.getType(), p.getFormat(), p.getItems(), p.getMultipleOf(), p.getDefault(), p.getEnum(), p.getPattern(), p.getDescription(), p.isUniqueItems(), p.getMaximum(), p.getMaxItems(), p.getMaxLength(), p.isExclusiveMaximum(), p.getMinimum(), p.getMinItems(), p.getMinLength(), p.isExclusiveMinimum()));
     }
 
-    private static Oas20Schema createOas20Schema(String name, String type, String format, Oas20Items items, Number multipleOf, Object aDefault, List<String> anEnum, String pattern, String description, Boolean uniqueItems, Number maximum, Number maxItems, Number maxLength, Boolean exclusiveMaximum, Number minimum, Number minItems, Number minLength, Boolean exclusiveMinimum) {
-        Oas20Schema schema = new Oas20Schema();
+    private static OpenApi20Schema createOas20Schema(String name, String type, String format, OpenApiItems items, Number multipleOf, JsonNode aDefault, List<JsonNode> anEnum, String pattern, String description, Boolean uniqueItems, Number maximum, Integer maxItems, Integer maxLength, Boolean exclusiveMaximum, Number minimum, Integer minItems, Integer minLength, Boolean exclusiveMinimum) {
+        OpenApi20Schema schema = new OpenApi20SchemaImpl();
 
-        schema.title = name;
-        schema.type = type;
-        schema.format = format;
-        schema.items = items;
-        schema.multipleOf = multipleOf;
+        schema.setTitle(name);
+        schema.setType(type);
+        schema.setFormat(format);
+        if (items != null) {
+            schema.setItems(createOas20Schema(null, items.getType(), items.getFormat(), items.getItems(), items.getMultipleOf(), items.getDefault(), items.getEnum(), items.getPattern(), items.getDescription(), items.isUniqueItems(), items.getMaximum(), items.getMaxItems(), items.getMaxLength(), items.isExclusiveMaximum(), items.getMinimum(), items.getMinItems(), items.getMinLength(), items.isExclusiveMinimum()));
+        }
+        schema.setMultipleOf(multipleOf);
 
-        schema.default_ = aDefault;
-        schema.enum_ = anEnum;
+        schema.setDefault(aDefault);
+        schema.setEnum(anEnum);
 
-        schema.pattern = pattern;
-        schema.description = description;
-        schema.uniqueItems = uniqueItems;
+        schema.setPattern(pattern);
+        schema.setDescription(description);
+        schema.setUniqueItems(uniqueItems);
 
-        schema.maximum = maximum;
-        schema.maxItems = maxItems;
-        schema.maxLength = maxLength;
-        schema.exclusiveMaximum = exclusiveMaximum;
+        schema.setMaximum(maximum);
+        schema.setMaxItems(maxItems);
+        schema.setMaxLength(maxLength);
+        schema.setExclusiveMaximum(exclusiveMaximum);
 
-        schema.minimum = minimum;
-        schema.minItems = minItems;
-        schema.minLength = minLength;
-        schema.exclusiveMinimum = exclusiveMinimum;
+        schema.setMinimum(minimum);
+        schema.setMinItems(minItems);
+        schema.setMinLength(minLength);
+        schema.setExclusiveMinimum(exclusiveMinimum);
 
         return schema;
     }

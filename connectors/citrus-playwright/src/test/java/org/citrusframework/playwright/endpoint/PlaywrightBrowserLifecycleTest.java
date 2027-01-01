@@ -36,11 +36,13 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Tracing;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
 
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -51,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.playwright.model.SecretPatternRedactor;
 import org.citrusframework.playwright.support.FailureEvidenceWriter;
 import org.citrusframework.playwright.support.MockPlaywrightBrowser;
 import org.citrusframework.playwright.support.StubStartedBrowser;
@@ -146,6 +149,127 @@ class PlaywrightBrowserLifecycleTest {
     }
 
     @Test
+    void shouldApplyConfiguredProxyToLocalLaunchWithoutMutatingOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080");
+        BrowserType.LaunchOptions configured = new BrowserType.LaunchOptions().setArgs(List.of("--headless=new"));
+        browser.getEndpointConfiguration().setLaunchOptions(configured);
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        browser.start();
+
+        assertSame(proxy, browser.lastLaunchOptions.proxy);
+        assertEquals(List.of("--headless=new"), browser.lastLaunchOptions.args);
+        assertNull(configured.proxy);
+        browser.stop();
+    }
+
+    @Test
+    void shouldApplyConnectLaunchOptionsToWebSocketConnectWithoutMutatingOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080");
+        ConnectLaunchOptions configured = new ConnectLaunchOptions().setHeadless(false);
+        browser.getEndpointConfiguration().setConnectWsEndpoint("ws://localhost:1234/ws");
+        browser.getEndpointConfiguration().setConnectLaunchOptions(configured);
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        browser.start();
+
+        assertSame(proxy, browser.lastConnectOptions.launchOptions.proxy);
+        assertEquals(false, browser.lastConnectOptions.launchOptions.headless);
+        assertNull(configured.proxy);
+        browser.stop();
+    }
+
+    @Test
+    void shouldKeepExplicitConnectLaunchOptionsOverConfiguredOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        ConnectLaunchOptions explicit = new ConnectLaunchOptions().setHeadless(true);
+        browser.getEndpointConfiguration().setConnectWsEndpoint("ws://localhost:1234/ws");
+        browser.getEndpointConfiguration().setConnectOptions(new BrowserType.ConnectOptions().setLaunchOptions(explicit));
+        browser.getEndpointConfiguration().setConnectLaunchOptions(new ConnectLaunchOptions().setHeadless(false));
+
+        browser.start();
+
+        assertTrue(browser.lastConnectOptions.launchOptions.headless);
+        browser.stop();
+    }
+
+    @Test
+    void shouldRejectConnectLaunchOptionsForCdpEndpoint() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        browser.getEndpointConfiguration().setConnectOverCdpEndpoint("http://localhost:9222");
+        browser.getEndpointConfiguration().setConnectLaunchOptions(new ConnectLaunchOptions().setHeadless(false));
+
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertTrue(error.getMessage().contains("connectLaunchOptions"));
+        assertEquals(0, browser.cdpConnects.get());
+    }
+
+    @Test
+    void shouldMaskProxyCredentialsInFailedLocalStart() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080").setUsername("proxy-user").setPassword("proxy-pass");
+        browser.getEndpointConfiguration().setProxy(proxy);
+        browser.connectFailure = new PlaywrightException("proxy authentication failed for proxy-user with proxy-pass");
+
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertFalse(error.getMessage().contains("proxy-user"));
+        assertFalse(error.getMessage().contains("proxy-pass"));
+        assertTrue(error.getMessage().contains("****"));
+        assertNull(error.getCause());
+    }
+
+    @Test
+    void shouldNotApplyProxyCredentialsAsGeneralDiagnosticsPatterns() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080")
+                .setUsername("proxy-user").setPassword("proxy-pass");
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        SecretPatternRedactor redactor = browser.createRedactor();
+
+        assertEquals("User-Agent: proxy-user", redactor.sanitizeText("User-Agent: proxy-user"));
+        assertEquals("username=proxy-user", redactor.sanitizeText("username=proxy-user"));
+        assertEquals("proxy-user", redactor.sanitizeNamedValue("account", "proxy-user"));
+        assertEquals("proxy-user", redactor.sanitizeHeaders(Map.of("User-Agent", "proxy-user")).get("User-Agent"));
+        assertFalse(redactor.isSecretName("proxy-user"));
+    }
+
+    @Test
+    void shouldRouteWebSocketProxyThroughContextWithoutAddingConnectLaunchOptions() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy = new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080");
+        browser.getEndpointConfiguration().setConnectWsEndpoint("ws://localhost:1234/ws");
+        browser.getEndpointConfiguration().setProxy(proxy);
+
+        browser.start();
+
+        assertNull(browser.lastConnectOptions.launchOptions);
+        assertSame(proxy, browser.resolveContextOptions(browser.getEndpointConfiguration()).proxy);
+        browser.stop();
+    }
+
+    @Test
+    void shouldMaskProxyServerUserInfoInFailedLocalStart() {
+        ConnectionModeBrowser browser = new ConnectionModeBrowser();
+        com.microsoft.playwright.options.Proxy proxy =
+                new com.microsoft.playwright.options.Proxy("http://alice:s3cret@proxy.example.test:8080");
+        browser.getEndpointConfiguration().setProxy(proxy);
+        browser.connectFailure = new PlaywrightException(
+                "launch failed via http://alice:s3cret@proxy.example.test:8080");
+
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class, browser::start);
+
+        assertFalse(error.getMessage().contains("alice"));
+        assertFalse(error.getMessage().contains("s3cret"));
+        assertTrue(error.getMessage().contains("proxy.example.test:8080"));
+        assertNull(error.getCause());
+    }
+
+    @Test
     void shouldStartOnlyOnceWhenCalledConcurrently() throws Exception {
         TestLifecycleBrowser browser = new TestLifecycleBrowser();
 
@@ -213,6 +337,65 @@ class PlaywrightBrowserLifecycleTest {
 
         browser.closeContext("admin");
         assertTrue(browser.findContext("admin").isEmpty());
+    }
+
+    @Test
+    void shouldCreateBackgroundPageWithoutSwitchingContextOrPage() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        BrowserContext defaultContext = browser.getCurrentContext();
+        Page defaultPage = browser.getCurrentPage();
+        BrowserContext adminContext = browser.createContext("admin");
+        browser.switchContext("default");
+
+        Page background = browser.createPage("popup", "admin", true);
+
+        assertTrue(browser.lastBackgroundFlag);
+        assertSame(defaultPage, browser.getCurrentPage());
+        assertSame(defaultContext, browser.currentContextIfAvailable().orElseThrow());
+        assertSame(background, browser.switchPage("popup"));
+        assertSame(adminContext, browser.currentContextIfAvailable().orElseThrow());
+    }
+
+    @Test
+    void shouldClosePreviousPageWhenBackgroundAliasIsReused() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        Page previous = browser.createPage("popup", true);
+        Page replacement = browser.createPage("popup", true);
+
+        assertTrue(browser.isClosed(previous));
+        assertSame(replacement, browser.switchPage("popup"));
+        assertFalse(browser.isClosed(replacement));
+    }
+
+    @Test
+    void shouldNotLeaveClosedCurrentPageWhenBackgroundAliasReusesCurrentAlias() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        Page defaultPage = browser.getCurrentPage();
+        Page current = browser.createPage("other");
+        assertSame(current, browser.getCurrentPage());
+
+        Page replacement = browser.createPage("other", true);
+
+        assertTrue(browser.isClosed(current));
+        assertSame(defaultPage, browser.getCurrentPage());
+        assertFalse(browser.isClosed(browser.getCurrentPage()));
+        assertSame(replacement, browser.switchPage("other"));
+    }
+
+    @Test
+    void shouldUseBackgroundReplacementPageWhenCurrentAliasIsReused() {
+        TestLifecycleBrowser browser = new TestLifecycleBrowser();
+        browser.start();
+        Page current = browser.getCurrentPage();
+
+        Page replacement = browser.createPage("default", true);
+
+        assertTrue(browser.isClosed(current));
+        assertFalse(browser.isClosed(replacement));
+        assertSame(replacement, browser.getCurrentPage());
     }
 
     @Test
@@ -446,8 +629,10 @@ class PlaywrightBrowserLifecycleTest {
         final AtomicInteger pageClosed = new AtomicInteger();
 
         final List<Page> pages = new ArrayList<>();
+        final List<Page> closedPages = new ArrayList<>();
 
         boolean failContextCreation;
+        boolean lastBackgroundFlag;
 
         @Override
         protected Playwright createPlaywright(PlaywrightBrowserConfiguration config) {
@@ -496,12 +681,16 @@ class PlaywrightBrowserLifecycleTest {
             pageCreated.incrementAndGet();
             sleep();
             int pageIndex = pageCreated.get();
+            AtomicReference<Page> pageRef = new AtomicReference<>();
             Page page = proxy(Page.class, (method, args) -> {
                 if ("isClosed".equals(method)) {
-                    return false;
+                    return isClosed(pageRef.get());
                 }
                 if ("close".equals(method)) {
-                    pageClosed.incrementAndGet();
+                    if (!isClosed(pageRef.get())) {
+                        closedPages.add(pageRef.get());
+                        pageClosed.incrementAndGet();
+                    }
                 }
                 if ("title".equals(method)) {
                     return pageIndex == 1 ? "Default" : "Admin Dashboard";
@@ -511,8 +700,19 @@ class PlaywrightBrowserLifecycleTest {
                 }
                 return null;
             });
+            pageRef.set(page);
             pages.add(page);
             return page;
+        }
+
+        @Override
+        protected Page createPage(BrowserContext context, boolean background) {
+            lastBackgroundFlag = background;
+            return createPage(context);
+        }
+
+        boolean isClosed(Page page) {
+            return closedPages.stream().anyMatch(closed -> closed == page);
         }
 
         private void sleep() {
@@ -562,6 +762,8 @@ class PlaywrightBrowserLifecycleTest {
         String connectionMode;
         String connectionEndpoint;
         RuntimeException connectFailure;
+        BrowserType.LaunchOptions lastLaunchOptions;
+        BrowserType.ConnectOptions lastConnectOptions;
 
         @Override
         protected Playwright createPlaywright(PlaywrightBrowserConfiguration config) {
@@ -570,6 +772,7 @@ class PlaywrightBrowserLifecycleTest {
                     connects.incrementAndGet();
                     connectionMode = "connect";
                     connectionEndpoint = String.valueOf(args[0]);
+                    lastConnectOptions = (BrowserType.ConnectOptions) args[1];
                     if (connectFailure != null) {
                         throw connectFailure;
                     }
@@ -587,6 +790,7 @@ class PlaywrightBrowserLifecycleTest {
                 if ("launch".equals(method)) {
                     launches.incrementAndGet();
                     connectionMode = "launch";
+                    lastLaunchOptions = (BrowserType.LaunchOptions) args[0];
                     if (connectFailure != null) {
                         throw connectFailure;
                     }

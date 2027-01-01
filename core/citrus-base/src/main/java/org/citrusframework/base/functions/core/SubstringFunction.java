@@ -41,7 +41,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
     public String execute(Parameters params, TestContext context) {
         String targetString = params.getValue();
 
-        if (params.getEndIndex() > 0) {
+        if (params.getEndIndex() >= 0) {
             targetString = targetString.substring(params.getBeginIndex(), params.getEndIndex());
         } else {
             targetString = targetString.substring(params.getBeginIndex());
@@ -59,7 +59,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
 
         private String value;
         private int beginIndex;
-        private int endIndex;
+        private int endIndex = -1;
 
         @Override
         public void configure(List<String> parameterList, TestContext context) {
@@ -79,7 +79,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
             return value;
         }
 
-        @SchemaProperty(required = true, description = "The value to perform substring.")
+        @SchemaProperty(position = 0, required = true, description = "The value to perform substring.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -88,7 +88,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
             return beginIndex;
         }
 
-        @SchemaProperty(required = true, description = "The substring begin index.")
+        @SchemaProperty(position = 1, required = true, description = "The substring begin index.")
         public void setBeginIndex(int beginIndex) {
             this.beginIndex = beginIndex;
         }
@@ -97,7 +97,7 @@ public class SubstringFunction implements ParameterizedFunction<SubstringFunctio
             return endIndex;
         }
 
-        @SchemaProperty(description = "Optional substring end index.")
+        @SchemaProperty(position = 2, description = "Optional substring end index.")
         public void setEndIndex(int endIndex) {
             this.endIndex = endIndex;
         }

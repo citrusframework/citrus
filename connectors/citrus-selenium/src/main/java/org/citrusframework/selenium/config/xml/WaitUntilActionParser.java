@@ -16,8 +16,9 @@
 
 package org.citrusframework.selenium.config.xml;
 
-import org.citrusframework.spring.config.util.BeanDefinitionParserUtils;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.actions.*;
+import org.citrusframework.util.StringUtils;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.xml.ParserContext;
 import org.w3c.dom.Element;
@@ -32,7 +33,31 @@ public class WaitUntilActionParser extends FindElementActionParser {
 
     @Override
     protected void parseElement(BeanDefinitionBuilder beanDefinition, Element element, ParserContext parserContext) {
-        BeanDefinitionParserUtils.setPropertyValue(beanDefinition, element.getAttribute("until"), "condition");
+        String until = element.getAttribute("until");
+        String condition = element.getAttribute("condition");
+
+        if (StringUtils.hasText(until) && StringUtils.hasText(condition) && !until.equals(condition)) {
+            throw new CitrusRuntimeException("Conflicting wait attributes 'until' and 'condition' - use only one of them");
+        }
+
+        String effectiveCondition = StringUtils.hasText(until) ? until : condition;
+        if (StringUtils.hasText(effectiveCondition)) {
+            beanDefinition.addPropertyValue("condition", effectiveCondition);
+        }
+
+        String timeout = element.getAttribute("timeout");
+        if (StringUtils.hasText(timeout)) {
+            try {
+                beanDefinition.addPropertyValue("timeout", Long.parseLong(timeout.trim()));
+            } catch (NumberFormatException e) {
+                throw new CitrusRuntimeException(String.format("Invalid wait timeout '%s'", timeout), e);
+            }
+        }
+
+        String expected = element.getAttribute("expected");
+        if (StringUtils.hasText(expected)) {
+            beanDefinition.addPropertyValue("expected", expected);
+        }
     }
 
     @Override
@@ -61,6 +86,14 @@ public class WaitUntilActionParser extends FindElementActionParser {
          */
         public void setCondition(String condition) {
             builder.condition(condition);
+        }
+
+        /**
+         * Sets the expected value.
+         * @param expected
+         */
+        public void setExpected(String expected) {
+            builder.expected(expected);
         }
 
         @Override

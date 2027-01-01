@@ -23,8 +23,10 @@ import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
 import org.citrusframework.util.StringUtils;
-import org.openqa.selenium.By;
-import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.citrusframework.selenium.model.ElementLocator;
+import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 /**
@@ -63,53 +65,72 @@ public class WaitUntilAction extends FindElementAction {
     }
 
     @Override
-    protected void executeWithoutElement(By by, SeleniumBrowser browser, TestContext context) {
-        WebDriverWait wait = new WebDriverWait(browser.getWebDriver(), Duration.ofMillis(timeout));
+    protected void executeWithoutElement(ElementLocator locator, SeleniumBrowser browser, TestContext context) {
+        if (!StringUtils.hasText(condition)) {
+            throw new CitrusRuntimeException("Missing wait condition - use one of visible, hidden, present, absent, clickable, text, url, title");
+        }
+
+        boolean requiresElement = switch (condition) {
+            case "visible", "hidden", "present", "absent", "clickable", "text" -> true;
+            case "url", "title" -> false;
+            default -> throw new CitrusRuntimeException(String.format(
+                    "Unsupported wait condition '%s' - use one of visible, hidden, present, absent, clickable, text, url, title",
+                    condition));
+        };
+
+        if (requiresElement && locator == null) {
+            throw new CitrusRuntimeException(String.format("Missing element selector for wait condition '%s'", condition));
+        }
 
         String resolvedExpected = context.replaceDynamicContentInString(expected);
+        if ((condition.equals("text") || condition.equals("url") || condition.equals("title"))
+                && !StringUtils.hasText(resolvedExpected)) {
+            throw new CitrusRuntimeException(String.format("Missing expected value for wait condition '%s'", condition));
+        }
 
-        switch (condition != null ? condition : "") {
-            case "visible" -> wait.until(ExpectedConditions.visibilityOfElementLocated(requireElement(by, condition)));
-            case "hidden" -> wait.until(ExpectedConditions.invisibilityOfElementLocated(requireElement(by, condition)));
-            case "present" -> wait.until(ExpectedConditions.presenceOfElementLocated(requireElement(by, condition)));
-            case "absent" -> wait.until(ExpectedConditions.numberOfElementsToBe(requireElement(by, condition), 0));
-            case "clickable" -> wait.until(ExpectedConditions.elementToBeClickable(requireElement(by, condition)));
-            case "text" -> wait.until(ExpectedConditions.textToBePresentInElementLocated(
-                    requireElement(by, condition), requireExpected(resolvedExpected, condition)));
-            case "url" -> wait.until(ExpectedConditions.urlContains(requireExpected(resolvedExpected, condition)));
-            case "title" -> wait.until(ExpectedConditions.titleContains(requireExpected(resolvedExpected, condition)));
+        WebDriverWait wait = new WebDriverWait(browser.getWebDriver(), Duration.ofMillis(timeout));
+
+        switch (condition) {
+            case "visible", "hidden", "present", "absent", "clickable", "text" ->
+                    wait.until(driver -> matchesElementCondition(locator, browser, context, resolvedExpected));
+            case "url" -> wait.until(driver -> {
+                String currentUrl = driver.getCurrentUrl();
+                return currentUrl != null && currentUrl.contains(resolvedExpected);
+            });
+            case "title" -> wait.until(driver -> {
+                String title = driver.getTitle();
+                return title != null && title.contains(resolvedExpected);
+            });
             default -> throw new CitrusRuntimeException(String.format(
                     "Unsupported wait condition '%s' - use one of visible, hidden, present, absent, clickable, text, url, title",
                     condition));
         }
     }
 
-    /**
-     * Checks that the selector is set on this action for wait conditions that require an element.
-     * @param by
-     * @param condition
-     * @return
-     */
-    private By requireElement(By by, String condition) {
-        if (by == null) {
-            throw new CitrusRuntimeException(String.format("Missing element selector for wait condition '%s'", condition));
+    private boolean matchesElementCondition(ElementLocator locator, SeleniumBrowser browser, TestContext context, String resolvedExpected) {
+        try {
+            if ("absent".equals(condition)) {
+                return locator.findElements(browser.getWebDriver(), context).isEmpty();
+            }
+
+            WebElement element = locator.findElement(browser.getWebDriver(), context);
+            return switch (condition) {
+                case "visible" -> element != null && element.isDisplayed();
+                case "hidden" -> element == null || !element.isDisplayed();
+                case "present" -> element != null;
+                case "clickable" -> element != null && element.isDisplayed() && element.isEnabled();
+                case "text" -> {
+                    if (element == null) {
+                        yield false;
+                    }
+                    String actualText = element.getText();
+                    yield actualText != null && actualText.contains(resolvedExpected);
+                }
+                default -> false;
+            };
+        } catch (NoSuchElementException | StaleElementReferenceException e) {
+            return "hidden".equals(condition) || "absent".equals(condition);
         }
-
-        return by;
-    }
-
-    /**
-     * Checks that the expected value is set for wait conditions that compare against an expected value.
-     * @param resolvedExpected
-     * @param condition
-     * @return
-     */
-    private String requireExpected(String resolvedExpected, String condition) {
-        if (!StringUtils.hasText(resolvedExpected)) {
-            throw new CitrusRuntimeException(String.format("Missing expected value for wait condition '%s'", condition));
-        }
-
-        return resolvedExpected;
     }
 
     /**

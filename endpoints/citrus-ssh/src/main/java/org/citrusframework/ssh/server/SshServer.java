@@ -38,6 +38,8 @@ import org.apache.sshd.sftp.server.AbstractSftpEventListenerAdapter;
 import org.apache.sshd.sftp.server.SftpEventListener;
 import org.apache.sshd.sftp.server.SftpSubsystemFactory;
 import org.citrusframework.endpoint.AbstractPollableEndpointConfiguration;
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.base.server.AbstractServer;
 import org.citrusframework.spi.Resource;
@@ -73,7 +75,7 @@ import org.citrusframework.util.StringUtils;
  *
  * @since 04.09.12
  */
-public class SshServer extends AbstractServer {
+public class SshServer extends AbstractServer implements AddressableEndpoint {
 
     /** Port to listen to **/
     private int port = 22;
@@ -117,6 +119,7 @@ public class SshServer extends AbstractServer {
      */
     public SshServer(SshEndpointConfiguration endpointConfiguration) {
         this.endpointConfiguration = endpointConfiguration;
+        setDefaultTimeout(endpointConfiguration.getTimeout());
     }
 
     @Override
@@ -228,6 +231,19 @@ public class SshServer extends AbstractServer {
     @Override
     public AbstractPollableEndpointConfiguration getEndpointConfiguration() {
         return endpointConfiguration;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return EndpointAddresses.localUrl("ssh", getBoundPort());
+    }
+
+    /**
+     * Gets the port the server is bound to, which can differ from the configured port when the port is dynamic.
+     * @return the bound port
+     */
+    protected int getBoundPort() {
+        return isRunning() && sshd != null ? sshd.getPort() : port;
     }
 
     /**

@@ -39,6 +39,8 @@ public class YamlCodeAnalyzer implements CodeAnalyzer {
     private static final Pattern CAMEL_INFRA_SERVICE_PATTERN = Pattern.compile(
             "\\brun:.*\\n(?:[ \\t]+[\\w-]+:.*\\n)*?[ \\t]+service:\\s*\"?'?([a-zA-Z][a-zA-Z0-9._-]*)\"?'?");
 
+    private static final Pattern POSTGRESQL_CONTAINER_PATTERN = Pattern.compile("^[ \\t]+postgresql:(?=\\s|$)", Pattern.MULTILINE);
+
     private static final Pattern CREATE_ENDPOINT_TYPE_PATTERN = Pattern.compile("createEndpoint:[^-]*?type:\\s*\"?'?([a-zA-Z][a-zA-Z0-9]*)\"?'?", Pattern.DOTALL);
     private static final Pattern CREATE_ENDPOINT_URI_PATTERN = Pattern.compile("createEndpoint:[^-]*?uri:\\s*\"?'?([a-zA-Z][a-zA-Z0-9]*):", Pattern.DOTALL);
 
@@ -92,6 +94,9 @@ public class YamlCodeAnalyzer implements CodeAnalyzer {
 
         // Special handling of bean types, a deps modeline naming the same artifact wins
         BeanTypeDependencies.addIfAbsent(items, resolveBeanTypeDependencies(code));
+
+        // Special handling of database containers, a deps modeline naming the same driver wins
+        BeanTypeDependencies.addIfAbsent(items, resolveJdbcDriverDependencies(code));
 
         return items;
     }
@@ -196,6 +201,11 @@ public class YamlCodeAnalyzer implements CodeAnalyzer {
             types.add(matcher.group(1));
         }
         return types;
+    }
+
+    @Override
+    public boolean usesPostgreSQLContainer(String code) {
+        return code.contains("testcontainers:") && POSTGRESQL_CONTAINER_PATTERN.matcher(code).find();
     }
 
     @Override

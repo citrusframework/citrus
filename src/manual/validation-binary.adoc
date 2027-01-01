@@ -67,8 +67,9 @@ You can use the binary message type in a receive action in order to enable this 
 It is very important to set the message type to `MessageType.BINARY` as this is the message type that is automatically handled
 by the binary stream message validator.
 
-By the way sending binary messages in Citrus is also very easy. Just use the *type="binary"* message type in the send
-operation. Citrus now converts the message payload to a binary stream as payload.
+By the way sending binary messages in Citrus is also very easy. In XML and YAML just use the *type="binary"* message type
+in the send operation and Citrus converts the message payload to a binary stream. In the Java DSL the message type alone does
+not convert a text payload. Add the `toBinary()` message processor to the send operation.
 
 .Java
 [source,java,indent=0,role="primary"]
@@ -76,7 +77,8 @@ operation. Citrus now converts the message payload to a binary stream as payload
 send("someEndpoint")
     .message()
     .type(MessageType.BINARY)
-    .body("Hello World")
+    .body("Hello World!")
+    .process(processor().toBinary())
 ----
 
 .XML
@@ -88,6 +90,8 @@ send("someEndpoint")
     </message>
 </send>
 ----
+
+TIP: Use `processor().toBinary().encoding("UTF-8")` to set the charset that is used to convert a text payload.
 
 [[binary-base64-message-validation]]
 === Base64 message validation
@@ -124,6 +128,7 @@ In the test case receiving action we tell Citrus to use binary base64 message va
 ----
 receive("someEndpoint")
     .message()
+    .type(MessageType.BINARY_BASE64)
     .body("citrus:encodeBase64('Hello World!')")
 ----
 

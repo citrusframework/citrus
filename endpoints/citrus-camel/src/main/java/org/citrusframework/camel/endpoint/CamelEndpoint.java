@@ -19,6 +19,7 @@ package org.citrusframework.camel.endpoint;
 import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.messaging.Consumer;
 import org.citrusframework.messaging.Producer;
 import org.citrusframework.util.StringUtils;
@@ -26,7 +27,7 @@ import org.citrusframework.util.StringUtils;
 /**
  * @since 1.4.1
  */
-public class CamelEndpoint extends AbstractEndpoint implements InitializingPhase {
+public class CamelEndpoint extends AbstractEndpoint implements AddressableEndpoint, InitializingPhase {
 
     /** Cached producer or consumer */
     private CamelConsumer camelConsumer;
@@ -69,6 +70,22 @@ public class CamelEndpoint extends AbstractEndpoint implements InitializingPhase
     @Override
     public CamelEndpointConfiguration getEndpointConfiguration() {
         return (CamelEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        CamelEndpointConfiguration configuration = getEndpointConfiguration();
+        String endpointUri = configuration.getEndpointUri();
+        if (configuration.getEndpoint() == null) {
+            return endpointUri;
+        }
+
+        String uri = configuration.getEndpoint().getEndpointUri();
+        if (endpointUri != null && !endpointUri.equals(uri)) {
+            return null;
+        }
+
+        return uri;
     }
 
     @Override

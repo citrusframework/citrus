@@ -19,9 +19,9 @@ package org.citrusframework.openapi.util;
 import java.util.Collection;
 import java.util.Optional;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasResponse;
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import org.citrusframework.http.message.HttpMessage;
@@ -52,34 +52,27 @@ public final class OpenApiUtils {
     }
 
     /**
-     * @return a unique scenario id for the {@link OasOperation}
-     */
-    public static String createFullPathOperationIdentifier(OasOperation oasOperation, String path) {
-        return createFullPathOperationIdentifier(oasOperation.getMethod(), path);
-    }
-
-    /**
-     * @return a unique scenario id for the {@link OasOperation}
+     * @return a unique scenario id for the operation with given method and path
      */
     public static String createFullPathOperationIdentifier(String method, String path) {
         return format("%s_%s", method.toUpperCase(), path);
     }
 
-    public static boolean isAnyNumberScheme(@Nullable OasSchema schema) {
-        return schema != null
-                && (OpenApiConstants.TYPE_INTEGER.equalsIgnoreCase(schema.type)
-                || OpenApiConstants.TYPE_NUMBER.equalsIgnoreCase(schema.type));
+    public static boolean isAnyNumberScheme(@Nullable Schema schema) {
+        String type = OasModelHelper.getType(schema);
+        return OpenApiConstants.TYPE_INTEGER.equalsIgnoreCase(type)
+                || OpenApiConstants.TYPE_NUMBER.equalsIgnoreCase(type);
     }
 
     /**
      * Checks if given field name is in list of required fields for this schema.
      */
-    public static boolean isRequired(OasSchema schema, String field) {
-        if (schema.required == null) {
+    public static boolean isRequired(Schema schema, String field) {
+        if (schema.getRequired() == null) {
             return true;
         }
 
-        return schema.required.contains(field);
+        return schema.getRequired().contains(field);
     }
 
     /**
@@ -99,15 +92,15 @@ public final class OpenApiUtils {
 
     public static void fillMessageTypeFromResponse(OpenApiSpecification openApiSpecification,
         HttpMessage httpMessage,
-        @Nullable OasOperation operation,
-        @Nullable OasResponse response) {
+        @Nullable OpenApiOperation operation,
+        @Nullable OpenApiResponse response) {
         if (operation == null || response == null) {
             return;
         }
 
-        Optional<OasSchema> responseSchema = OasModelHelper.getSchema(response);
+        Optional<Schema> responseSchema = OasModelHelper.getSchema(response);
         responseSchema.ifPresent(oasSchema -> {
-                OasSchema resolvedSchema = resolveSchema(openApiSpecification.getOpenApiDoc(null), oasSchema);
+                Schema resolvedSchema = resolveSchema(openApiSpecification.getOpenApiDoc(null), oasSchema);
                 if (OasModelHelper.isObjectType(resolvedSchema) || OasModelHelper.isObjectArrayType(resolvedSchema)) {
                     Collection<String> responseTypes = OasModelHelper.getResponseTypes(operation,response);
 

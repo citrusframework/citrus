@@ -16,28 +16,31 @@
 
 package org.citrusframework.cucumber.steps.openapi.model.v3;
 
-import io.apicurio.datamodels.core.models.common.Server;
-import io.apicurio.datamodels.core.models.common.ServerVariable;
-import io.apicurio.datamodels.openapi.models.OasResponse;
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Document;
-import io.apicurio.datamodels.openapi.v3.models.Oas30MediaType;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Operation;
-import io.apicurio.datamodels.openapi.v3.models.Oas30RequestBody;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Response;
-import org.citrusframework.cucumber.steps.openapi.model.OasModelHelper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.Server;
+import io.apitomy.datamodels.models.ServerVariable;
+import io.apitomy.datamodels.models.openapi.OpenApiMediaType;
+import io.apitomy.datamodels.models.openapi.OpenApiRequestBody;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
+import io.apitomy.datamodels.models.openapi.OpenApiServer;
+import io.apitomy.datamodels.models.openapi.v3x.OpenApi3xHeader;
+import io.apitomy.datamodels.models.openapi.v3x.OpenApi3xMediaType;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Document;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Operation;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Response;
+import org.citrusframework.cucumber.steps.openapi.model.OasModelHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Oas30ModelHelper {
 
@@ -48,12 +51,12 @@ public final class Oas30ModelHelper {
         // utility class
     }
 
-    public static String getHost(Oas30Document openApiDoc) {
-        if (openApiDoc.servers == null || openApiDoc.servers.isEmpty()) {
+    public static String getHost(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getServers() == null || openApiDoc.getServers().isEmpty()) {
             return "localhost";
         }
 
-        String serverUrl = resolveUrl(openApiDoc.servers.get(0));
+        String serverUrl = resolveUrl(openApiDoc.getServers().get(0));
         if (serverUrl.startsWith("http")) {
             try {
                 return URI.create(serverUrl).getHost();
@@ -65,12 +68,12 @@ public final class Oas30ModelHelper {
         return "localhost";
     }
 
-    public static List<String> getSchemes(Oas30Document openApiDoc) {
-        if (openApiDoc.servers == null || openApiDoc.servers.isEmpty()) {
+    public static List<String> getSchemes(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getServers() == null || openApiDoc.getServers().isEmpty()) {
             return Collections.emptyList();
         }
 
-        return openApiDoc.servers.stream()
+        return openApiDoc.getServers().stream()
                 .map(Oas30ModelHelper::resolveUrl)
                 .map(serverUrl -> {
                     try {
@@ -84,12 +87,12 @@ public final class Oas30ModelHelper {
         .collect(Collectors.toList());
     }
 
-    public static String getBasePath(Oas30Document openApiDoc) {
-        if (openApiDoc.servers == null || openApiDoc.servers.isEmpty()) {
+    public static String getBasePath(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getServers() == null || openApiDoc.getServers().isEmpty()) {
             return "/";
         }
 
-        Server server = openApiDoc.servers.get(0);
+        Server server = openApiDoc.getServers().get(0);
         String basePath;
 
         String serverUrl = resolveUrl(server);
@@ -106,18 +109,16 @@ public final class Oas30ModelHelper {
         return basePath.startsWith("/") ? basePath : "/" + basePath;
     }
 
-    public static Map<String, OasSchema> getSchemaDefinitions(Oas30Document openApiDoc) {
-        if (openApiDoc.components == null || openApiDoc.components.schemas == null) {
+    public static Map<String, Schema> getSchemaDefinitions(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getComponents() == null || openApiDoc.getComponents().getSchemas() == null) {
             return Collections.emptyMap();
         }
 
-        return openApiDoc.components.schemas.entrySet()
-                .stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> (OasSchema) entry.getValue()));
+        return new LinkedHashMap<>(openApiDoc.getComponents().getSchemas());
     }
 
-    public static Optional<OasSchema> getSchema(Oas30Response response) {
-        Map<String, Oas30MediaType> content = response.content;
+    public static Optional<Schema> getSchema(OpenApi30Response response) {
+        Map<String, OpenApi3xMediaType> content = response.getContent();
         if (content == null) {
             return Optional.empty();
         }
@@ -125,108 +126,134 @@ public final class Oas30ModelHelper {
         return content.entrySet()
                 .stream()
                 .filter(entry -> !isFormDataMediaType(entry.getKey()))
-                .filter(entry -> entry.getValue().schema != null)
-                .map(entry -> (OasSchema) entry.getValue().schema)
+                .filter(entry -> entry.getValue().getSchema() != null)
+                .map(entry -> (Schema) entry.getValue().getSchema())
                 .findFirst();
     }
 
-    public static Optional<OasSchema> getRequestBodySchema(Oas30Document openApiDoc, Oas30Operation operation) {
-        if (operation.requestBody == null) {
+    public static Optional<Schema> getRequestBodySchema(OpenApi30Document openApiDoc, OpenApi30Operation operation) {
+        if (operation.getRequestBody() == null) {
             return Optional.empty();
         }
 
-        Oas30RequestBody bodyToUse = operation.requestBody;
+        OpenApiRequestBody bodyToUse = operation.getRequestBody();
+        String reference = OasModelHelper.getReference(bodyToUse);
 
-        if (openApiDoc.components != null
-                && openApiDoc.components.requestBodies != null
-                && bodyToUse.$ref != null) {
-            bodyToUse = openApiDoc.components.requestBodies.get(OasModelHelper.getReferenceName(bodyToUse.$ref));
+        if (openApiDoc.getComponents() != null
+                && openApiDoc.getComponents().getRequestBodies() != null
+                && reference != null) {
+            bodyToUse = openApiDoc.getComponents().getRequestBodies().get(OasModelHelper.getReferenceName(reference));
         }
 
-        if (bodyToUse.content == null) {
+        if (bodyToUse == null || bodyToUse.getContent() == null) {
             return Optional.empty();
         }
 
-        return bodyToUse.content.entrySet()
+        return bodyToUse.getContent().entrySet()
                 .stream()
                 .filter(entry -> !isFormDataMediaType(entry.getKey()))
-                .filter(entry -> entry.getValue().schema != null)
+                .filter(entry -> entry.getValue().getSchema() != null)
                 .findFirst()
                 .map(Map.Entry::getValue)
-                .map(oas30MediaType -> oas30MediaType.schema);
+                .map(OpenApiMediaType::getSchema);
     }
 
-    public static Optional<String> getRequestContentType(Oas30Operation operation) {
-        if (operation.requestBody == null || operation.requestBody.content == null) {
+    public static Optional<String> getRequestContentType(OpenApi30Operation operation) {
+        if (operation.getRequestBody() == null || operation.getRequestBody().getContent() == null) {
             return Optional.empty();
         }
 
-        return operation.requestBody.content.entrySet()
+        return operation.getRequestBody().getContent().entrySet()
                 .stream()
-                .filter(entry -> entry.getValue().schema != null)
+                .filter(entry -> entry.getValue().getSchema() != null)
                 .map(Map.Entry::getKey)
                 .findFirst();
     }
 
-    public static Optional<String> getResponseContentType(Oas30Document openApiDoc, Oas30Operation operation) {
-        if (operation.responses == null) {
+    public static Optional<String> getResponseContentType(OpenApi30Document openApiDoc, OpenApi30Operation operation) {
+        if (operation.getResponses() == null) {
             return Optional.empty();
         }
 
-        List<OasResponse> responses = new ArrayList<>();
+        // Response objects by status code. The default response is kept apart as it has no status code.
+        Map<String, OpenApi30Response> responses = new LinkedHashMap<>();
+        for (String statusCode : operation.getResponses().getItemNames()) {
+            addResolved(openApiDoc, responses, statusCode, operation.getResponses().getItem(statusCode));
+        }
 
-        for (OasResponse response : operation.responses.getResponses()) {
-            if (response.$ref != null) {
-                responses.add(openApiDoc.components.responses.get(OasModelHelper.getReferenceName(response.$ref)));
-            } else {
-                responses.add(response);
-            }
+        OpenApi30Response defaultResponse = null;
+        if (operation.getResponses().getDefault() != null) {
+            Map<String, OpenApi30Response> resolvedDefault = new LinkedHashMap<>();
+            addResolved(openApiDoc, resolvedDefault, "default", operation.getResponses().getDefault());
+            defaultResponse = resolvedDefault.get("default");
         }
 
         // Pick the response object related to the first 2xx return code found
-        Optional<Oas30Response> response = responses.stream()
-                .filter(Oas30Response.class::isInstance)
-                .filter(r -> r.getStatusCode() != null && r.getStatusCode().startsWith("2"))
-                .map(Oas30Response.class::cast)
-                .filter(res -> Oas30ModelHelper.getSchema(res).isPresent())
+        Optional<OpenApi30Response> response = responses.entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith("2"))
+                .map(Map.Entry::getValue)
+                .filter(res -> getSchema(res).isPresent())
                 .findFirst();
 
         // No 2xx response given so pick the first one no matter what status code
-        if (!response.isPresent()) {
-            response = responses.stream()
-                    .filter(Oas30Response.class::isInstance)
-                    .map(Oas30Response.class::cast)
-                    .filter(res -> Oas30ModelHelper.getSchema(res).isPresent())
+        if (response.isEmpty()) {
+            response = responses.values().stream()
+                    .filter(res -> getSchema(res).isPresent())
                     .findFirst();
         }
 
-        return response.flatMap(res -> res.content.entrySet()
+        if (response.isEmpty() && defaultResponse != null && getSchema(defaultResponse).isPresent()) {
+            response = Optional.of(defaultResponse);
+        }
+
+        return response.flatMap(res -> res.getContent().entrySet()
                 .stream()
-                .filter(entry -> entry.getValue().schema != null)
+                .filter(entry -> entry.getValue().getSchema() != null)
                 .map(Map.Entry::getKey)
                 .findFirst());
-
     }
 
-    public static Map<String, OasSchema> getRequiredHeaders(Oas30Response response) {
-        if (response.headers == null) {
+    private static void addResolved(OpenApi30Document openApiDoc, Map<String, OpenApi30Response> responses, String statusCode, OpenApiResponse response) {
+        String reference = OasModelHelper.getReference(response);
+        OpenApiResponse resolved = response;
+        if (reference != null) {
+            resolved = openApiDoc.getComponents() != null && openApiDoc.getComponents().getResponses() != null
+                    ? openApiDoc.getComponents().getResponses().get(OasModelHelper.getReferenceName(reference)) : null;
+        }
+
+        if (resolved instanceof OpenApi30Response oas30Response) {
+            responses.put(statusCode, oas30Response);
+        }
+    }
+
+    public static Map<String, Schema> getRequiredHeaders(OpenApi30Response response) {
+        if (response.getHeaders() == null) {
             return Collections.emptyMap();
         }
 
-        return response.headers.entrySet()
-                .stream()
-                .filter(entry -> entry.getValue().required)
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().schema));
+        Map<String, Schema> headers = new LinkedHashMap<>();
+        response.getHeaders().forEach((name, header) -> {
+            OpenApi3xHeader oas3xHeader = (OpenApi3xHeader) header;
+            if (Boolean.TRUE.equals(oas3xHeader.isRequired()) && oas3xHeader.getSchema() != null) {
+                headers.put(name, oas3xHeader.getSchema());
+            }
+        });
+        return headers;
     }
 
-    public static Map<String, OasSchema> getHeaders(Oas30Response response) {
-        if (response.headers == null) {
+    public static Map<String, Schema> getHeaders(OpenApi30Response response) {
+        if (response.getHeaders() == null) {
             return Collections.emptyMap();
         }
 
-        return response.headers.entrySet()
-                                .stream()
-                                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().schema));
+        Map<String, Schema> headers = new LinkedHashMap<>();
+        response.getHeaders().forEach((name, header) -> {
+            Schema schema = ((OpenApi3xHeader) header).getSchema();
+            if (schema != null) {
+                headers.put(name, schema);
+            }
+        });
+        return headers;
     }
 
     private static boolean isFormDataMediaType(String type) {
@@ -240,10 +267,10 @@ public final class Oas30ModelHelper {
      * @return the server URL with all placeholders resolved or "/" by default.
      */
     private static String resolveUrl(Server server) {
-        String url = Optional.ofNullable(server.url).orElse("/");
-        if (server.variables != null) {
-            for (Map.Entry<String, ServerVariable> variable: server.variables.entrySet()) {
-                String defaultValue = Optional.ofNullable(variable.getValue().default_).orElse("");
+        String url = Optional.ofNullable(((OpenApiServer) server).getUrl()).orElse("/");
+        if (server.getVariables() != null) {
+            for (Map.Entry<String, ServerVariable> variable: server.getVariables().entrySet()) {
+                String defaultValue = Optional.ofNullable(variable.getValue().getDefault()).orElse("");
                 url = url.replaceAll(String.format("\\{%s\\}", variable.getKey()), defaultValue);
             }
         }

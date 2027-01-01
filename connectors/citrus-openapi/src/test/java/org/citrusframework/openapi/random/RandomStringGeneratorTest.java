@@ -16,8 +16,8 @@
 
 package org.citrusframework.openapi.random;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,14 +30,14 @@ public class RandomStringGeneratorTest {
     private RandomStringGenerator generator;
     private RandomContext mockContext;
     private RandomModelBuilder mockBuilder;
-    private OasSchema schema;
+    private OpenApi30Schema schema;
 
     @BeforeEach
     public void setUp() {
         generator = new RandomStringGenerator();
         mockContext = mock(RandomContext.class);
         mockBuilder = mock(RandomModelBuilder.class);
-        schema = new Oas30Schema();
+        schema = new OpenApi30SchemaImpl();
 
         when(mockContext.getRandomModelBuilder()).thenReturn(mockBuilder);
     }
@@ -50,36 +50,36 @@ public class RandomStringGeneratorTest {
 
     @Test
     public void testGenerateWithMinLength() {
-        schema.minLength = 5;
+        schema.setMinLength(5);
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimpleQuoted("citrus:randomString(10,MIXED,true,5)");
     }
 
     @Test
     public void testGenerateWithMaxLength() {
-        schema.maxLength = 15;
+        schema.setMaxLength(15);
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimpleQuoted("citrus:randomString(15,MIXED,true,1)");
     }
 
     @Test
     public void testGenerateWithMinAndMaxLength() {
-        schema.minLength = 3;
-        schema.maxLength = 8;
+        schema.setMinLength(3);
+        schema.setMaxLength(8);
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimpleQuoted("citrus:randomString(8,MIXED,true,3)");
     }
 
     @Test
     public void testGenerateWithZeroMinLength() {
-        schema.minLength = 0;
+        schema.setMinLength(0);
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimpleQuoted("citrus:randomString(10,MIXED,true,1)");
     }
 
     @Test
     public void testGenerateWithZeroMaxLength() {
-        schema.maxLength = 0;
+        schema.setMaxLength(0);
         generator.generateIntoContext(mockContext, schema);
         verify(mockBuilder).appendSimpleQuoted("citrus:randomString(10,MIXED,true,1)");
     }

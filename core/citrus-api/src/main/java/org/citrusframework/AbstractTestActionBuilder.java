@@ -24,6 +24,7 @@ public abstract class AbstractTestActionBuilder<T extends TestAction, S extends 
     private String name;
     private String description;
     private TestActor actor;
+    private TestSourceLocation sourceLocation;
 
     @SuppressWarnings("unchecked")
     protected AbstractTestActionBuilder() {
@@ -42,6 +43,11 @@ public abstract class AbstractTestActionBuilder<T extends TestAction, S extends 
 
     public S actor(TestActor actor) {
         this.actor = actor;
+        return self;
+    }
+
+    public S sourceLocation(TestSourceLocation sourceLocation) {
+        this.sourceLocation = sourceLocation;
         return self;
     }
 
@@ -67,5 +73,13 @@ public abstract class AbstractTestActionBuilder<T extends TestAction, S extends 
      */
     public TestActor getActor() {
         return actor;
+    }
+
+    /**
+     * Obtains the source location.
+     * @return
+     */
+    public TestSourceLocation getSourceLocation() {
+        return sourceLocation;
     }
 }

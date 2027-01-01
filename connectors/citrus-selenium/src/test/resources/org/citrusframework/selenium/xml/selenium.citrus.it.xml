@@ -30,6 +30,7 @@
     <selenium>
       <alert accept="false">
         <text>This is a warning message!</text>
+        <alert-input>confirmed</alert-input>
       </alert>
     </selenium>
 
@@ -230,7 +231,7 @@
     </selenium>
 
     <selenium>
-      <open-window name="newWindow"/>
+      <open-window name="newWindow" type="window"/>
     </selenium>
 
     <selenium>
@@ -357,6 +358,15 @@
 
     <selenium>
       <cookies command="verify" name="session" expected="abc123"/>
+    </selenium>
+
+    <selenium>
+      <find>
+        <element css-selector=".save" direction="below">
+          <shadow-root id="host"/>
+          <relative-to css-selector=".toolbar"/>
+        </element>
+      </find>
     </selenium>
 
     <selenium>

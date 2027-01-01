@@ -2,6 +2,7 @@ package org.citrusframework.message;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import jakarta.annotation.Nullable;
@@ -63,9 +64,9 @@ final class MediaTypeMapper {
             return null;
         }
 
-        String ct = contentTypeHeader.split(";", 2)[0].trim().toLowerCase();
+        String ct = contentTypeHeader.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
 
-        String enc = encodingHeader != null ? encodingHeader.trim().toLowerCase() : "";
+        String enc = encodingHeader != null ? encodingHeader.trim().toLowerCase(Locale.ROOT) : "";
         if ("base64".equals(enc)) {
             if ("application/octet-stream".equals(ct)) {
                 return MessageType.BINARY_BASE64;

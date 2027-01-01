@@ -95,6 +95,15 @@ public class ShardingConfigurationTest {
     }
 
     @Test
+    public void configurationFromDocumentedEnvironmentVariables() {
+        lenient().doReturn(Optional.of("4")).when(systemProviderMock).getEnv("CITRUS_SHARDING_TOTAL");
+        lenient().doReturn(Optional.of("1")).when(systemProviderMock).getEnv("CITRUS_SHARDING_NUMBER");
+        lenient().doReturn(Optional.of("abc")).when(systemProviderMock).getEnv("CITRUS_SHARDING_SEED");
+
+        assertProperties(new ShardingConfiguration(systemProviderMock), 4, 1, "abc");
+    }
+
+    @Test
     public void configurationFromEnvTakesPrecedenceOverProperties() {
         doReturn(Optional.of("44")).when(systemProviderMock).getEnv(TOTAL_SHARD_NUMBER_ENV_VAR_NAME);
         doReturn(Optional.of("33")).when(systemProviderMock).getEnv(SHARD_NUMBER_ENV_VAR_NAME);

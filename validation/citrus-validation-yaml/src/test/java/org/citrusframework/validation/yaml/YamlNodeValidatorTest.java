@@ -52,6 +52,53 @@ public class YamlNodeValidatorTest extends UnitTestSupport {
         assertThatThrownBy(() -> fixture.validate(validationItem)).isInstanceOf(ValidationException.class);
     }
 
+    @ParameterizedTest
+    @MethodSource("validSubsetSupersetArrayPairs")
+    public void shouldBeValidWithSubsetSupersetArrayItems(YamlAssertion jsonAssertion) {
+        var validationItem = toValidationItem(jsonAssertion);
+        fixture = new YamlNodeValidator(NOT_STRICT, context, Set.of());
+        assertThatNoException().isThrownBy(() -> fixture.validate(validationItem));
+    }
+
+    @ParameterizedTest
+    @MethodSource("validSubsetSupersetArrayPairs")
+    public void shouldBeValidWithSubsetSupersetArrayItemsWhenStrict(YamlAssertion jsonAssertion) {
+        var validationItem = toValidationItem(jsonAssertion);
+        fixture = new YamlNodeValidator(STRICT, context, Set.of());
+        assertThatNoException().isThrownBy(() -> fixture.validate(validationItem));
+    }
+
+    static Stream<YamlAssertion> validSubsetSupersetArrayPairs() {
+        return List.of(
+                // a general control item must not consume an actual item that only the more
+                // specific control item can match, regardless of the received order
+                new YamlAssertion(
+                        """
+                        - id: 1
+                          status: ok
+                        - id: 1
+                        """,
+                        """
+                        - id: 1
+                        - id: 1
+                          status: ok
+                        """
+                ),
+                new YamlAssertion(
+                        """
+                        - id: 1
+                        - id: 1
+                          status: ok
+                        """,
+                        """
+                        - id: 1
+                        - id: 1
+                          status: ok
+                        """
+                )
+        ).stream();
+    }
+
     static Stream<YamlAssertion> validYamlPairs() {
         return List.of(
                 new YamlAssertion(

@@ -21,13 +21,57 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Properties;
 
+import org.aesh.AeshRuntimeRunner;
+import org.aesh.command.CommandDefinition;
+import org.aesh.command.CommandResult;
+import org.aesh.command.invocation.CommandInvocation;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
+import org.citrusframework.jbang.cli.config.ConfigKeys;
+import org.citrusframework.jbang.cli.config.ConfigScope;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 public class InitTest extends CommandTest {
+
+    @Test
+    public void shouldExposeOptionsToSubclasses() {
+        RecordingInit init = new RecordingInit();
+
+        CommandResult result = AeshRuntimeRunner.builder()
+                .command(init)
+                .args("SampleIT.java", "--directory=target/test-dir", "--force")
+                .execute();
+
+        Assertions.assertEquals(CommandResult.SUCCESS, result);
+        Assertions.assertTrue(init.executed, "Expected command to be executed");
+        Assertions.assertEquals("SampleIT.java", init.observedFile, "Expected file option to be readable by subclasses");
+        Assertions.assertEquals("target/test-dir", init.observedDirectory, "Expected directory option to be readable by subclasses");
+        Assertions.assertTrue(init.observedForce, "Expected force option to be readable by subclasses");
+    }
+
+    @CommandDefinition(name = "init", description = "Recording init")
+    public static class RecordingInit extends Init {
+        boolean executed;
+        String observedFile;
+        String observedDirectory;
+        boolean observedForce;
+
+        RecordingInit() {
+            super(null);
+        }
+
+        @Override
+        public CommandResult execute(CommandInvocation invocation) {
+            executed = true;
+            observedFile = getFile();
+            observedDirectory = getDirectory();
+            observedForce = isForce();
+            return CommandResult.SUCCESS;
+        }
+    }
 
     @BeforeEach
     public void cleanTargetDir() throws IOException {
@@ -148,5 +192,144 @@ public class InitTest extends CommandTest {
                 "--directory", targetDir.toString());
 
         Assertions.assertEquals("Error: Unsupported file type 'foo' (supported types are: feature, java, yaml, xml, groovy)", printer.getOutput());
+    }
+
+    @Test
+    public void shouldInitWithConfiguredGlobalDsl() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "SampleTest",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("SampleTest.yaml").toFile().exists());
+    }
+
+    @Test
+    public void shouldAppendConfiguredDslToDottedFileName() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "sample.citrus.it",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("sample.citrus.it.yaml").toFile().exists());
+    }
+
+    @Test
+    public void shouldAppendConfiguredDslToFileInDottedDirectory() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "my.tests/SampleTest",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("my.tests/SampleTest.yaml").toFile().exists());
+    }
+
+    @Test
+    public void shouldPreferLocalDslOverGlobal() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+        storeDsl(ConfigScope.LOCAL, "xml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "SampleTest",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("SampleTest.xml").toFile().exists());
+    }
+
+    @Test
+    public void shouldPreferCliDslOverConfiguredDsl() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "SampleTest",
+                "--directory", targetDir.toString(),
+                "--dsl", "groovy");
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("SampleTest.groovy").toFile().exists());
+    }
+
+    @Test
+    public void shouldPreferExplicitFileExtensionOverConfiguredDsl() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        storeDsl(ConfigScope.GLOBAL, "yaml");
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("init", "sample.citrus.it.xml",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("", printer.getOutput());
+        Assertions.assertTrue(targetDir.resolve("sample.citrus.it.xml").toFile().exists());
+    }
+
+    @Test
+    public void shouldFailWithoutExtensionAndDsl() {
+        Path targetDir = workingDir.resolve("test");
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("init", "SampleTest",
+                "--directory", targetDir.toString());
+
+        Assertions.assertEquals("Error: Unsupported file type '' (supported types are: feature, java, yaml, xml, groovy)", printer.getOutput());
+    }
+
+    @Test
+    public void shouldFailWithInvalidCliDsl() {
+        Path targetDir = workingDir.resolve("test");
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("init", "SampleTest",
+                "--directory", targetDir.toString(),
+                "--dsl", "cobol");
+
+        Assertions.assertTrue(printer.getOutput().contains("Invalid value 'cobol'"));
+        Assertions.assertTrue(printer.getOutput().contains("dsl"));
+    }
+
+    @Test
+    public void shouldFailWithInvalidCliDslEvenWithExplicitFileExtension() {
+        Path targetDir = workingDir.resolve("test");
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("init", "sample.citrus.it.xml",
+                "--directory", targetDir.toString(),
+                "--dsl", "cobol");
+
+        Assertions.assertTrue(printer.getOutput().contains("Invalid value 'cobol'"));
+        Assertions.assertTrue(printer.getOutput().contains("dsl"));
+        Assertions.assertFalse(targetDir.resolve("sample.citrus.it.xml").toFile().exists());
+    }
+
+    @Test
+    public void shouldFailWithInvalidConfiguredDsl() throws IOException {
+        Path targetDir = workingDir.resolve("test");
+        Path globalFile = configStore.file(ConfigScope.GLOBAL);
+        Files.createDirectories(globalFile.getParent());
+        Files.writeString(globalFile, "dsl=cobol\n");
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("init", "SampleTest",
+                "--directory", targetDir.toString());
+
+        Assertions.assertTrue(printer.getOutput().contains("Invalid value 'cobol'"));
+        Assertions.assertTrue(printer.getOutput().contains(globalFile.toString()));
+    }
+
+    private void storeDsl(ConfigScope scope, String value) throws IOException {
+        Properties properties = new Properties();
+        properties.setProperty(ConfigKeys.DSL, value);
+        configStore.store(scope, properties);
     }
 }

@@ -18,14 +18,18 @@ package org.citrusframework.selenium.yaml;
 
 import org.citrusframework.TestActor;
 import org.citrusframework.api.actions.selenium.SeleniumElementActionBuilderBase;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.actions.AbstractSeleniumAction;
 import org.citrusframework.selenium.actions.WaitUntilAction;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.util.StringUtils;
 import org.citrusframework.api.yaml.SchemaProperty;
 
 public class WaitUntil extends AbstractSeleniumAction.Builder<WaitUntilAction, WaitUntil> implements ElementAware {
 
     private final WaitUntilAction.Builder delegate = new WaitUntilAction.Builder();
+    private String until;
+    private String condition;
 
     @Override
     @SchemaProperty(description = "Target element to wait for, identified by selector or property.")
@@ -40,12 +44,12 @@ public class WaitUntil extends AbstractSeleniumAction.Builder<WaitUntilAction, W
 
     @SchemaProperty(description = "Condition to wait for, such as visible, hidden, or a custom page condition.")
     public void setCondition(String condition) {
-        this.delegate.condition(condition);
+        this.condition = condition;
     }
 
     @SchemaProperty(description = "Condition to wait for; alias for condition.")
-    public void setUntil(String condition) {
-        this.delegate.condition(condition);
+    public void setUntil(String until) {
+        this.until = until;
     }
 
     @SchemaProperty(description = "Expected value required by the wait condition, when applicable.")
@@ -78,6 +82,18 @@ public class WaitUntil extends AbstractSeleniumAction.Builder<WaitUntilAction, W
 
     @Override
     public WaitUntilAction build() {
+        validateConditionAliases();
+        if (StringUtils.hasText(until)) {
+            delegate.condition(until);
+        } else if (StringUtils.hasText(condition)) {
+            delegate.condition(condition);
+        }
         return delegate.build();
+    }
+
+    private void validateConditionAliases() {
+        if (StringUtils.hasText(until) && StringUtils.hasText(condition) && !until.equals(condition)) {
+            throw new CitrusRuntimeException("Conflicting wait attributes 'until' and 'condition' - use only one of them");
+        }
     }
 }

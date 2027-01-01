@@ -19,143 +19,149 @@ package org.citrusframework.openapi.model.v2;
 import java.util.List;
 import java.util.Optional;
 
-import io.apicurio.datamodels.openapi.models.OasResponse;
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Document;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Items;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Operation;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Parameter;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Response;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Responses;
-import io.apicurio.datamodels.openapi.v2.models.Oas20Schema;
+import com.fasterxml.jackson.databind.node.TextNode;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Document;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20DocumentImpl;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20ItemsImpl;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Operation;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20OperationImpl;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Parameter;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20ParameterImpl;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Response;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20ResponseImpl;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20Responses;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20ResponsesImpl;
+import io.apitomy.datamodels.models.openapi.v2x.v20.OpenApi20SchemaImpl;
 import org.citrusframework.openapi.model.OasModelHelper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class Oas20ModelHelperTest {
 
+    private static OpenApi20Response responseWithSchema() {
+        OpenApi20Response response = new OpenApi20ResponseImpl();
+        response.setSchema(new OpenApi20SchemaImpl());
+        return response;
+    }
+
     @Test
     public void shouldFindRandomResponseWithGoodStatusCode() {
-        Oas20Document document = new Oas20Document();
-        Oas20Operation operation = new Oas20Operation("GET");
+        OpenApi20Document document = new OpenApi20DocumentImpl();
+        OpenApi20Operation operation = new OpenApi20OperationImpl();
 
-        operation.responses = new Oas20Responses();
+        OpenApi20Response nokResponse = responseWithSchema();
+        OpenApi20Response okResponse = responseWithSchema();
 
-        Oas20Response nokResponse = new Oas20Response("403");
-        nokResponse.schema = new Oas20Schema();
+        OpenApi20Responses responses = new OpenApi20ResponsesImpl();
+        responses.addItem("403", nokResponse);
+        responses.addItem("200", okResponse);
+        operation.setResponses(responses);
 
-        Oas20Response okResponse = new Oas20Response("200");
-        okResponse.schema = new Oas20Schema();
-
-        operation.responses = new Oas20Responses();
-        operation.responses.addResponse("403", nokResponse);
-        operation.responses.addResponse("200", okResponse);
-
-        Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
+        Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
                 document, operation, null, null);
         assertTrue(responseForRandomGeneration.isPresent());
-        assertEquals(okResponse, responseForRandomGeneration.get());
+        assertSame(okResponse, responseForRandomGeneration.get());
     }
 
     @Test
     public void shouldFindFirstResponseInAbsenceOfAGoodOne() {
-        Oas20Document document = new Oas20Document();
-        Oas20Operation operation = new Oas20Operation("GET");
+        OpenApi20Document document = new OpenApi20DocumentImpl();
+        OpenApi20Operation operation = new OpenApi20OperationImpl();
 
-        operation.responses = new Oas20Responses();
+        OpenApi20Response nokResponse403 = responseWithSchema();
+        OpenApi20Response nokResponse407 = responseWithSchema();
 
-        Oas20Response nokResponse403 = new Oas20Response("403");
-        nokResponse403.schema = new Oas20Schema();
-        Oas20Response nokResponse407 = new Oas20Response("407");
-        nokResponse407.schema = new Oas20Schema();
+        OpenApi20Responses responses = new OpenApi20ResponsesImpl();
+        responses.addItem("403", nokResponse403);
+        responses.addItem("407", nokResponse407);
+        operation.setResponses(responses);
 
-        operation.responses = new Oas20Responses();
-        operation.responses.addResponse("403", nokResponse403);
-        operation.responses.addResponse("407", nokResponse407);
-
-        Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
+        Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
                 document, operation, null, null);
         assertTrue(responseForRandomGeneration.isPresent());
-        assertEquals("403", responseForRandomGeneration.get().getStatusCode());
+        assertSame(nokResponse403, responseForRandomGeneration.get());
     }
 
     @Test
     public void shouldFindDefaultResponseInAbsenceOfAGoodOne() {
-        Oas20Document document = new Oas20Document();
-        Oas20Operation operation = new Oas20Operation("GET");
+        OpenApi20Document document = new OpenApi20DocumentImpl();
+        OpenApi20Operation operation = new OpenApi20OperationImpl();
 
-        operation.responses = new Oas20Responses();
+        OpenApi20Response nokResponse403 = responseWithSchema();
+        OpenApi20Response nokResponse407 = responseWithSchema();
 
-        Oas20Response nokResponse403 = new Oas20Response("403");
-        nokResponse403.schema = new Oas20Schema();
-        Oas20Response nokResponse407 = new Oas20Response("407");
-        nokResponse407.schema = new Oas20Schema();
+        OpenApi20Responses responses = new OpenApi20ResponsesImpl();
+        responses.setDefault(nokResponse407);
+        responses.addItem("403", nokResponse403);
+        responses.addItem("407", nokResponse407);
+        operation.setResponses(responses);
 
-        operation.responses = new Oas20Responses();
-        operation.responses.default_ = nokResponse407;
-        operation.responses.addResponse("403", nokResponse403);
-        operation.responses.addResponse("407", nokResponse407);
-
-        Optional<OasResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
+        Optional<OpenApiResponse> responseForRandomGeneration = OasModelHelper.getResponseForRandomGeneration(
                 document, operation, null, null);
         assertTrue(responseForRandomGeneration.isPresent());
-        assertEquals("407", responseForRandomGeneration.get().getStatusCode());
+        assertSame(nokResponse407, responseForRandomGeneration.get());
     }
 
     @Test
     public void shouldFindParameterSchema() {
-        Oas20Parameter parameter = new Oas20Parameter();
-        parameter.schema = new Oas20Schema();
+        OpenApi20Parameter parameter = new OpenApi20ParameterImpl();
+        parameter.setSchema(new OpenApi20SchemaImpl());
 
-        Optional<OasSchema> parameterSchema = Oas20ModelHelper.getParameterSchema(parameter);
+        Optional<Schema> parameterSchema = Oas20ModelHelper.getParameterSchema(parameter);
         assertTrue(parameterSchema.isPresent());
-        assertEquals(parameter.schema, parameterSchema.get());
+        assertSame(parameter.getSchema(), parameterSchema.get());
     }
 
     @Test
     public void shouldFindSchemaFromParameter() {
-        Oas20Parameter parameter = new Oas20Parameter("testParameter");
-        parameter.type = "string";
-        parameter.format = "date-time";
-        parameter.items = new Oas20Items();
-        parameter.multipleOf = 2;
-        parameter.default_ = "defaultValue";
-        parameter.enum_ = List.of("value1", "value2");
-        parameter.pattern = "pattern";
-        parameter.description = "description";
-        parameter.uniqueItems = true;
-        parameter.maximum = 100.0;
-        parameter.maxItems = 10;
-        parameter.maxLength = 20;
-        parameter.exclusiveMaximum = true;
-        parameter.minimum = 0.0;
-        parameter.minItems = 1;
-        parameter.minLength = 5;
-        parameter.exclusiveMinimum = false;
+        OpenApi20Parameter parameter = new OpenApi20ParameterImpl();
+        parameter.setName("testParameter");
+        parameter.setType("string");
+        parameter.setFormat("date-time");
+        parameter.setItems(new OpenApi20ItemsImpl());
+        parameter.setMultipleOf(2);
+        parameter.setDefault(TextNode.valueOf("defaultValue"));
+        parameter.setEnum(List.of(TextNode.valueOf("value1"), TextNode.valueOf("value2")));
+        parameter.setPattern("pattern");
+        parameter.setDescription("description");
+        parameter.setUniqueItems(true);
+        parameter.setMaximum(100.0);
+        parameter.setMaxItems(10);
+        parameter.setMaxLength(20);
+        parameter.setExclusiveMaximum(true);
+        parameter.setMinimum(0.0);
+        parameter.setMinItems(1);
+        parameter.setMinLength(5);
+        parameter.setExclusiveMinimum(false);
 
-        Optional<OasSchema> schemaOptional = Oas20ModelHelper.getParameterSchema(parameter);
+        Optional<Schema> schemaOptional = Oas20ModelHelper.getParameterSchema(parameter);
         assertTrue(schemaOptional.isPresent());
 
-        OasSchema parameterSchema = schemaOptional.get();
-        assertEquals("testParameter", parameterSchema.title);
-        assertEquals("string", parameterSchema.type);
-        assertEquals("date-time", parameterSchema.format);
-        assertEquals(parameter.items, parameterSchema.items);
-        assertEquals(parameter.multipleOf, parameterSchema.multipleOf);
-        assertEquals(parameter.default_, parameterSchema.default_);
-        assertEquals(parameter.enum_, parameterSchema.enum_);
-        assertEquals(parameter.pattern, parameterSchema.pattern);
-        assertEquals(parameter.description, parameterSchema.description);
-        assertEquals(parameter.uniqueItems, parameterSchema.uniqueItems);
-        assertEquals(parameter.maximum, parameterSchema.maximum);
-        assertEquals(parameter.maxItems, parameterSchema.maxItems);
-        assertEquals(parameter.maxLength, parameterSchema.maxLength);
-        assertEquals(parameter.exclusiveMaximum, parameterSchema.exclusiveMaximum);
-        assertEquals(parameter.minimum, parameterSchema.minimum);
-        assertEquals(parameter.minItems, parameterSchema.minItems);
-        assertEquals(parameter.minLength, parameterSchema.minLength);
-        assertEquals(parameter.exclusiveMinimum, parameterSchema.exclusiveMinimum);
+        Schema parameterSchema = schemaOptional.get();
+        assertEquals("testParameter", parameterSchema.getTitle());
+        assertEquals("string", OasModelHelper.getType(parameterSchema));
+        assertEquals("date-time", parameterSchema.getFormat());
+        assertEquals(1, OasModelHelper.getItemSchemas(parameterSchema).size());
+        assertNotNull(OasModelHelper.getItemSchema(parameterSchema).orElse(null));
+        assertEquals(parameter.getMultipleOf(), parameterSchema.getMultipleOf());
+        assertEquals(parameter.getDefault(), parameterSchema.getDefault());
+        assertEquals(parameter.getEnum(), parameterSchema.getEnum());
+        assertEquals(parameter.getPattern(), parameterSchema.getPattern());
+        assertEquals(parameter.getDescription(), parameterSchema.getDescription());
+        assertEquals(parameter.isUniqueItems(), parameterSchema.isUniqueItems());
+        assertEquals(parameter.getMaximum(), parameterSchema.getMaximum());
+        assertEquals(parameter.getMaxItems(), parameterSchema.getMaxItems());
+        assertEquals(parameter.getMaxLength(), parameterSchema.getMaxLength());
+        assertEquals(parameter.isExclusiveMaximum(), OasModelHelper.isExclusiveMaximum(parameterSchema));
+        assertEquals(parameter.getMinimum(), parameterSchema.getMinimum());
+        assertEquals(parameter.getMinItems(), parameterSchema.getMinItems());
+        assertEquals(parameter.getMinLength(), parameterSchema.getMinLength());
+        assertEquals(parameter.isExclusiveMinimum(), OasModelHelper.isExclusiveMinimum(parameterSchema));
     }
 }

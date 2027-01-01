@@ -63,6 +63,12 @@
       "defaultValue": "citrus@citrusframework/citrus"
     },
     {
+      "name": "citrus.jbang.repos",
+      "type": "java.lang.String",
+      "description": "Comma-separated list of Maven repositories for JBang dependency resolution (e.g. 'mavenlocal').",
+      "sourceType": "org.citrusframework.jbang.JBangSettings"
+    },
+    {
       "name": "citrus.jbang.args",
       "type": "java.lang.String",
       "description": "JBang command arguments as comma-delimited key=value pairs.",

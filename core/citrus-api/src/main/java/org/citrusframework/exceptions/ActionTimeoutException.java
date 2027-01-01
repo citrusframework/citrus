@@ -61,7 +61,15 @@ public class ActionTimeoutException extends CitrusRuntimeException {
         return String.format("Action timeout after %s milliseconds. %s", timeout, getDetailMessage()).trim();
     }
 
+    /**
+     * Provides the reason for the timeout that is added to the exception message.
+     * Uses the message of the cause when there is one.
+     */
     protected String getDetailMessage() {
-        return "";
+        if (getCause() == null || getCause().getMessage() == null) {
+            return "";
+        }
+
+        return getCause().getMessage();
     }
 }

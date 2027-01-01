@@ -802,6 +802,63 @@ public class DomXmlMessageValidatorTest extends UnitTestSupport {
     }
 
     @Test
+    public void testValidateMessagePayloadWithValidationMatcherOnEmptyElementFails() {
+        Message message = new DefaultMessage("<root>"
+        + "<element attributeA='attribute-value' attributeB='attribute-value'>"
+        + "<sub-element attribute='text-attribute'></sub-element>"
+        + "</element>"
+        + "</root>");
+
+        Message controlMessage = new DefaultMessage("<root>"
+        + "<element attributeA='attribute-value' attributeB='attribute-value'>"
+        + "<sub-element attribute='text-attribute'>@startsWith(text)@</sub-element>"
+        + "</element>"
+        + "</root>");
+
+        XmlMessageValidationContext validationContext = new XmlMessageValidationContext();
+
+        DomXmlMessageValidator validator = new DomXmlMessageValidator();
+        // received element is empty - the matcher must fail with a proper validation error instead of a NullPointerException
+        Throwable validationError = assertThrows(ValidationException.class,
+                () -> validator.validateMessage(message, controlMessage, context, validationContext));
+        Assertions.assertTrue(validationError.getMessage().contains("StartsWith"),
+                "Expected matcher failure message, but got: " + validationError.getMessage());
+    }
+
+    @Test
+    public void testValidateMessagePayloadWithValidationMatcherOnEmptyRootFails() {
+        Message message = new DefaultMessage("<root/>");
+
+        Message controlMessage = new DefaultMessage("<root>@isNumber()@</root>");
+
+        XmlMessageValidationContext validationContext = new XmlMessageValidationContext();
+
+        DomXmlMessageValidator validator = new DomXmlMessageValidator();
+        assertThrows(ValidationException.class, () -> validator.validateMessage(message, controlMessage, context, validationContext));
+    }
+
+    @Test
+    public void testValidateMessagePayloadWithValidationMatcherOnCommentOnlyElementFails() {
+        Message message = new DefaultMessage("<root>"
+        + "<element attributeA='attribute-value' attributeB='attribute-value'>"
+        + "<sub-element attribute='text-attribute'><!--comment--></sub-element>"
+        + "</element>"
+        + "</root>");
+
+        Message controlMessage = new DefaultMessage("<root>"
+        + "<element attributeA='attribute-value' attributeB='attribute-value'>"
+        + "<sub-element attribute='text-attribute'>@startsWith(comment)@</sub-element>"
+        + "</element>"
+        + "</root>");
+
+        XmlMessageValidationContext validationContext = new XmlMessageValidationContext();
+
+        DomXmlMessageValidator validator = new DomXmlMessageValidator();
+        // comments are no element text - the matcher must not run against the comment content
+        assertThrows(ValidationException.class, () -> validator.validateMessage(message, controlMessage, context, validationContext));
+    }
+
+    @Test
     public void testValidateMessagePayloadWithValidationMatcherOnAttributeFails() {
         Message message = new DefaultMessage("<root>"
         + "<element attributeA='attribute-value' attributeB='attribute-value'>"
@@ -947,6 +1004,46 @@ public class DomXmlMessageValidatorTest extends UnitTestSupport {
 
         DomXmlMessageValidator validator = new DomXmlMessageValidator();
         validator.validateMessage(message, controlMessage, context, validationContext);
+    }
+
+    @Test
+    public void testProcessingInstructionBeforeRootElement() {
+        String processingInstruction = "<?xml-stylesheet type=\"text/xsl\" href=\"style.xsl\"?>";
+        String expected = "<root><element>test</element></root>";
+        String unexpected = "<root><element>wrong</element></root>";
+
+        XmlMessageValidationContext validationContext = new XmlMessageValidationContext();
+        DomXmlMessageValidator validator = new DomXmlMessageValidator();
+
+        validator.validateMessage(new DefaultMessage(processingInstruction + expected),
+                new DefaultMessage(expected), context, validationContext);
+        validator.validateMessage(new DefaultMessage(processingInstruction + expected),
+                new DefaultMessage(processingInstruction + expected), context, validationContext);
+
+        assertThrows(ValidationException.class, () -> validator.validateMessage(
+                new DefaultMessage(processingInstruction + unexpected),
+                new DefaultMessage(expected), context, validationContext));
+        assertThrows(ValidationException.class, () -> validator.validateMessage(
+                new DefaultMessage(processingInstruction + unexpected),
+                new DefaultMessage(processingInstruction + expected), context, validationContext));
+    }
+
+    @Test
+    public void testCommentBeforeRootElementInControlMessage() {
+        String comment = "<!-- some comment -->";
+        String payload = "<root><element>test</element></root>";
+
+        XmlMessageValidationContext validationContext = new XmlMessageValidationContext();
+        DomXmlMessageValidator validator = new DomXmlMessageValidator();
+
+        validator.validateMessage(new DefaultMessage(payload),
+                new DefaultMessage(comment + payload), context, validationContext);
+        validator.validateMessage(new DefaultMessage(comment + payload),
+                new DefaultMessage(comment + payload), context, validationContext);
+
+        assertThrows(ValidationException.class, () -> validator.validateMessage(
+                new DefaultMessage("<root><element>wrong</element></root>"),
+                new DefaultMessage(comment + payload), context, validationContext));
     }
 
     @Test

@@ -5,6 +5,7 @@ In the following sections we have a closer into various tooling available for Ci
 
 include::tools-cucumber-steps.adoc[]
 include::tools-kaoto.adoc[]
+include::tools-lint.adoc[]
 include::tools-mcp-server.adoc[]
 include::tools-restdocs.adoc[]
 include::tools-tracing.adoc[]

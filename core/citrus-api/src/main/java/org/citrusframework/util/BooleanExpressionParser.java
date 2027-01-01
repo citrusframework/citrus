@@ -269,6 +269,17 @@ public final class BooleanExpressionParser {
     }
 
     /**
+     * Converts an operand of a logical operator to its boolean value. The operand is either the result of a
+     * subexpression ("true"/"false") or a boolean literal that has been replaced by its integer representation ("1"/"0").
+     *
+     * @param operand The operand to convert
+     * @return The boolean value of the operand
+     */
+    private static boolean toBoolean(final String operand) {
+        return parseBoolean(replaceIntegerStringByBooleanRepresentation(operand));
+    }
+
+    /**
      * Checks whether a given character is a known separator token or no
      *
      * @param possibleSeparatorChar The character to check
@@ -325,8 +336,8 @@ public final class BooleanExpressionParser {
             case "gt=", ">=" -> Boolean.toString(parseInt(leftOperand) >= parseInt(rightOperand));
             case "=", "==" -> Boolean.toString(parseInt(leftOperand) == parseInt(rightOperand));
             case "!=" -> Boolean.toString(parseInt(leftOperand) != parseInt(rightOperand));
-            case "and" -> Boolean.toString(parseBoolean(leftOperand) && parseBoolean(rightOperand));
-            case "or" -> Boolean.toString(parseBoolean(leftOperand) || parseBoolean(rightOperand));
+            case "and" -> Boolean.toString(toBoolean(leftOperand) && toBoolean(rightOperand));
+            case "or" -> Boolean.toString(toBoolean(leftOperand) || toBoolean(rightOperand));
             default -> {
                 String validOperators = concat(OPERATORS.stream(), BOOLEAN_OPERATORS.stream())
                         .collect(joining(", "));

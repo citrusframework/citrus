@@ -1,0 +1,11 @@
+name: JavaTest
+author: Citrus
+status: FINAL
+actions:
+  - java:
+      className: org.citrusframework.yaml.actions.JavaActionTestBean
+      method:
+        name: invoke
+        arguments:
+          - type: Integer
+            value: "1"

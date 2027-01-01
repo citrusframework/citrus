@@ -131,6 +131,7 @@ public class DockerTest extends AbstractYamlActionTest {
 
     @Test
     public void shouldUseDefaultClientWhenNotConfigured() {
+        assertDockerAvailable();
         DockerClient boundClient = bindDockerClient();
 
         DockerExecuteAction action = loadDockerAction("docker-info-default-client.citrus.it.yaml");

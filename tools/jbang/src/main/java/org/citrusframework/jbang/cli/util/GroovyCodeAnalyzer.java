@@ -41,6 +41,8 @@ public class GroovyCodeAnalyzer implements CodeAnalyzer {
     private static final Pattern BEAN_TYPE_PATTERN = Pattern.compile(
             "\\bbean\\(\\s*(?:[\"'][^\"']*[\"']\\s*,\\s*)?([a-zA-Z_$][\\w$]*(?:\\.[a-zA-Z_$][\\w$]*)+?)(?:\\.class)?\\s*[,)]");
 
+    private static final Pattern POSTGRESQL_CONTAINER_PATTERN = Pattern.compile("\\.\\s*postgreSQL\\(\\s*\\)");
+
     private static final Pattern CREATE_ENDPOINT_TYPE_PATTERN = Pattern.compile("createEndpoint\\(\\).*?\\.type\\(\\s*[\"']([a-zA-Z][a-zA-Z0-9]*)[\"']\\s*\\)", Pattern.DOTALL);
     private static final Pattern CREATE_ENDPOINT_URI_PATTERN = Pattern.compile("createEndpoint\\(\\s*[\"']([a-zA-Z][a-zA-Z0-9]*):");
 
@@ -87,6 +89,9 @@ public class GroovyCodeAnalyzer implements CodeAnalyzer {
 
         // Special handling of bean types, a deps modeline naming the same artifact wins
         BeanTypeDependencies.addIfAbsent(items, resolveBeanTypeDependencies(code));
+
+        // Special handling of database containers, a deps modeline naming the same driver wins
+        BeanTypeDependencies.addIfAbsent(items, resolveJdbcDriverDependencies(code));
 
         return items;
     }
@@ -192,6 +197,11 @@ public class GroovyCodeAnalyzer implements CodeAnalyzer {
             types.add(beanMatcher.group(1));
         }
         return types;
+    }
+
+    @Override
+    public boolean usesPostgreSQLContainer(String code) {
+        return code.contains("testcontainers(") && POSTGRESQL_CONTAINER_PATTERN.matcher(code).find();
     }
 
     @Override

@@ -19,6 +19,7 @@ package org.citrusframework.selenium.actions;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import org.mockito.Mockito;
 import org.openqa.selenium.By;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.NoSuchFrameException;
+import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 
@@ -61,6 +63,27 @@ public class FrameActionTest extends AbstractUnitTest {
                 .execute(context);
 
         verify(webDriver).findElement(By.id("editor"));
+        verify(targetLocator).frame(frameElement);
+    }
+
+    @Test
+    public void shouldSwitchToFrameByShadowRootLocator() {
+        WebElement host = Mockito.mock(WebElement.class);
+        SearchContext shadowRoot = Mockito.mock(SearchContext.class);
+        when(webDriver.findElement(By.id("host"))).thenReturn(host);
+        when(host.getShadowRoot()).thenReturn(shadowRoot);
+        when(shadowRoot.findElement(By.cssSelector(".editor"))).thenReturn(frameElement);
+
+        ElementLocator locator = ElementLocator.of("css-selector", ".editor")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+
+        new FrameAction.Builder()
+                .browser(seleniumBrowser)
+                .element(locator)
+                .build()
+                .execute(context);
+
+        verify(shadowRoot).findElement(By.cssSelector(".editor"));
         verify(targetLocator).frame(frameElement);
     }
 

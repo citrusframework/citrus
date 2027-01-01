@@ -16,9 +16,9 @@
 
 package org.citrusframework.openapi.actions;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasParameter;
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
+import io.apitomy.datamodels.models.openapi.OpenApiParameter;
 import jakarta.servlet.http.Cookie;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.actions.SendMessageAction;
@@ -202,12 +202,12 @@ public class OpenApiClientRequestActionBuilder extends HttpClientRequestActionBu
         private void buildMessageFromOperation(OpenApiSpecification openApiSpecification,
             OperationPathAdapter operationPathAdapter,
             TestContext context) {
-            OasOperation operation = operationPathAdapter.operation();
+            OpenApiOperation operation = operationPathAdapter.operation();
             String path = operationPathAdapter.fullPath();
             HttpMethod method = HttpMethod.valueOf(
-                operationPathAdapter.operation().getMethod().toUpperCase(Locale.US));
+                operationPathAdapter.method().toUpperCase(Locale.US));
 
-            if (operation.parameters != null) {
+            if (!OasModelHelper.getParameters(operation).isEmpty()) {
                 setMissingHeadersToRandomValues(openApiSpecification, context, operation);
                 setMissingQueryParametersToRandomValues(openApiSpecification, context, operation);
                 setMissingCookiesToRandomValues(openApiSpecification, context, operation);
@@ -215,28 +215,28 @@ public class OpenApiClientRequestActionBuilder extends HttpClientRequestActionBu
 
             String randomizedPath = path;
             setMissingBodyToRandomValue(openApiSpecification, context, operation);
-            if (operation.parameters != null) {
-                List<OasParameter> pathParams = operation.parameters.stream()
-                    .filter(p -> "path".equals(p.in)).toList();
+            if (!OasModelHelper.getParameters(operation).isEmpty()) {
+                List<OpenApiParameter> pathParams = OasModelHelper.getParameters(operation).stream()
+                    .filter(p -> "path".equals(p.getIn())).toList();
 
-                for (OasParameter parameter : pathParams) {
+                for (OpenApiParameter parameter : pathParams) {
 
-                    Object value = context.getVariables().get(parameter.name);
+                    Object value = context.getVariables().get(parameter.getName());
                     if (value == null) {
                         if (autoFill != NONE) {
                             // Fill the path parameter via context
                             context.setVariable(
-                                    parameter.name,
+                                    parameter.getName(),
                                     context.replaceDynamicContentInString(
                                             createRandomValueExpression(
-                                                    (OasSchema) parameter.schema
+                                                    parameter.getSchema()
                                             )
                                     )
                             );
-                            randomizedPath = path.replace("{"+parameter.name+"}", "${"+parameter.name+"}");
+                            randomizedPath = path.replace("{"+parameter.getName()+"}", "${"+parameter.getName()+"}");
                         }
                     } else {
-                         randomizedPath = path.replace("{"+parameter.name+"}", "${"+parameter.name+"}");
+                         randomizedPath = path.replace("{"+parameter.getName()+"}", "${"+parameter.getName()+"}");
                     }
                 }
             }
@@ -257,11 +257,11 @@ public class OpenApiClientRequestActionBuilder extends HttpClientRequestActionBu
         }
 
         private void setMissingBodyToRandomValue(OpenApiSpecification openApiSpecification,
-            TestContext context, OasOperation operation) {
+            TestContext context, OpenApiOperation operation) {
             if (getMessage().getPayload() == null || (
                 getMessage().getPayload() instanceof String payloadString
                     && payloadString.isEmpty())) {
-                Optional<OasSchema> body = getRequestBodySchema(
+                Optional<Schema> body = getRequestBodySchema(
                     openApiSpecification.getOpenApiDoc(context), operation);
 
                 body.ifPresent(oasSchema -> {
@@ -281,21 +281,21 @@ public class OpenApiClientRequestActionBuilder extends HttpClientRequestActionBu
          */
         private void setMissingQueryParametersToRandomValues(
             OpenApiSpecification openApiSpecification, TestContext context,
-            OasOperation operation) {
-            operation.parameters.stream()
-                .filter(param -> "query".equals(param.in))
+            OpenApiOperation operation) {
+            OasModelHelper.getParameters(operation).stream()
+                .filter(param -> "query".equals(param.getIn()))
                 // Not configured manually
                 .filter(param -> !getMessage().getQueryParams().containsKey(param.getName()))
                 // Only targeted parameters
-                .filter(param -> autoFill.shouldFill(param.required))
+                .filter(param -> autoFill.shouldFill(param.isRequired()))
                 .forEach(param -> {
                     Object queryParameterValue = context.getVariables()
                         .get(param.getName());
                     if (queryParameterValue == null) {
                         queryParameterValue = createRandomValueExpression(param.getName(),
-                            (OasSchema) param.schema, openApiSpecification,
+                            param.getSchema(), openApiSpecification,
                             context);
-                        if (isArrayType((OasSchema) param.schema)) {
+                        if (isArrayType(param.getSchema())) {
                             String arrayString = queryParameterValue.toString();
                             // Strip array brackets and resolve
                             arrayString = context.replaceDynamicContentInString(arrayString.substring(1, arrayString.length() - 1));
@@ -322,24 +322,24 @@ public class OpenApiClientRequestActionBuilder extends HttpClientRequestActionBu
          * Creates all required headers, if they have not already been specified.
          */
         private void setMissingHeadersToRandomValues(OpenApiSpecification openApiSpecification,
-            TestContext context, OasOperation operation) {
+            TestContext context, OpenApiOperation operation) {
             List<String> configuredHeaders = getHeaderBuilders()
                 .stream()
                 .flatMap(b -> b.builderHeaders(context).keySet().stream())
                 .toList();
-            operation.parameters.stream()
-                .filter(param -> "header".equals(param.in))
+            OasModelHelper.getParameters(operation).stream()
+                .filter(param -> "header".equals(param.getIn()))
                 // Not configured manually
                 .filter(param -> getMessage().getHeader(param.getName()) == null
                     && !configuredHeaders.contains(param.getName()))
                 // Only targeted parameters
-                .filter(param -> autoFill.shouldFill(param.required))
+                .filter(param -> autoFill.shouldFill(param.isRequired()))
                 .forEach(param -> {
                     Object headerValue = context.getVariables()
                         .get(param.getName());
                     if (headerValue == null) {
                         headerValue = createRandomValueExpression(param.getName(),
-                            (OasSchema) param.schema,
+                            param.getSchema(),
                             openApiSpecification, context);
                     }
                     getMessage().setHeader(param.getName(), headerValue);
@@ -352,7 +352,7 @@ public class OpenApiClientRequestActionBuilder extends HttpClientRequestActionBu
         private void setMissingCookiesToRandomValues(
                 OpenApiSpecification openApiSpecification,
                 TestContext context,
-                OasOperation operation
+                OpenApiOperation operation
         ) {
             List<String> configuredHeaders = getHeaderBuilders()
                     .stream()
@@ -362,22 +362,22 @@ public class OpenApiClientRequestActionBuilder extends HttpClientRequestActionBu
                                     .stream()
                     )
                     .toList();
-            operation.parameters.stream()
-                    .filter(param -> "cookie".equals(param.in))
+            OasModelHelper.getParameters(operation).stream()
+                    .filter(param -> "cookie".equals(param.getIn()))
                     // Not configured manually
                     .filter(
                             param -> getMessage().getHeader(param.getName()) == null
                                     && !configuredHeaders.contains(param.getName())
                     )
                     // Only targeted parameters
-                    .filter(param -> autoFill.shouldFill(param.required))
+                    .filter(param -> autoFill.shouldFill(param.isRequired()))
                     .forEach(param -> {
                         Object headerValue = context.getVariables()
                                 .get(param.getName());
                         if (headerValue == null) {
                             headerValue = createRandomValueExpression(
                                     param.getName(),
-                                    (OasSchema) param.schema,
+                                    param.getSchema(),
                                     openApiSpecification,
                                     context
                             );

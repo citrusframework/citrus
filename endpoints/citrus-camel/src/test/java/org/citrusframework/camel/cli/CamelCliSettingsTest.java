@@ -16,6 +16,8 @@
 
 package org.citrusframework.camel.cli;
 
+import java.nio.file.Paths;
+
 import org.citrusframework.jbang.ProcessLauncher;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +31,7 @@ public class CamelCliSettingsTest {
     public void cleanup() {
         System.clearProperty("citrus.camel.cli.type");
         System.clearProperty("citrus.camel.cli.launcher.jar.path");
+        System.clearProperty("citrus.camel.cli.launcher.java");
         System.clearProperty("citrus.camel.cli.command.restarts");
         System.clearProperty("citrus.camel.cli.receive.restart.grace.period");
     }
@@ -63,6 +66,41 @@ public class CamelCliSettingsTest {
         ProcessLauncher launcher = CamelCliSettings.createLauncher();
 
         Assertions.assertTrue(launcher instanceof CamelLauncherSupport);
+    }
+
+    @Test
+    public void shouldReturnNullLauncherJavaByDefault() {
+        Assertions.assertNull(CamelCliSettings.getLauncherJava());
+    }
+
+    @Test
+    public void shouldReadLauncherJavaFromSystemProperty() {
+        System.setProperty("citrus.camel.cli.launcher.java", "/opt/custom/bin/java");
+        Assertions.assertEquals("/opt/custom/bin/java", CamelCliSettings.getLauncherJava());
+    }
+
+    @Test
+    public void shouldCreateCamelLauncherSupportWithConfiguredJava() {
+        System.setProperty("citrus.camel.cli.type", "launcher");
+        System.setProperty("citrus.camel.cli.launcher.jar.path", "/opt/camel/camel-cli.jar");
+        System.setProperty("citrus.camel.cli.launcher.java", "/opt/custom/bin/java");
+
+        ProcessLauncher launcher = CamelCliSettings.createLauncher();
+
+        Assertions.assertTrue(launcher instanceof CamelLauncherSupport);
+        Assertions.assertEquals(Paths.get("/opt/custom/bin/java").toAbsolutePath().toString(),
+                ((CamelLauncherSupport) launcher).getJavaCommand());
+    }
+
+    @Test
+    public void shouldCreateCamelLauncherSupportWithDefaultJavaWhenNotConfigured() {
+        System.setProperty("citrus.camel.cli.type", "launcher");
+        System.setProperty("citrus.camel.cli.launcher.jar.path", "/opt/camel/camel-cli.jar");
+
+        String javaCommand = ((CamelLauncherSupport) CamelCliSettings.createLauncher()).getJavaCommand();
+
+        Assertions.assertTrue(javaCommand.equals("java") || javaCommand.endsWith("bin/java") || javaCommand.endsWith("bin\\java.exe"),
+                "Unexpected default java command: " + javaCommand);
     }
 
     @Test

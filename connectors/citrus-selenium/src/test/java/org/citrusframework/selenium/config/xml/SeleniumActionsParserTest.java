@@ -18,7 +18,10 @@ package org.citrusframework.selenium.config.xml;
 
 import org.citrusframework.junit.jupiter.AbstractActionParserTest;
 import org.citrusframework.selenium.actions.*;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.citrusframework.selenium.pages.UserFormPage;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WindowType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +33,7 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
 
     @Test
     public void testActionParser() {
-        assertActionCount(24);
+        assertActionCount(31);
 
         StartBrowserAction startAction = (StartBrowserAction) getNextTestActionFromTest();
         Assertions.assertNotNull(startAction.getBrowser());
@@ -46,6 +49,16 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertNull(alertAction.getBrowser());
         Assertions.assertEquals(alertAction.getName(), "selenium:alert");
         Assertions.assertEquals(alertAction.getText(), "This is a warning message!");
+        Assertions.assertFalse(alertAction.isAccept());
+
+        alertAction = (AlertAction) getNextTestActionFromTest();
+        Assertions.assertEquals(alertAction.getName(), "selenium:alert");
+        Assertions.assertEquals(alertAction.getInput(), "myInput");
+        Assertions.assertTrue(alertAction.isAccept());
+
+        alertAction = (AlertAction) getNextTestActionFromTest();
+        Assertions.assertEquals(alertAction.getName(), "selenium:alert");
+        Assertions.assertEquals(alertAction.getInput(), "childInput");
         Assertions.assertFalse(alertAction.isAccept());
 
         FindElementAction findElementAction = (FindElementAction) getNextTestActionFromTest();
@@ -68,6 +81,25 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertEquals(findElementAction.getProperty(), "tag-name");
         Assertions.assertEquals(findElementAction.getPropertyValue(), "span");
         Assertions.assertNull(findElementAction.getTagName());
+
+        findElementAction = (FindElementAction) getNextTestActionFromTest();
+        Assertions.assertNull(findElementAction.getBrowser());
+        Assertions.assertEquals(findElementAction.getName(), "selenium:find");
+        Assertions.assertEquals(findElementAction.getProperty(), "partial-link-text");
+        Assertions.assertEquals(findElementAction.getPropertyValue(), "Sign in");
+
+        findElementAction = (FindElementAction) getNextTestActionFromTest();
+        Assertions.assertEquals(findElementAction.getProperty(), "css-selector");
+        Assertions.assertEquals(findElementAction.getPropertyValue(), ".save");
+        ElementLocator locator = findElementAction.getElementLocator();
+        Assertions.assertEquals(locator.getDirection(), ElementLocator.Direction.BELOW);
+        Assertions.assertEquals(locator.getShadowRootHost().getProperty(), "id");
+        Assertions.assertEquals(locator.getShadowRootHost().getPropertyValue(), "host");
+        Assertions.assertEquals(locator.getRelativeTo().getProperty(), "css-selector");
+        Assertions.assertEquals(locator.getRelativeTo().getPropertyValue(), ".toolbar");
+
+        findElementAction = (FindElementAction) getNextTestActionFromTest();
+        Assertions.assertEquals(findElementAction.getBy(), beanDefinitionContext.getBean("myCustomBy", By.class));
 
         PageAction pageAction = (PageAction) getNextTestActionFromTest();
         Assertions.assertNull(pageAction.getBrowser());
@@ -136,6 +168,26 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertEquals(waitUntilAction.getProperty(), "id");
         Assertions.assertEquals(waitUntilAction.getPropertyValue(), "dialog");
         Assertions.assertEquals(waitUntilAction.getCondition(), "hidden");
+        Assertions.assertEquals(waitUntilAction.getTimeout().longValue(), 5000L);
+        Assertions.assertNull(waitUntilAction.getExpected());
+
+        waitUntilAction = (WaitUntilAction) getNextTestActionFromTest();
+        Assertions.assertNull(waitUntilAction.getBrowser());
+        Assertions.assertEquals(waitUntilAction.getName(), "selenium:wait");
+        Assertions.assertEquals(waitUntilAction.getProperty(), "id");
+        Assertions.assertEquals(waitUntilAction.getPropertyValue(), "greeting");
+        Assertions.assertEquals(waitUntilAction.getCondition(), "text");
+        Assertions.assertEquals(waitUntilAction.getExpected(), "Hello");
+        Assertions.assertEquals(waitUntilAction.getTimeout().longValue(), 10000L);
+
+        waitUntilAction = (WaitUntilAction) getNextTestActionFromTest();
+        Assertions.assertNull(waitUntilAction.getBrowser());
+        Assertions.assertEquals(waitUntilAction.getName(), "selenium:wait");
+        Assertions.assertEquals(waitUntilAction.getProperty(), "class-name");
+        Assertions.assertEquals(waitUntilAction.getPropertyValue(), "ready");
+        Assertions.assertEquals(waitUntilAction.getCondition(), "visible");
+        Assertions.assertNull(waitUntilAction.getExpected());
+        Assertions.assertEquals(waitUntilAction.getTimeout().longValue(), 5000L);
 
         JavaScriptAction javaScriptAction = (JavaScriptAction) getNextTestActionFromTest();
         Assertions.assertNull(javaScriptAction.getBrowser());
@@ -158,6 +210,7 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         Assertions.assertNull(openWindowAction.getBrowser());
         Assertions.assertEquals(openWindowAction.getName(), "selenium:open-window");
         Assertions.assertEquals(openWindowAction.getWindowName(), "newWindow");
+        Assertions.assertEquals(openWindowAction.getWindowType(), WindowType.WINDOW);
 
         SwitchWindowAction switchWindowAction = (SwitchWindowAction) getNextTestActionFromTest();
         Assertions.assertNull(switchWindowAction.getBrowser());
@@ -186,5 +239,25 @@ public class SeleniumActionsParserTest extends AbstractActionParserTest<Abstract
         StopBrowserAction stopAction = (StopBrowserAction) getNextTestActionFromTest();
         Assertions.assertNotNull(stopAction.getBrowser());
         Assertions.assertEquals(stopAction.getName(), "selenium:stop");
+    }
+
+    @Test
+    public void testConflictingAlertInputs() {
+        Exception exception = Assertions.assertThrows(Exception.class, () -> createApplicationContext("alert-conflict"));
+        Throwable cause = exception;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        Assertions.assertEquals("Conflicting alert input attributes 'input' and 'alert-input' - use only one of them", cause.getMessage());
+    }
+
+    @Test
+    public void testConflictingWaitConditionAliases() {
+        Exception exception = Assertions.assertThrows(Exception.class, () -> createApplicationContext("conflict"));
+        Throwable cause = exception;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        Assertions.assertEquals("Conflicting wait attributes 'until' and 'condition' - use only one of them", cause.getMessage());
     }
 }

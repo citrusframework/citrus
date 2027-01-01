@@ -17,6 +17,7 @@
 package org.citrusframework.yaml.actions;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
@@ -34,6 +35,8 @@ import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
 import org.citrusframework.validation.builder.DefaultMessageBuilder;
 import org.citrusframework.validation.context.DefaultValidationContext;
 import org.citrusframework.validation.context.HeaderValidationContext;
+import org.citrusframework.validation.interceptor.BinaryMessageProcessor;
+import org.citrusframework.validation.interceptor.GzipMessageProcessor;
 import org.citrusframework.variable.MessageHeaderVariableExtractor;
 import org.citrusframework.variable.dictionary.DataDictionary;
 import org.citrusframework.yaml.NoopMessageProcessor;
@@ -292,5 +295,58 @@ public class SendTest extends AbstractYamlActionTest {
         receivedMessage = helloQueue.receive();
         headerValidator.validateMessage(receivedMessage, controlMessage, context, new HeaderValidationContext.Builder().build());
         validator.validateMessage(receivedMessage, controlMessage, context, new DefaultValidationContext());
+    }
+
+    @Test
+    public void shouldPreserveGzipMessageProcessorOnSend() {
+        Send send = new Send();
+        org.citrusframework.yaml.actions.Message message = new org.citrusframework.yaml.actions.Message();
+        message.setType(MessageType.GZIP.name());
+        send.setMessage(message);
+
+        SendMessageAction action = send.build();
+        Assertions.assertEquals(1, action.getMessageProcessors().size());
+        Assertions.assertTrue(action.getMessageProcessors().get(0) instanceof GzipMessageProcessor);
+    }
+
+    @Test
+    public void shouldPreserveBinaryMessageProcessorOnSend() throws IOException {
+        YamlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/yaml/actions/send-binary-resource.citrus.it.yaml");
+        MessageQueue binaryQueue = new DefaultMessageQueue("binaryQueue");
+        context.getReferenceResolver().bind("binaryEndpoint", direct().asynchronous().queue(binaryQueue).build());
+
+        testLoader.load();
+
+        SendMessageAction action = (SendMessageAction) testLoader.getTestCase().getTestAction(0);
+        Assertions.assertEquals(1, action.getMessageProcessors().size());
+        Assertions.assertTrue(action.getMessageProcessors().get(0) instanceof BinaryMessageProcessor);
+    }
+
+    @Test
+    public void shouldSendWithBinaryProcessor() throws IOException {
+        Message receivedMessage = sendToBinaryQueue("classpath:org/citrusframework/yaml/actions/send-binary-processor.citrus.it.yaml");
+
+        Assertions.assertEquals(MessageType.BINARY.name(), receivedMessage.getType());
+        Assertions.assertArrayEquals("Hello Citrus!".getBytes(StandardCharsets.UTF_8),
+                Assertions.assertInstanceOf(byte[].class, receivedMessage.getPayload()));
+    }
+
+    @Test
+    public void shouldSendWithBinaryProcessorEncoding() throws IOException {
+        Message receivedMessage = sendToBinaryQueue("classpath:org/citrusframework/yaml/actions/send-binary-processor-encoding.citrus.it.yaml");
+
+        Assertions.assertEquals(MessageType.BINARY.name(), receivedMessage.getType());
+        Assertions.assertArrayEquals("Grüße von Citrus!".getBytes(StandardCharsets.UTF_16BE),
+                Assertions.assertInstanceOf(byte[].class, receivedMessage.getPayload()));
+    }
+
+    private Message sendToBinaryQueue(String testFile) throws IOException {
+        YamlTestLoader testLoader = createTestLoader(testFile);
+        MessageQueue binaryQueue = new DefaultMessageQueue("binaryQueue");
+        context.getReferenceResolver().bind("binaryEndpoint", direct().asynchronous().queue(binaryQueue).build());
+
+        testLoader.load();
+
+        return binaryQueue.receive();
     }
 }

@@ -18,7 +18,8 @@ package org.citrusframework.openapi.random;
 
 import java.util.function.BiConsumer;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
+import org.citrusframework.openapi.model.OasModelHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -31,9 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class RandomGeneratorBuilderTest {
 
-    private BiConsumer<RandomContext, OasSchema> consumerMock;
+    private BiConsumer<RandomContext, Schema> consumerMock;
     private RandomContext contextMock;
-    private OasSchema schemaMock;
+    private Schema schemaMock;
 
     @BeforeEach
     public void setUp() {
@@ -49,10 +50,10 @@ public class RandomGeneratorBuilderTest {
 
         RandomGenerator generator = RandomGeneratorBuilder.randomGeneratorBuilder(type, format)
                 .build(consumerMock);
-        OasSchema schema = (OasSchema) ReflectionTestUtils.getField(generator, "schema");
+        Schema schema = (Schema) ReflectionTestUtils.getField(generator, "schema");
         assertNotNull(schema);
-        assertEquals(type, schema.type);
-        assertEquals(format, schema.format);
+        assertEquals(type, OasModelHelper.getType(schema));
+        assertEquals(format, schema.getFormat());
     }
 
     @Test
@@ -62,9 +63,9 @@ public class RandomGeneratorBuilderTest {
         RandomGenerator generator = RandomGeneratorBuilder.randomGeneratorBuilder()
                 .withType(type)
                 .build(consumerMock);
-        OasSchema schema = (OasSchema) ReflectionTestUtils.getField(generator, "schema");
+        Schema schema = (Schema) ReflectionTestUtils.getField(generator, "schema");
         assertNotNull(schema);
-        assertEquals(type, schema.type);
+        assertEquals(type, OasModelHelper.getType(schema));
     }
 
     @Test
@@ -74,9 +75,9 @@ public class RandomGeneratorBuilderTest {
         RandomGenerator generator = RandomGeneratorBuilder.randomGeneratorBuilder()
                 .withFormat(format)
                 .build(consumerMock);
-        OasSchema schema = (OasSchema) ReflectionTestUtils.getField(generator, "schema");
+        Schema schema = (Schema) ReflectionTestUtils.getField(generator, "schema");
         assertNotNull(schema);
-        assertEquals(format, schema.format);
+        assertEquals(format, schema.getFormat());
     }
 
     @Test
@@ -86,9 +87,9 @@ public class RandomGeneratorBuilderTest {
         RandomGenerator generator = RandomGeneratorBuilder.randomGeneratorBuilder()
                 .withPattern(pattern)
                 .build(consumerMock);
-        OasSchema schema = (OasSchema) ReflectionTestUtils.getField(generator, "schema");
+        Schema schema = (Schema) ReflectionTestUtils.getField(generator, "schema");
         assertNotNull(schema);
-        assertEquals(pattern, schema.pattern);
+        assertEquals(pattern, schema.getPattern());
     }
 
     @Test
@@ -96,10 +97,10 @@ public class RandomGeneratorBuilderTest {
         RandomGenerator generator = RandomGeneratorBuilder.randomGeneratorBuilder()
                 .withEnum()
                 .build(consumerMock);
-        OasSchema schema = (OasSchema) ReflectionTestUtils.getField(generator, "schema");
+        Schema schema = (Schema) ReflectionTestUtils.getField(generator, "schema");
         assertNotNull(schema);
-        assertNotNull(schema.enum_);
-        assertTrue(schema.enum_.isEmpty());
+        assertNotNull(schema.getEnum());
+        assertTrue(schema.getEnum().isEmpty());
     }
 
     @Test

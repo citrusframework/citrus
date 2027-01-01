@@ -18,6 +18,7 @@ package org.citrusframework.mcp;
 
 import java.util.List;
 
+import org.citrusframework.catalog.DocInfo;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,7 +59,7 @@ class DocsToolsTest {
     void shouldGetDocsPage() {
         DocsTools tools = createTools();
 
-        DocsData.DocInfo result = tools.citrus_docs_page("action", "print", null);
+        DocInfo result = tools.citrus_docs_page("action", "print", null);
 
         assertThat(result).isNotNull();
         assertThat(result.fileName()).isEqualTo("actions-print.adoc");

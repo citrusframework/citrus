@@ -16,17 +16,20 @@
 
 package org.citrusframework.openapi.model.v3;
 
-import io.apicurio.datamodels.core.models.common.Server;
-import io.apicurio.datamodels.core.models.common.ServerVariable;
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Document;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Header;
-import io.apicurio.datamodels.openapi.v3.models.Oas30MediaType;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Operation;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Parameter;
-import io.apicurio.datamodels.openapi.v3.models.Oas30RequestBody;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Response;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.Server;
+import io.apitomy.datamodels.models.ServerVariable;
+import io.apitomy.datamodels.models.openapi.OpenApiHeader;
+import io.apitomy.datamodels.models.openapi.OpenApiMediaType;
+import io.apitomy.datamodels.models.openapi.OpenApiRequestBody;
+import io.apitomy.datamodels.models.openapi.OpenApiServer;
+import io.apitomy.datamodels.models.openapi.v3x.OpenApi3xHeader;
+import io.apitomy.datamodels.models.openapi.v3x.OpenApi3xMediaType;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Document;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Operation;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Parameter;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Response;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
 import jakarta.annotation.Nullable;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.openapi.model.OasAdapter;
@@ -37,9 +40,9 @@ import org.slf4j.LoggerFactory;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -48,7 +51,6 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.emptySet;
 import static java.util.Objects.isNull;
-import static java.util.stream.Collectors.toMap;
 import static org.citrusframework.openapi.model.OasModelHelper.DEFAULT_ACCEPTED_MEDIA_TYPES;
 import static org.citrusframework.openapi.model.OasModelHelper.getReferenceName;
 import static org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED_VALUE;
@@ -64,12 +66,12 @@ public final class Oas30ModelHelper {
         // utility class
     }
 
-    public static String getHost(Oas30Document openApiDoc) {
-        if (openApiDoc.servers == null || openApiDoc.servers.isEmpty()) {
+    public static String getHost(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getServers() == null || openApiDoc.getServers().isEmpty()) {
             return "localhost";
         }
 
-        String serverUrl = resolveUrl(openApiDoc.servers.get(0));
+        String serverUrl = resolveUrl(openApiDoc.getServers().get(0));
         if (serverUrl.startsWith("http")) {
             return URI.create(serverUrl).getHost();
         }
@@ -77,12 +79,12 @@ public final class Oas30ModelHelper {
         return "localhost";
     }
 
-    public static List<String> getSchemes(Oas30Document openApiDoc) {
-        if (openApiDoc.servers == null || openApiDoc.servers.isEmpty()) {
+    public static List<String> getSchemes(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getServers() == null || openApiDoc.getServers().isEmpty()) {
             return emptyList();
         }
 
-        return openApiDoc.servers.stream()
+        return openApiDoc.getServers().stream()
                 .map(Oas30ModelHelper::resolveUrl)
                 .map(serverUrl -> {
                     try {
@@ -96,16 +98,20 @@ public final class Oas30ModelHelper {
                 .toList();
     }
 
-    public static boolean isCompositeSchema(@Nullable Oas30Schema schema) {
-        return schema != null && (schema.anyOf != null || schema.oneOf != null || schema.allOf != null);
+    public static boolean isCompositeSchema(@Nullable OpenApi30Schema schema) {
+        return schema != null && (isNotEmpty(schema.getAnyOf()) || isNotEmpty(schema.getOneOf()) || isNotEmpty(schema.getAllOf()));
     }
 
-    public static String getBasePath(Oas30Document openApiDoc) {
-        if (openApiDoc.servers == null || openApiDoc.servers.isEmpty()) {
+    private static boolean isNotEmpty(List<?> list) {
+        return list != null && !list.isEmpty();
+    }
+
+    public static String getBasePath(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getServers() == null || openApiDoc.getServers().isEmpty()) {
             return "/";
         }
 
-        Server server = openApiDoc.servers.get(0);
+        Server server = openApiDoc.getServers().get(0);
         String basePath;
 
         String serverUrl = resolveUrl(server);
@@ -118,18 +124,16 @@ public final class Oas30ModelHelper {
         return basePath.startsWith("/") ? basePath : "/" + basePath;
     }
 
-    public static Map<String, OasSchema> getSchemaDefinitions(Oas30Document openApiDoc) {
-        if (openApiDoc.components == null || openApiDoc.components.schemas == null) {
+    public static Map<String, Schema> getSchemaDefinitions(OpenApi30Document openApiDoc) {
+        if (openApiDoc.getComponents() == null || openApiDoc.getComponents().getSchemas() == null) {
             return emptyMap();
         }
 
-        return openApiDoc.components.schemas.entrySet()
-                .stream()
-                .collect(toMap(Map.Entry::getKey, Entry::getValue));
+        return new LinkedHashMap<>(openApiDoc.getComponents().getSchemas());
     }
 
-    public static Optional<OasSchema> getSchema(Oas30Response response) {
-        Map<String, Oas30MediaType> content = response.content;
+    public static Optional<Schema> getSchema(OpenApi30Response response) {
+        Map<String, OpenApi3xMediaType> content = response.getContent();
         if (content == null) {
             return Optional.empty();
         }
@@ -137,28 +141,28 @@ public final class Oas30ModelHelper {
         return content.entrySet()
                 .stream()
                 .filter(entry -> !isFormDataMediaType(entry.getKey()))
-                .filter(entry -> entry.getValue().schema != null)
-                .map(entry -> (OasSchema) entry.getValue().schema)
+                .filter(entry -> entry.getValue().getSchema() != null)
+                .map(entry -> (Schema) entry.getValue().getSchema())
                 .findFirst();
     }
 
-    public static Optional<OasAdapter<OasSchema, String>> getSchema(Oas30Operation ignoredOas30Operation, Oas30Response response, List<String> acceptedMediaTypes) {
+    public static Optional<OasAdapter<Schema, String>> getSchema(OpenApi30Operation ignoredOas30Operation, OpenApi30Response response, List<String> acceptedMediaTypes) {
         acceptedMediaTypes = OasModelHelper.resolveAllTypes(acceptedMediaTypes);
         acceptedMediaTypes = acceptedMediaTypes.isEmpty() ? DEFAULT_ACCEPTED_MEDIA_TYPES : acceptedMediaTypes;
 
-        Map<String, Oas30MediaType> content = response.content;
+        Map<String, OpenApi3xMediaType> content = response.getContent();
         if (content == null) {
             return Optional.empty();
         }
 
         String selectedMediaType = null;
-        Oas30Schema selectedSchema = null;
+        Schema selectedSchema = null;
         for (String type : acceptedMediaTypes) {
             if (!isFormDataMediaType(type)) {
-                Oas30MediaType oas30MediaType = content.get(type);
+                OpenApi3xMediaType oas30MediaType = content.get(type);
                 if (oas30MediaType != null) {
                     selectedMediaType = type;
-                    selectedSchema = oas30MediaType.schema;
+                    selectedSchema = oas30MediaType.getSchema();
                     break;
                 }
             }
@@ -167,87 +171,90 @@ public final class Oas30ModelHelper {
         return selectedSchema == null && selectedMediaType == null ? Optional.empty() : Optional.of(new OasAdapter<>(selectedSchema, selectedMediaType));
     }
 
-    public static Optional<OasSchema> getRequestBodySchema(Oas30Document openApiDoc, Oas30Operation operation) {
-        if (operation.requestBody == null) {
+    public static Optional<Schema> getRequestBodySchema(OpenApi30Document openApiDoc, OpenApi30Operation operation) {
+        if (operation.getRequestBody() == null) {
             return Optional.empty();
         }
 
-        Oas30RequestBody bodyToUse = operation.requestBody;
+        OpenApiRequestBody bodyToUse = operation.getRequestBody();
+        String reference = OasModelHelper.getReference(bodyToUse);
 
-        if (openApiDoc.components != null
-                && openApiDoc.components.requestBodies != null
-                && bodyToUse.$ref != null) {
-            bodyToUse = openApiDoc.components.requestBodies.get(getReferenceName(bodyToUse.$ref));
+        if (openApiDoc.getComponents() != null
+                && openApiDoc.getComponents().getRequestBodies() != null
+                && reference != null) {
+            bodyToUse = openApiDoc.getComponents().getRequestBodies().get(getReferenceName(reference));
         }
 
-        if (bodyToUse.content == null) {
+        if (bodyToUse == null || bodyToUse.getContent() == null) {
             return Optional.empty();
         }
 
-        return bodyToUse.content.entrySet()
+        return bodyToUse.getContent().entrySet()
                 .stream()
                 .filter(entry -> !isFormDataMediaType(entry.getKey()))
-                .filter(entry -> entry.getValue().schema != null)
+                .filter(entry -> entry.getValue().getSchema() != null)
                 .findFirst()
                 .map(Map.Entry::getValue)
-                .map(oas30MediaType -> oas30MediaType.schema);
+                .map(OpenApiMediaType::getSchema);
     }
 
-    public static boolean isOperationRequestBodyRequired(Oas30Document openApiDoc, Oas30Operation operation) {
-        return operation.requestBody != null && Boolean.TRUE == operation.requestBody.required;
+    public static boolean isOperationRequestBodyRequired(OpenApi30Document openApiDoc, OpenApi30Operation operation) {
+        return operation.getRequestBody() != null && Boolean.TRUE.equals(operation.getRequestBody().isRequired());
     }
 
-    public static Optional<String> getRequestContentType(Oas30Operation operation) {
-        if (operation.requestBody == null || operation.requestBody.content == null) {
+    public static Optional<String> getRequestContentType(OpenApi30Operation operation) {
+        if (operation.getRequestBody() == null || operation.getRequestBody().getContent() == null) {
             return Optional.empty();
         }
 
-        return operation.requestBody.content.entrySet()
+        return operation.getRequestBody().getContent().entrySet()
                 .stream()
-                .filter(entry -> entry.getValue().schema != null)
+                .filter(entry -> entry.getValue().getSchema() != null)
                 .map(Map.Entry::getKey)
                 .findFirst();
     }
 
-    public static Collection<String> getResponseTypes(Oas30Operation operation, Oas30Response response) {
+    public static Collection<String> getResponseTypes(OpenApi30Operation operation, OpenApi30Response response) {
         if (operation == null) {
             return emptySet();
         }
 
-        return response.content != null ? response.content.keySet() : emptyList();
+        return response.getContent() != null ? response.getContent().keySet() : emptyList();
     }
 
-    public static Map<String, OasSchema> getRequiredHeaders(Oas30Document oasDocument, Oas30Response response) {
-        if (response.headers == null) {
+    public static Map<String, Schema> getRequiredHeaders(OpenApi30Document oasDocument, OpenApi30Response response) {
+        if (response.getHeaders() == null) {
             return emptyMap();
         }
 
-        return response.headers.entrySet()
-                .stream()
-                .filter(entry -> Boolean.TRUE.equals(entry.getValue().required))
-                .map((entry) -> Map.entry(entry.getKey(), resolveRequiredSchema(oasDocument, entry.getValue())))
-                .collect(toMap(Map.Entry::getKey, Map.Entry::getValue));
+        Map<String, Schema> headers = new LinkedHashMap<>();
+        response.getHeaders().forEach((name, header) -> {
+            if (Boolean.TRUE.equals(((OpenApi3xHeader) header).isRequired())) {
+                headers.put(name, resolveRequiredSchema(oasDocument, header));
+            }
+        });
+        return headers;
     }
 
-    public static Map<String, OasSchema> getHeaders(Oas30Document oasDocument, Oas30Response response) {
-        if (response.headers == null) {
+    public static Map<String, Schema> getHeaders(OpenApi30Document oasDocument, OpenApi30Response response) {
+        if (response.getHeaders() == null) {
             return emptyMap();
         }
 
-        return response.headers.entrySet()
-                .stream()
-                .map((entry) -> Map.entry(entry.getKey(), resolveRequiredSchema(oasDocument, entry.getValue())))
-                .collect(toMap(Map.Entry::getKey, Map.Entry::getValue));
+        Map<String, Schema> headers = new LinkedHashMap<>();
+        response.getHeaders().forEach((name, header) -> headers.put(name, resolveRequiredSchema(oasDocument, header)));
+        return headers;
     }
 
-    private static OasSchema resolveRequiredSchema(Oas30Document oasDocument, Oas30Header oas30Header) {
-        OasSchema oasSchema;
+    private static Schema resolveRequiredSchema(OpenApi30Document oasDocument, OpenApiHeader header) {
+        Schema oasSchema;
 
-        if (isNull(oas30Header.schema)) {
+        OpenApi3xHeader oas3xHeader = (OpenApi3xHeader) header;
+        if (isNull(oas3xHeader.getSchema())) {
             oasSchema = getSchemaDefinitions(oasDocument)
-                    .get(getReferenceName(oas30Header.getReference()));
+                    .get(getReferenceName(OasModelHelper.getReference(header)));
         } else {
-            oasSchema = oas30Header.schema;
+            oasSchema = oas3xHeader.getSchema();
         }
 
         if (isNull(oasSchema)) {
@@ -269,10 +276,10 @@ public final class Oas30ModelHelper {
      * @return the server URL with all placeholders resolved or "/" by default.
      */
     private static String resolveUrl(Server server) {
-        String url = Optional.ofNullable(server.url).orElse("/");
-        if (server.variables != null) {
-            for (Map.Entry<String, ServerVariable> variable : server.variables.entrySet()) {
-                String defaultValue = Optional.ofNullable(variable.getValue().default_).orElse("");
+        String url = Optional.ofNullable(((OpenApiServer) server).getUrl()).orElse("/");
+        if (server.getVariables() != null) {
+            for (Map.Entry<String, ServerVariable> variable : server.getVariables().entrySet()) {
+                String defaultValue = Optional.ofNullable(variable.getValue().getDefault()).orElse("");
                 url = url.replaceAll(String.format("\\{%s\\}", variable.getKey()), defaultValue);
             }
         }
@@ -280,7 +287,7 @@ public final class Oas30ModelHelper {
         return url;
     }
 
-    public static Optional<OasSchema> getParameterSchema(Oas30Parameter parameter) {
-        return Optional.ofNullable((OasSchema) parameter.schema);
+    public static Optional<Schema> getParameterSchema(OpenApi30Parameter parameter) {
+        return Optional.ofNullable(parameter.getSchema());
     }
 }

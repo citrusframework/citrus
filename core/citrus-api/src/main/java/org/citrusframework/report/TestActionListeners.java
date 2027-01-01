@@ -26,6 +26,8 @@ import org.citrusframework.TestCase;
 import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.context.TestContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Class broadcasting test action events to all available test action listeners
@@ -33,7 +35,10 @@ import org.citrusframework.context.TestContext;
  *
  * @since 1.3
  */
-public class TestActionListeners implements TestActionListenerAware, TestActionContainerListener {
+public class TestActionListeners implements TestActionListenerAware, TestActionContainerListener, TestVariableListener {
+
+    /** Logger */
+    private static final Logger logger = LoggerFactory.getLogger(TestActionListeners.class);
 
     /** List of test action listeners **/
     private final List<TestActionListener> testActionListeners = new CopyOnWriteArrayList<>();
@@ -110,6 +115,21 @@ public class TestActionListeners implements TestActionListenerAware, TestActionC
     @Override
     public void onNestedActionSkipped(TestActionContainer container, TestAction action, TestContext context) {
         containerListeners().forEach(listener -> listener.onNestedActionSkipped(container, action, context));
+    }
+
+    @Override
+    public void onVariableSet(String name, Object value, TestContext context) {
+        for (TestActionListener listener : testActionListeners) {
+            if (listener instanceof TestVariableListener variableListener) {
+                try {
+                    variableListener.onVariableSet(name, value, context);
+                } catch (Exception e) {
+                    // the message of the failure is left out, because it can contain the value
+                    logger.warn("Listener {} failed for test variable '{}': {}",
+                            listener.getClass().getName(), name, e.getClass().getName());
+                }
+            }
+        }
     }
 
     private Stream<TestActionContainerListener> containerListeners() {

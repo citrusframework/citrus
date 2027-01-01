@@ -44,6 +44,23 @@ public class SubstringBeforeFunctionTest extends UnitTestSupport {
     }
 
     @Test
+    public void testWhitespaceSearchString() {
+        Assertions.assertEquals("a", function.execute(List.of("a b", " "), context));
+        Assertions.assertEquals("a", function.execute(List.of("a\tb", "\t"), context));
+        Assertions.assertEquals("a", function.execute(List.of("a  b  c", "  "), context));
+        Assertions.assertEquals("", function.execute(List.of(" ab", " "), context));
+        Assertions.assertEquals("ab", function.execute(List.of("ab ", " "), context));
+        Assertions.assertEquals("ab", function.execute(List.of("ab", " "), context));
+        Assertions.assertEquals("ab", function.execute(List.of("ab", ""), context));
+    }
+
+    @Test
+    public void testSearchStringNotFound() {
+        Assertions.assertEquals("Test/Framework", function.execute(List.of("Test/Framework", "x"), context));
+        Assertions.assertEquals("Test/Framework", function.execute(List.of("Test/Framework", "::"), context));
+    }
+
+    @Test
     public void testNoParameters() {
         assertThrows(InvalidFunctionUsageException.class, () -> function.execute(emptyList(), context));
     }

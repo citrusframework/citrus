@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.ParallelContainerBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -57,7 +58,7 @@ public class Parallel extends AbstractActionContainer {
     @Override
     public void doExecute(TestContext context) {
         for (TestActionBuilder<?> actionBuilder : actions) {
-            final TestAction action = actionBuilder.build();
+            final TestAction action = TestActionSourceLocations.build(actionBuilder);
             Thread t = new Thread(new ActionRunner(ctx -> executeAction(action, ctx), context, exceptions::add));
             threads.push(t);
             t.start();

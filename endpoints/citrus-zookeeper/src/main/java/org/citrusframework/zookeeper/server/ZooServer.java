@@ -20,6 +20,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.base.server.AbstractServer;
 import org.apache.zookeeper.server.NIOServerCnxnFactory;
@@ -32,11 +33,14 @@ import org.apache.zookeeper.server.persistence.FileTxnSnapLog;
  *
  * @since 2.6
  */
-public class ZooServer extends AbstractServer {
+public class ZooServer extends AbstractServer implements AddressableEndpoint {
 
     private int port = 21181;
     private ZooKeeperServer zooKeeperServer;
     private ServerCnxnFactory serverFactory;
+
+    /** The server factory is not created by this endpoint, so its port is not known */
+    private boolean customFactory;
 
     @Override
     protected void startup() {
@@ -77,6 +81,7 @@ public class ZooServer extends AbstractServer {
      */
     public void setServerFactory(ServerCnxnFactory serverFactory) {
         this.serverFactory = serverFactory;
+        this.customFactory = serverFactory != null;
     }
 
     /**
@@ -124,5 +129,11 @@ public class ZooServer extends AbstractServer {
      */
     public void setPort(int port) {
         this.port = port;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        // a connection string of ZooKeeper has no scheme
+        return customFactory || port <= 0 ? null : "localhost:" + port;
     }
 }

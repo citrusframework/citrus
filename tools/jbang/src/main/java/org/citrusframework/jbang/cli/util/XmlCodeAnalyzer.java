@@ -37,6 +37,8 @@ public class XmlCodeAnalyzer implements CodeAnalyzer {
 
     private static final Pattern BEAN_TYPE_PATTERN = Pattern.compile("<bean\\s[^>]*?\\btype=([\"'])([^\"']+)\\1");
 
+    private static final Pattern POSTGRESQL_CONTAINER_PATTERN = Pattern.compile("<postgresql[\\s/>]");
+
     private static final Pattern CREATE_ENDPOINT_TYPE_PATTERN = Pattern.compile("<create-endpoint[^>]*\\stype=\"([a-zA-Z][a-zA-Z0-9]*)\"");
     private static final Pattern CREATE_ENDPOINT_URI_PATTERN = Pattern.compile("<create-endpoint[^>]*\\suri=\"([a-zA-Z][a-zA-Z0-9]*):");
     private static final Pattern CREATE_ENDPOINT_CHILD_PATTERN = Pattern.compile("<create-endpoint[^>]*>\\s*<([a-zA-Z][a-zA-Z0-9]*)[ >]", Pattern.DOTALL);
@@ -84,6 +86,9 @@ public class XmlCodeAnalyzer implements CodeAnalyzer {
 
         // Special handling of bean types, a deps modeline naming the same artifact wins
         BeanTypeDependencies.addIfAbsent(items, resolveBeanTypeDependencies(code));
+
+        // Special handling of database containers, a deps modeline naming the same driver wins
+        BeanTypeDependencies.addIfAbsent(items, resolveJdbcDriverDependencies(code));
 
         return items;
     }
@@ -184,6 +189,11 @@ public class XmlCodeAnalyzer implements CodeAnalyzer {
             types.add(matcher.group(2));
         }
         return types;
+    }
+
+    @Override
+    public boolean usesPostgreSQLContainer(String code) {
+        return code.contains("<testcontainers") && POSTGRESQL_CONTAINER_PATTERN.matcher(code).find();
     }
 
     @Override

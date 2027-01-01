@@ -49,16 +49,27 @@ public class FileCondition extends AbstractCondition {
         logger.debug("Checking file path '{}'", file != null ? file.getPath() : filePath);
 
         if (file != null) {
-            return file.exists() && file.isFile();
+            return isFile(file);
         } else {
             try {
-                return FileUtils.getFileResource(context.replaceDynamicContentInString(filePath), context).file().isFile();
+                ConditionCheck.record("file", filePath);
+                String path = context.replaceDynamicContentInString(filePath);
+                ConditionCheck.record("file", path);
+                return isFile(FileUtils.getFileResource(path, context).file());
             } catch (Exception e) {
+                ConditionCheck.record("lastError", e);
                 logger.warn("Failed to access file resource '{}'", e.getMessage());
                 return false;
             }
         }
 
+    }
+
+    private boolean isFile(File toCheck) {
+        ConditionCheck.record("file", toCheck.getPath());
+        boolean isFile = toCheck.isFile();
+        ConditionCheck.record("lastState", isFile ? "found" : toCheck.exists() ? "not a file" : "missing");
+        return isFile;
     }
 
     @Override

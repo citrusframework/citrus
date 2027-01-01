@@ -18,6 +18,8 @@ package org.citrusframework.selenium.actions;
 
 import java.util.Date;
 
+import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.base.report.TestFlowReporter;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
@@ -104,6 +106,24 @@ public class CookieActionTest extends AbstractUnitTest {
                 .execute(context);
 
         Assertions.assertEquals(context.getVariable("language"), "en");
+    }
+
+    @Test
+    public void shouldMaskCookieInFlowReport() {
+        when(options.getCookieNamed("lang")).thenReturn(new Cookie("lang", "en"));
+        TestFlowReporter reporter = new TestFlowReporter();
+        context.getTestListeners().addTestListener(reporter);
+        context.getTestActionListeners().addTestActionListener(reporter);
+        DefaultTestCase test = new DefaultTestCase();
+        test.setName("CookieFlowReport");
+        test.addTestAction(new CookieAction.Builder().browser(seleniumBrowser).read("lang", "language").build());
+
+        test.execute(context);
+        test.finish(context);
+
+        String report = reporter.getJsonReport().replaceAll("\\s", "");
+        Assertions.assertTrue(report.contains("{\"name\":\"variables.language\",\"value\":\"****\"}"), report);
+        Assertions.assertEquals("en", context.getVariable("language"));
     }
 
     @Test

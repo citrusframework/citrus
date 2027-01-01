@@ -34,9 +34,9 @@ public class SubstringBeforeFunction implements ParameterizedFunction<SubstringB
     @Override
     public String execute(Parameters param, TestContext context) {
         String resultString = param.getValue();
+        String searchString = param.getSearchString();
 
-        if (StringUtils.hasText(param.getSearchString())) {
-            String searchString = param.getSearchString();
+        if (StringUtils.isNotEmpty(searchString) && resultString.contains(searchString)) {
             resultString = resultString.substring(0, resultString.indexOf(searchString));
         }
 
@@ -70,7 +70,7 @@ public class SubstringBeforeFunction implements ParameterizedFunction<SubstringB
             return value;
         }
 
-        @SchemaProperty(required = true, description = "The value to perform substring.")
+        @SchemaProperty(position = 0, required = true, description = "The value to perform substring.")
         public void setValue(String value) {
             this.value = value;
         }
@@ -79,7 +79,7 @@ public class SubstringBeforeFunction implements ParameterizedFunction<SubstringB
             return searchString;
         }
 
-        @SchemaProperty(required = true, description = "Search string used to substring before the occurrence.")
+        @SchemaProperty(position = 1, required = true, description = "Search string used to substring before the occurrence.")
         public void setSearchString(String searchString) {
             this.searchString = searchString;
         }

@@ -16,6 +16,7 @@
 
 package org.citrusframework.http.xml;
 
+import java.io.IOException;
 import java.util.Map;
 
 import org.citrusframework.TestActor;
@@ -42,6 +43,7 @@ import org.citrusframework.validation.DelegatingPayloadVariableExtractor;
 import org.citrusframework.validation.context.DefaultMessageValidationContext;
 import org.citrusframework.validation.context.HeaderValidationContext;
 import org.citrusframework.validation.context.xml.XmlMessageValidationContext;
+import org.citrusframework.validation.interceptor.BinaryMessageProcessor;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.xml.XmlTestLoader;
 import org.mockito.Mockito;
@@ -279,6 +281,28 @@ public class HttpServerTest extends AbstractXmlActionTest {
         CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class, testLoader::load);
         Assertions.assertTrue(exception.getMessage().contains("An http action supports only one of"),
                 "Expected clear error about mutually exclusive operations, got: " + exception.getMessage());
+    }
+
+    @Test
+    public void shouldLoadHttpServerBinaryResourceAction() throws IOException {
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/http/xml/http-server-binary-resource.citrus.it.xml");
+        context.getReferenceResolver().bind("httpServer", httpServer);
+
+        endpointAdapter.handleMessage(new HttpMessage(binaryBytes())
+                .method(HttpMethod.POST)
+                .path("/binary")
+                .contentType("application/octet-stream"));
+
+        testLoader.load();
+
+        ReceiveMessageAction action = (ReceiveMessageAction) testLoader.getTestCase().getTestAction(0);
+        Assertions.assertEquals(0, action.getMessageProcessors().size());
+        Assertions.assertEquals(1, action.getControlMessageProcessors().size());
+        Assertions.assertTrue(action.getControlMessageProcessors().get(0) instanceof BinaryMessageProcessor);
+    }
+
+    private static byte[] binaryBytes() {
+        return new byte[] {'$', '&', '%', '!', '!', '$', '{', 'n', 'o', 't', 'A', 'V', 'a', 'r', 'i', 'a', 'b', 'l', 'e', '}', 0, (byte) 0xFF};
     }
 
     private jakarta.servlet.http.Cookie createCookie() {

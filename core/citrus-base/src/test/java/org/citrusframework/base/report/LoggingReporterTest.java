@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.container.Sequence;
+import org.citrusframework.TestSourceLocation;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.container.SequenceAfterTest;
 import org.citrusframework.container.SequenceBeforeTest;
@@ -326,6 +327,43 @@ public class LoggingReporterTest {
 
         verify(logger, never()).info("  ✔ echo");
         verify(logger).debug("  ✔ echo");
+    }
+
+    @Test
+    public void testLoggingReporterActionFailedWithSourceLocation() {
+        echo.setSourceLocation(new TestSourceLocation("orders.citrus.it.yaml", 23, 5));
+        var cause = new CitrusRuntimeException("Failed!");
+
+        fixture.onTestActionFailed(test, echo, cause);
+
+        verify(logger).info("✘ echo (orders.citrus.it.yaml:23:5)");
+        verify(logger).info("    CitrusRuntimeException: Failed!");
+    }
+
+    @Test
+    public void testLoggingReporterNestedActionFailedWithSourceLocation() {
+        echo.setSourceLocation(new TestSourceLocation("orders.citrus.it.yaml", 23, 5));
+        SequenceAfterTest afterTest = new SequenceAfterTest.Builder()
+                .actions(echo)
+                .build();
+        var cause = new CitrusRuntimeException("Purge failed!");
+
+        fixture.onAfterTestStart(test);
+        fixture.onNestedActionFailed(afterTest, echo, context, cause);
+        fixture.onAfterTestEnd(test);
+
+        verify(logger).info("  ✘ echo (orders.citrus.it.yaml:23:5)");
+    }
+
+    @Test
+    public void testLoggingReporterTestFailureWithSourceLocation() {
+        var cause = new CitrusRuntimeException("Failed!");
+        test.setTestResult(failed("SampleIT", getClass().getSimpleName(), cause)
+                .withSourceLocation(new TestSourceLocation("orders.citrus.it.yaml", 23, 5)));
+
+        fixture.onTestFailure(test, cause);
+
+        verify(logger).info("✘ TEST FAILED: SampleIT (orders.citrus.it.yaml:23:5)");
     }
 
     @AfterEach

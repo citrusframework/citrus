@@ -35,4 +35,9 @@ public interface SeleniumAlertActionBuilder<T extends TestAction, B extends Sele
      * Dismiss alert dialog.
      */
     B dismiss();
+
+    /**
+     * Send input text to an alert prompt before accepting or dismissing.
+     */
+    B input(String input);
 }

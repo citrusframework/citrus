@@ -22,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 
 import org.citrusframework.Completable;
 import org.citrusframework.api.actions.SendActionBuilder;
+import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.Endpoint;
 import org.citrusframework.endpoint.EndpointUriBuilder;
@@ -122,6 +123,9 @@ public class SendMessageAction extends AbstractTestAction implements Completable
      */
     @Override
     public void doExecute(final TestContext context) {
+        TestActionDetails.Recording recording = reportDetails();
+        recording.endpoint("outbound", endpoint, endpointUri, context);
+
         finished = new CompletableFuture<>();
 
         finished.whenComplete((ctx, ex) -> {
@@ -144,15 +148,18 @@ public class SendMessageAction extends AbstractTestAction implements Completable
             throw e;
         }
 
+        // save message for later reference, also when the following steps fail
+        this.processedMessage = message;
+
         // extract variables from before sending message so we can save dynamic message ids
         for (VariableExtractor variableExtractor : variableExtractors) {
             variableExtractor.extractVariables(message, context);
         }
 
         final Endpoint messageEndpoint = getOrCreateEndpoint(context);
+        recording.endpointName(messageEndpoint);
+        recording.endpointAddress(messageEndpoint, context, message);
 
-        // save message for later reference
-        this.processedMessage = message;
         if (hasText(message.getName())) {
             context.getMessageStore().storeMessage(message.getName(), message);
         } else {

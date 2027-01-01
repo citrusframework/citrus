@@ -139,6 +139,12 @@ public @interface KafkaEndpointConfig {
     String consumerGroup() default KafkaMessageHeaders.KAFKA_PREFIX + "group";
 
     /**
+     * Message header names that are common mistakes for the Kafka record key header.
+     * @return
+     */
+    String[] mistypedKeyHeaderNames() default {};
+
+    /**
      * Timeout.
      * @return
      */

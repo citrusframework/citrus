@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
+import java.util.Arrays;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.ValidationException;
@@ -58,16 +59,17 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
             ByteArrayOutputStream receivedResult = new ByteArrayOutputStream();
             ByteArrayOutputStream controlResult = new ByteArrayOutputStream();
             while (true) {
-                int n1 = receivedBytes.read(receivedBuffer);
-                int n2 = controlBytes.read(controlBuffer);
+                // bytes left in the buffer from the previous round still need to be compared
+                boolean receivedFinished = receivedBytes.read(receivedBuffer) == -1 && receivedBuffer.position() == 0;
+                boolean controlFinished = controlBytes.read(controlBuffer) == -1 && controlBuffer.position() == 0;
 
-                if (n1 == -1 && n2 == -1) {
+                if (receivedFinished && controlFinished) {
                     logger.debug("Binary message validation successful: All values OK");
                     return;
-                } else if (n1 == -1) {
+                } else if (receivedFinished) {
                     throw new ValidationException(("Received input stream reached end-of-stream - " +
                             "control input stream is not finished yet"));
-                } else if (n2 == -1) {
+                } else if (controlFinished) {
                     if (controlResult.size() > 0) {
                         throw new ValidationException(
                             ("Control input stream reached end-of-stream - " +
@@ -81,7 +83,7 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
                 receivedBuffer.flip();
                 controlBuffer.flip();
 
-                for (int i = 0; i < Math.min(n1, n2); i++) {
+                while (receivedBuffer.hasRemaining() && controlBuffer.hasRemaining()) {
                     byte received = receivedBuffer.get();
                     byte control = controlBuffer.get();
 
@@ -91,9 +93,7 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
                     if (received != control) {
                         logger.debug("Received input stream is not equal - expected '%s', but was '%s'".formatted(controlResult.toString(), receivedResult.toString()));
                         throw new ValidationException(("Received input stream is not equal to given control, " +
-                                "expected '%s', but was '%s'").formatted(
-                                        controlResult.toString().substring(controlResult.toString().length() - Math.min(25, controlResult.size())),
-                                        receivedResult.toString().substring(receivedResult.toString().length() - Math.min(25, receivedResult.size()))));
+                                "expected '%s', but was '%s'").formatted(tail(controlResult), tail(receivedResult)));
                     }
                 }
 
@@ -103,6 +103,17 @@ public class BinaryMessageValidator extends DefaultMessageValidator {
         } catch (IOException e) {
             throw new ValidationException("Failed to compare binary input streams", e);
         }
+    }
+
+    /**
+     * Renders the tail of the buffered comparison content for failure messages. Slicing the raw bytes keeps the
+     * 25-entry limit and the index base in the same unit, so the tail never runs out of bounds for content
+     * whose decoded character count is smaller than its byte count.
+     */
+    private String tail(ByteArrayOutputStream stream) {
+        byte[] bytes = stream.toByteArray();
+        int from = Math.max(0, bytes.length - 25);
+        return new String(Arrays.copyOfRange(bytes, from, bytes.length));
     }
 
     @Override

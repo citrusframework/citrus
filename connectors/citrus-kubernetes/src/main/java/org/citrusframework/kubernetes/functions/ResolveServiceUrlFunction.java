@@ -94,7 +94,7 @@ public class ResolveServiceUrlFunction implements ParameterizedFunction<ResolveS
             return serviceName;
         }
 
-        @SchemaProperty(required = true, description = "The service name.")
+        @SchemaProperty(position = 0, required = true, description = "The service name.")
         public void setServiceName(String serviceName) {
             this.serviceName = serviceName;
         }
@@ -103,7 +103,7 @@ public class ResolveServiceUrlFunction implements ParameterizedFunction<ResolveS
             return servicePort;
         }
 
-        @SchemaProperty(required = true, description = "The service port.")
+        @SchemaProperty(position = 1, required = true, description = "The service port.")
         public void setServicePort(int servicePort) {
             this.servicePort = servicePort;
         }
@@ -112,7 +112,7 @@ public class ResolveServiceUrlFunction implements ParameterizedFunction<ResolveS
             return secure;
         }
 
-        @SchemaProperty(description = "When enabled use secure Http connection.")
+        @SchemaProperty(position = 2, description = "When enabled use secure Http connection.")
         public void setSecure(boolean secure) {
             this.secure = secure;
         }

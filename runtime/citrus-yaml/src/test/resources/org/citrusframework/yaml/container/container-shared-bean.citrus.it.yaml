@@ -1,0 +1,20 @@
+name: ContainerTest
+author: Citrus
+status: FINAL
+actions:
+  - parallel:
+      actions:
+        - container:
+            ref: sharedContainer
+            actions:
+              - createVariables:
+                  variables:
+                    - name: first
+                      value: A
+        - container:
+            ref: sharedContainer
+            actions:
+              - createVariables:
+                  variables:
+                    - name: second
+                      value: B

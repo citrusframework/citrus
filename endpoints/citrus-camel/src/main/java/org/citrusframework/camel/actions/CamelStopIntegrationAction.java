@@ -54,7 +54,8 @@ public class CamelStopIntegrationAction extends AbstractCamelCliAction {
 
     @Override
     public void doExecute(TestContext context) {
-        String name = context.replaceDynamicContentInString(integrationName);
+        String requestedName = context.replaceDynamicContentInString(integrationName);
+        String name = CamelIntegrationName.resolveContextName(requestedName, context);
 
         markStoppedByTest(context, name);
 
@@ -145,10 +146,8 @@ public class CamelStopIntegrationAction extends AbstractCamelCliAction {
     }
 
     private Long findIntegrationByName(String name) {
-        return camelCli().getAll().stream()
-                .filter(props -> name.equals(props.get("name")) && !props.getOrDefault("pid", "").isBlank())
-                .map(props -> Long.valueOf(props.get("pid"))).findFirst()
-                .orElse(null);
+        CamelIntegrationName.Match match = CamelIntegrationName.match(name, camelCli().getAll());
+        return match != null ? match.pid() : null;
     }
 
     public String getIntegrationName() {

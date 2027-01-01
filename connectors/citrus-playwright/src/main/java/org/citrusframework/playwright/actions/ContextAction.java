@@ -42,12 +42,14 @@ public class ContextAction extends AbstractPlaywrightAction {
 
     private final Command command;
     private final String alias;
+    private final String storageStatePath;
     private final Browser.NewContextOptions options;
 
     public ContextAction(Builder builder) {
         super("context", builder);
         this.command = builder.command;
         this.alias = builder.alias;
+        this.storageStatePath = builder.storageStatePath;
         this.options = builder.options;
     }
 
@@ -70,6 +72,9 @@ public class ContextAction extends AbstractPlaywrightAction {
     }
 
     public String getStorageStatePath() {
+        if (storageStatePath != null) {
+            return storageStatePath;
+        }
         return options == null || options.storageStatePath == null ? null : options.storageStatePath.toString();
     }
 
@@ -79,6 +84,7 @@ public class ContextAction extends AbstractPlaywrightAction {
     public static class Builder extends AbstractPlaywrightAction.Builder<ContextAction, Builder> {
         private Command command;
         private String alias;
+        private String storageStatePath;
         private Browser.NewContextOptions options;
 
         /**
@@ -100,6 +106,7 @@ public class ContextAction extends AbstractPlaywrightAction {
          * @return this builder
          */
         public Builder options(Browser.NewContextOptions options) {
+            this.storageStatePath = null;
             this.options = options;
             return this;
         }
@@ -114,6 +121,7 @@ public class ContextAction extends AbstractPlaywrightAction {
             if (options == null) {
                 options = new Browser.NewContextOptions();
             }
+            this.storageStatePath = path;
             options.setStorageStatePath(Path.of(path));
             return this;
         }

@@ -38,6 +38,10 @@ public interface Printer {
         printErr("%s - %s".formatted(message, e.getMessage()));
     }
 
+    default void printWarn(String message) {
+        System.err.printf("Warning: %s%n", message);
+    }
+
     default void printErr(Exception e) {
         printErr(e.getMessage());
     }

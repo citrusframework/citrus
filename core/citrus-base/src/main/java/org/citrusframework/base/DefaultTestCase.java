@@ -16,24 +16,32 @@
 
 package org.citrusframework.base;
 
+import jakarta.annotation.Nullable;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.TestGroupAware;
 import org.citrusframework.TestParameterAware;
 import org.citrusframework.TestResult;
 import org.citrusframework.TestResultInstanceProvider;
+import org.citrusframework.TestSourceLocation;
+import org.citrusframework.api.container.TestActionContainer;
 import org.citrusframework.bean.BeanDefinition;
 import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.container.AbstractActionContainer;
@@ -127,6 +135,11 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     private TestResult testResult;
 
     /**
+     * Source location of the first failed finally action, if any
+     */
+    private TestSourceLocation failedFinalActionLocation;
+
+    /**
      * Marks this test case as instance that grows in size step by step as test actions are executed
      */
     private boolean incremental = false;
@@ -141,6 +154,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
      */
     private long timeout = 10000L;
 
+    /** Time when the test started. The duration is measured apart from it, so a change of the system clock does not matter. */
+    private volatile Instant startTime;
     private final AtomicLong startTimeNanos = new AtomicLong(0L);
     private final AtomicLong stopTimeNanos = new AtomicLong(0L);
 
@@ -165,7 +180,9 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 throw new TestCaseFailedException(e);
             }
         } else {
+            startTime = null;
             testResult = getTestResultInstanceProvider(context).createSkipped(this);
+            addTestResultDetails(context);
             context.getTestListeners().onTestSkipped(this);
         }
     }
@@ -173,13 +190,14 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     private void executeTest(TestContext context) {
         context.getTestListeners().onTestExecutionStart(this);
         for (final TestActionBuilder<?> actionBuilder : actions) {
-            executeAction(actionBuilder.build(), context);
+            executeAction(TestActionSourceLocations.build(actionBuilder), context);
         }
     }
 
     @Override
     public void start(final TestContext context) {
-        context.getTestListeners().onTestStart(this);
+        startTime = Instant.now();
+        context.getTestListeners().onTestStart(this, context);
 
         try {
             logger.debug("Initializing test case");
@@ -270,6 +288,10 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             }
         } catch (final Exception | Error e) {
             testResult = getTestResultInstanceProvider(context).createFailed(this, e);
+            TestSourceLocation sourceLocation = resolveSourceLocation(action);
+            if (sourceLocation != null) {
+                testResult.withSourceLocation(sourceLocation);
+            }
             context.getTestActionListeners().onTestActionFailed(this, action, e);
             throw new TestCaseFailedException(e);
         } finally {
@@ -277,10 +299,79 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
         }
     }
 
+    /**
+     * Resolves the source location of the failed action. Descends only into nested actions that are
+     * known to have thrown, so the innermost failing action wins. If the innermost action has no
+     * location, outward actions are consulted as fallback.
+     */
+    public static @Nullable TestSourceLocation resolveSourceLocation(final TestAction action) {
+        List<TestAction> chain = new ArrayList<>();
+        Set<TestAction> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        TestAction current = action;
+        while (current != null && seen.add(current)) {
+            chain.add(current);
+            TestAction nested = null;
+            if (current instanceof TestActionContainer container) {
+                nested = container.getFailedAction();
+            }
+            if (nested == null || nested == current) {
+                break;
+            }
+            current = nested;
+        }
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            TestSourceLocation location = chain.get(i).getSourceLocation();
+            if (location != null) {
+                return location;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Attaches the location of the first failed finally action to the test result, unless the
+     * result already carries a location.
+     */
+    private void attachFailedFinalLocation() {
+        if (testResult != null && testResult.getSourceLocation() == null && failedFinalActionLocation != null) {
+            testResult.withSourceLocation(failedFinalActionLocation);
+        }
+    }
+
+    /**
+     * Adds the start time, the failure details and the test parameters to the test result. The parameters of a custom result provider
+     * are left to that provider.
+     */
+    private void addTestResultDetails(TestContext context) {
+        if (testResult == null) {
+            return;
+        }
+
+        if (startTime != null) {
+            testResult.withStartTime(startTime);
+        }
+
+        TestResultDetails details = new TestResultDetails(context.getLogModifier());
+        details.addFailureDetails(testResult);
+        if (getTestResultInstanceProvider(context) == DEFAULT_TEST_RESULT_INSTANCE_PROVIDER) {
+            details.addParameters(testResult, parameters);
+        }
+    }
+
     @Override
     public void fail(Throwable throwable) {
-        setTestResult(failed(getName(), testClass.getName(), throwable));
+        Instant failureStartTime = startTime != null ? startTime : Instant.now();
+        setTestResult(failed(getName(), testClass.getName(), throwable).withStartTime(failureStartTime));
         completeTestResultWithDuration();
+    }
+
+    /**
+     * Fails a test case that is not going to be finished, so its result gets the failure details and the test
+     * parameters right away.
+     */
+    public void fail(Throwable throwable, TestContext context) {
+        fail(throwable);
+        addTestResultDetails(context);
     }
 
     /**
@@ -334,6 +425,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
             testResult = getTestResultInstanceProvider(context).createFailed(this, e);
             throw new TestCaseFailedException(e);
         } finally {
+            attachFailedFinalLocation();
+            addTestResultDetails(context);
             context.getTestListeners().onTestExecutionEnd(this);
             doFinishTest(context);
         }
@@ -436,7 +529,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
 
         /* walk through the finally-chain and execute the actions in there */
         for (final TestActionBuilder<?> actionBuilder : finalActions) {
-            TestAction action = actionBuilder.build();
+            TestAction action = TestActionSourceLocations.build(actionBuilder);
             try {
                 if (!action.isDisabled(context)) {
                     context.getTestActionListeners().onTestActionStart(this, action);
@@ -446,14 +539,19 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                     context.getTestActionListeners().onTestActionSkipped(this, action);
                 }
             } catch (final Exception | Error e) {
+                if (failedFinalActionLocation == null) {
+                    failedFinalActionLocation = resolveSourceLocation(action);
+                }
                 context.addException(new CitrusRuntimeException("Failed to execute final test actions", e));
                 context.getTestActionListeners().onTestActionFailed(this, action, e);
             }
         }
 
-        /* test context may also have some actions to run finally */
-        for (final TestActionBuilder<?> actionBuilder : context.getFinalActions()) {
-            TestAction action = actionBuilder.build();
+        /* test context may also have some actions to run finally: the last registered cleanup
+         * runs first, so a service stops while the things that depend on it are still up */
+        final List<TestActionBuilder<?>> contextFinalActions = context.getFinalActions();
+        for (int i = contextFinalActions.size() - 1; i >= 0; i--) {
+            TestAction action = TestActionSourceLocations.build(contextFinalActions.get(i));
             try {
                 if (!action.isDisabled(context)) {
                     context.getTestActionListeners().onTestActionStart(this, action);
@@ -463,6 +561,9 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                     context.getTestActionListeners().onTestActionSkipped(this, action);
                 }
             } catch (final Exception | Error e) {
+                if (failedFinalActionLocation == null) {
+                    failedFinalActionLocation = resolveSourceLocation(action);
+                }
                 context.addException(new CitrusRuntimeException("Failed to execute final test actions", e));
                 context.getTestActionListeners().onTestActionFailed(this, action, e);
             }
@@ -666,7 +767,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
         stringBuilder.append("[testActions:");
 
         for (final TestActionBuilder<?> actionBuilder : actions) {
-            TestAction action = actionBuilder.build();
+            TestAction action = TestActionSourceLocations.build(actionBuilder);
             stringBuilder.append(action.getClass().getName()).append(";");
         }
 
@@ -800,8 +901,8 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     }
 
     /**
-     * Default implementation of {@link TestResultInstanceProvider} that provides simple TestResults
-     * without any parameters.
+     * Default implementation of {@link TestResultInstanceProvider} that provides simple TestResults.
+     * The test case adds its parameters when the result is complete.
      */
     private static final class DefaultTestResultInstanceProvider implements TestResultInstanceProvider {
 

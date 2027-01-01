@@ -1,0 +1,8 @@
+name: KafkaSendKeyTest
+actions:
+  - kafka:
+      send:
+        endpoint: kafkaProducer
+        key: order-123
+        body:
+          data: '{"id":"order-123"}'

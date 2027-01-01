@@ -16,6 +16,11 @@
 
 package org.citrusframework.docker;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import com.github.dockerjava.api.command.BuildImageCmd;
 import com.github.dockerjava.api.command.BuildImageResultCallback;
 import com.github.dockerjava.api.command.CreateContainerCmd;
@@ -33,6 +38,8 @@ import com.github.dockerjava.api.model.Ports;
 import com.github.dockerjava.api.model.PullResponseItem;
 import com.github.dockerjava.api.model.ResponseItem;
 import com.github.dockerjava.api.model.WaitResponse;
+import com.github.dockerjava.core.DockerClientImpl;
+import com.github.dockerjava.jaxrs.JerseyDockerCmdExecFactory;
 import org.citrusframework.Citrus;
 import org.citrusframework.CitrusContext;
 import org.citrusframework.CitrusInstanceManager;
@@ -43,6 +50,7 @@ import org.citrusframework.docker.client.DockerClient;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.util.ReflectionHelper;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -90,6 +98,33 @@ public abstract class AbstractDockerActionTest extends AbstractUnitTest {
         }).when(citrusContext).addComponent(anyString(), any());
         CitrusAnnotations.injectAll(this, citrus, context);
         return context;
+    }
+
+    @SuppressWarnings("deprecation")
+    protected void assertDockerAvailable() {
+        boolean available = false;
+        ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+            Thread thread = new Thread(r, "docker-availability-check");
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            Future<Boolean> future = executor.submit(() -> {
+                com.github.dockerjava.api.DockerClient dockerClient = DockerClientImpl.getInstance()
+                        .withDockerCmdExecFactory(new JerseyDockerCmdExecFactory());
+                dockerClient.pingCmd().exec();
+                return true;
+            });
+            available = future.get(5, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            // Docker daemon is unavailable or did not respond within five seconds.
+            available = false;
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Assumptions.assumeTrue(available,
+                "Skipping Docker integration test because no Docker environment is available on host system!");
     }
 
     protected DockerClient bindDockerClient() {

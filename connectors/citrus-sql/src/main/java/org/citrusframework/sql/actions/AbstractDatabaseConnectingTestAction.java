@@ -23,11 +23,14 @@ import javax.sql.DataSource;
 
 import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.TestAction;
+import org.citrusframework.TestActionDetail;
+import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.TestActor;
 import org.citrusframework.TestActorAware;
 import org.citrusframework.api.actions.sql.DatabaseConnectingActionBuilder;
 import org.citrusframework.api.common.Described;
 import org.citrusframework.api.common.Named;
+import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ReferenceResolver;
@@ -48,7 +51,7 @@ import org.springframework.transaction.TransactionDefinition;
  *
  */
 @SuppressWarnings("removal")
-public abstract class AbstractDatabaseConnectingTestAction extends JdbcDaoSupport implements TestAction, Named, Described, TestActorAware {
+public abstract class AbstractDatabaseConnectingTestAction extends JdbcDaoSupport implements TestAction, Named, Described, TestActorAware, TestActionDetailsAware {
 
     /** Text describing the test action */
     private String description;
@@ -76,6 +79,9 @@ public abstract class AbstractDatabaseConnectingTestAction extends JdbcDaoSuppor
     private final String transactionTimeout;
     private final String transactionIsolationLevel;
 
+    /** What the action did, kept for the test report */
+    private final TestActionDetails details = new TestActionDetails();
+
     protected AbstractDatabaseConnectingTestAction(String name, Builder<?, ?> builder) {
         this.name = Optional.ofNullable(builder.getName()).orElse(name);
         this.description = builder.getDescription();
@@ -98,6 +104,7 @@ public abstract class AbstractDatabaseConnectingTestAction extends JdbcDaoSuppor
      */
     public void execute(TestContext context) {
         if (!isDisabled(context)) {
+            details.start(context);
             doExecute(context);
         }
     }
@@ -106,6 +113,19 @@ public abstract class AbstractDatabaseConnectingTestAction extends JdbcDaoSuppor
      * Subclasses may add custom execution logic here.
      */
     public abstract void doExecute(TestContext context);
+
+    /**
+     * Gets the details of the current execution. Subclasses may add what the test report should tell about the execution.
+     * Records nothing in another thread than the one that executes the action.
+     */
+    protected final TestActionDetails.Recording reportDetails() {
+        return details.current();
+    }
+
+    @Override
+    public List<TestActionDetail> getTestActionDetails() {
+        return details.get();
+    }
 
     /**
      * Checks if this test action is disabled. Delegates to test actor defined

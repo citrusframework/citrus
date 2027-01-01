@@ -53,6 +53,8 @@
       <xs:attribute name="window-size" type="xs:string"/>
       <xs:attribute name="page-load-timeout" type="xs:string"/>
       <xs:attribute name="script-timeout" type="xs:string"/>
+      <xs:attribute name="options" type="xs:string"/>
+      <xs:attribute name="implicit-wait" type="xs:string"/>
     </xs:complexType>
   </xs:element>
 

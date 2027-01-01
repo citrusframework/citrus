@@ -19,11 +19,14 @@ package org.citrusframework.playwright.actions;
 import static org.citrusframework.playwright.actions.PlaywrightActionBuilder.playwright;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.citrusframework.container.Assert.Builder.assertException;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.TimeoutError;
 
 import java.io.IOException;
@@ -932,6 +935,60 @@ class PlaywrightBrowserIT {
             assertException().exception(CitrusRuntimeException.class).when(playwright().browser(browser).cookies().verify("dropOrders", "v3")).build().execute(context);
         } finally {
             playwright().browser(browser).stop().build().execute(context);
+        }
+    }
+
+    @Test
+    void shouldKeepWaitingWhenAsyncWaitForFunctionResolvesFalse() {
+        PlaywrightBrowser browser = PlaywrightEndpoints.playwright()
+                .browser().browserType("chromium").headless(true).defaultTimeout(5000).build();
+        TestContext context = new TestContext();
+        try {
+            playwright().browser(browser).start().build().execute(context);
+            playwright().browser(browser).open().url("about:blank").build().execute(context);
+            playwright().browser(browser).javascript().script(
+                    "() => { window.waitCalls = 0; window.ready = false; setTimeout(() => { window.ready = true; }, 300); }")
+                    .build().execute(context);
+            playwright().browser(browser).waitFor().locator("body")
+                    .function("async () => { window.waitCalls++; return window.ready; }")
+                    .build().execute(context);
+            playwright().browser(browser).javascript().script("() => window.waitCalls").variable("waitCalls").build().execute(context);
+            assertTrue(Integer.parseInt(context.getVariable("waitCalls")) >= 2,
+                    "async predicate resolving false must keep polling until it resolves true");
+        } finally {
+            browser.stop();
+        }
+    }
+
+    @Test
+    void shouldFailWhenAsyncWaitForFunctionRejects() {
+        PlaywrightBrowser browser = PlaywrightEndpoints.playwright()
+                .browser().browserType("chromium").headless(true).defaultTimeout(5000).build();
+        TestContext context = new TestContext();
+        try {
+            playwright().browser(browser).start().build().execute(context);
+            playwright().browser(browser).open().url("about:blank").build().execute(context);
+            assertThrows(PlaywrightException.class,
+                    () -> playwright().browser(browser).waitFor().locator("body")
+                            .function("() => Promise.reject(new Error('boom'))").build().execute(context));
+        } finally {
+            browser.stop();
+        }
+    }
+
+    @Test
+    void shouldCreateBackgroundPageWithoutChangingCurrentPage() {
+        PlaywrightBrowser browser = PlaywrightEndpoints.playwright()
+                .browser().browserType("chromium").headless(true).defaultTimeout(5000).build();
+        TestContext context = new TestContext();
+        try {
+            playwright().browser(browser).start().build().execute(context);
+            Page current = browser.getCurrentPage();
+            Page popup = browser.createPage("popup", true);
+            assertSame(current, browser.getCurrentPage());
+            assertSame(popup, browser.switchPage("popup"));
+        } finally {
+            browser.stop();
         }
     }
 

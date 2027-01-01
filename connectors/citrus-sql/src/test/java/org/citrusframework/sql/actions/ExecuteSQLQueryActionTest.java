@@ -254,6 +254,25 @@ public class ExecuteSQLQueryActionTest extends UnitTestSupport {
     }
 
     @Test
+    public void testExtractToVariablesUpperCaseResultColumnNames() {
+        reset(jdbcTemplate);
+
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("ID", "5");
+        resultMap.put("STATUS", "in_progress");
+
+        when(jdbcTemplate.queryForList(DB_STMT_1)).thenReturn(Collections.singletonList(resultMap));
+
+        executeSQLQueryAction.statements(Collections.singletonList(DB_STMT_1));
+        executeSQLQueryAction.extract("id", "orderId");
+        executeSQLQueryAction.extract("status", "orderStatus");
+        executeSQLQueryAction.build().execute(context);
+
+        Assertions.assertEquals("5", context.getVariable("${orderId}"));
+        Assertions.assertEquals("in_progress", context.getVariable("${orderStatus}"));
+    }
+
+    @Test
     public void testExtractToVariablesUnknownColumnMapping() {
         Assertions.assertThrows(CitrusRuntimeException.class, () -> {
             String sql = DB_STMT_1;
@@ -302,6 +321,22 @@ public class ExecuteSQLQueryActionTest extends UnitTestSupport {
         executeSQLQueryAction.statements(Collections.singletonList(sql));
         executeSQLQueryAction.validate("ORDERTYPE", "small");
         executeSQLQueryAction.validate("STATUS", "in_progress");
+        executeSQLQueryAction.build().execute(context);
+    }
+
+    @Test
+    public void testResultSetValidationUpperCaseResultColumnNames() {
+        reset(jdbcTemplate);
+
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("ID", "5");
+        resultMap.put("STATUS", "in_progress");
+
+        when(jdbcTemplate.queryForList(DB_STMT_1)).thenReturn(Collections.singletonList(resultMap));
+
+        executeSQLQueryAction.statements(Collections.singletonList(DB_STMT_1));
+        executeSQLQueryAction.validate("id", "5");
+        executeSQLQueryAction.validate("status", "in_progress");
         executeSQLQueryAction.build().execute(context);
     }
 
@@ -688,6 +723,79 @@ public class ExecuteSQLQueryActionTest extends UnitTestSupport {
         context.getVariables().put("testVariable", "testVariableValue");
         context.getVariables().put("progressVar", "progress");
         executeSQLQueryAction.build().execute(context);
+    }
+
+    @Test
+    public void testResultSetValidationWithVariableColumnNames() {
+        String sql = "select ORDERTYPE, status, COUNT(*) from orders where ID = 5";
+        reset(jdbcTemplate);
+
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("ORDERTYPE", "small");
+        resultMap.put("status", "in_progress");
+        resultMap.put("COUNT(*)", "1");
+
+        when(jdbcTemplate.queryForList(sql)).thenReturn(Collections.singletonList(resultMap));
+
+        context.setVariable("typeColumn", "ORDERTYPE");
+        context.setVariable("statusColumnPrefix", "STA");
+
+        executeSQLQueryAction.statements(Collections.singletonList(sql));
+        executeSQLQueryAction.validate("${typeColumn}", "small");
+        executeSQLQueryAction.validate("citrus:concat('${statusColumnPrefix}', 'TUS')", "in_progress");
+        executeSQLQueryAction.validate("COUNT(*)", "1");
+        executeSQLQueryAction.build().execute(context);
+    }
+
+    @Test
+    public void testResultSetValidationWithVariableColumnNameWrongValue() {
+        reset(jdbcTemplate);
+
+        when(jdbcTemplate.queryForList(DB_STMT_1))
+                .thenReturn(Collections.singletonList(Collections.singletonMap("STATUS", "in_progress")));
+
+        context.setVariable("statusColumn", "STATUS");
+
+        executeSQLQueryAction.statements(Collections.singletonList(DB_STMT_1));
+        executeSQLQueryAction.validate("${statusColumn}", "finished");
+
+        ValidationException exception = Assertions.assertThrows(ValidationException.class,
+                () -> executeSQLQueryAction.build().execute(context));
+        Assertions.assertTrue(exception.getMessage().contains("Validation failed for column: 'STATUS'"));
+    }
+
+    @Test
+    public void testResultSetValidationWithVariableColumnNameNotFound() {
+        reset(jdbcTemplate);
+
+        when(jdbcTemplate.queryForList(DB_STMT_1))
+                .thenReturn(Collections.singletonList(Collections.singletonMap("STATUS", "in_progress")));
+
+        context.setVariable("statusColumn", "STATE");
+
+        executeSQLQueryAction.statements(Collections.singletonList(DB_STMT_1));
+        executeSQLQueryAction.validate("${statusColumn}", "in_progress");
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> executeSQLQueryAction.build().execute(context));
+        Assertions.assertTrue(exception.getMessage().contains("Could not find column 'STATE' in SQL result set"));
+    }
+
+    @Test
+    public void testResultSetValidationWithVariableColumnNameExpectedRowsButGotZero() {
+        reset(jdbcTemplate);
+
+        when(jdbcTemplate.queryForList(DB_STMT_1)).thenReturn(Collections.emptyList());
+
+        context.setVariable("statusColumn", "STATUS");
+
+        executeSQLQueryAction.statements(Collections.singletonList(DB_STMT_1));
+        executeSQLQueryAction.validate("${statusColumn}", "in_progress");
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> executeSQLQueryAction.build().execute(context));
+        Assertions.assertTrue(exception.getMessage()
+                .contains("Validation failed for column: 'STATUS' expected rows count: 1 but was 0"));
     }
 
     @Test

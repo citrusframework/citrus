@@ -412,8 +412,23 @@ public class KubernetesSteps {
 
         String kind = configuration.get("kind");
         String apiVersion = configuration.getOrDefault("apiVersion", "");
-        String group = configuration.getOrDefault("group", !apiVersion.isEmpty() ? apiVersion.substring(0, apiVersion.indexOf("/")) : "");
-        String version = configuration.getOrDefault("version", !apiVersion.isEmpty() ? apiVersion.substring(apiVersion.indexOf("/") + 1) : "");
+        String group = configuration.getOrDefault("group", "");
+        String version = configuration.getOrDefault("version", "");
+
+        if (configuration.containsKey("apiVersion")) {
+            int separator = apiVersion.indexOf("/");
+            if (separator >= 0) {
+                if (!configuration.containsKey("group")) {
+                    group = apiVersion.substring(0, separator);
+                }
+                if (!configuration.containsKey("version")) {
+                    version = apiVersion.substring(separator + 1);
+                }
+            } else if (!configuration.containsKey("version")) {
+                // core Kubernetes resources carry no group in their apiVersion, e.g. "v1"
+                version = apiVersion;
+            }
+        }
         String resourceType = configuration.getOrDefault("type", String.format("%ss.%s/%s", kind.toLowerCase(Locale.ENGLISH), group, version));
 
         if (configuration.containsKey("name")) {

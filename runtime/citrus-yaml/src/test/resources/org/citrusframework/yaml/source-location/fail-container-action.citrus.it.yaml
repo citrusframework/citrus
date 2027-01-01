@@ -1,0 +1,12 @@
+name: FailContainerActionTest
+author: Test
+status: FINAL
+description: Action nested in custom container fails
+actions:
+  - container:
+      ref: sharedContainer
+      actions:
+        - echo:
+            message: "first"
+        - fail:
+            message: "boom"

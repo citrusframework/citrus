@@ -28,6 +28,7 @@ import java.rmi.server.UnicastRemoteObject;
 import java.util.List;
 import javax.xml.transform.Source;
 
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
 import org.citrusframework.rmi.endpoint.RmiEndpointConfiguration;
@@ -41,7 +42,7 @@ import org.slf4j.LoggerFactory;
 /**
  * @since 2.5
  */
-public class RmiServer extends AbstractServer implements InvocationHandler {
+public class RmiServer extends AbstractServer implements AddressableEndpoint, InvocationHandler {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(RmiServer.class);
@@ -110,6 +111,11 @@ public class RmiServer extends AbstractServer implements InvocationHandler {
     @Override
     public RmiEndpointConfiguration getEndpointConfiguration() {
         return endpointConfiguration;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return endpointConfiguration.getRemoteUrl();
     }
 
     /**

@@ -428,6 +428,16 @@
           "title": "ValueSerializer",
           "description": "Sets the fully qualified value serializer type class name.",
           "$comment": "group:serialize"
+        },
+        "mistypedKeyHeaderNames": {
+          "title": "MistypedKeyHeaderNames",
+          "description": "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.",
+          "$comment": "group:produce",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "$comment": "group:produce"
+          }
         }
       },
       "additionalProperties": false
@@ -734,6 +744,11 @@
           "type": "string",
           "title": "Queue",
           "description": "The queue name."
+        },
+        "queueName": {
+          "type": "string",
+          "title": "QueueName",
+          "description": "Alias for the queue name."
         },
         "timeout": {
           "type": "integer",
@@ -1044,6 +1059,16 @@
           "title": "ValueSerializer",
           "description": "Sets the fully qualified value serializer type class name.",
           "$comment": "group:serialize"
+        },
+        "mistypedKeyHeaderNames": {
+          "title": "MistypedKeyHeaderNames",
+          "description": "Sets message header names that are common mistakes for the Kafka record key header. Citrus warns when a sent message contains one of these headers without a citrus_kafka_messageKey header.",
+          "$comment": "group:produce",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "$comment": "group:produce"
+          }
         }
       },
       "additionalProperties": false
@@ -3164,6 +3189,11 @@
           "title": "Queue",
           "description": "The queue name."
         },
+        "queueName": {
+          "type": "string",
+          "title": "QueueName",
+          "description": "Alias for the queue name."
+        },
         "timeout": {
           "type": "integer",
           "title": "Timeout",
@@ -3968,6 +3998,11 @@
           "description": "When enabled the browser runs without a visible window.",
           "default": false
         },
+        "implicitWait": {
+          "type": "integer",
+          "title": "ImplicitWait",
+          "description": "The implicit wait timeout in milliseconds."
+        },
         "javaScript": {
           "type": "boolean",
           "title": "JavaScript",
@@ -3977,6 +4012,12 @@
           "type": "string",
           "title": "Name",
           "description": "The name of the endpoint."
+        },
+        "options": {
+          "type": "string",
+          "title": "Options",
+          "description": "Sets browser specific options as a bean reference.",
+          "$comment": "group:advanced"
         },
         "pageLoadTimeout": {
           "type": "integer",

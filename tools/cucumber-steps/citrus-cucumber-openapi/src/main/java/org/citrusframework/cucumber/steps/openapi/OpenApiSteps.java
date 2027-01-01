@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 
-import io.apicurio.datamodels.openapi.models.OasDocument;
+import io.apitomy.datamodels.models.openapi.OpenApiDocument;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.Before;
 import io.cucumber.java.Scenario;
@@ -45,7 +45,7 @@ public class OpenApiSteps {
     @CitrusResource
     private TestContext context;
 
-    static OasDocument openApiDoc;
+    static OpenApiDocument openApiDoc;
 
     static String openApiUrl;
 

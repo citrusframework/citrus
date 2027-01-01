@@ -36,6 +36,11 @@ public class OpenWindow extends AbstractSeleniumAction.Builder<OpenWindowAction,
         this.delegate.window(windowName);
     }
 
+    @SchemaProperty(description = "Type of browsing context to open: tab or window.")
+    public void setType(String type) {
+        this.delegate.type(type);
+    }
+
     @Override
     public OpenWindow description(String description) {
         delegate.description(description);

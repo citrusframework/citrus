@@ -310,6 +310,15 @@ public class SettingsData {
         settings.add(new SettingEntry("citrus.test.flow.report.history", "CITRUS_TEST_FLOW_REPORT_HISTORY",
                 "true", BOOLEAN,
                 "Keep flow reports of previous test runs in timestamped files"));
+        settings.add(new SettingEntry("citrus.test.flow.report.mask", "CITRUS_TEST_FLOW_REPORT_MASK",
+                "true", BOOLEAN,
+                "Mask secrets in the flow reports in the same way as in the log output"));
+        settings.add(new SettingEntry("citrus.test.flow.report.sql.rows", "CITRUS_TEST_FLOW_REPORT_SQL_ROWS",
+                "true", BOOLEAN,
+                "Add the result rows of SQL queries to the flow reports"));
+        settings.add(new SettingEntry("citrus.test.flow.report.variables", "CITRUS_TEST_FLOW_REPORT_VARIABLES",
+                "true", BOOLEAN,
+                "Add the test variables that a test action sets to the flow reports"));
 
         return new SettingsGroup("reporting", "Reporting Settings",
                 "Test report settings from SummaryReporterSettings, TestReporterSettings, HtmlReporterSettings, " +
@@ -481,6 +490,12 @@ public class SettingsData {
         settings.add(new SettingEntry("citrus.camel.infra.fixedPort", "CITRUS_CAMEL_INFRA_FIXED_PORT",
                 "false", BOOLEAN,
                 "Use fixed port for infrastructure services"));
+        settings.add(new SettingEntry("citrus.camel.infra.reuse", "CITRUS_CAMEL_INFRA_REUSE",
+                "false", BOOLEAN,
+                "Use infrastructure services that have been started with the Camel CLI before the test"));
+        settings.add(new SettingEntry("citrus.camel.infra.working.dir", "CITRUS_CAMEL_INFRA_WORKING_DIR",
+                null, STRING,
+                "Directory where the Camel CLI saves the state of running infrastructure services"));
 
         return new SettingsGroup("camel:infra", "Camel Infrastructure Settings",
                 "Camel infrastructure service settings from CamelInfraSettings", "citrus-camel", settings);

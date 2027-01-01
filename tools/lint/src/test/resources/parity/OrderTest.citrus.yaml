@@ -1,0 +1,12 @@
+name: order
+description: Report an order after processing
+
+actions:
+  - echo:
+      message: Starting order processing
+
+  - echo:
+      message: Processing complete
+
+  - echo:
+      message:   ${orderNumber}

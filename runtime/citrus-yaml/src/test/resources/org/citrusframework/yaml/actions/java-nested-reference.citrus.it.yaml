@@ -1,0 +1,12 @@
+name: JavaTest
+author: Citrus
+status: FINAL
+actions:
+  - parallel:
+      actions:
+        - java:
+            ref: invocationDummy
+            method:
+              name: invoke
+              arguments:
+                - value: nested

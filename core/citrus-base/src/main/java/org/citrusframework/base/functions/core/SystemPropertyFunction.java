@@ -70,7 +70,7 @@ public class SystemPropertyFunction implements ParameterizedFunction<SystemPrope
             return propertyName;
         }
 
-        @SchemaProperty(required = true, description = "The system property name.")
+        @SchemaProperty(position = 0, required = true, description = "The system property name.")
         public void setPropertyName(String propertyName) {
             this.propertyName = propertyName;
         }
@@ -79,7 +79,7 @@ public class SystemPropertyFunction implements ParameterizedFunction<SystemPrope
             return defaultValue;
         }
 
-        @SchemaProperty(description = "The default value when system property is not set.")
+        @SchemaProperty(position = 1, description = "The default value when system property is not set.")
         public void setDefaultValue(String defaultValue) {
             this.defaultValue = defaultValue;
         }

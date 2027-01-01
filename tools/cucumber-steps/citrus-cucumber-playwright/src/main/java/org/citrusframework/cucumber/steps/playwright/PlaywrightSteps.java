@@ -124,6 +124,73 @@ public class PlaywrightSteps {
                 .url(url));
     }
 
+    @When("^(?:User|user) opens a new page as \"([^\"]+)\"$")
+    public void createPage(String alias) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .newPage(alias));
+    }
+
+    @When("^(?:User|user) opens a new page as \"([^\"]+)\" in context \"([^\"]+)\"$")
+    public void createPageInContext(String alias, String context) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .newPage(alias)
+                .inContext(context));
+    }
+
+    @When("^(?:User|user) opens a background page as \"([^\"]+)\"$")
+    public void createBackgroundPage(String alias) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .newPage(alias)
+                .background(true));
+    }
+
+    @When("^(?:User|user) opens a background page as \"([^\"]+)\" in context \"([^\"]+)\"$")
+    public void createBackgroundPageInContext(String alias, String context) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .newPage(alias)
+                .inContext(context)
+                .background(true));
+    }
+
+    @When("^(?:User|user) switches to page \"([^\"]+)\"$")
+    public void switchToPage(String alias) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .switchTo(alias));
+    }
+
+    @When("^(?:User|user) switches to page with index (\\d+)$")
+    public void switchToPageIndex(int index) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .switchToIndex(index));
+    }
+
+    @When("^(?:User|user) switches to page titled \"([^\"]+)\"$")
+    public void switchToPageTitled(String title) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .switchToTitle(title));
+    }
+
+    @When("^(?:User|user) switches to page whose url contains \"([^\"]+)\"$")
+    public void switchToPageWithUrlContaining(String urlPart) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .switchToUrlContaining(urlPart));
+    }
+
+    @When("^(?:User|user) closes page \"([^\"]+)\"$")
+    public void closePage(String alias) {
+        runner.run(playwright().browser(requireBrowser())
+                .page()
+                .close(alias));
+    }
+
     @When("^(?:User|user) clicks \"([^\"]+)\"$")
     public void click(String selector) {
         runner.run(playwright().browser(requireBrowser())

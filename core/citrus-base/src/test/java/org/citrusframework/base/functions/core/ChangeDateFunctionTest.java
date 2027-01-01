@@ -189,6 +189,20 @@ public class ChangeDateFunctionTest extends UnitTestSupport {
     }
 
     @Test
+    public void testUnsignedLeadingOffset() {
+        Calendar calendar = dateTimeBaseCalendar();
+        calendar.add(Calendar.DAY_OF_YEAR, 1);
+        Assertions.assertEquals(String.format("%1$tY-%1$tm-%1$td %1$tH:%1$tM:%1$tS", calendar),
+                fixture.execute(FunctionParameterHelper.getParameterList("'" + BASE_DATE_TIME + "', '1d', 'yyyy-MM-dd HH:mm:ss'"), context));
+
+        calendar = dateTimeBaseCalendar();
+        calendar.add(Calendar.YEAR, 2);
+        calendar.add(Calendar.MONTH, -1);
+        Assertions.assertEquals(String.format("%1$tY-%1$tm-%1$td %1$tH:%1$tM:%1$tS", calendar),
+                fixture.execute(FunctionParameterHelper.getParameterList("'" + BASE_DATE_TIME + "', '2y-1M', 'yyyy-MM-dd HH:mm:ss'"), context));
+    }
+
+    @Test
     public void testWrongDateFormatUsage() {
         assertThrows(CitrusRuntimeException.class, () -> {
             fixture.execute(FunctionParameterHelper.getParameterList("'1970-01-01', '+1y'"), context);

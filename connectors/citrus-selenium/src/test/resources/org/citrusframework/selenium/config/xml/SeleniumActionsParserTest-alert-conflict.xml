@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<spring:beans xmlns="http://www.citrusframework.org/schema/testcase"
+              xmlns:spring="http://www.springframework.org/schema/beans"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xmlns:selenium="http://www.citrusframework.org/schema/selenium/testcase"
+              xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+                                  http://www.citrusframework.org/schema/testcase http://www.citrusframework.org/schema/testcase/citrus-testcase.xsd
+                                  http://www.citrusframework.org/schema/selenium/testcase http://www.citrusframework.org/schema/selenium/testcase/citrus-selenium-testcase.xsd">
+
+    <testcase name="SeleniumActionsParserTestConflictingAlertInputs">
+        <actions>
+            <selenium:alert accept="true" input="first">
+                <selenium:alert-input>second</selenium:alert-input>
+            </selenium:alert>
+        </actions>
+    </testcase>
+
+</spring:beans>

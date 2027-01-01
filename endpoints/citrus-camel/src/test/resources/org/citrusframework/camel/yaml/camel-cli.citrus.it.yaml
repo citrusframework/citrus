@@ -10,6 +10,7 @@ actions:
           integration:
             name: "hello-yaml"
             file: "classpath:org/citrusframework/camel/integration/route.yaml"
+            port: 0
             systemProperties:
               properties:
                 - name: greeting

@@ -183,7 +183,8 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
                     .service(infra.getRun().getService())
                     .implementation(infra.getRun().getImplementation())
                     .port(infra.getRun().getPort())
-                    .fixedPort(infra.getRun().isFixedPort());
+                    .fixedPort(infra.getRun().isFixedPort())
+                    .reuse(infra.getRun().isReuse());
 
             builder.autoRemove(infra.getRun().isAutoRemove());
             builder.dumpServiceOutput(infra.getRun().isDumpServiceOutput());
@@ -220,6 +221,10 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
             builder.dumpIntegrationOutput(cli.getRun().isDumpIntegrationOutput());
             builder.autoSetProperties(cli.getRun().isAutoSetProperties());
             builder.skipPlugins(cli.getRun().isSkipPlugins());
+
+            if (cli.getRun().getIntegration().getPort() != null) {
+                builder.port(cli.getRun().getIntegration().getPort());
+            }
 
             if (cli.getRun().getArgLine() != null) {
                 builder.withArgs(cli.getRun().getArgLine().split(" "));
@@ -382,7 +387,7 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
                 }
 
                 if (cli.getCmd().getSend().getInfra() != null) {
-                    builder.endpoint(cli.getCmd().getSend().getInfra());
+                    builder.infra(cli.getCmd().getSend().getInfra());
                 }
 
                 if (cli.getCmd().getSend().getEndpoint() != null) {
@@ -398,6 +403,21 @@ public class Camel implements TestActionBuilder<TestAction>, ReferenceResolverAw
                 }
 
                 builder.reply(cli.getCmd().getSend().isReply());
+
+                if (cli.getCmd().getSend().getSaveReply() != null) {
+                    builder.saveReply(cli.getCmd().getSend().getSaveReply());
+                }
+
+                if (cli.getCmd().getSend().getExpect() != null) {
+                    Cli.Cmd.Send.Body expected = cli.getCmd().getSend().getExpect().getBody();
+                    if (expected != null && expected.getData() != null) {
+                        builder.verifyReply(expected.getData());
+                    } else if (expected != null && expected.getFile() != null) {
+                        builder.verifyReply(Resources.create(expected.getFile()));
+                    } else {
+                        throw new CitrusRuntimeException("Missing expected reply body for Camel CLI send command - please set body data or file");
+                    }
+                }
 
                 this.builder = builder;
             } else if (cli.getCmd().getReceive() != null) {

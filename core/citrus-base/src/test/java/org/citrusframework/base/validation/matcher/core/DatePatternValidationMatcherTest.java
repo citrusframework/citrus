@@ -16,11 +16,13 @@
 
 package org.citrusframework.base.validation.matcher.core;
 
+import org.citrusframework.CitrusSettings;
 import org.citrusframework.base.UnitTestSupport;
 import org.citrusframework.exceptions.ValidationException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static java.util.Collections.singletonList;
@@ -39,6 +41,9 @@ public class DatePatternValidationMatcherTest extends UnitTestSupport {
     @Test
     public void testValidateError() {
     	assertException("field", "201110-10", singletonList("yy-MM-dd"));
+        assertException("field", "2011-02-30", singletonList("yyyy-MM-dd"));
+        assertException("field", "2011-13-01", singletonList("yyyy-MM-dd"));
+        assertException("field", "2011-10-10garbage", singletonList("yyyy-MM-dd"));
     }
 
     @Test
@@ -47,6 +52,25 @@ public class DatePatternValidationMatcherTest extends UnitTestSupport {
                 () -> matcher.validate("field", null, singletonList("yyyy-MM-dd"), context));
         Assertions.assertTrue(e.getMessage().contains("field"));
         Assertions.assertTrue(e.getMessage().contains("yyyy-MM-dd"));
+    }
+
+    @Test
+    public void testValidateLenientParameter() {
+        // Lenient parsing rolls February 30 over into March (legacy behavior)
+        matcher.validate("field", "2011-02-30", Arrays.asList("yyyy-MM-dd", "true"), context);
+        assertException("field", "2011-02-30", Arrays.asList("yyyy-MM-dd", "false"));
+    }
+
+    @Test
+    public void testValidateGlobalLenientProperty() {
+        System.setProperty(CitrusSettings.VALIDATION_MATCHER_DATE_LENIENT_PROPERTY, "true");
+        try {
+            matcher.validate("field", "2011-02-30", singletonList("yyyy-MM-dd"), context);
+            // Per-matcher parameter overrides the global setting
+            assertException("field", "2011-02-30", Arrays.asList("yyyy-MM-dd", "false"));
+        } finally {
+            System.clearProperty(CitrusSettings.VALIDATION_MATCHER_DATE_LENIENT_PROPERTY);
+        }
     }
 
     private void assertException(String fieldName, String value, List<String> control) {

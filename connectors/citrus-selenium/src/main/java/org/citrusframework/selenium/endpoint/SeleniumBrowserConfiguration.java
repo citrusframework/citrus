@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.citrusframework.endpoint.AbstractEndpointConfiguration;
+import org.openqa.selenium.MutableCapabilities;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.firefox.FirefoxProfile;
 import org.openqa.selenium.remote.Browser;
@@ -68,6 +69,12 @@ public class SeleniumBrowserConfiguration extends AbstractEndpointConfiguration 
 
     /** Optional firefox profile */
     private FirefoxProfile firefoxProfile;
+
+    /** Optional browser specific options and capabilities */
+    private MutableCapabilities options;
+
+    /** Implicit wait timeout in milliseconds (null keeps the driver default) */
+    private Long implicitWait;
 
     /**
      * Gets the javaScript enabled property.
@@ -290,5 +297,45 @@ public class SeleniumBrowserConfiguration extends AbstractEndpointConfiguration 
      */
     public void setFirefoxProfile(FirefoxProfile firefoxProfile) {
         this.firefoxProfile = firefoxProfile;
+    }
+
+    /**
+     * Checks whether a Firefox profile has been explicitly configured.
+     * @return true when a profile was configured
+     */
+    boolean hasFirefoxProfile() {
+        return firefoxProfile != null;
+    }
+
+    /**
+     * Gets the browser options.
+     * @return
+     */
+    public MutableCapabilities getOptions() {
+        return options;
+    }
+
+    /**
+     * Sets the browser options.
+     * @param options
+     */
+    public void setOptions(MutableCapabilities options) {
+        this.options = options;
+    }
+
+    /**
+     * Gets the implicit wait timeout.
+     * @return
+     */
+    public Long getImplicitWait() {
+        return implicitWait;
+    }
+
+    /**
+     * Sets the implicit wait timeout.
+     * @param implicitWait
+     */
+    public void setImplicitWait(Long implicitWait) {
+        this.implicitWait = implicitWait;
     }
 }

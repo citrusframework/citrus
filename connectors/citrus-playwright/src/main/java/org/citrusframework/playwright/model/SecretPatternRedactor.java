@@ -68,6 +68,19 @@ public class SecretPatternRedactor {
      * @param additionalPatterns extra case-insensitive name fragments
      */
     public SecretPatternRedactor(Collection<String> additionalPatterns) {
+        this(additionalPatterns, List.of());
+    }
+
+    /**
+     * Creates a redactor with the configured mask keywords, additional name patterns,
+     * and literal secrets that are only masked as values in free text. Literal secrets
+     * never become secret-name patterns, so they cannot mask unrelated header, query,
+     * or storage names.
+     *
+     * @param additionalPatterns extra case-insensitive name fragments
+     * @param literalSecrets literal values to mask in text only
+     */
+    public SecretPatternRedactor(Collection<String> additionalPatterns, Collection<String> literalSecrets) {
         List<String> values = new ArrayList<>(defaultPatterns());
         List<String> literals = new ArrayList<>();
         if (additionalPatterns != null) {
@@ -78,6 +91,12 @@ public class SecretPatternRedactor {
                         values.add(pattern);
                         literals.add(pattern);
                     });
+        }
+        if (literalSecrets != null) {
+            literalSecrets.stream()
+                    .filter(pattern -> pattern != null && !pattern.isBlank())
+                    .map(pattern -> pattern.toLowerCase(Locale.ROOT))
+                    .forEach(literals::add);
         }
         this.patterns = List.copyOf(values);
         this.assignmentPatterns = values.stream()
@@ -147,9 +166,10 @@ public class SecretPatternRedactor {
     /**
      * Masks user info, path, query and fragment of every URL in a diagnostic message that
      * has the host and port of the given connection endpoint. Scheme, host and port stay
-     * readable, so the failing endpoint can still be told apart from other URLs. The
-     * {@code http} and {@code ws} schemes of the same host and port are treated as the same
-     * endpoint.
+     * readable, so the failing endpoint can still be told apart from other URLs. URLs with
+     * any supported scheme ({@code http}, {@code https}, {@code ws}, {@code wss},
+     * {@code extension}, {@code remote-debugging}) and the same host and port are treated as
+     * the same endpoint.
      *
      * @param message diagnostic message
      * @param endpoint configured connection endpoint
@@ -167,7 +187,7 @@ public class SecretPatternRedactor {
             return message;
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-        if (!List.of("http", "https", "ws", "wss").contains(scheme)) {
+        if (!List.of("http", "https", "ws", "wss", "extension", "remote-debugging").contains(scheme)) {
             return message;
         }
         String host = uri.getHost();
@@ -195,12 +215,14 @@ public class SecretPatternRedactor {
             return message;
         }
         // the default port of the scheme may be written in the endpoint or in the message only
-        boolean secure = "https".equals(scheme) || "wss".equals(scheme);
-        int defaultPort = secure ? 443 : 80;
-        String portPattern = port < 0 || port == defaultPort ? "(?::" + defaultPort + ")?" : ":" + port;
+        int defaultPort = "https".equals(scheme) || "wss".equals(scheme) ? 443
+                : "http".equals(scheme) || "ws".equals(scheme) ? 80 : -1;
+        String portPattern = defaultPort < 0
+                ? (port < 0 ? "" : ":" + port)
+                : (port < 0 || port == defaultPort ? "(?::" + defaultPort + ")?" : ":" + port);
         String authority = host + (portPattern.startsWith("(?:") ? "" : portPattern);
         Pattern endpointUrl = Pattern.compile(
-                "(https?|wss?)://((?:[^\\s/@]*@)?" + Pattern.quote(host) + portPattern + ")"
+                "(https?|wss?|extension|remote-debugging)://((?:[^\\s/@]*@)?" + Pattern.quote(host) + portPattern + ")"
                         + "(?![\\w.\\-:\\]])[^\\s.,;)\\]}\"']*",
                 Pattern.CASE_INSENSITIVE);
         Matcher matcher = endpointUrl.matcher(message);

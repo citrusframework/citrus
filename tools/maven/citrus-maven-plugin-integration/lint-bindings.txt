@@ -1,0 +1,29 @@
+# Kubernetes citrus-context.xml defines global variables
+connectors/citrus-kubernetes/src/test/resources/org/citrusframework/kubernetes/integration/KubernetesSendReceiveIT.xml variable:apiVersion variable:namespace
+
+# TestNG and Groovy global variables and properties
+runtime/citrus-groovy/src/test/resources/org/citrusframework/groovy/integration/variables/GlobalVariablesIT.xml variable:globalDate variable:globalGreeting variable:globalSum1 variable:globalSum2 variable:globalWelcomingText
+runtime/citrus-testng/src/test/resources/org/citrusframework/testng/integration/actions/GlobalPropertiesIT.xml variable:globalWelcomingText variable:project.name
+runtime/citrus-testng/src/test/resources/org/citrusframework/testng/integration/variables/GlobalVariablesIT.xml variable:globalDate variable:globalGreeting variable:globalSum1 variable:globalSum2 variable:globalWelcomingText
+
+# JUnit and TestNG method parameters and data providers
+runtime/citrus-junit-jupiter/src/test/resources/org/citrusframework/parameterized/multi-parameterized.citrus.it.xml variable:env
+runtime/citrus-junit-jupiter/src/test/resources/org/citrusframework/parameterized/parameterized.citrus.it.xml variable:greeting
+runtime/citrus-testng/src/test/resources/org/citrusframework/testng/integration/parameter/DataProviderIT.xml variable:message
+runtime/citrus-testng/src/test/resources/org/citrusframework/testng/integration/parameter/TestParameterIT.xml variable:someVariable
+runtime/citrus-testng/src/test/resources/org/citrusframework/testng/integration/parameter/data-provider.citrus.it.xml variable:message
+runtime/citrus-testng/src/test/resources/org/citrusframework/testng/integration/parameter/data-provider.citrus.it.yaml variable:message
+runtime/citrus-yaml/src/test/resources/org/citrusframework/parameterized/multi-parameterized.citrus.it.yaml variable:env
+runtime/citrus-yaml/src/test/resources/org/citrusframework/parameterized/parameterized.citrus.it.yaml variable:greeting
+
+# JBang MQTT samples expect the caller to provide connection settings
+tools/jbang/src/test/resources/sample-endpoints-after-actions.citrus.it.yaml variable:mqtt.client.id variable:mqtt.topic
+tools/jbang/src/test/resources/sample.citrus.it.xml variable:mqtt.client.id variable:mqtt.topic
+tools/jbang/src/test/resources/sample.citrus.it.yaml variable:mqtt.client.id variable:mqtt.topic
+
+# Invoker lint-direct declares orderId in its own POM
+tools/maven/citrus-maven-plugin-integration/src/it/lint-direct/src/test/resources/OrderTest.citrus.yaml variable:orderId
+
+# ApplyTemplateTest binds Java templates through the reference resolver
+runtime/citrus-xml/src/test/resources/org/citrusframework/xml/actions/apply-template.citrus.it.xml template:myTemplate template:print
+runtime/citrus-yaml/src/test/resources/org/citrusframework/yaml/actions/apply-template.citrus.it.yaml template:myTemplate template:print

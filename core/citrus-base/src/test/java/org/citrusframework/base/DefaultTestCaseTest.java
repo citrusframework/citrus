@@ -335,6 +335,59 @@ public class DefaultTestCaseTest extends UnitTestSupport implements TestActionSu
     }
 
     @Test
+    public void testDoFinallyCleanupsRunInReverseRegistrationOrder() {
+        List<String> stopped = new ArrayList<>();
+
+        TestAction infraServiceStop = mock();
+        doAnswer(invocation -> {
+            stopped.add("infra");
+            return null;
+        }).when(infraServiceStop).execute(context);
+
+        TestAction integrationStop = mock();
+        doAnswer(invocation -> {
+            stopped.add("integration");
+            return null;
+        }).when(integrationStop).execute(context);
+
+        /* a runner starts the infra service first, then the integration that talks to it */
+        context.doFinally(() -> infraServiceStop);
+        context.doFinally(() -> integrationStop);
+
+        fixture.doExecute(context);
+        fixture.finish(context);
+
+        /* last started must stop first, so the integration stops while its service still runs */
+        assertThat(stopped).containsExactly("integration", "infra");
+    }
+
+    @Test
+    public void testAuthorFinallyActionsKeepRegistrationOrder() {
+        List<String> stopped = new ArrayList<>();
+
+        TestAction infraServiceStop = mock();
+        doAnswer(invocation -> {
+            stopped.add("infra");
+            return null;
+        }).when(infraServiceStop).execute(context);
+
+        TestAction integrationStop = mock();
+        doAnswer(invocation -> {
+            stopped.add("integration");
+            return null;
+        }).when(integrationStop).execute(context);
+
+        /* the test author's own finally block is not affected by the doFinally cleanup order */
+        fixture.addFinalAction(infraServiceStop);
+        fixture.addFinalAction(integrationStop);
+
+        fixture.doExecute(context);
+        fixture.finish(context);
+
+        assertThat(stopped).containsExactly("infra", "integration");
+    }
+
+    @Test
     public void shouldAttachFlowReportLocationToFailedTest() {
         registerFlowReporter();
         fixture.setName("FailedTest");

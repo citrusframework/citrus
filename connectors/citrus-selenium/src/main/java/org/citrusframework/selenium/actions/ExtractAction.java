@@ -22,6 +22,7 @@ import org.citrusframework.api.actions.selenium.SeleniumExtractActionBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementAttributes;
 import org.citrusframework.selenium.model.ElementLocator;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -84,48 +85,45 @@ public class ExtractAction extends AbstractSeleniumAction {
             throw new CitrusRuntimeException(String.format("Missing attribute name for extract value '%s'", value));
         }
 
-        By by = resolveElement(context);
+        String description = resolveElementDescription(context);
 
-        List<WebElement> elements = browser.getWebDriver().findElements(by);
+        List<WebElement> elements = element.findElements(browser.getWebDriver(), context);
         WebElement elementToExtract = elements.isEmpty() ? null : elements.get(0);
 
         return switch (valueToExtract) {
-            case TEXT -> requireElement(elementToExtract, by).getText();
+            case TEXT -> requireElement(elementToExtract, description).getText();
             case VALUE -> {
-                String actual = requireElement(elementToExtract, by).getDomProperty("value");
+                String actual = requireElement(elementToExtract, description).getDomProperty("value");
                 if (actual == null) {
-                    throw new CitrusRuntimeException(String.format("Failed to extract value from element '%s'", by));
+                    throw new CitrusRuntimeException(String.format("Failed to extract value from element '%s'", description));
                 }
                 yield actual;
             }
             case ATTRIBUTE -> {
-                WebElement found = requireElement(elementToExtract, by);
-                String actual = found.getDomAttribute(property);
+                WebElement found = requireElement(elementToExtract, description);
+                String actual = ElementAttributes.getAttribute(found, property);
                 if (actual == null) {
-                    actual = found.getAttribute(property);
-                }
-                if (actual == null) {
-                    throw new CitrusRuntimeException(String.format("Failed to extract attribute '%s' from element '%s'", property, by));
+                    throw new CitrusRuntimeException(String.format("Failed to extract attribute '%s' from element '%s'", property, description));
                 }
                 yield actual;
             }
-            case CSS_VALUE -> requireElement(elementToExtract, by).getCssValue(property);
+            case CSS_VALUE -> requireElement(elementToExtract, description).getCssValue(property);
             case COUNT -> String.valueOf(elements.size());
             default -> throw new CitrusRuntimeException(String.format("Unsupported extract value '%s' - use one of %s", value, VALUE_NAMES));
         };
     }
 
-    private By resolveElement(TestContext context) {
+    private String resolveElementDescription(TestContext context) {
         if (element == null) {
             throw new CitrusRuntimeException(String.format("Missing element selector for extract value '%s'", value));
         }
 
-        return element.resolve(context);
+        return element.describe(context);
     }
 
-    private WebElement requireElement(WebElement elementToExtract, By by) {
+    private WebElement requireElement(WebElement elementToExtract, String description) {
         if (elementToExtract == null) {
-            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", by));
+            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", description));
         }
 
         return elementToExtract;
@@ -245,10 +243,13 @@ public class ExtractAction extends AbstractSeleniumAction {
 
         @Override
         public Builder element(Object element) {
-            if (element instanceof By byElement) {
+            if (element instanceof ElementLocator locator) {
+                this.element = locator;
+            } else if (element instanceof By byElement) {
                 this.element = ElementLocator.of(byElement);
             } else {
-                throw new CitrusRuntimeException(("Invalid element identifier object, expected By object but got %s").formatted(element.getClass().getName()));
+                throw new CitrusRuntimeException(("Invalid element identifier object, expected By or ElementLocator object but got %s")
+                        .formatted(element != null ? element.getClass().getName() : "null"));
             }
             return this;
         }

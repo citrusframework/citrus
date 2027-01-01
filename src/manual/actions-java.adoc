@@ -110,9 +110,65 @@ public void javaActionTest() {
 </test>
 ----
 
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: JavaTest
+actions:
+  - java:
+      className: org.citrusframework.test.util.InvocationDummy
+      constructor:
+        arguments:
+          - type: String
+            value: "Test Invocation"
+      method:
+        name: invoke
+        arguments:
+          - type: String[]
+            value: "1,2"
+
+  - java:
+      className: org.citrusframework.test.util.InvocationDummy
+      constructor:
+        arguments:
+          - type: String
+            value: "Test Invocation"
+      method:
+        name: invoke
+        arguments:
+          - type: int
+            value: "4"
+          - type: String
+            value: "Test Invocation"
+          - type: boolean
+            value: "true"
+
+  - java:
+      className: org.citrusframework.test.util.InvocationDummy
+      method:
+        name: main
+        arguments:
+          - type: String[]
+            value: "4,Test,true"
+
+  - java:
+      ref: invocationDummy
+      method:
+        name: invoke
+        arguments:
+          - type: int
+            value: "4"
+          - type: String
+            value: "Test Invocation"
+          - type: boolean
+            value: "true"
+----
+
 The `ref` attribute resolves through the Citrus reference resolver. When Spring support remains enabled, the referenced object can still be a Spring-managed bean. Define that bean in the existing Spring context or in Java configuration; the plain XML test does not need a `<spring:bean>` element.
 
 The Java class is specified by fully qualified class name. Constructor arguments are added using the <constructor> element with a list of <argument> child elements. The type of the argument is defined within the respective attribute "type". By default the type would be String.
+
+In YAML, use `className` for the target class, `constructor.arguments` for constructor arguments and `method.name` with `method.arguments` for the invoked method. Each argument uses `type` and `value`, with `String` as the default type. The YAML `ref` property resolves the target object through the Citrus reference resolver.
 
 The invoked method on the Java object is simply referenced by its name. Method arguments do not bring anything new after knowing the constructor argument definition, do they?.
 
@@ -144,6 +200,24 @@ $(java(invocationDummy)
 </java>
 
 <bean id="invocationDummy" class="org.citrusframework.test.util.InvocationDummy"/>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: JavaReferenceTest
+actions:
+  - java:
+      ref: invocationDummy
+      method:
+        name: invoke
+        arguments:
+          - type: int
+            value: "4"
+          - type: String
+            value: "Test Invocation"
+          - type: boolean
+            value: "true"
 ----
 
 The method is invoked on the Spring bean instance. This is very useful as you can inject other objects (e.g. via Autowiring) to the Spring bean instance before method invocation in test takes place. This enables you to execute any Java logic inside a test case.

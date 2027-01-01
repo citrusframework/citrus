@@ -210,6 +210,10 @@ public class ExtractAction extends AbstractPlaywrightAction {
             case NETWORK_RECORDS -> observabilityReader.networkRecords(browser, page);
             case DOWNLOAD_METADATA -> browser.getLatestDownloadMetadata().orElse(null);
         };
+        if (value == Value.STORAGE_LOCAL || value == Value.STORAGE_SESSION || value == Value.COOKIE) {
+            // often holds a session or a token under a name that does not tell
+            reportDetails().maskVariable(variable);
+        }
         context.setVariable(variable, result == null ? "" : result);
     }
 

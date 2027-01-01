@@ -20,6 +20,7 @@ import org.citrusframework.AbstractSuiteContainerBuilder;
 import org.citrusframework.AbstractTestContainerBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.AfterSuite;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -56,7 +57,7 @@ public class SequenceAfterSuite extends AbstractSuiteActionContainer implements 
         }
 
         for (TestActionBuilder<?> actionBuilder : actions)  {
-            TestAction action = actionBuilder.build();
+            TestAction action = TestActionSourceLocations.build(actionBuilder);
             try {
                 /* Executing test action and validate its success */
                 executeNestedAction(action, context);

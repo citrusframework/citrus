@@ -1,0 +1,9 @@
+name: FailSecondActionTest
+author: Test
+status: FINAL
+description: Second action fails
+actions:
+  - echo:
+      message: "first"
+  - fail:
+      message: "boom"

@@ -129,7 +129,7 @@ public class JBang implements TestActionBuilder<JBangAction> {
             return name;
         }
 
-        @SchemaProperty(required = true)
+        @SchemaProperty(description = "Optional name for a named argument.")
         public void setName(String name) {
             this.name = name;
         }

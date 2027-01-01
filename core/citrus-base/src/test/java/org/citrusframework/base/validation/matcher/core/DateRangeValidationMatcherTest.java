@@ -18,7 +18,9 @@ package org.citrusframework.base.validation.matcher.core;
 
 import java.util.Arrays;
 import java.util.List;
+import org.citrusframework.CitrusSettings;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -62,6 +64,12 @@ public class DateRangeValidationMatcherTest {
                 {"2015-01-01", Arrays.asList("2015-01-01", "2015-01-01"), noErrorExpected},
                 {"2015-01-01", Arrays.asList("2015-01-02", "2015-01-03"), "not in range"},
                 {"aa-bb-cccc", Arrays.asList("2015-01-02", "2015-01-03"), "Error parsing date"},
+                {"2015-02-30", Arrays.asList("2015-01-01", "2015-12-31"), "Error parsing date"},
+                {"2015-13-01", Arrays.asList("2015-01-01", "2016-12-31"), "Error parsing date"},
+                {"2015-12-01garbage", Arrays.asList("2015-01-01", "2015-12-31"), "Error parsing date"},
+                // Lenient parameter rolls February 30 over into March (legacy behavior)
+                {"2015-02-30", Arrays.asList("2015-01-01", "2015-12-31", "yyyy-MM-dd", "true"), noErrorExpected},
+                {"2015-02-30", Arrays.asList("2015-01-01", "2015-12-31", "yyyy-MM-dd", "false"), "Error parsing date"},
         };
     }
 
@@ -71,6 +79,19 @@ public class DateRangeValidationMatcherTest {
                 {"2015-12-01,2015-12-31,"},
                 {""}
         };
+    }
+
+    @Test
+    public void shouldParseLenientlyWithGlobalProperty() {
+        System.setProperty(CitrusSettings.VALIDATION_MATCHER_DATE_LENIENT_PROPERTY, "true");
+        try {
+            testling.validate("xyz", "2015-02-30", Arrays.asList("2015-01-01", "2015-12-31"), null);
+            // Per-matcher parameter overrides the global setting
+            Assertions.assertThrows(Exception.class, () -> testling.validate("xyz", "2015-02-30",
+                    Arrays.asList("2015-01-01", "2015-12-31", "yyyy-MM-dd", "false"), null));
+        } finally {
+            System.clearProperty(CitrusSettings.VALIDATION_MATCHER_DATE_LENIENT_PROPERTY);
+        }
     }
 
     @ParameterizedTest

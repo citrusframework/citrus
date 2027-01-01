@@ -22,11 +22,11 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import io.apicurio.datamodels.openapi.models.OasOperation;
-import io.apicurio.datamodels.openapi.models.OasParameter;
-import io.apicurio.datamodels.openapi.models.OasPathItem;
-import io.apicurio.datamodels.openapi.models.OasResponse;
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.OpenApiOperation;
+import io.apitomy.datamodels.models.openapi.OpenApiParameter;
+import io.apitomy.datamodels.models.openapi.OpenApiPathItem;
+import io.apitomy.datamodels.models.openapi.OpenApiResponse;
 import io.cucumber.java.Before;
 import io.cucumber.java.Scenario;
 import io.cucumber.java.en.And;
@@ -58,7 +58,7 @@ public class OpenApiClientSteps {
 
     private HttpClientSteps clientSteps;
 
-    private OasOperation operation;
+    private OpenApiOperation operation;
 
     private long timeout = OpenApiSettings.getTimeout();
 
@@ -87,14 +87,14 @@ public class OpenApiClientSteps {
 
     @When("^(?:send|invoke) operation: (.+)$")
     public void invokeOperation(String operationId) {
-        for (OasPathItem path : OasModelHelper.getPathItems(OpenApiSteps.openApiDoc.paths)) {
-            Optional<Map.Entry<String, OasOperation>> operationEntry = OasModelHelper.getOperationMap(path).entrySet().stream()
-                    .filter(op -> operationId.equals(op.getValue().operationId))
+        for (Map.Entry<String, OpenApiPathItem> path : OasModelHelper.getPathItems(OpenApiSteps.openApiDoc.getPaths()).entrySet()) {
+            Optional<Map.Entry<String, OpenApiOperation>> operationEntry = OasModelHelper.getOperationMap(path.getValue()).entrySet().stream()
+                    .filter(op -> operationId.equals(op.getValue().getOperationId()))
                     .findFirst();
 
             if (operationEntry.isPresent()) {
                 operation = operationEntry.get().getValue();
-                sendRequest(path.getPath(), operationEntry.get().getKey(), operationEntry.get().getValue());
+                sendRequest(path.getKey(), operationEntry.get().getKey(), operationEntry.get().getValue());
                 break;
             }
         }
@@ -117,23 +117,23 @@ public class OpenApiClientSteps {
      * @param method
      * @param operation
      */
-    private void sendRequest(String path, String method, OasOperation operation) {
-        if (operation.parameters != null) {
-            operation.parameters.stream()
-                    .filter(param -> "header".equals(param.in))
-                    .filter(param -> (param.required != null && param.required) || context.getVariables().containsKey(param.getName()))
-                    .forEach(param -> clientSteps.addRequestHeader(param.getName(),
-                            OpenApiTestDataGenerator.createRandomValueExpression(param.getName(), (OasSchema) param.schema,
-                                    OasModelHelper.getSchemaDefinitions(OpenApiSteps.openApiDoc), false, context)));
+    private void sendRequest(String path, String method, OpenApiOperation operation) {
+        List<OpenApiParameter> parameters = OasModelHelper.getParameters(operation);
 
-            operation.parameters.stream()
-                    .filter(param -> "query".equals(param.in))
-                    .filter(param -> (param.required != null && param.required) || context.getVariables().containsKey(param.getName()))
-                    .forEach(param -> clientSteps.addRequestQueryParam(param.getName(),
-                            OpenApiTestDataGenerator.createRandomValueExpression(param.getName(), (OasSchema) param.schema, context)));
-        }
+        parameters.stream()
+                .filter(param -> "header".equals(param.getIn()))
+                .filter(param -> Boolean.TRUE.equals(param.isRequired()) || context.getVariables().containsKey(param.getName()))
+                .forEach(param -> clientSteps.addRequestHeader(param.getName(),
+                        OpenApiTestDataGenerator.createRandomValueExpression(param.getName(), OasModelHelper.getParameterSchema(param).orElseThrow(),
+                                OasModelHelper.getSchemaDefinitions(OpenApiSteps.openApiDoc), false, context)));
 
-        Optional<OasSchema> body = OasModelHelper.getRequestBodySchema(OpenApiSteps.openApiDoc, operation);
+        parameters.stream()
+                .filter(param -> "query".equals(param.getIn()))
+                .filter(param -> Boolean.TRUE.equals(param.isRequired()) || context.getVariables().containsKey(param.getName()))
+                .forEach(param -> clientSteps.addRequestQueryParam(param.getName(),
+                        OpenApiTestDataGenerator.createRandomValueExpression(param.getName(), OasModelHelper.getParameterSchema(param).orElseThrow(), context)));
+
+        Optional<Schema> body = OasModelHelper.getRequestBodySchema(OpenApiSteps.openApiDoc, operation);
         if (body.isPresent()) {
             clientSteps.setRequestBody(OpenApiTestDataGenerator.createOutboundPayload(body.get(), OasModelHelper.getSchemaDefinitions(OpenApiSteps.openApiDoc)));
 
@@ -145,22 +145,20 @@ public class OpenApiClientSteps {
         }
 
         String randomizedPath = path;
-        if (operation.parameters != null) {
-            List<OasParameter> pathParams = operation.parameters.stream()
-                    .filter(p -> "path".equals(p.in))
-                    .collect(Collectors.toList());
+        List<OpenApiParameter> pathParams = parameters.stream()
+                .filter(p -> "path".equals(p.getIn()))
+                .collect(Collectors.toList());
 
-            for (OasParameter parameter : pathParams) {
-                String parameterValue;
-                if (context.getVariables().containsKey(parameter.getName())) {
-                    parameterValue = "\\" + CitrusSettings.VARIABLE_PREFIX + parameter.getName() + CitrusSettings.VARIABLE_SUFFIX;
-                } else {
-                    parameterValue = OpenApiTestDataGenerator.createRandomValueExpression((OasSchema) parameter.schema);
-                }
-                randomizedPath = Pattern.compile("\\{" + parameter.getName() + "}")
-                                        .matcher(randomizedPath)
-                                        .replaceAll(parameterValue);
+        for (OpenApiParameter parameter : pathParams) {
+            String parameterValue;
+            if (context.getVariables().containsKey(parameter.getName())) {
+                parameterValue = "\\" + CitrusSettings.VARIABLE_PREFIX + parameter.getName() + CitrusSettings.VARIABLE_SUFFIX;
+            } else {
+                parameterValue = OpenApiTestDataGenerator.createRandomValueExpression(OasModelHelper.getParameterSchema(parameter).orElseThrow());
             }
+            randomizedPath = Pattern.compile("\\{" + parameter.getName() + "}")
+                                    .matcher(randomizedPath)
+                                    .replaceAll(parameterValue);
         }
 
         Optional<String> contentType = OasModelHelper.getRequestContentType(operation);
@@ -175,25 +173,25 @@ public class OpenApiClientSteps {
      * @param operation
      * @param status
      */
-    private void receiveResponse(OasOperation operation, String status) {
-        if (operation.responses != null) {
-            OasResponse response = Optional.ofNullable(operation.responses.getItem(status))
-                                        .orElse(operation.responses.default_);
+    private void receiveResponse(OpenApiOperation operation, String status) {
+        if (operation.getResponses() != null) {
+            OpenApiResponse response = Optional.ofNullable(operation.getResponses().getItem(status))
+                                        .orElse(operation.getResponses().getDefault());
 
             if (response != null) {
-                Map<String, OasSchema> requiredHeaders = OasModelHelper.getRequiredHeaders(response);
-                for (Map.Entry<String, OasSchema> header : requiredHeaders.entrySet()) {
+                Map<String, Schema> requiredHeaders = OasModelHelper.getRequiredHeaders(response);
+                for (Map.Entry<String, Schema> header : requiredHeaders.entrySet()) {
                     clientSteps.addResponseHeader(header.getKey(), OpenApiTestDataGenerator.createValidationExpression(header.getKey(), header.getValue(), OasModelHelper.getSchemaDefinitions(OpenApiSteps.openApiDoc), false, context));
                 }
 
-                Map<String, OasSchema> headers = OasModelHelper.getHeaders(response);
-                for (Map.Entry<String, OasSchema> header : headers.entrySet()) {
+                Map<String, Schema> headers = OasModelHelper.getHeaders(response);
+                for (Map.Entry<String, Schema> header : headers.entrySet()) {
                     if (!requiredHeaders.containsKey(header.getKey()) && context.getVariables().containsKey(header.getKey())) {
                         clientSteps.addResponseHeader(header.getKey(), CitrusSettings.VARIABLE_PREFIX + header.getKey() + CitrusSettings.VARIABLE_SUFFIX);
                     }
                 }
 
-                Optional<OasSchema> responseSchema = OasModelHelper.getSchema(response);
+                Optional<Schema> responseSchema = OasModelHelper.getSchema(response);
                 if (responseSchema.isPresent()) {
                     clientSteps.setResponseBody(OpenApiTestDataGenerator.createInboundPayload(responseSchema.get(), OasModelHelper.getSchemaDefinitions(OpenApiSteps.openApiDoc)));
 

@@ -1,0 +1,6 @@
+name: locTemplate
+actions:
+  - echo:
+      message: "first"
+  - echo:
+      message: "second"

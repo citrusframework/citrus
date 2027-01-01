@@ -144,7 +144,7 @@ public class OpenApiRepositoryTest {
                 .hasSize(1)
                 .satisfiesOnlyOnce(
                         openApiSpecification -> assertThat(openApiSpecification.getUid())
-                                .isEqualTo("a55f22318ded6c120bf0e030d2dfcd969c9ede2c6101e3c9de7d9766d10e64f6")
+                                .isEqualTo("8f460ee40a64694179ab1d8ff3bb715e44b3b0957a2a0cb7e03787c41a9f216b")
                 );
     }
 

@@ -19,24 +19,32 @@ package org.citrusframework.camel.actions;
 import org.citrusframework.api.yaml.TestVariable;
 
 public enum CamelRunTestVariables implements TestVariable {
-    PID("pid", "OS process ID of the running Camel integration."),
-    PROCESS("process", "Process handle reference of the running Camel integration.");
+    PID("pid", ":", "OS process ID of the running Camel integration."),
+    PROCESS("process", ":", "Process handle reference of the running Camel integration."),
+    PORT("port", ".", "The HTTP port the Camel integration is listening on."),
+    URL("url", ".", "The base URL of the Camel integration HTTP server (http://localhost:<port>).");
 
     private final String suffix;
+    private final String separator;
     private final String description;
 
-    CamelRunTestVariables(String suffix, String description) {
+    CamelRunTestVariables(String suffix, String separator, String description) {
         this.suffix = suffix;
+        this.separator = separator;
         this.description = description;
     }
 
     @Override
     public String variableName() {
-        return "{integrationName}:" + suffix;
+        return "{integrationName}" + separator + suffix;
     }
 
     public String suffix() {
         return suffix;
+    }
+
+    public String separator() {
+        return separator;
     }
 
     @Override

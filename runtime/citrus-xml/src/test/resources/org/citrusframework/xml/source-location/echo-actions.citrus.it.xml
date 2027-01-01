@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test name="SourceLocationEcho" xmlns="http://citrusframework.org/schema/xml/testcase">
+  <actions>
+    <echo message="first"/>
+    <echo message="second"/>
+  </actions>
+</test>

@@ -16,14 +16,21 @@
 
 package org.citrusframework.selenium.xml;
 
+import java.util.function.Consumer;
+
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.openqa.selenium.By;
+import org.openqa.selenium.SearchContext;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.locators.RelativeLocator;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -117,7 +124,93 @@ public class ElementAwareTest extends AbstractUnitTest {
         verify(webDriver).findElement(By.id("myButton"));
     }
 
-    private void executeFindElement(java.util.function.Consumer<ElementAware.Element> locator) {
+    @Test
+    public void shouldResolveShadowRootLocator() {
+        SearchContext shadowRoot = Mockito.mock(SearchContext.class);
+        when(webElement.getShadowRoot()).thenReturn(shadowRoot);
+        when(shadowRoot.findElement(By.cssSelector("myButton"))).thenReturn(webElement);
+
+        executeFindElement(element -> {
+            element.setCssSelector("myButton");
+            ElementAware.Element host = new ElementAware.Element();
+            host.setId("host");
+            element.setShadowRoot(host);
+        });
+
+        verify(webDriver).findElement(By.id("host"));
+        verify(shadowRoot).findElement(By.cssSelector("myButton"));
+    }
+
+    @Test
+    public void shouldResolveRelativeLocator() {
+        ArgumentCaptor<By> byCaptor = ArgumentCaptor.forClass(By.class);
+        when(webDriver.findElement(By.cssSelector(".toolbar"))).thenReturn(webElement);
+        when(webDriver.findElement(any(By.class))).thenReturn(webElement);
+
+        executeFindElement(element -> {
+            element.setCssSelector(".save");
+            ElementAware.Element anchor = new ElementAware.Element();
+            anchor.setCssSelector(".toolbar");
+            element.setRelativeTo(anchor);
+            element.setDirection("below");
+        });
+
+        verify(webDriver, Mockito.times(2)).findElement(byCaptor.capture());
+        Assertions.assertTrue(byCaptor.getAllValues().stream()
+                .anyMatch(RelativeLocator.RelativeBy.class::isInstance));
+        Assertions.assertTrue(byCaptor.getAllValues().stream()
+                .anyMatch(by -> by.toString().equals(By.cssSelector(".toolbar").toString())));
+    }
+
+    @Test
+    public void shouldResolveCustomLocatorBeanReference() {
+        By customBy = By.cssSelector(".custom");
+        context.getReferenceResolver().bind("myCustomBy", customBy);
+
+        executeFindElement(element -> element.setLocator("myCustomBy"));
+
+        verify(webDriver).findElement(customBy);
+    }
+
+    @Test
+    public void shouldRejectDirectionWithoutRelativeSelector() {
+        var e = Assertions.assertThrows(CitrusRuntimeException.class, () -> {
+            executeFindElement(element -> {
+                element.setId("myButton");
+                element.setDirection("below");
+            });
+        });
+        Assertions.assertEquals("Locator direction requires a relative-to selector", e.getMessage());
+    }
+
+    @Test
+    public void shouldRejectUnknownDirection() {
+        var e = Assertions.assertThrows(CitrusRuntimeException.class, () -> {
+            executeFindElement(element -> {
+                element.setCssSelector(".save");
+                ElementAware.Element anchor = new ElementAware.Element();
+                anchor.setCssSelector(".toolbar");
+                element.setRelativeTo(anchor);
+                element.setDirection("diagonal");
+            });
+        });
+        Assertions.assertEquals("Invalid locator direction 'diagonal' - use one of above, below, left, right, near", e.getMessage());
+    }
+
+    @Test
+    public void shouldRejectRelativeSelectorWithoutDirection() {
+        var e = Assertions.assertThrows(CitrusRuntimeException.class, () -> {
+            executeFindElement(element -> {
+                element.setCssSelector(".save");
+                ElementAware.Element anchor = new ElementAware.Element();
+                anchor.setCssSelector(".toolbar");
+                element.setRelativeTo(anchor);
+            });
+        });
+        Assertions.assertEquals("Relative-to selector requires a direction", e.getMessage());
+    }
+
+    private void executeFindElement(Consumer<ElementAware.Element> locator) {
         context.setVariable("field", "myButton");
 
         ElementAware.Element element = new ElementAware.Element();

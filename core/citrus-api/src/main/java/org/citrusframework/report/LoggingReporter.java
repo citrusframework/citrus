@@ -27,6 +27,7 @@ import org.citrusframework.CitrusVersion;
 import org.citrusframework.TestAction;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestResult;
+import org.citrusframework.TestSourceLocation;
 import org.citrusframework.api.common.Described;
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.api.container.TestActionContainer;
@@ -90,6 +91,18 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
 
     private static String resolveActionName(TestAction testAction) {
         return (testAction.getName() != null && !testAction.getName().isEmpty()) ? testAction.getName() : testAction.getClass().getSimpleName();
+    }
+
+    private static String withSourceLocation(String name, TestAction action) {
+        return withSourceLocation(name, action.getSourceLocation());
+    }
+
+    private static String withSourceLocation(String name, TestResult result) {
+        return withSourceLocation(name, result != null ? result.getSourceLocation() : null);
+    }
+
+    private static String withSourceLocation(String name, TestSourceLocation sourceLocation) {
+        return sourceLocation != null ? name + " (" + sourceLocation + ")" : name;
     }
 
     private static String formatDuration(TestCase test) {
@@ -171,7 +184,7 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
 
         info(SINGLE_SEPARATOR);
         var duration = formatDuration(testCase);
-        String line = LogColors.failed(INDICATOR_FAILED) + " TEST FAILED: " + testCase.getName();
+        String line = LogColors.failed(INDICATOR_FAILED) + " TEST FAILED: " + withSourceLocation(testCase.getName(), testCase.getTestResult());
         if (!duration.isEmpty()) {
             line += LogColors.dim("  " + duration);
         }
@@ -348,7 +361,7 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
 
     @Override
     public void onTestActionFailed(TestCase testCase, TestAction testAction, Throwable cause) {
-        String actionName = resolveActionName(testAction);
+        String actionName = withSourceLocation(resolveActionName(testAction), testAction);
 
         var duration = formatDuration(testCase);
         String line = LogColors.failed(INDICATOR_FAILED) + " " + actionName;
@@ -405,7 +418,7 @@ public class LoggingReporter extends AbstractTestReporter implements MessageList
 
     @Override
     public void onNestedActionFailed(TestActionContainer container, TestAction action, TestContext context, Throwable cause) {
-        String actionName = resolveActionName(action);
+        String actionName = withSourceLocation(resolveActionName(action), action);
         if (lifecycleState.get(TestUtils.getTestId(context)) != null) {
             info("  " + LogColors.failed(INDICATOR_FAILED) + " " + actionName);
             info("    " + LogColors.failed(cause.getClass().getSimpleName() + ": " + cause.getMessage()));

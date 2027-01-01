@@ -86,6 +86,27 @@
         <verify integration="echo-xml" log-message="GOOD BYE CAMEL!"/>
       </cli>
     </camel>
+
+    <camel>
+      <cli>
+        <cmd>
+          <send integration="echo-xml" endpoint="direct:echo" reply="true" save-reply="reply">
+            <body>
+              <data>{"greeting": "Hi", "count": 5}</data>
+            </body>
+            <expect>
+              <body>
+                <data>{"GREETING": "HI", "COUNT": "@isNumber()@"}</data>
+              </body>
+            </expect>
+          </send>
+        </cmd>
+      </cli>
+    </camel>
+
+    <echo>
+      <message>${reply}</message>
+    </echo>
   </actions>
   <finally>
     <camel>

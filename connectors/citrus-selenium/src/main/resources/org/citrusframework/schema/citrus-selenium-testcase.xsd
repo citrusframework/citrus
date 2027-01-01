@@ -40,13 +40,20 @@
   </xs:complexType>
 
   <xs:complexType name="ElementType">
+    <xs:sequence>
+      <xs:element name="shadow-root" type="ElementType" minOccurs="0"/>
+      <xs:element name="relative-to" type="ElementType" minOccurs="0"/>
+    </xs:sequence>
     <xs:attribute name="id" type="xs:string"/>
     <xs:attribute name="name" type="xs:string"/>
     <xs:attribute name="tag-name" type="xs:string"/>
     <xs:attribute name="class-name" type="xs:string"/>
     <xs:attribute name="css-selector" type="xs:string"/>
     <xs:attribute name="link-text" type="xs:string"/>
+    <xs:attribute name="partial-link-text" type="xs:string"/>
     <xs:attribute name="xpath" type="xs:string"/>
+    <xs:attribute name="direction" type="xs:string"/>
+    <xs:attribute name="locator" type="xs:string"/>
   </xs:complexType>
 
   <xs:element name="start" type="BrowserActionType"/>
@@ -170,7 +177,10 @@
     <xs:complexType>
       <xs:complexContent>
         <xs:extension base="ElementActionType">
-          <xs:attribute name="until" type="xs:string" use="required"/>
+          <xs:attribute name="until" type="xs:string"/>
+          <xs:attribute name="condition" type="xs:string"/>
+          <xs:attribute name="expected" type="xs:string"/>
+          <xs:attribute name="timeout" type="xs:string"/>
         </xs:extension>
       </xs:complexContent>
     </xs:complexType>
@@ -220,6 +230,7 @@
       <xs:complexContent>
         <xs:extension base="BrowserActionType">
           <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="type" type="xs:string"/>
         </xs:extension>
       </xs:complexContent>
     </xs:complexType>
@@ -274,8 +285,10 @@
         <xs:extension base="BrowserActionType">
           <xs:sequence>
             <xs:element name="alert-text" type="xs:string" minOccurs="0"/>
+            <xs:element name="alert-input" type="xs:string" minOccurs="0"/>
           </xs:sequence>
           <xs:attribute name="text" type="xs:string"/>
+          <xs:attribute name="input" type="xs:string"/>
           <xs:attribute name="accept" type="xs:boolean" use="required"/>
         </xs:extension>
       </xs:complexContent>

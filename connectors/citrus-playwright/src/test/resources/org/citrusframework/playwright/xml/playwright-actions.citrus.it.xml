@@ -60,7 +60,7 @@
     </playwright>
 
     <playwright>
-      <page command="create" alias="popup" context="admin"/>
+      <page command="create" alias="popup" context="admin" background="true"/>
     </playwright>
 
     <playwright>

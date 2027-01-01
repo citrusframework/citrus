@@ -18,8 +18,9 @@ package org.citrusframework.openapi.random;
 
 import java.util.List;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import com.fasterxml.jackson.databind.node.TextNode;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -44,33 +45,32 @@ public class OasRandomConfigurationTest {
         randomConfiguration = RandomConfiguration.RANDOM_CONFIGURATION;
     }
 
-    @Test
-    public void testGetGeneratorForDateFormat() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = FORMAT_DATE;
+    private static Schema schema(String type, String format) {
+        var schema = new OpenApi30SchemaImpl();
+        schema.setType(type);
+        schema.setFormat(format);
+        return schema;
+    }
 
+    private void assertGeneratorHandles(Schema schema) {
         RandomGenerator generator = randomConfiguration.getGenerator(schema);
         assertNotNull(generator);
         assertTrue(generator.handles(schema));
+    }
+
+    @Test
+    public void testGetGeneratorForDateFormat() {
+        assertGeneratorHandles(schema(TYPE_STRING, FORMAT_DATE));
     }
 
     @Test
     public void testGetGeneratorForDateTimeFormat() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = FORMAT_DATE_TIME;
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, FORMAT_DATE_TIME));
     }
 
     @Test
     public void testGenerateDateTimeUsesRfc3339Format() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = FORMAT_DATE_TIME;
+        Schema schema = schema(TYPE_STRING, FORMAT_DATE_TIME);
 
         RandomContext mockContext = mock(RandomContext.class);
         RandomModelBuilder mockBuilder = mock(RandomModelBuilder.class);
@@ -83,133 +83,70 @@ public class OasRandomConfigurationTest {
 
     @Test
     public void testGetGeneratorForUUIDFormat() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = FORMAT_UUID;
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, FORMAT_UUID));
     }
 
     @Test
     public void testGetGeneratorForEmailFormat() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = "email";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, "email"));
     }
 
     @Test
     public void testGetGeneratorForURIFormat() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = "uri";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, "uri"));
     }
 
     @Test
     public void testGetGeneratorForHostnameFormat() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = "hostname";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, "hostname"));
     }
 
     @Test
     public void testGetGeneratorForIPv4Format() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = "ipv4";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, "ipv4"));
     }
 
     @Test
     public void testGetGeneratorForIPv6Format() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-        schema.format = "ipv6";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, "ipv6"));
     }
 
     @Test
     public void testGetGeneratorForBooleanType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_BOOLEAN;
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_BOOLEAN, null));
     }
 
     @Test
     public void testGetGeneratorForStringType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = TYPE_STRING;
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema(TYPE_STRING, null));
     }
 
     @Test
     public void testGetGeneratorForNumberType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = "number";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema("number", null));
     }
 
     @Test
     public void testGetGeneratorForObjectType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = "object";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema("object", null));
     }
 
     @Test
     public void testGetGeneratorForArrayType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = "array";
-
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema("array", null));
     }
 
     @Test
     public void testGetGeneratorForEnum() {
-        OasSchema schema = new Oas30Schema();
-        schema.enum_ = List.of("value1", "value2");
+        var schema = new OpenApi30SchemaImpl();
+        schema.setEnum(List.of(TextNode.valueOf("value1"), TextNode.valueOf("value2")));
 
-        RandomGenerator generator = randomConfiguration.getGenerator(schema);
-        assertNotNull(generator);
-        assertTrue(generator.handles(schema));
+        assertGeneratorHandles(schema);
     }
 
     @Test
     public void testGetGeneratorForNullSchema() {
-        OasSchema schema = new Oas30Schema();
+        Schema schema = new OpenApi30SchemaImpl();
         RandomGenerator generator = randomConfiguration.getGenerator(schema);
         assertNotNull(generator);
         assertSame(generator, RandomGenerator.NOOP_RANDOM_GENERATOR);

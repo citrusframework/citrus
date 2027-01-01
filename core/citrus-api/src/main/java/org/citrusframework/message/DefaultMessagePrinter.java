@@ -162,13 +162,14 @@ public class DefaultMessagePrinter implements MessagePrinter {
         }
 
         String printable = MessagePayloadUtils.prettyPrint(payload.trim());
-        int maxLength = CitrusLogSettings.getMessagePayloadMaxLength();
-        if (printable.length() > maxLength) {
-            printable = printable.substring(0, maxLength) + "\n ... (truncated at " + maxLength + " chars)";
+        if (logModifier != null) {
+            // mask before truncating, because a secret that has been cut may not be recognized
+            printable = logModifier.mask(printable);
         }
 
-        if (logModifier != null) {
-            return logModifier.mask(printable);
+        int maxLength = CitrusLogSettings.getMessagePayloadMaxLength();
+        if (printable != null && printable.length() > maxLength) {
+            printable = printable.substring(0, maxLength) + "\n ... (truncated at " + maxLength + " chars)";
         }
 
         return printable;

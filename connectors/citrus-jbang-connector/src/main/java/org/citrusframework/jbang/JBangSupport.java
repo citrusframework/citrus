@@ -24,21 +24,27 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -58,6 +64,10 @@ public class JBangSupport implements ProcessLauncher {
     private static final Logger LOG = LoggerFactory.getLogger(JBangSupport.class);
 
     public static final int OK_EXIT_CODE = 0;
+
+    /** Arguments that need no quotes in a POSIX shell and in cmd.exe */
+    private static final Pattern SHELL_SAFE_ARG = Pattern.compile("[\\w@%+=:,./-]+");
+    private static final Pattern CMD_SAFE_ARG = Pattern.compile("[\\w@%+=:,./\\\\-]+");
 
     private static Path installDir;
 
@@ -87,9 +97,15 @@ public class JBangSupport implements ProcessLauncher {
         JBangSupport jbang = new JBangSupport();
 
         if (!initialized.getAndSet(true)) {
-            detectJBang(jbang);
-            Arrays.stream(JBangSettings.getTrustUrls())
-                    .forEach(jbang::trust);
+            try {
+                detectJBang(jbang);
+                Arrays.stream(JBangSettings.getTrustUrls())
+                        .forEach(jbang::trust);
+            } catch (RuntimeException e) {
+                // report the same problem again on next usage instead of running with a broken JBang setup
+                initialized.set(false);
+                throw e;
+            }
         }
 
         return jbang;
@@ -275,6 +291,9 @@ public class JBangSupport implements ProcessLauncher {
             result = jbang.getVersion();
             if (result.getProcess().exitValue() == OK_EXIT_CODE) {
                 LOG.debug("Using JBang v{}", result.getOutput());
+            } else {
+                throw new CitrusRuntimeException("Failed to run JBang after download. Exit code: %d, output: %s"
+                        .formatted(result.getProcess().exitValue(), result.getOutput()));
             }
         } else {
             throw new CitrusRuntimeException("Missing JBang installation on host - make sure to install JBang");
@@ -286,7 +305,7 @@ public class JBangSupport implements ProcessLauncher {
 
         Path installPath = Paths.get(System.getProperty("user.home")).toAbsolutePath().resolve(".jbang").toAbsolutePath();
 
-        if (installPath.resolve(homePath).toFile().exists()) {
+        if (isInstalled(installPath.resolve(homePath))) {
             LOG.info("Using local JBang in {}", installPath);
             installDir = installPath.resolve(homePath);
             return;
@@ -322,6 +341,37 @@ public class JBangSupport implements ProcessLauncher {
         installDir = installPath.resolve(homePath);
     }
 
+    /**
+     * Checks that the given JBang home directory provides the JBang executable.
+     */
+    static boolean isInstalled(Path jBangHome) {
+        return isInstalled(jBangHome, IS_OS_WINDOWS, IS_OS_CYGWIN);
+    }
+
+    static boolean isInstalled(Path jBangHome, boolean windows, boolean cygwin) {
+        return Files.isRegularFile(getInstalledExecutable(jBangHome, windows, cygwin));
+    }
+
+    private static Path getInstalledExecutable(Path jBangHome) {
+        return getInstalledExecutable(jBangHome, IS_OS_WINDOWS, IS_OS_CYGWIN);
+    }
+
+    static Path getInstalledExecutable(Path jBangHome, boolean windows, boolean cygwin) {
+        Path bin = jBangHome.resolve("bin");
+        if (windows && !cygwin) {
+            Path powerShellScript = bin.resolve("jbang.ps1");
+            if (Files.isRegularFile(powerShellScript)) {
+                return powerShellScript;
+            }
+            Path commandScript = bin.resolve("jbang.cmd");
+            if (Files.isRegularFile(commandScript)) {
+                return commandScript;
+            }
+            return powerShellScript;
+        }
+        return bin.resolve("jbang");
+    }
+
     private ProcessAndOutput getVersion() {
         return execute(jBang("version"), null, null, null);
     }
@@ -344,33 +394,194 @@ public class JBangSupport implements ProcessLauncher {
      * @return JBang command with given arguments.
      */
     private static List<String> jBang(Map<String, String> systemProperties, List<String> classpathEntries, List<String> args) {
-        String jBangExecutable = getJBangExecutable();
-        List<String> command = new ArrayList<>();
-        if (jBangExecutable.endsWith(".cmd")) {
-            command.add("cmd.exe");
-            command.add("/c");
-        } else if (jBangExecutable.contains("/cygdrive") || IS_OS_CYGWIN) {
-            command.add("/bin/bash");
-            command.add("-c");
-        } else {
-            command.add("sh");
-            command.add("-c");
+        return getJBangCommand(getJBangExecutable(), systemProperties, classpathEntries, args, IS_OS_WINDOWS, IS_OS_CYGWIN);
+    }
+
+    static List<String> getJBangCommand(String jBangExecutable, Map<String, String> systemProperties,
+            List<String> classpathEntries, List<String> args, boolean windows, boolean cygwin) {
+        boolean quoted = isFullyQuoted(jBangExecutable);
+        String path = quoted ? jBangExecutable.substring(1, jBangExecutable.length() - 1) : jBangExecutable;
+
+        if (windows && !cygwin && path.toLowerCase(Locale.ENGLISH).endsWith(".ps1")) {
+            List<String> arguments = new ArrayList<>();
+            systemProperties.forEach((key, value) -> arguments.add("-D%s=%s".formatted(key, value)));
+            classpathEntries.forEach(entry -> arguments.add("--cp=%s".formatted(entry)));
+            args.stream().map(JBangSupport::unquote).forEach(arguments::add);
+
+            Optional<Path> cmdFallback = findCmdFallback(path, arguments);
+            if (cmdFallback.isPresent()) {
+                return getJBangCommand(cmdFallback.get().toString(), systemProperties, classpathEntries, args, true, false);
+            }
+
+            StringBuilder wrapper = new StringBuilder("$global:ProgressPreference = 'SilentlyContinue'; try { & ");
+            wrapper.append("'").append(escapePowerShellSingleQuotes(path)).append("'");
+            for (String argument : arguments) {
+                wrapper.append(' ').append(quotePowerShellArgument(argument));
+            }
+            wrapper.append(" } catch { [Console]::Error.WriteLine($_); $global:LASTEXITCODE = 1 } finally { if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }");
+
+            String encodedCommand = Base64.getEncoder().encodeToString(
+                    wrapper.toString().getBytes(StandardCharsets.UTF_16LE));
+
+            List<String> command = new ArrayList<>();
+            command.add("powershell.exe");
+            command.add("-NoLogo");
+            command.add("-NoProfile");
+            command.add("-NonInteractive");
+            command.add("-ExecutionPolicy");
+            command.add("Bypass");
+            command.add("-EncodedCommand");
+            command.add(encodedCommand);
+            return command;
         }
 
-        String jBangCommand = jBangExecutable + " " + getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
-                + args.stream().map(JBangSupport::quoteArg).collect(Collectors.joining(" "));
-        command.add(jBangCommand);
+        boolean cmd = getShellCommand(path, windows, cygwin).contains("cmd.exe");
+        String jBangArgs = getSystemPropertyArgs(systemProperties) + getClasspathEntries(classpathEntries)
+                + args.stream().map(arg -> quoteArg(arg, cmd)).collect(Collectors.joining(" "));
+        return getCommand(jBangExecutable, jBangArgs, windows, cygwin);
+    }
+
+    /**
+     * Finds the jbang.cmd script next to the given PowerShell script, when the arguments need it. JBang generates a
+     * second command to run a script. Its PowerShell version loses double quotes and breaks on typographic quotes,
+     * its cmd.exe version keeps them.
+     */
+    private static Optional<Path> findCmdFallback(String powerShellScript, List<String> arguments) {
+        if (arguments.stream().noneMatch(argument -> argument.matches("(?s).*[\"\u2018\u2019\u201A\u201B].*"))) {
+            return Optional.empty();
+        }
+
+        return Optional.of(Path.of(powerShellScript).resolveSibling("jbang.cmd")).filter(Files::isRegularFile);
+    }
+
+    /**
+     * Removes the quotes of an already fully quoted argument, as a shell does.
+     */
+    private static String unquote(String argument) {
+        if (!isFullyQuoted(argument)) {
+            return argument;
+        }
+
+        String value = argument.substring(1, argument.length() - 1);
+        return argument.startsWith("\"") ? value.replace("\\\"", "\"") : value;
+    }
+
+    /**
+     * Quotes an argument for the command line of a Windows process. A double quote is written as two double quotes, so
+     * cmd.exe and Windows PowerShell, which both only count double quotes, see the whole argument as quoted.
+     */
+    private static String quoteWindowsArgument(String argument) {
+        StringBuilder quoted = new StringBuilder("\"");
+        int backslashes = 0;
+        for (char character : argument.toCharArray()) {
+            if (character == '"') {
+                // backslashes in front of a double quote must be doubled
+                quoted.append("\\".repeat(backslashes)).append('"');
+            }
+            backslashes = character == '\\' ? backslashes + 1 : 0;
+            quoted.append(character);
+        }
+        return quoted.append("\\".repeat(backslashes)).append('"').toString();
+    }
+
+    private static String escapePowerShellNativeArgument(String argument) {
+        boolean needsQuoting = argument.isEmpty() || argument.chars()
+                .anyMatch(c -> c == '"' || Character.isWhitespace(c) || Character.isSpaceChar(c));
+        return needsQuoting ? quoteWindowsArgument(argument) : argument;
+    }
+
+    private static String escapePowerShellSingleQuotes(String argument) {
+        StringBuilder escaped = new StringBuilder(argument.length());
+        for (int i = 0; i < argument.length(); i++) {
+            char character = argument.charAt(i);
+            if (character == '\'' || character == 0x2018 || character == 0x2019
+                    || character == 0x201A || character == 0x201B) {
+                escaped.append(character).append(character);
+            } else {
+                escaped.append(character);
+            }
+        }
+        return escaped.toString();
+    }
+
+    private static String quotePowerShellArgument(String argument) {
+        return "'" + escapePowerShellSingleQuotes(escapePowerShellNativeArgument(argument)) + "'";
+    }
+
+    /**
+     * Gets the shell command that runs the given JBang executable. Quotes the executable when its path contains
+     * whitespace, so the shell does not split the path. The arguments must be quoted already.
+     */
+    static List<String> getCommand(String jBangExecutable, String jBangArgs, boolean windows, boolean cygwin) {
+        boolean quoted = isFullyQuoted(jBangExecutable);
+        String path = quoted ? jBangExecutable.substring(1, jBangExecutable.length() - 1) : jBangExecutable;
+
+        List<String> command = new ArrayList<>(getShellCommand(path, windows, cygwin));
+        if (!quoted && path.chars().noneMatch(Character::isWhitespace)) {
+            command.add(jBangExecutable + " " + jBangArgs);
+        } else if (command.contains("cmd.exe")) {
+            // cmd.exe removes the first and the last quote of a command that starts with a quote, so add an extra pair
+            command.add("\"\"" + path + "\" " + jBangArgs + "\"");
+        } else if (!windows && (quoted || path.contains("\\ "))) {
+            // keep the quotes of the user, as the shell expands variables in double quotes
+            command.add(jBangExecutable + " " + jBangArgs);
+        } else {
+            // use single quotes, so the shell takes the path literally
+            command.add("'" + path.replace("'", "'\\''") + "' " + jBangArgs);
+        }
+
+        if (windows && !command.contains("cmd.exe")) {
+            command.add(escapeForWindowsProcess(command.remove(command.size() - 1)));
+        }
 
         return command;
     }
 
     /**
+     * Escapes a shell command, so a shell on Windows (Git for Windows, MSYS2, Cygwin) receives it unchanged.
+     * By default, Java does not escape double quotes inside a process argument on Windows. The shell then removes them
+     * and splits the command at the spaces. These shells also read two backslashes inside an argument as one.
+     */
+    private static String escapeForWindowsProcess(String shellCommand) {
+        if ("false".equalsIgnoreCase(System.getProperty("jdk.lang.Process.allowAmbiguousCommands"))) {
+            // Java escapes double quotes in this mode
+            return shellCommand;
+        }
+
+        // Java always doubles the backslashes at the end of the argument
+        return shellCommand.replaceAll("\\\\(?!\\\\*\\z)", "\\\\\\\\").replace("\"", "\\\"");
+    }
+
+    /**
+     * Gets the shell that is able to run the given JBang executable.
+     */
+    static List<String> getShellCommand(String jBangExecutable, boolean windows, boolean cygwin) {
+        if (jBangExecutable.endsWith(".cmd")) {
+            return List.of("cmd.exe", "/c");
+        }
+
+        if (windows && !cygwin) {
+            // let cmd.exe resolve a plain command name, so it finds both jbang.exe and jbang.cmd on the PATH
+            boolean plainName = !jBangExecutable.contains("/") && !jBangExecutable.contains("\\");
+            if (plainName || jBangExecutable.toLowerCase(Locale.ENGLISH).matches(".*\\.(exe|cmd|bat)")) {
+                return List.of("cmd.exe", "/c");
+            }
+        }
+
+        if (jBangExecutable.contains("/cygdrive") || cygwin) {
+            return List.of("/bin/bash", "-c");
+        }
+
+        return List.of("sh", "-c");
+    }
+
+    /**
      * Quotes a single command argument for the shell invocation, so that arguments containing whitespace
-     * reach the JBang application as one single argument instead of being split by the shell. Arguments
+     * or other characters that are special to the shell reach the JBang application as one single argument instead of being split by the shell. Arguments
      * that are already fully quoted are left unchanged. Characters that stay special inside double quotes
      * in a POSIX shell are escaped.
      */
-    private static String quoteArg(String arg) {
+    private static String quoteArg(String arg, boolean cmd) {
         if (arg == null) {
             return "";
         }
@@ -379,15 +590,16 @@ public class JBangSupport implements ProcessLauncher {
             return "\"\"";
         }
 
-        boolean fullyQuoted = arg.length() >= 2
-                && ((arg.startsWith("\"") && arg.endsWith("\"")) || (arg.startsWith("'") && arg.endsWith("'")));
-        if (fullyQuoted) {
+        if (isFullyQuoted(arg)) {
             return arg;
         }
 
-        boolean needsQuoting = arg.chars().anyMatch(Character::isWhitespace);
-        if (!needsQuoting) {
+        if ((cmd ? CMD_SAFE_ARG : SHELL_SAFE_ARG).matcher(arg).matches()) {
             return arg;
+        }
+
+        if (cmd) {
+            return quoteWindowsArgument(arg);
         }
 
         StringBuilder escaped = new StringBuilder();
@@ -400,6 +612,11 @@ public class JBangSupport implements ProcessLauncher {
         }
 
         return "\"" + escaped.toString() + "\"";
+    }
+
+    private static boolean isFullyQuoted(String value) {
+        return value.length() >= 2
+                && ((value.startsWith("\"") && value.endsWith("\"")) || (value.startsWith("'") && value.endsWith("'")));
     }
 
     /**
@@ -451,18 +668,17 @@ public class JBangSupport implements ProcessLauncher {
             return jBangExecutable;
         }
 
-        String jbangScript = IS_OS_CYGWIN || !IS_OS_WINDOWS ? "jbang" : "jbang.cmd";
         if (installDir != null) {
-            return installDir.resolve("bin/%s".formatted(jbangScript)).toString();
+            return getInstalledExecutable(installDir).toString();
         }
 
-        return  jbangScript;
+        return "jbang";
     }
 
     /**
      * Extract JBang download.zip to install directory.
      */
-    private static void unzip(Path downloadZip, Path installPath) throws IOException {
+    static void unzip(Path downloadZip, Path installPath) throws IOException {
         ZipInputStream zis = new ZipInputStream(new FileInputStream(downloadZip.toFile()));
         ZipEntry zipEntry = zis.getNextEntry();
         while (zipEntry != null) {
@@ -482,7 +698,9 @@ public class JBangSupport implements ProcessLauncher {
                 // write file content
                 Files.copy(zis, filePath, StandardCopyOption.REPLACE_EXISTING);
 
-                if ("jbang".equals(filePath.getFileName().toString())) {
+                // Windows file systems do not support Posix permissions
+                if ("jbang".equals(filePath.getFileName().toString())
+                        && Files.getFileAttributeView(filePath, PosixFileAttributeView.class) != null) {
                     Files.setPosixFilePermissions(filePath, PosixFilePermissions.fromString("rwxr--r--"));
                 }
             }

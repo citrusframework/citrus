@@ -44,6 +44,21 @@ public class TestFlowReporterSettings {
     private static final String REPORT_HISTORY_ENV = "CITRUS_TEST_FLOW_REPORT_HISTORY";
     private static final String REPORT_HISTORY_DEFAULT = Boolean.TRUE.toString();
 
+    @CitrusConfigProperty(description = "Mask secrets in the flow reports in the same way as in the log output", type = "java.lang.Boolean", defaultValue = "true")
+    private static final String REPORT_MASK_PROPERTY = "citrus.test.flow.report.mask";
+    private static final String REPORT_MASK_ENV = "CITRUS_TEST_FLOW_REPORT_MASK";
+    private static final String REPORT_MASK_DEFAULT = Boolean.TRUE.toString();
+
+    @CitrusConfigProperty(description = "Add the result rows of SQL queries to the flow reports", type = "java.lang.Boolean", defaultValue = "true")
+    private static final String REPORT_SQL_ROWS_PROPERTY = "citrus.test.flow.report.sql.rows";
+    private static final String REPORT_SQL_ROWS_ENV = "CITRUS_TEST_FLOW_REPORT_SQL_ROWS";
+    private static final String REPORT_SQL_ROWS_DEFAULT = Boolean.TRUE.toString();
+
+    @CitrusConfigProperty(description = "Add the test variables that a test action sets to the flow reports", type = "java.lang.Boolean", defaultValue = "true")
+    private static final String REPORT_VARIABLES_PROPERTY = "citrus.test.flow.report.variables";
+    private static final String REPORT_VARIABLES_ENV = "CITRUS_TEST_FLOW_REPORT_VARIABLES";
+    private static final String REPORT_VARIABLES_DEFAULT = Boolean.TRUE.toString();
+
     /**
      * Get the report output data format.
      */
@@ -95,5 +110,29 @@ public class TestFlowReporterSettings {
     public static boolean isHistoryEnabled() {
         return Boolean.parseBoolean(System.getProperty(REPORT_HISTORY_PROPERTY,  System.getenv(REPORT_HISTORY_ENV) != null ?
                 System.getenv(REPORT_HISTORY_ENV) : REPORT_HISTORY_DEFAULT));
+    }
+
+    /**
+     * Get setting to determine if secrets in the flow reports are masked.
+     */
+    public static boolean isMaskEnabled() {
+        return Boolean.parseBoolean(System.getProperty(REPORT_MASK_PROPERTY,  System.getenv(REPORT_MASK_ENV) != null ?
+                System.getenv(REPORT_MASK_ENV) : REPORT_MASK_DEFAULT));
+    }
+
+    /**
+     * Get setting to determine if the flow reports show the result rows of SQL queries.
+     */
+    public static boolean isSqlRowsEnabled() {
+        return Boolean.parseBoolean(System.getProperty(REPORT_SQL_ROWS_PROPERTY,  System.getenv(REPORT_SQL_ROWS_ENV) != null ?
+                System.getenv(REPORT_SQL_ROWS_ENV) : REPORT_SQL_ROWS_DEFAULT));
+    }
+
+    /**
+     * Get setting to determine if the flow reports show the test variables that a test action sets.
+     */
+    public static boolean isVariablesEnabled() {
+        return Boolean.parseBoolean(System.getProperty(REPORT_VARIABLES_PROPERTY,  System.getenv(REPORT_VARIABLES_ENV) != null ?
+                System.getenv(REPORT_VARIABLES_ENV) : REPORT_VARIABLES_DEFAULT));
     }
 }

@@ -24,7 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,6 +68,8 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -127,7 +129,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -140,15 +142,18 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               },
               {
                 "name": "send",
-                "path": "actions.1.send"
+                "path": "actions.1.send",
+                "status": "SUCCESS"
               },
               {
                 "name": "receive",
-                "path": "actions.2.receive"
+                "path": "actions.2.receive",
+                "status": "SUCCESS"
               }
             ]
           }
@@ -191,7 +196,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -204,11 +209,13 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               },
               {
                 "name": "sequence",
                 "path": "actions.1.sequence",
+                "status": "SUCCESS",
                 "actions": [
                   {
                     "name": "send",
@@ -261,7 +268,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -280,11 +287,13 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               },
               {
                 "name": "sequence",
                 "path": "actions.1.sequence",
+                "status": "FAILURE",
                 "error": "This went totally wrong!",
                 "actions": [
                   {
@@ -341,7 +350,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -354,11 +363,13 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               },
               {
                 "name": "iterate",
                 "path": "actions.1.iterate",
+                "status": "SUCCESS",
                 "iterations": [
                   {
                     "name": "0",
@@ -402,7 +413,7 @@ public class TestFlowReporterTest {
         metaInfo.setAuthor("theAuthor");
         metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
 
-        Map<String, Object> parameters = new HashMap<>();
+        Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("foo", "bar");
         parameters.put("baz", "baz");
 
@@ -424,7 +435,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -433,12 +444,12 @@ public class TestFlowReporterTest {
               "className": "FooTest",
               "parameters": [
                 {
-                  "name": "baz",
-                  "value": "baz"
-                },
-                {
                   "name": "foo",
                   "value": "bar"
+                },
+                {
+                  "name": "baz",
+                  "value": "baz"
                 }
               ],
               "result": "SUCCESS",
@@ -447,7 +458,8 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               }
             ]
           }
@@ -487,7 +499,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -506,20 +518,72 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               },
               {
                 "name": "send",
-                "path": "actions.1.send"
+                "path": "actions.1.send",
+                "status": "SUCCESS"
               },
               {
                 "name": "receive",
                 "path": "actions.2.receive",
+                "status": "FAILURE",
                 "error": "Something went completely wrong"
               }
             ]
           }
         ]""");
+    }
+
+    @Test
+    public void shouldWriteValidReportsForNamesAndErrorsWithQuotes() throws IOException {
+        withReportDirectory("flow-report-quoted-text", reportDirectory -> {
+            String testName = "row ([1] \"first, {second}\") \t\u0001";
+            String error = "expected \"first name\" but was \"Hello, big {world: [1, 2]}\" in \"C:\\\"\nsecond line";
+            TestResult result = TestResult.failed(testName, "FooTest", new CitrusRuntimeException(error));
+            TestResults results = new TestResults();
+            results.addResult(result);
+
+            when(test.getName()).thenReturn(testName);
+            when(test.getTestResult()).thenReturn(result);
+            when(test.getActionIndex(echo)).thenReturn(0);
+
+            TestFlowReporter reporter = new TestFlowReporter();
+            reporter.onTestStart(test);
+            reporter.onTestActionStart(test, echo);
+            reporter.onTestActionFailed(test, echo, new CitrusRuntimeException(error));
+            reporter.onTestFailure(test, result.getCause());
+            reporter.generate(results);
+
+            List<Path> reportFiles = listReportFiles(reportDirectory).stream()
+                    .filter(path -> path.getFileName().toString().endsWith("-flow.json"))
+                    .toList();
+            assertThat(reportFiles).hasSize(1);
+
+            JsonNode fileReport = JsonMapper.shared().readTree(Files.readString(reportFiles.get(0)));
+            JsonNode report = JsonMapper.shared().readTree(reporter.getJsonReport());
+            for (JsonNode entry : List.of(fileReport.isArray() ? fileReport.get(0) : fileReport, report.get(0))) {
+                assertThat(entry.at("/name").asString()).isEqualTo(testName);
+                assertThat(entry.at("/result/name").asString()).isEqualTo(testName);
+                assertThat(entry.at("/result/errorMessage").asString()).isEqualTo(error);
+                assertThat(entry.at("/actions/0/error").asString()).isEqualTo(error);
+            }
+        });
+    }
+
+    @Test
+    public void shouldGetValidJsonReportForSeveralTests() {
+        TestFlowReporter reporter = new TestFlowReporter();
+        reporter.getFlowReport().getOrCreateNew("firstTest");
+        reporter.getFlowReport().getOrCreateNew("secondTest");
+        reporter.getFlowReport().getOrCreateNew("thirdTest");
+
+        JsonNode report = JsonMapper.shared().readTree(reporter.getJsonReport());
+
+        assertThat(report.valueStream().map(entry -> entry.get("name").asString()))
+                .containsExactlyInAnyOrder("firstTest", "secondTest", "thirdTest");
     }
 
     @Test
@@ -557,7 +621,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -570,17 +634,20 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               }
             ],
             "finally": [
               {
                 "name": "send",
-                "path": "finally.0.send"
+                "path": "finally.0.send",
+                "status": "SUCCESS"
               },
               {
                 "name": "receive",
                 "path": "finally.1.receive",
+                "status": "FAILURE",
                 "error": "Failed to stop container"
               }
             ]
@@ -629,7 +696,7 @@ public class TestFlowReporterTest {
         reporter.onTestEnd(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -642,19 +709,22 @@ public class TestFlowReporterTest {
             "beforeTest": [
               {
                 "name": "echo",
-                "path": "beforeTest.0.echo"
+                "path": "beforeTest.0.echo",
+                "status": "SUCCESS"
               }
             ],
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               }
             ],
             "afterTest": [
               {
                 "name": "echo",
-                "path": "afterTest.0.echo"
+                "path": "afterTest.0.echo",
+                "status": "SUCCESS"
               }
             ]
           }
@@ -712,13 +782,16 @@ public class TestFlowReporterTest {
           beforeTest:
           - name: "echo"
             path: "beforeTest.0.echo"
+            status: "SUCCESS"
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           afterTest:
           - name: "echo"
             path: "afterTest.0.echo"
-        """, reporter.getYamlReport());
+            status: "SUCCESS"
+        """, withoutTimes(reporter.getYamlReport()));
     }
 
     @Test
@@ -756,7 +829,7 @@ public class TestFlowReporterTest {
         reporter.onTestEnd(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -769,13 +842,15 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               }
             ],
             "afterTest": [
               {
                 "name": "echo",
                 "path": "afterTest.0.echo",
+                "status": "FAILURE",
                 "error": "Purge failed"
               }
             ]
@@ -798,7 +873,7 @@ public class TestFlowReporterTest {
         testCase.execute(context);
         testCase.finish(context);
 
-        assertThat(reporter.getJsonReport())
+        assertThat(withoutTimes(reporter.getJsonReport()))
                 .contains("\"path\": \"actions.0.echo\"")
                 .contains("\"finally\": [")
                 .contains("\"path\": \"finally.0.echo\"")
@@ -849,7 +924,7 @@ public class TestFlowReporterTest {
         reporter.onTestSuccess(test);
 
         reporter.generate(results);
-        assertThat(reporter.getJsonReport()).isEqualToNormalizingNewlines("""
+        assertThat(withoutTimes(reporter.getJsonReport())).isEqualToNormalizingNewlines("""
         [
           {
             "name": "fooTest",
@@ -862,11 +937,13 @@ public class TestFlowReporterTest {
             "actions": [
               {
                 "name": "echo",
-                "path": "actions.0.echo"
+                "path": "actions.0.echo",
+                "status": "SUCCESS"
               },
               {
                 "name": "send",
                 "path": "actions.1.send",
+                "status": "SUCCESS",
                 "message": {
                   "headers": [
                     {
@@ -890,6 +967,7 @@ public class TestFlowReporterTest {
               {
                 "name": "receive",
                 "path": "actions.2.receive",
+                "status": "SUCCESS",
                 "message": {
                   "headers": [
                     {
@@ -958,11 +1036,14 @@ public class TestFlowReporterTest {
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           - name: "send"
             path: "actions.1.send"
+            status: "SUCCESS"
           - name: "receive"
             path: "actions.2.receive"
-        """, reporter.getYamlReport());
+            status: "SUCCESS"
+        """, withoutTimes(reporter.getYamlReport()));
     }
     @Test
     public void shouldGetYamlReportWithContainers() {
@@ -1010,14 +1091,16 @@ public class TestFlowReporterTest {
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           - name: "sequence"
             path: "actions.1.sequence"
+            status: "SUCCESS"
             actions:
             - name: "send"
               path: "actions.1.sequence.actions.0.send"
             - name: "receive"
               path: "actions.1.sequence.actions.1.receive"
-        """, reporter.getYamlReport());
+        """, withoutTimes(reporter.getYamlReport()));
     }
 
     @Test
@@ -1073,8 +1156,10 @@ public class TestFlowReporterTest {
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           - name: "sequence"
             path: "actions.1.sequence"
+            status: "FAILURE"
             error: |
               This went totally wrong!
             actions:
@@ -1082,7 +1167,7 @@ public class TestFlowReporterTest {
               path: "actions.1.sequence.actions.0.send"
             - name: "receive"
               path: "actions.1.sequence.actions.1.receive"
-        """, reporter.getYamlReport());
+        """, withoutTimes(reporter.getYamlReport()));
     }
 
 
@@ -1134,8 +1219,10 @@ public class TestFlowReporterTest {
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           - name: "iterate"
             path: "actions.1.iterate"
+            status: "SUCCESS"
             iterations:
             - name: "0"
               path: "actions.1.iterate"
@@ -1151,7 +1238,7 @@ public class TestFlowReporterTest {
                 path: "actions.1.iterate.actions.2.send"
               - name: "receive"
                 path: "actions.1.iterate.actions.3.receive"
-        """, reporter.getYamlReport());
+        """, withoutTimes(reporter.getYamlReport()));
     }
 
     @Test
@@ -1161,7 +1248,7 @@ public class TestFlowReporterTest {
         metaInfo.setAuthor("theAuthor");
         metaInfo.setStatus(TestCaseMetaInfo.Status.FINAL);
 
-        Map<String, Object> parameters = new HashMap<>();
+        Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("foo", "bar");
         parameters.put("baz", "baz");
 
@@ -1189,16 +1276,17 @@ public class TestFlowReporterTest {
             name: "fooTest"
             className: "FooTest"
             parameters:
-              name: "baz"
-              value: "baz"
-              name: "foo"
-              value: "bar"
+              - name: "foo"
+                value: "bar"
+              - name: "baz"
+                value: "baz"
             result: "SUCCESS"
             duration: 2000
           actions:
           - name: "echo"
             path: "actions.0.echo"
-        """, reporter.getYamlReport());
+            status: "SUCCESS"
+        """, withoutTimes(reporter.getYamlReport()));
     }
 
     @Test
@@ -1251,13 +1339,16 @@ public class TestFlowReporterTest {
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           - name: "send"
             path: "actions.1.send"
+            status: "SUCCESS"
           - name: "receive"
             path: "actions.2.receive"
+            status: "FAILURE"
             error: |
               Something went completely wrong
-        """, reporter.getYamlReport());
+        """, withoutTimes(reporter.getYamlReport()));
     }
 
     @Test
@@ -1305,14 +1396,17 @@ public class TestFlowReporterTest {
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           finally:
           - name: "send"
             path: "finally.0.send"
+            status: "SUCCESS"
           - name: "receive"
             path: "finally.1.receive"
+            status: "FAILURE"
             error: |
               Failed to stop container
-        """, reporter.getYamlReport());
+        """, withoutTimes(reporter.getYamlReport()));
     }
 
     @Test
@@ -1369,8 +1463,10 @@ public class TestFlowReporterTest {
           actions:
           - name: "echo"
             path: "actions.0.echo"
+            status: "SUCCESS"
           - name: "send"
             path: "actions.1.send"
+            status: "SUCCESS"
             message:
               headers:
                 - name: "citrus_message_id"
@@ -1384,6 +1480,7 @@ public class TestFlowReporterTest {
                 Hello from Citrus!
           - name: "receive"
             path: "actions.2.receive"
+            status: "SUCCESS"
             message:
               headers:
                 - name: "citrus_message_id"
@@ -1395,7 +1492,7 @@ public class TestFlowReporterTest {
               headerData: []
               payload: |
                 Citrus rocks!
-        """.formatted(messageSent.getId(), messageSent.getHeader(MessageHeaders.TIMESTAMP), messageReceived.getId(), messageReceived.getHeader(MessageHeaders.TIMESTAMP)), reporter.getYamlReport());
+        """.formatted(messageSent.getId(), messageSent.getHeader(MessageHeaders.TIMESTAMP), messageReceived.getId(), messageReceived.getHeader(MessageHeaders.TIMESTAMP)), withoutTimes(reporter.getYamlReport()));
     }
 
     @Test
@@ -1819,8 +1916,8 @@ public class TestFlowReporterTest {
 
             String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
 
-            assertThat(json.replaceAll("\\s+", " "))
-                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\", \"error\": \"nested went wrong\"");
+            assertThat(withoutTimes(json).replaceAll("\\s+", " "))
+                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\", \"status\": \"FAILURE\", \"error\": \"nested went wrong\"");
             assertThat(jsonSection(json, "failedAction"))
                     .contains("\"name\": \"receive\"")
                     .contains("\"path\": \"actions.0.sequence.actions.1.receive\"");
@@ -2483,8 +2580,8 @@ public class TestFlowReporterTest {
 
             String json = Files.readString(reportDirectory.resolve("MyTest-flow.json"));
 
-            assertThat(json.replaceAll("\\s+", " "))
-                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\", \"error\": \"nested went wrong\"");
+            assertThat(withoutTimes(json).replaceAll("\\s+", " "))
+                    .contains("\"path\": \"actions.0.sequence.actions.1.receive\", \"status\": \"FAILURE\", \"error\": \"nested went wrong\"");
             assertThat(jsonSection(json, "failedAction"))
                     .contains("\"name\": \"receive\"")
                     .contains("\"path\": \"actions.0.sequence.actions.1.receive\"");
@@ -2518,10 +2615,10 @@ public class TestFlowReporterTest {
             reporter.onTestSuccess(test);
             reporter.generate(results);
 
-            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json")).replaceAll("\\s+", " ");
+            String json = withoutTimes(Files.readString(reportDirectory.resolve("MyTest-flow.json"))).replaceAll("\\s+", " ");
 
             assertThat(json)
-                    .contains("\"path\": \"actions.0.iterate.actions.1.receive\", \"error\": \"iteration failed\"");
+                    .contains("\"path\": \"actions.0.iterate.actions.1.receive\", \"status\": \"FAILURE\", \"error\": \"iteration failed\"");
             assertThat(json.substring(json.indexOf("\"path\": \"actions.0.iterate.actions.3.receive\"")))
                     .doesNotContain("\"error\"");
         });
@@ -2555,7 +2652,7 @@ public class TestFlowReporterTest {
             reporter.onTestSuccess(test);
             reporter.generate(results);
 
-            String json = Files.readString(reportDirectory.resolve("MyTest-flow.json")).replaceAll("\\s+", " ");
+            String json = withoutTimes(Files.readString(reportDirectory.resolve("MyTest-flow.json"))).replaceAll("\\s+", " ");
 
             int firstIteration = json.indexOf("\"path\": \"actions.0.iterate.actions.1.receive\"");
             int secondIteration = json.indexOf("\"path\": \"actions.0.iterate.actions.3.receive\"");
@@ -2656,6 +2753,11 @@ public class TestFlowReporterTest {
         when(resource.getOutputTail(Mockito.anyInt())).thenReturn(outputTail);
         when(resource.getOutput()).thenReturn(output);
         return resource;
+    }
+
+    /** Removes the start time and the duration of all steps, because they are different in each run. */
+    private static String withoutTimes(String report) {
+        return report.replaceAll(",?\\R *\"?startTime\"?: \"[^\"]+\",?\\R *\"?duration\"?: \\d+", "");
     }
 
     /**

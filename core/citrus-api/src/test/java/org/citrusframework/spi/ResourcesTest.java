@@ -31,8 +31,18 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.net.URLClassLoader;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +72,78 @@ public class ResourcesTest {
         fileWithContentUri = new URI(baseFolderUri + "FileWithContent.json");
         fileWithoutContentUri = new URI(baseFolderUri + "FileWithoutContent.txt");
         nonExistingFileUri = new URI(baseFolderUri + "NonExistingFile.txt");
+    }
+
+    @Test
+    void classpathJarStreamSurvivesAnotherClassLoaderClosing(@TempDir Path tempDir) throws IOException {
+        Path jar = tempDir.resolve("schemas.jar");
+        String entry = "schemas/test.xsd";
+        String content = "<schema/>";
+        try (var out = new JarOutputStream(Files.newOutputStream(jar))) {
+            out.putNextEntry(new JarEntry(entry));
+            out.write(content.getBytes(StandardCharsets.UTF_8));
+        }
+
+        URL[] classpath = {jar.toUri().toURL()};
+        ClassLoader previous = Thread.currentThread().getContextClassLoader();
+        try (var reader = new URLClassLoader(classpath, null)) {
+            Thread.currentThread().setContextClassLoader(reader);
+            try (InputStream schema = Resources.fromClasspath(entry).getInputStream()) {
+                try (var sibling = new URLClassLoader(classpath, null);
+                     InputStream siblingSchema = sibling.getResourceAsStream(entry)) {
+                    assertNotNull(siblingSchema);
+                }
+                assertEquals(content, new String(schema.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        } finally {
+            Thread.currentThread().setContextClassLoader(previous);
+        }
+    }
+
+    @Test
+    void classpathJarStreamReleasesJarWhenCallerDoesNotClose() throws IOException {
+        String entry = "schemas/test.xsd";
+        String content = "<schema/>";
+        AtomicBoolean jarReleased = new AtomicBoolean();
+
+        URL jarUrl = URL.of(URI.create("jar:file:/schemas.jar!/" + entry), new URLStreamHandler() {
+            @Override
+            protected URLConnection openConnection(URL url) {
+                return new URLConnection(url) {
+                    @Override
+                    public void connect() {
+                        // nothing to connect to
+                    }
+
+                    @Override
+                    public InputStream getInputStream() {
+                        return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)) {
+                            @Override
+                            public void close() {
+                                jarReleased.set(true);
+                            }
+                        };
+                    }
+                };
+            }
+        });
+
+        ClassLoader previous = Thread.currentThread().getContextClassLoader();
+        try {
+            Thread.currentThread().setContextClassLoader(new ClassLoader(null) {
+                @Override
+                protected URL findResource(String name) {
+                    return entry.equals(name) ? jarUrl : null;
+                }
+            });
+
+            InputStream neverClosed = Resources.fromClasspath(entry).getInputStream();
+
+            assertTrue(jarReleased.get());
+            assertEquals(content, new String(neverClosed.readAllBytes(), StandardCharsets.UTF_8));
+        } finally {
+            Thread.currentThread().setContextClassLoader(previous);
+        }
     }
 
     @Test

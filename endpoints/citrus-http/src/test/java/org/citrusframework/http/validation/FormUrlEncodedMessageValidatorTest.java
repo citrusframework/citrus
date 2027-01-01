@@ -49,7 +49,7 @@ public class FormUrlEncodedMessageValidatorTest extends AbstractUnitTest {
                 <action>/form-test</action>
                 <controls>
                     <control name="password">
-                        <value>s!cr!t</value>
+                        <value>changeit</value>
                     </control>
                     <control name="username">
                         <value>test</value>
@@ -61,7 +61,30 @@ public class FormUrlEncodedMessageValidatorTest extends AbstractUnitTest {
     public void testValidateMessagePayload() {
         Message controlMessage = new DefaultMessage(expectedFormData);
 
-        Message receivedMessage = new DefaultMessage("password=s%21cr%21t&username=test")
+        Message receivedMessage = new DefaultMessage("password=changeit&username=test")
+                                        .setHeader(HttpMessageHeaders.HTTP_CONTENT_TYPE, "application/x-www-form-urlencoded")
+                                        .setHeader(HttpMessageHeaders.HTTP_REQUEST_URI, "/form-test");
+
+        validator.validateMessage(receivedMessage, controlMessage, context, Collections.singletonList(validationContext));
+    }
+
+    @Test
+    public void testValidateMessagePayloadWithEmptyFormValue() {
+        Message controlMessage = new DefaultMessage("""
+                <form-data xmlns="http://www.citrusframework.org/schema/http/message">
+                    <content-type>application/x-www-form-urlencoded</content-type>
+                    <action>/form-test</action>
+                    <controls>
+                        <control name="password">
+                            <value>changeit</value>
+                        </control>
+                        <control name="remember">
+                            <value></value>
+                        </control>
+                    </controls>
+                </form-data>""");
+
+        Message receivedMessage = new DefaultMessage("password=changeit&remember=")
                                         .setHeader(HttpMessageHeaders.HTTP_CONTENT_TYPE, "application/x-www-form-urlencoded")
                                         .setHeader(HttpMessageHeaders.HTTP_REQUEST_URI, "/form-test");
 
@@ -72,7 +95,7 @@ public class FormUrlEncodedMessageValidatorTest extends AbstractUnitTest {
     public void testValidationError() {
         Message controlMessage = new DefaultMessage(expectedFormData);
 
-        Message receivedMessage = new DefaultMessage("password=s%21cr%21t&username=other")
+        Message receivedMessage = new DefaultMessage("password=changeit&username=other")
                 .setHeader(HttpMessageHeaders.HTTP_CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .setHeader(HttpMessageHeaders.HTTP_REQUEST_URI, "/form-test");
 
@@ -84,7 +107,7 @@ public class FormUrlEncodedMessageValidatorTest extends AbstractUnitTest {
     public void testValidationErrorMissingFormAction() {
         Message controlMessage = new DefaultMessage(expectedFormData);
 
-        Message receivedMessage = new DefaultMessage("password=s%21cr%21t&username=test");
+        Message receivedMessage = new DefaultMessage("password=changeit&username=test");
 
         Assertions.assertThrows(ValidationException.class, () ->
                 validator.validateMessage(receivedMessage, controlMessage, context, Collections.singletonList(validationContext)));

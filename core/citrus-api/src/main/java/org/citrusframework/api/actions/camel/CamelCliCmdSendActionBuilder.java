@@ -20,6 +20,7 @@ import java.util.Map;
 
 import org.citrusframework.TestAction;
 import org.citrusframework.spi.Resource;
+import org.citrusframework.validation.ValidationProcessor;
 
 public interface CamelCliCmdSendActionBuilder<T extends TestAction, B extends CamelCliCmdSendActionBuilder<T, B>>
         extends CamelCliActionBuilderBase<T, B> {
@@ -63,4 +64,24 @@ public interface CamelCliCmdSendActionBuilder<T extends TestAction, B extends Ca
     B withArgs(String... args);
 
     B reply(boolean reply);
+
+    /**
+     * Saves the reply message body as a test variable. Implicitly waits for the reply.
+     */
+    B saveReply(String variable);
+
+    /**
+     * Verifies the reply message body with the given expected body. Implicitly waits for the reply.
+     */
+    B verifyReply(String expected);
+
+    /**
+     * Verifies the reply message body with the expected body loaded from given resource. Implicitly waits for the reply.
+     */
+    B verifyReply(Resource expected);
+
+    /**
+     * Verifies the reply message with given validation processor. Implicitly waits for the reply.
+     */
+    B verifyReply(ValidationProcessor validationProcessor);
 }

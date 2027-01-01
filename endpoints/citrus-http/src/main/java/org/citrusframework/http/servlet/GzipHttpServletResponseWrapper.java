@@ -85,11 +85,11 @@ public class GzipHttpServletResponseWrapper extends HttpServletResponseWrapper {
 
     @Override
     public PrintWriter getWriter() throws IOException {
-        if (outputStream != null) {
-            throw new IllegalStateException("Response output stream already defined");
-        }
-
         if (printWriter == null) {
+            if (outputStream != null) {
+                throw new IllegalStateException("Response output stream already defined");
+            }
+
             outputStream = new GzipServletOutputStream(origResponse);
             printWriter = new PrintWriter(new OutputStreamWriter(outputStream, getResponse().getCharacterEncoding()));
         }

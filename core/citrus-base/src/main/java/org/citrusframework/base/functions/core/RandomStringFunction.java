@@ -23,6 +23,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.InvalidFunctionUsageException;
+import org.citrusframework.functions.FunctionInvocation;
+import org.citrusframework.functions.FunctionInvocation.Argument;
 import org.citrusframework.functions.ParameterizedFunction;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
@@ -79,20 +81,24 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
      * Static random number generator aware string generating method.
      */
     public static String getRandomString(int numberOfLetters, char[] alphabet, boolean includeNumbers, int minNumberOfLetters) {
+        if (minNumberOfLetters > -1) {
+            numberOfLetters = ThreadLocalRandom.current()
+                .nextInt(minNumberOfLetters, numberOfLetters + 1);
+        }
+
+        if (numberOfLetters <= 0) {
+            return "";
+        }
+
         StringBuilder builder = new StringBuilder();
 
-        int upperRange = alphabet.length - 1;
+        int upperRange = alphabet.length;
 
         // make sure first character is not a number
         builder.append(alphabet[random.nextInt(upperRange)]);
 
         if (includeNumbers) {
             upperRange += NUMBERS.length;
-        }
-
-        if (minNumberOfLetters > -1) {
-            numberOfLetters = ThreadLocalRandom.current()
-                .nextInt(minNumberOfLetters, numberOfLetters + 1);
         }
 
         for (int i = 1; i < numberOfLetters; i++) {
@@ -117,6 +123,12 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
         MIXED, UPPERCASE, LOWERCASE
     }
 
+    @FunctionInvocation({
+            @Argument(name = "length", required = true, schema = "{\"type\":\"integer\",\"minimum\":0,\"maximum\":2147483647}"),
+            @Argument(name = "notationMethod", defaultJson = "\"MIXED\"", schema = "{\"type\":\"string\"}"),
+            @Argument(name = "includeNumbers", schema = "{\"type\":\"string\"}"),
+            @Argument(name = "minNumberOfLetters", schema = "{\"type\":\"integer\",\"minimum\":-2147483648,\"maximum\":2147483647}")
+    })
     public static class Parameters implements ParameterizedFunction.FunctionParameters {
 
         private int length;
@@ -158,7 +170,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return length;
         }
 
-        @SchemaProperty(required = true, description = "Defines the length of the generated string.")
+        @SchemaProperty(position = 0, required = true, description = "Defines the length of the generated string.")
         public void setLength(int length) {
             this.length = length;
         }
@@ -167,6 +179,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return includeNumbers;
         }
 
+        @SchemaProperty(position = 2, description = "When enabled the generated string includes numbers.")
         public void setIncludeNumbers(boolean includeNumbers) {
             this.includeNumbers = includeNumbers;
         }
@@ -175,7 +188,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return minNumberOfLetters;
         }
 
-        @SchemaProperty(description = "Number of letters that must be part of the generated string.")
+        @SchemaProperty(position = 3, description = "Number of letters that must be part of the generated string.")
         public void setMinNumberOfLetters(int minNumberOfLetters) {
             this.minNumberOfLetters = minNumberOfLetters;
         }
@@ -184,7 +197,7 @@ public class RandomStringFunction implements ParameterizedFunction<RandomStringF
             return notationMethod;
         }
 
-        @SchemaProperty(description = "The notation method to use.")
+        @SchemaProperty(position = 1, description = "The notation method to use.")
         public void setNotationMethod(NotationMethod notationMethod) {
             this.notationMethod = notationMethod;
         }

@@ -53,10 +53,11 @@ public class CliCmdSendTest extends AbstractXmlActionTest {
         Assertions.assertEquals("CamelCliCmdSendTest", result.getName());
         Assertions.assertEquals("Christoph", result.getMetaInfo().getAuthor());
         Assertions.assertEquals(TestCaseMetaInfo.Status.FINAL, result.getMetaInfo().getStatus());
-        Assertions.assertEquals(7L, result.getActionCount());
+        Assertions.assertEquals(9L, result.getActionCount());
         Assertions.assertEquals(CamelRunIntegrationAction.class, result.getTestAction(0).getClass());
         Assertions.assertEquals(CamelCmdSendAction.class, result.getTestAction(1).getClass());
         Assertions.assertEquals("camel:cli:cmd-send", result.getTestAction(1).getName());
+        Assertions.assertEquals("{\"GREETING\": \"HI\", \"COUNT\": 5}", context.getVariable("reply"));
     }
 
 }

@@ -252,7 +252,8 @@ public class MailMessageConverter implements MessageConverter<MimeMailMessage, M
      */
     protected BodyPart handleBinaryPart(MimePart mediaPart, String contentType) throws MessagingException {
         String contentId = mediaPart.getContentID() != null ? "(" + mediaPart.getContentID() + ")" : "";
-        return new BodyPart(mediaPart.getFileName() + contentId, contentType);
+        String fileName = StringUtils.hasText(mediaPart.getFileName()) ? mediaPart.getFileName() : "";
+        return new BodyPart(fileName + contentId, contentType);
     }
 
     /**
@@ -335,7 +336,8 @@ public class MailMessageConverter implements MessageConverter<MimeMailMessage, M
             try (BufferedReader reader = new BufferedReader(new StringReader(contentType))) {
                 String plainContentType = reader.readLine();
                 if (plainContentType != null && plainContentType.trim().endsWith(";")) {
-                    plainContentType = plainContentType.trim().substring(0, plainContentType.length() - 1);
+                    plainContentType = plainContentType.trim();
+                    plainContentType = plainContentType.substring(0, plainContentType.length() - 1);
                 }
 
                 return plainContentType;
@@ -358,7 +360,18 @@ public class MailMessageConverter implements MessageConverter<MimeMailMessage, M
         final String charsetPrefix = "charset=";
         if (org.apache.commons.lang3.StringUtils.contains(contentType, charsetPrefix)) {
             String charsetName = org.apache.commons.lang3.StringUtils.substringAfter(contentType, charsetPrefix);
-            return org.apache.commons.lang3.StringUtils.substringBefore(charsetName, ";");
+            charsetName = org.apache.commons.lang3.StringUtils.strip(org.apache.commons.lang3.StringUtils.substringBefore(charsetName, ";"));
+            if (charsetName.length() > 1
+                    && ((charsetName.startsWith("\"") && charsetName.endsWith("\""))
+                    || (charsetName.startsWith("'") && charsetName.endsWith("'")))) {
+                charsetName = charsetName.substring(1, charsetName.length() - 1).trim();
+            }
+
+            if (org.apache.commons.lang3.StringUtils.isBlank(charsetName)) {
+                return CitrusSettings.getFileEncoding();
+            }
+
+            return charsetName;
         } else {
             return CitrusSettings.getFileEncoding();
         }

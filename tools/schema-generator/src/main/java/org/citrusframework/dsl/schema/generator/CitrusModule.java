@@ -34,6 +34,7 @@ import com.fasterxml.classmate.AnnotationConfiguration;
 import com.fasterxml.classmate.ResolvedType;
 import com.fasterxml.classmate.members.ResolvedMethod;
 import com.github.victools.jsonschema.generator.CustomDefinition;
+import com.github.victools.jsonschema.generator.CustomDefinitionProviderV2;
 import com.github.victools.jsonschema.generator.MemberScope;
 import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.Module;
@@ -54,10 +55,16 @@ import org.citrusframework.api.yaml.ExamplesProvider;
 import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.dsl.schema.Catalog;
+import org.citrusframework.dsl.schema.TestActions;
 import org.citrusframework.util.StringUtils;
+import org.citrusframework.yaml.actions.ApplyTemplate;
+import org.citrusframework.yaml.actions.Receive;
+import org.citrusframework.yaml.actions.script.ScriptDefinitionType;
+import org.citrusframework.yaml.container.Template;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.BooleanNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -72,6 +79,8 @@ public class CitrusModule implements Module {
 
     private final AtomicBoolean blocked = new AtomicBoolean(false);
     private final InlineSchemaModule inlineSchemaModule = new InlineSchemaModule();
+    private final CustomDefinitionProviderV2 customDefinitionProvider = this::resolveCustomDefinition;
+    private final ThreadLocal<Set<Class<?>>> generatingRecursiveTypes = ThreadLocal.withInitial(HashSet::new);
 
     @Override
     public void applyToConfigBuilder(SchemaGeneratorConfigBuilder schemaGeneratorConfigBuilder) {
@@ -106,7 +115,7 @@ public class CitrusModule implements Module {
                                 return name;
                             }
                         }, it -> it))
-                .withCustomDefinitionProvider(this::resolveCustomDefinition);
+                .withCustomDefinitionProvider(customDefinitionProvider);
     }
 
     private static final Map<String, String> EXTERNAL_TYPE_DESCRIPTIONS = Map.of(
@@ -129,6 +138,12 @@ public class CitrusModule implements Module {
     }
 
     private void resolveTypeAttribute(ObjectNode schemaNode, TypeScope scope, SchemaGenerationContext schemaGenerationContext) {
+        if (scope.getType().getErasedType() == ApplyTemplate.class) {
+            ArrayNode alternatives = schemaNode.putArray("anyOf");
+            alternatives.addObject().putArray("required").add("name");
+            alternatives.addObject().putArray("required").add("file");
+        }
+
         SchemaType schemaType = scope.getContext().getTypeAnnotationConsideringHierarchy(scope.getType(), SchemaType.class);
         if (schemaType == null) {
             return;
@@ -189,13 +204,34 @@ public class CitrusModule implements Module {
     }
 
     private CustomDefinition resolveCustomDefinition(ResolvedType resolvedType, SchemaGenerationContext schemaGenerationContext) {
+        Class<?> recursiveType = resolvedType.getErasedType();
+        if (isSelfReferencingSchemaType(recursiveType)) {
+            Set<Class<?>> generatingTypes = generatingRecursiveTypes.get();
+            if (generatingTypes.contains(recursiveType)) {
+                return new CustomDefinition(JsonNodeFactory.instance.objectNode(),
+                        CustomDefinition.DefinitionType.ALWAYS_REF, CustomDefinition.AttributeInclusion.YES);
+            }
+
+            generatingTypes.add(recursiveType);
+            try {
+                ObjectNode definition = schemaGenerationContext.createStandardDefinition(resolvedType, customDefinitionProvider);
+                return new CustomDefinition(definition,
+                        CustomDefinition.DefinitionType.ALWAYS_REF, CustomDefinition.AttributeInclusion.YES);
+            } finally {
+                generatingTypes.remove(recursiveType);
+                if (generatingTypes.isEmpty()) {
+                    generatingRecursiveTypes.remove();
+                }
+            }
+        }
+
         if (blocked.compareAndSet(true, false)) {
             // avoid circular schema reference
             return null;
         }
 
         if (resolvedType.toString().startsWith("java.util.Map") ||
-                resolvedType.toString().equals("org.citrusframework.yaml.actions.script.ScriptDefinitionType") ||
+                resolvedType.getErasedType() == ScriptDefinitionType.class ||
                 resolvedType.toString().endsWith("BrowserBuilder") ||
                 resolvedType.toString().endsWith("EndpointBuilder") ||
                 resolvedType.toString().endsWith("EndpointsBuilder") ||
@@ -206,6 +242,12 @@ public class CitrusModule implements Module {
         }
 
         return null;
+    }
+
+    private static boolean isSelfReferencingSchemaType(Class<?> type) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .filter(method -> method.isAnnotationPresent(SchemaProperty.class) && method.getParameterCount() == 1)
+                .anyMatch(method -> method.getParameterTypes()[0].equals(type));
     }
 
     private static void copyPropertyMetadata(JsonNode source, ObjectNode target, String... keys) {
@@ -304,13 +346,24 @@ public class CitrusModule implements Module {
         return defaultValue;
     }
 
-    private boolean resolveRequired(MemberScope<?, ?> member){
+    private boolean resolveRequired(MemberScope<?, ?> member) {
+        Class<?> owner = member.getDeclaringType().getErasedType();
+        if ((owner == ApplyTemplate.class && "name".equals(member.getName()))
+                || (owner == Receive.class && "message".equals(member.getName()))
+                || (owner == Template.Parameter.class && "value".equals(member.getName()))) {
+            return false;
+        }
+
         return this.getSchemaPropertyAnnotation(member)
                 .map(SchemaProperty::required)
                 .orElse(Boolean.FALSE);
     }
 
-    private boolean resolveIgnore(MemberScope<?, ?> member){
+    private boolean resolveIgnore(MemberScope<?, ?> member) {
+        // The YAML loader also accepts setValue as an alias for setContent.
+        if (member.getDeclaringType().getErasedType() == ScriptDefinitionType.class && "value".equals(member.getName())) {
+            return false;
+        }
         return this.getSchemaPropertyAnnotation(member)
                 .map(schema -> schema.ignore() || ignoreFilter.test(schema))
                 .orElse(Boolean.TRUE);
@@ -341,6 +394,11 @@ public class CitrusModule implements Module {
                 jsonSchemaAttributesNode.put("$comment", String.join(",", comments));
             }
         }
+
+        this.getSchemaPropertyAnnotation(member)
+                .map(SchemaProperty::position)
+                .filter(position -> position >= 0)
+                .ifPresent(position -> jsonSchemaAttributesNode.put("x-position", position));
 
         Set<String> examples = new HashSet<>();
         this.getSchemaPropertyAnnotation(member)
@@ -475,6 +533,10 @@ public class CitrusModule implements Module {
 
         @Override
         public MethodScope createMethodScope(ResolvedMethod method, MemberScope.DeclarationDetails declarationDetails) {
+            // Use the same aggregate action definitions as the test root instead of the runtime supplier.
+            if (method.getDeclaringType().getErasedType() == Template.class && "setActions".equals(method.getName())) {
+                return new MethodScopeWrapper(method, declarationDetails, this, resolve(List.class, TestActions.class), "actions");
+            }
             return new CitrusModule.MethodScopeWrapper(method, declarationDetails, this);
         }
     }

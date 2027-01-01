@@ -22,7 +22,10 @@ import java.util.List;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.TypeDescription;
+import org.citrusframework.TestActionSourceLocations;
+import org.citrusframework.TestSourceLocation;
 import org.yaml.snakeyaml.constructor.Constructor;
+import org.yaml.snakeyaml.error.Mark;
 import org.yaml.snakeyaml.error.YAMLException;
 import org.yaml.snakeyaml.introspector.Property;
 import org.yaml.snakeyaml.nodes.MappingNode;
@@ -57,10 +60,43 @@ import org.yaml.snakeyaml.nodes.Tag;
  */
 public class CitrusYamlConstructor extends Constructor {
 
+    private String sourceFilePath;
+
     public CitrusYamlConstructor(Class<?> root, LoaderOptions loadingConfig) {
         super(root, loadingConfig);
 
         yamlClassConstructors.put(NodeId.mapping, new NameValueShorthandConstructMapping());
+    }
+
+    /**
+     * Sets the source file path reported along with action source locations.
+     */
+    public void setSourceFilePath(String sourceFilePath) {
+        this.sourceFilePath = sourceFilePath;
+    }
+
+    /**
+     * Gets the source file path reported along with action source locations.
+     */
+    public String getSourceFilePath() {
+        return sourceFilePath;
+    }
+
+    /**
+     * Registers the source location of each constructed test action with the
+     * {@link TestActionSourceLocations} registry, based on the action node's start mark.
+     */
+    @Override
+    protected Object constructObject(Node node) {
+        Object result = super.constructObject(node);
+        if (result instanceof TestActions testActions && testActions.get() != null) {
+            Mark mark = node.getStartMark();
+            if (mark != null) {
+                TestActionSourceLocations.register(testActions.get(),
+                        new TestSourceLocation(sourceFilePath, mark.getLine() + 1, mark.getColumn() + 1));
+            }
+        }
+        return result;
     }
 
     /**

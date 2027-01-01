@@ -83,6 +83,25 @@ public class FunctionUtilsTest extends UnitTestSupport {
     }
 
     @Test
+    public void testWithDelimitersInQuotedValue() {
+        assertEquals("a,,b", FunctionUtils.resolveFunction("citrus:concat('a,,b')", context));
+        assertEquals("a,  b", FunctionUtils.resolveFunction("citrus:concat('a,  b')", context));
+        assertEquals("a ,b", FunctionUtils.resolveFunction("citrus:concat('a ,b')", context));
+        assertEquals("a,\nb", FunctionUtils.resolveFunction("citrus:concat('a,\nb')", context));
+        assertEquals("a, b", FunctionUtils.resolveFunction("citrus:concat('a', ', ', 'b')", context));
+        assertEquals("a-b-c", FunctionUtils.resolveFunction("citrus:translate('a,b,c', ',', '-')", context));
+        assertEquals("a,,b,", FunctionUtils.resolveFunction("citrus:concat('a', ',,', 'b', ',')", context));
+        assertEquals("id,,name-x,  y", FunctionUtils.resolveFunction("citrus:concat('id,,name', '-', 'x,  y')", context));
+    }
+
+    @Test
+    public void testWithSingleQuoteValue() {
+        assertEquals("a'b", FunctionUtils.resolveFunction("citrus:concat(a, ', b)", context));
+        assertEquals("a'b", FunctionUtils.resolveFunction("citrus:concat('a', ', 'b')", context));
+        assertEquals("'a'", FunctionUtils.resolveFunction("citrus:concat(', a, ')", context));
+    }
+
+    @Test
     public void testEscapeJsonFunction() {
         assertEquals("{ \\\"name\\\": \\\"bond\\\" }", FunctionUtils.resolveFunction("citrus:escapeJson('{ \"name\": \"bond\" }')", context));
     }

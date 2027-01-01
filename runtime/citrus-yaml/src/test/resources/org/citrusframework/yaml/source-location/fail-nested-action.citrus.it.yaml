@@ -1,0 +1,11 @@
+name: FailNestedActionTest
+author: Test
+status: FINAL
+description: Nested action fails
+actions:
+  - sequential:
+      actions:
+        - echo:
+            message: "first"
+        - fail:
+            message: "boom"

@@ -38,7 +38,8 @@ public class CamelUnwatchIntegrationAction extends AbstractCamelCliAction {
 
     @Override
     public void doExecute(TestContext context) {
-        String name = context.replaceDynamicContentInString(integrationName);
+        String name = CamelIntegrationName.resolveContextName(
+                context.replaceDynamicContentInString(integrationName), context);
 
         if (!context.getVariables().containsKey(CamelIntegrationExitWatcher.CONTEXT_VARIABLE)) {
             logger.debug("No exit watcher found in test context - nothing to unwatch for integration '%s'".formatted(name));

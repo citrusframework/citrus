@@ -67,6 +67,7 @@ public class KafkaEndpointParserTest extends AbstractBeanDefinitionParserTest {
         assertEquals(StringDeserializer.class, kafkaEndpoint.getEndpointConfiguration().getKeyDeserializer());
         assertEquals(StringDeserializer.class, kafkaEndpoint.getEndpointConfiguration().getValueDeserializer());
         assertEquals(false, kafkaEndpoint.getEndpointConfiguration().useThreadSafeConsumer());
+        assertThat(kafkaEndpoint.getEndpointConfiguration().getMistypedKeyHeaderNames()).isEmpty();
 
         // 2nd message receiver
         kafkaEndpoint = endpoints.get("kafkaEndpoint2");
@@ -88,6 +89,8 @@ public class KafkaEndpointParserTest extends AbstractBeanDefinitionParserTest {
         assertEquals(IntegerDeserializer.class, kafkaEndpoint.getEndpointConfiguration().getKeyDeserializer());
         assertEquals(ByteArrayDeserializer.class, kafkaEndpoint.getEndpointConfiguration().getValueDeserializer());
         assertEquals(false, kafkaEndpoint.getEndpointConfiguration().useThreadSafeConsumer());
+        assertThat(kafkaEndpoint.getEndpointConfiguration().getMistypedKeyHeaderNames())
+                .containsExactly("CamelKafkaKey", "KafkaKey");
 
         // 3rd message receiver
         kafkaEndpoint = endpoints.get("kafkaEndpoint3");

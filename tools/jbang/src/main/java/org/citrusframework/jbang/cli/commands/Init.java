@@ -19,8 +19,10 @@ package org.citrusframework.jbang.cli.commands;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Set;
 
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.CommandResult;
@@ -30,13 +32,18 @@ import org.aesh.command.option.Option;
 import org.aesh.command.option.ParentCommand;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
+import org.citrusframework.jbang.cli.config.ConfigException;
+import org.citrusframework.jbang.cli.config.ConfigKeys;
 import org.citrusframework.util.ClassLoaderHelper;
 import org.citrusframework.util.FileUtils;
+import org.citrusframework.util.StringUtils;
 
 import static java.nio.file.Files.writeString;
 
 @CommandDefinition(name = "init", description = "Creates a new Citrus test", generateHelp = true)
 public class Init extends CitrusCommand {
+
+    private static final Set<String> KNOWN_TEMPLATE_EXTENSIONS = Set.of("feature", "java", "yaml", "xml", "groovy");
 
     @Argument(description = "Name of test file (or a github link)", paramLabel = "<file>", required = true)
     String file;
@@ -47,6 +54,9 @@ public class Init extends CitrusCommand {
     @Option(name = "force", description = "Overwrite existing files", hasValue = false, defaultValue = "false")
     boolean force;
 
+    @Option(name = "dsl", description = "Test DSL to use when file has no extension (yaml, xml, groovy, java)")
+    String dsl;
+
     @ParentCommand
     CitrusJBangMain parent;
 
@@ -56,6 +66,18 @@ public class Init extends CitrusCommand {
 
     public Init(CitrusJBangMain main) {
         super(main);
+    }
+
+    protected String getFile() {
+        return file;
+    }
+
+    protected String getDirectory() {
+        return directory;
+    }
+
+    protected boolean isForce() {
+        return force;
     }
 
     @Override
@@ -70,6 +92,9 @@ public class Init extends CitrusCommand {
     public CommandResult execute(CommandInvocation invocation) throws org.aesh.command.CommandException, InterruptedException {
         try {
             return result(call());
+        } catch (ConfigException | IllegalArgumentException e) {
+            printer().println("Error: %s".formatted(e.getMessage()));
+            return CommandResult.FAILURE;
         } catch (Exception e) {
             printer().println("Error: Failed to initialize test: %s %s".formatted(e.getClass().getName(), e.getMessage()));
             return CommandResult.FAILURE;
@@ -77,7 +102,9 @@ public class Init extends CitrusCommand {
     }
 
     int call() throws Exception {
-        String ext = FileUtils.getFileExtension(file);
+        String resolvedFile = resolveFileName();
+
+        String ext = FileUtils.getFileExtension(resolvedFile);
         try (InputStream is = ClassLoaderHelper.getClassLoader().getResourceAsStream("templates/" + ext + ".tmpl")) {
             if (is == null) {
                 printer().println("Error: Unsupported file type '%s' (supported types are: feature, java, yaml, xml, groovy)".formatted(ext));
@@ -85,7 +112,7 @@ public class Init extends CitrusCommand {
             }
 
             String content = FileUtils.readToString(is, StandardCharsets.UTF_8);
-            String name = FileUtils.getBaseName(FileUtils.getFileName(file));
+            String name = FileUtils.getBaseName(FileUtils.getFileName(resolvedFile));
 
             String targetDir = resolveTargetDirectory(directory);
             Path currentDir = Paths.get(".");
@@ -96,7 +123,7 @@ public class Init extends CitrusCommand {
                 return 1;
             }
 
-            File target = workingDir.resolve(file).toFile();
+            File target = workingDir.resolve(resolvedFile).toFile();
 
             if (target.exists() && !force) {
                 printer().println("Error: File already exists: %s (use --force to overwrite)".formatted(target.getPath()));
@@ -105,7 +132,12 @@ public class Init extends CitrusCommand {
 
             content = content.replaceFirst("\\{\\{ \\.Name }}", name);
 
-            writeString(target.toPath(), content);
+            Path targetPath = target.toPath();
+            Path targetParent = targetPath.getParent();
+            if (targetParent != null) {
+                Files.createDirectories(targetParent);
+            }
+            writeString(targetPath, content);
 
             // allow subclasses to add custom files or perform some validation tasks with the working directory
             initAdditionalFiles(workingDir);
@@ -115,6 +147,25 @@ public class Init extends CitrusCommand {
         }
 
         return 0;
+    }
+
+    String resolveFileName() {
+        String cliDsl = StringUtils.hasText(dsl) ? ConfigKeys.normalize(ConfigKeys.DSL, dsl) : null;
+
+        String fileName = FileUtils.getFileName(file);
+        int dot = fileName.lastIndexOf('.');
+        if (dot > 0 && KNOWN_TEMPLATE_EXTENSIONS.contains(fileName.substring(dot + 1))) {
+            return file;
+        }
+
+        String resolvedDsl = cliDsl != null
+                ? cliDsl
+                : getMain().getConfigStore().resolve(ConfigKeys.DSL, null, null);
+
+        if (StringUtils.hasText(resolvedDsl)) {
+            return file + "." + resolvedDsl;
+        }
+        return file;
     }
 
     private static Path getWorkingDir(String targetDir, Path currentDir) {

@@ -18,10 +18,10 @@ package org.citrusframework.openapi.random;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.citrusframework.openapi.OpenApiConstants;
 import org.citrusframework.openapi.OpenApiSpecification;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,26 +58,28 @@ public class RandomObjectGeneratorTest {
         when(contextMock.get(eq("OBJECT_STACK"), any())).thenReturn(new ArrayDeque<>());
     }
 
+    private static OpenApi30Schema objectSchema() {
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.setType(OpenApiConstants.TYPE_OBJECT);
+        return schema;
+    }
+
     @Test
     public void testHandlesObjectType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_OBJECT;
-
-        assertTrue(generator.handles(schema));
+        assertTrue(generator.handles(objectSchema()));
     }
 
     @Test
     public void testDoesNotHandleNonObjectType() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_STRING;
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.setType(OpenApiConstants.TYPE_STRING);
 
         assertFalse(generator.handles(schema));
     }
 
     @Test
     public void testGenerateObjectWithoutProperties() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_OBJECT;
+        OpenApi30Schema schema = objectSchema();
 
         generator.generateIntoContext(contextMock, schema);
 
@@ -86,11 +88,9 @@ public class RandomObjectGeneratorTest {
 
     @Test
     public void testGenerateObjectWithProperties() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_OBJECT;
-        schema.properties = new HashMap<>();
-        OasSchema propertySchema = new Oas30Schema();
-        schema.properties.put("property1", propertySchema);
+        OpenApi30Schema schema = objectSchema();
+        OpenApi30Schema propertySchema = new OpenApi30SchemaImpl();
+        schema.addProperty("property1", propertySchema);
 
         when(specificationMock.isGenerateOptionalFields()).thenReturn(true);
 
@@ -103,12 +103,10 @@ public class RandomObjectGeneratorTest {
 
     @Test
     public void testGenerateObjectWithRequiredProperties() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_OBJECT;
-        schema.properties = new HashMap<>();
-        OasSchema propertySchema = new Oas30Schema();
-        schema.properties.put("property1", propertySchema);
-        schema.required = singletonList("property1");
+        OpenApi30Schema schema = objectSchema();
+        OpenApi30Schema propertySchema = new OpenApi30SchemaImpl();
+        schema.addProperty("property1", propertySchema);
+        schema.setRequired(singletonList("property1"));
 
         when(specificationMock.isGenerateOptionalFields()).thenReturn(false);
 
@@ -121,12 +119,10 @@ public class RandomObjectGeneratorTest {
 
     @Test
     public void testGenerateObjectWithOptionalProperties() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_OBJECT;
-        schema.properties = new HashMap<>();
-        OasSchema propertySchema = new Oas30Schema();
-        schema.properties.put("property1", propertySchema);
-        schema.required = emptyList();
+        OpenApi30Schema schema = objectSchema();
+        OpenApi30Schema propertySchema = new OpenApi30SchemaImpl();
+        schema.addProperty("property1", propertySchema);
+        schema.setRequired(emptyList());
         when(specificationMock.isGenerateOptionalFields()).thenReturn(false);
         generator.generateIntoContext(contextMock, schema);
 
@@ -137,9 +133,8 @@ public class RandomObjectGeneratorTest {
 
     @Test
     public void testGenerateObjectWithRecursion() {
-        OasSchema schema = new Oas30Schema();
-        schema.type = OpenApiConstants.TYPE_OBJECT;
-        Deque<OasSchema> objectStack = new ArrayDeque<>();
+        OpenApi30Schema schema = objectSchema();
+        Deque<Schema> objectStack = new ArrayDeque<>();
         objectStack.push(schema);
 
         when(contextMock.get(eq("OBJECT_STACK"), any())).thenReturn(objectStack);

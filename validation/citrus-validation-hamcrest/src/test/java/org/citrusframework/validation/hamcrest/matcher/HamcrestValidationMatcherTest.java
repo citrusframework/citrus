@@ -72,6 +72,10 @@ public class HamcrestValidationMatcherTest extends AbstractUnitTest {
     }
     public Object[][] testData() {
         return new Object[][] {
+            new Object[]{ "foo", "Chemin de l'Apiculture 5", Collections.singletonList("equalTo('Chemin de l'Apiculture 5')") },
+            new Object[]{ "foo", "Chemin de l'Apiculture 5", Collections.singletonList("allOf(equalTo('Chemin de l'Apiculture 5'),matchesPattern('(.|\\s){1,35}'))") },
+            new Object[]{ "foo", "a,b (1 of 2)", Collections.singletonList("allOf(startsWith('a,b'),matchesPattern('(.*|\\s){1,12}'))") },
+            new Object[]{ "foo", "a,b", Collections.singletonList("is(equalTo('a,b'))") },
             new Object[]{ "foo", "value", Collections.singletonList("equalTo(value)") },
             new Object[]{ "foo", "value", Collections.singletonList("equalTo('value')") },
             new Object[]{ "foo", "value with ' quote", Collections.singletonList("equalTo('value with \\' quote')") },

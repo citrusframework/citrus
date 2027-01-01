@@ -16,8 +16,10 @@
 
 package org.citrusframework.base.validation.matcher.core;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import org.citrusframework.api.yaml.SchemaProperty;
 import org.citrusframework.api.yaml.SchemaType;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.context.TestContext;
@@ -25,7 +27,7 @@ import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.validation.matcher.CombinatorExpressionParser;
 import org.citrusframework.validation.matcher.ControlExpressionParser;
-import org.citrusframework.validation.matcher.ValidationMatcher;
+import org.citrusframework.validation.matcher.ParameterizedValidationMatcher;
 import org.citrusframework.validation.matcher.ValidationMatcherUtils;
 
 /**
@@ -35,7 +37,40 @@ import org.citrusframework.validation.matcher.ValidationMatcherUtils;
  * <p>Usage: {@code @not(contains('error'))@}</p>
  */
 @SchemaType(description = "Negates exactly one nested validation matcher expression.")
-public class NotValidationMatcher implements ValidationMatcher, ControlExpressionParser {
+public class NotValidationMatcher implements ParameterizedValidationMatcher<NotValidationMatcher.Parameters>, ControlExpressionParser {
+
+    @Override
+    public Parameters getParameters() {
+        return new Parameters();
+    }
+
+    @Override
+    public void validate(String fieldName, String value, Parameters controlParameters, TestContext context)
+            throws ValidationException {
+        validate(fieldName, value, controlParameters.getExpressions(), context);
+    }
+
+    /**
+     * Parameters for the not validation matcher.
+     */
+    public static class Parameters implements ParameterizedValidationMatcher.ControlParameters {
+
+        private List<String> expressions = new ArrayList<>();
+
+        @Override
+        public void configure(List<String> controlParameters, TestContext context) {
+            this.expressions = controlParameters;
+        }
+
+        public List<String> getExpressions() {
+            return expressions;
+        }
+
+        @SchemaProperty(position = 0, required = true, description = "Exactly one nested validation matcher expression to negate, e.g. contains('error').")
+        public void setExpressions(List<String> expressions) {
+            this.expressions = expressions;
+        }
+    }
 
     @Override
     public List<String> extractControlValues(String controlExpression, Character delimiter) {

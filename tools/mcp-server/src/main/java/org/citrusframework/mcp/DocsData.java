@@ -17,66 +17,33 @@
 package org.citrusframework.mcp;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import org.citrusframework.CitrusSettings;
-import org.citrusframework.spi.Resources;
-import org.citrusframework.util.FileUtils;
+import org.citrusframework.catalog.CitrusCatalogDocs;
+import org.citrusframework.catalog.DocInfo;
 
+/**
+ * CDI wrapper around {@link CitrusCatalogDocs} for use in the Quarkus MCP server.
+ */
 @ApplicationScoped
 public class DocsData {
 
-    public static final String CITRUS_MANUAL_DOC = "manual";
+    private final CitrusCatalogDocs docs = new CitrusCatalogDocs();
 
-    /**
-     * Gets all documentation file names.
-     */
+    public CitrusCatalogDocs getDocs() {
+        return docs;
+    }
+
     public List<String> getDocsIndex(String version) throws IOException {
-        String index = FileUtils.readToString(
-                Resources.fromClasspath(CITRUS_MANUAL_DOC + "/index.txt"), StandardCharsets.UTF_8);
-        return Arrays.asList(index.split("\n"));
+        return docs.getDocsIndex(version);
     }
 
-    /**
-     * Gets the documentation Ascii doc file content for the given component type and name search.
-     */
     public DocInfo getDocsPage(String kind, String searchKey, String version) throws IOException {
-        Optional<String> docFile = getDocsIndex(version).stream()
-                .filter(fileName -> fileName.contains(kind))
-                .filter(fileName -> fileName.contains(searchKey))
-                .findFirst();
-
-        if (docFile.isPresent()) {
-            String markdown = FileUtils.readToString(
-                    Resources.fromClasspath(CITRUS_MANUAL_DOC + "/" + docFile.get()));
-            return new DocInfo(docFile.get(), version, markdown);
-        }
-
-        return null;
+        return docs.getDocsPage(kind, searchKey, version);
     }
 
-    /**
-     * Gets a collection of best practices when writing Citrus tests.
-     */
     public List<String> getBestPractices() {
-        List<String> bestPractices = new ArrayList<>();
-
-        bestPractices.add("Set Citrus configuration properties in an application.properties file named: " + CitrusSettings.getApplicationPropertiesFile());
-        bestPractices.add("For Java test files use one of the file name pattern: " + CitrusSettings.getJavaTestFileNamePattern());
-        bestPractices.add("For YAML DSL test files use one of the file name pattern: " + CitrusSettings.getYamlTestFileNamePattern());
-        bestPractices.add("For XML DSL test files use one of the file name pattern: " + CitrusSettings.getXmlTestFileNamePattern());
-        bestPractices.add("For Groovy DSL test files use one of the file name pattern: " + CitrusSettings.getGroovyTestFileNamePattern());
-        bestPractices.add("Evaluate the usage of test variables for values that are used multiple times in a test");
-        bestPractices.add("When sending and receiving messages load large message payloads from a file resource");
-
-        return bestPractices;
-    }
-
-    public record DocInfo(String fileName, String version, String adoc) {
+        return docs.getBestPractices();
     }
 }

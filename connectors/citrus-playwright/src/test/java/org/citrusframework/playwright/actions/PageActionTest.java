@@ -16,7 +16,9 @@
 
 package org.citrusframework.playwright.actions;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 
 class PageActionTest {
@@ -63,6 +66,36 @@ class PageActionTest {
         new PageAction.Builder().newPage("dashboard").inContext("tenant").build().execute(context);
 
         assertTrue(browser.getPageAliases().contains("dashboard"));
+    }
+
+    @Test
+    void shouldCreateBackgroundPageWithoutSwitchingCurrentPage() {
+        browser.registerNewPage("first");
+        String before = browser.getCurrentPageAlias().orElseThrow();
+
+        new PageAction.Builder().newPage("background").background(true).build().execute(context);
+
+        assertTrue(browser.getPageAliases().contains("background"));
+        assertEquals(before, browser.getCurrentPageAlias().orElseThrow());
+    }
+
+    @Test
+    void shouldCreateBackgroundPageInNamedContextWithoutSwitchingContext() {
+        BrowserContext defaultContext = browser.getCurrentContext();
+        browser.createContext("tenant");
+        BrowserContext tenantContext = browser.findContext("tenant").orElseThrow();
+        browser.switchContext("default");
+        browser.registerNewPage("first");
+        String before = browser.getCurrentPageAlias().orElseThrow();
+
+        new PageAction.Builder().newPage("background").inContext("tenant").background(true).build().execute(context);
+
+        assertTrue(browser.getPageAliases().contains("background"));
+        assertEquals(before, browser.getCurrentPageAlias().orElseThrow());
+        assertSame(defaultContext, browser.currentContextIfAvailable().orElseThrow());
+        browser.switchPage("background");
+        assertSame(tenantContext, browser.currentContextIfAvailable().orElseThrow());
+        assertEquals("background", browser.getCurrentPageAlias().orElseThrow());
     }
 
     @Test

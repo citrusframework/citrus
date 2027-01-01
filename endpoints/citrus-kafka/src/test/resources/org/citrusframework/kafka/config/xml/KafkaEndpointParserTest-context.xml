@@ -25,6 +25,7 @@
                                topic="test"
                                partition="1"
                                consumer-group="citrus_group"
+                               mistyped-key-header-names="CamelKafkaKey, KafkaKey"
                                key-serializer="org.apache.kafka.common.serialization.IntegerSerializer"
                                key-deserializer="org.apache.kafka.common.serialization.IntegerDeserializer"
                                value-serializer="org.apache.kafka.common.serialization.ByteArraySerializer"

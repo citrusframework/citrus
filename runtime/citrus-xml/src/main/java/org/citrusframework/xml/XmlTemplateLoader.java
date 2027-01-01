@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import org.citrusframework.api.container.TemplateLoader;
-import org.citrusframework.api.xml.StringSource;
+import jakarta.xml.bind.JAXBElement;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.spi.ReferenceResolverAware;
@@ -53,9 +53,13 @@ public class XmlTemplateLoader implements TemplateLoader<org.citrusframework.con
     public org.citrusframework.container.Template load(String filePath) {
         try {
             Resource xmlSource = FileUtils.getFileResource(filePath);
-            Template template = jaxbContext.createUnmarshaller()
-                    .unmarshal(new StringSource(applyNamespace(FileUtils.readToString(xmlSource))), Template.class)
-                    .getValue();
+            Object result = XmlTestLoader.unmarshal(jaxbContext,
+                    applyNamespace(FileUtils.readToString(xmlSource)), filePath);
+            Object value = result instanceof JAXBElement<?> element ? element.getValue() : result;
+            if (!(value instanceof Template template)) {
+                throw new CitrusRuntimeException("Expected a template root element in XML template source '%s' but was '%s'"
+                        .formatted(filePath, value != null ? value.getClass().getSimpleName() : "null"));
+            }
             template.setReferenceResolver(referenceResolver);
             return template.build();
         } catch (JAXBException | IOException e) {

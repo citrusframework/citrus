@@ -27,7 +27,10 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 
+import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.base.report.TestFlowReporter;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.context.TestContextFactory;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.ValidationException;
 import org.citrusframework.playwright.support.MockPlaywrightBrowser;
@@ -195,5 +198,25 @@ class StorageActionTest {
         verify(browser.context()).storageState(captor.capture());
         assertNull(captor.getValue().indexedDB);
         assertNull(captor.getValue().credentials);
+    }
+
+    @Test
+    void shouldMaskValueInFlowReport() {
+        when(localStorage.getItem("token")).thenReturn("abc");
+        TestFlowReporter reporter = new TestFlowReporter();
+        context = TestContextFactory.newInstance().getObject();
+        context.getTestListeners().addTestListener(reporter);
+        context.getTestActionListeners().addTestActionListener(reporter);
+        PlaywrightBrowserScope.bind(browser, context);
+        DefaultTestCase test = new DefaultTestCase();
+        test.setName("StorageActionTest");
+        test.addTestAction(new StorageAction.Builder().local().read("token").variable("stored").build());
+
+        test.execute(context);
+        test.finish(context);
+
+        String report = reporter.getJsonReport().replaceAll("\\s", "");
+        assertTrue(report.contains("{\"name\":\"variables.stored\",\"value\":\"****\"}"), report);
+        assertEquals("abc", context.getVariable("stored"));
     }
 }

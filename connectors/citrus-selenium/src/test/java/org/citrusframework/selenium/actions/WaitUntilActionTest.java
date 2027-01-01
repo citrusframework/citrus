@@ -21,12 +21,15 @@ import java.util.Collections;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openqa.selenium.By;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.SearchContext;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -360,6 +363,18 @@ public class WaitUntilActionTest extends AbstractUnitTest {
     }
 
     @Test
+    public void testMissingWaitCondition() {
+        var e = Assertions.assertThrows(CitrusRuntimeException.class, () -> {
+            WaitUntilAction action = new WaitUntilAction.Builder()
+                    .browser(seleniumBrowser)
+                    .element("class-name", "clickable")
+                    .build();
+            action.execute(context);
+        });
+        Assertions.assertEquals("Missing wait condition - use one of visible, hidden, present, absent, clickable, text, url, title", e.getMessage());
+    }
+
+    @Test
     public void testUnsupportedWaitCondition() {
         var e = Assertions.assertThrows(CitrusRuntimeException.class, () -> {
         WaitUntilAction action =  new WaitUntilAction.Builder()
@@ -381,6 +396,65 @@ public class WaitUntilActionTest extends AbstractUnitTest {
                 .expected("Citrus")
                 .build();
         Assertions.assertEquals(action.getTimeout(), Long.valueOf(5000L));
+    }
+
+    @Test
+    public void testWaitForShadowRootElementToAppear() {
+        WebElement host = Mockito.mock(WebElement.class);
+        WebElement target = Mockito.mock(WebElement.class);
+        SearchContext shadowRoot = Mockito.mock(SearchContext.class);
+        when(webDriver.findElement(By.id("host")))
+                .thenThrow(new NoSuchElementException("Not found"))
+                .thenReturn(host);
+        when(host.getShadowRoot()).thenReturn(shadowRoot);
+        when(shadowRoot.findElement(By.cssSelector(".save"))).thenReturn(target);
+        when(target.isDisplayed()).thenReturn(true);
+
+        ElementLocator locator = ElementLocator.of("css-selector", ".save")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+        WaitUntilAction action = new WaitUntilAction.Builder()
+                .browser(seleniumBrowser)
+                .element(locator)
+                .present()
+                .timeout(10000L)
+                .build();
+        action.execute(context);
+
+        verify(webDriver, Mockito.times(2)).findElement(By.id("host"));
+        verify(shadowRoot).findElement(By.cssSelector(".save"));
+    }
+
+    @Test
+    public void testWaitRetriesOnStaleElementReference() {
+        when(webDriver.findElement(By.id("myButton")))
+                .thenThrow(new StaleElementReferenceException("stale"))
+                .thenReturn(element);
+
+        WaitUntilAction action = new WaitUntilAction.Builder()
+                .browser(seleniumBrowser)
+                .element("id", "myButton")
+                .visible()
+                .timeout(10000L)
+                .build();
+        action.execute(context);
+
+        verify(webDriver, Mockito.times(2)).findElement(By.id("myButton"));
+    }
+
+    @Test
+    public void testWaitForHiddenInShadowRootWhenHostIsMissing() {
+        when(webDriver.findElement(By.id("host"))).thenThrow(new NoSuchElementException("Not found"));
+
+        ElementLocator locator = ElementLocator.of("css-selector", ".save")
+                .withShadowRoot(ElementLocator.of("id", "host"));
+        WaitUntilAction action = new WaitUntilAction.Builder()
+                .browser(seleniumBrowser)
+                .element(locator)
+                .hidden()
+                .build();
+        action.execute(context);
+
+        verify(webDriver).findElement(By.id("host"));
     }
 
     @Test

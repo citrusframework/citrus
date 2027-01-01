@@ -174,9 +174,13 @@ public interface LevelLoader {
                     return;
                 }
                 final String key = fromPropertyName(n);
-                final String value = props.getProperty(n).toUpperCase();
+                final String value = props.getProperty(n);
+                if (value == null) {
+                    // removed after the names were listed, for example by another thread
+                    return;
+                }
                 try {
-                    result.put(key, ValidationReport.Level.valueOf(value));
+                    result.put(key, ValidationReport.Level.valueOf(value.toUpperCase()));
                 } catch (final Exception e) {
                     log.warn("Unable to load level {} from property with value '{}'.", key, value);
                 }

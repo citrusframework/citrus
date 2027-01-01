@@ -30,6 +30,7 @@ import org.citrusframework.testcontainers.actions.StartTestcontainersAction;
 import org.citrusframework.util.FileUtils;
 import org.citrusframework.util.PropertyUtils;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.containers.JdbcDatabaseContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.ext.ScriptUtils;
 import org.testcontainers.jdbc.JdbcDatabaseDelegate;
@@ -65,12 +66,31 @@ public class StartPostgreSQLAction extends StartTestcontainersAction<PostgreSQLC
                 try {
                     ScriptUtils.executeDatabaseScript(new JdbcDatabaseDelegate(getContainer(), ""), "init.sql", resolvedInitScript);
                 } catch (ScriptException e) {
-                    throw new CitrusRuntimeException("Failed to execute init script");
+                    throw new CitrusRuntimeException("Failed to execute init script", e);
+                } catch (ScriptUtils.UncategorizedScriptException e) {
+                    if (isDriverMissing(e)) {
+                        throw new CitrusRuntimeException("Failed to execute init script - " +
+                                "the init script of a PostgreSQL container needs the PostgreSQL JDBC driver on the classpath: " +
+                                "add the dependency org.postgresql:postgresql to the project, or with Citrus JBang add " +
+                                "'# deps: org.postgresql:postgresql:<version>' to the test or use the --dep option", e);
+                    }
+
+                    throw e;
                 }
             }
         } catch (IOException e) {
             throw new CitrusRuntimeException("Failed to read init script", e);
         }
+    }
+
+    private static boolean isDriverMissing(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof JdbcDatabaseContainer.NoDriverFoundException) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @Override

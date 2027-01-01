@@ -19,7 +19,9 @@ package org.citrusframework.playwright.endpoint;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
 import com.microsoft.playwright.options.HttpCredentials;
+import com.microsoft.playwright.options.Proxy;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -316,6 +318,17 @@ public class PlaywrightEndpointBuilder extends AbstractEndpointBuilder<Playwrigh
     }
 
     /**
+     * Supplies launch options for a browser launched by a remote WebSocket server per connection.
+     *
+     * @param options connect launch options
+     * @return this builder
+     */
+    public PlaywrightEndpointBuilder connectLaunchOptions(ConnectLaunchOptions options) {
+        endpoint.getEndpointConfiguration().setConnectLaunchOptions(options);
+        return this;
+    }
+
+    /**
      * Connects to a remote Chrome DevTools Protocol endpoint instead of launching locally.
      *
      * @param cdpEndpoint Chrome DevTools Protocol endpoint
@@ -346,6 +359,41 @@ public class PlaywrightEndpointBuilder extends AbstractEndpointBuilder<Playwrigh
     public PlaywrightEndpointBuilder contextOptions(Browser.NewContextOptions options) {
         endpoint.getEndpointConfiguration().setContextOptions(options);
         return this;
+    }
+
+    /**
+     * Supplies a network proxy for browser launches and contexts.
+     *
+     * @param proxy proxy configuration
+     * @return this builder
+     */
+    public PlaywrightEndpointBuilder proxy(Proxy proxy) {
+        endpoint.getEndpointConfiguration().setProxy(proxy);
+        return this;
+    }
+
+    /**
+     * Supplies a network proxy server for browser launches and contexts. The server URL
+     * must not contain user info; configure credentials with
+     * {@link #proxy(Proxy)} using {@code setUsername} and {@code setPassword}.
+     *
+     * @param server proxy server URL without credentials
+     * @return this builder
+     * @throws org.citrusframework.exceptions.CitrusRuntimeException when the server URL
+     * contains user info
+     */
+    public PlaywrightEndpointBuilder proxy(String server) {
+        if (server != null) {
+            try {
+                if (new java.net.URI(server).getRawUserInfo() != null) {
+                    throw new org.citrusframework.exceptions.CitrusRuntimeException(
+                            "Playwright proxy server must not contain credentials - use proxy(Proxy) with setUsername and setPassword");
+                }
+            } catch (java.net.URISyntaxException ignored) {
+                // leave malformed server strings for Playwright to report
+            }
+        }
+        return proxy(new Proxy(server));
     }
 
     /**

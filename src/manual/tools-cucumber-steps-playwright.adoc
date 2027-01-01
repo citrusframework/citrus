@@ -77,6 +77,24 @@ When user opens "https://example.com/login"
 
 Every value supports Citrus variables (`${baseUrl}/login`).
 
+=== Page lifecycle
+
+Create, select and close named pages. A background page is registered under its alias without
+switching to it; the current page and current context remain unchanged.
+
+[source,gherkin]
+----
+When user opens a new page as "popup"
+When user opens a new page as "popup" in context "tenant"
+When user opens a background page as "popup"
+When user opens a background page as "popup" in context "tenant"
+When user switches to page "popup"
+When user switches to page with index 1
+When user switches to page titled "Shop"
+When user switches to page whose url contains "/shop"
+When user closes page "popup"
+----
+
 [[steps-playwright-input]]
 === Element interaction
 

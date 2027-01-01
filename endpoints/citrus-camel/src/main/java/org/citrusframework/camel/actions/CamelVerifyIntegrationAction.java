@@ -69,14 +69,15 @@ public class CamelVerifyIntegrationAction extends AbstractCamelCliAction {
 
     @Override
     public void doExecute(TestContext context) {
-        String name = context.replaceDynamicContentInString(integrationName);
+        String requestedName = context.replaceDynamicContentInString(integrationName);
+        String name = CamelIntegrationName.resolveContextName(requestedName, context);
 
         logger.info("Verify Camel integration '%s' ...".formatted(name));
 
-        Long pid = verifyRouteStatus(name, context.replaceDynamicContentInString(phase), context);
+        CamelIntegrationName.Match match = verifyRouteStatus(name, context.replaceDynamicContentInString(phase), context);
 
         if (logMessage != null) {
-            verifyRouteLogs(pid, name, context.replaceDynamicContentInString(logMessage.trim()), context);
+            verifyRouteLogs(match.pid(), match.name(), context.replaceDynamicContentInString(logMessage.trim()), context);
         }
 
         logger.info("Successfully verified Camel integration '%s'".formatted(name));
@@ -127,51 +128,57 @@ public class CamelVerifyIntegrationAction extends AbstractCamelCliAction {
                         "has not printed message '%s' after %d attempts", name, message, maxAttempts)));
     }
 
-    private Long verifyRouteStatus(String name, String phase, TestContext context) {
+    private CamelIntegrationName.Match verifyRouteStatus(String name, String phase, TestContext context) {
         INTEGRATION_STATUS_LOG.info("Waiting for Camel integration '{}' to be in state '{}'", name, phase);
 
+        String statusName = name;
+        String pidKey = "%s:%s".formatted(name, CamelRunTestVariables.PID.suffix());
+        Long pid = context.getVariables().containsKey(pidKey) ? context.getVariable(pidKey, Long.class) : null;
+
         for (int i = 0; i < maxAttempts; i++) {
-            Long pid;
-            String pidKey = "%s:%s".formatted(name, CamelRunTestVariables.PID.suffix());
-            String processKeyPrefix = "%s:%s".formatted(name, CamelRunTestVariables.PROCESS.suffix());
-            if (context.getVariables().containsKey(pidKey)) {
-                pid = context.getVariable(pidKey, Long.class);
-            } else {
-                pid = findIntegrationByName(name);
-                context.setVariable(pidKey, pid);
+            if (pid == null) {
+                List<Map<String, String>> running = camelCli().getAll();
+                CamelIntegrationName.Match match = CamelIntegrationName.match(name, running);
+                if (match == null) {
+                    throw new CitrusRuntimeException(CamelIntegrationName.notFoundMessage(name, running));
+                }
+                pid = match.pid();
+                statusName = match.name();
+                context.setVariable("%s:%s".formatted(statusName, CamelRunTestVariables.PID.suffix()), pid);
             }
 
-            if (findProcessAndVerifyStatus(pid, name, phase)) {
-                return pid;
+            if (findProcessAndVerifyStatus(pid, statusName, phase)) {
+                return new CamelIntegrationName.Match(statusName, pid);
             }
 
+            String processKeyPrefix = "%s:%s".formatted(statusName, CamelRunTestVariables.PROCESS.suffix());
             String processKey = "%s:%d".formatted(processKeyPrefix, pid);
             if (context.getVariables().containsKey(processKey)) {
                 // check if process is still alive
                 ProcessAndOutput pao = context.getVariable(processKey, ProcessAndOutput.class);
                 if (!pao.getProcess().isAlive()) {
-                    logger.info("Failed to verify Camel integration '%s' - exit code %s".formatted(name, pao.getProcess().exitValue()));
+                    logger.info("Failed to verify Camel integration '%s' - exit code %s".formatted(statusName, pao.getProcess().exitValue()));
                     logger.info(pao.getOutput());
 
-                    throw new CitrusRuntimeException(String.format("Failed to verify Camel integration '%s' - exit code %s", name, pao.getProcess().exitValue()));
+                    throw new CitrusRuntimeException(String.format("Failed to verify Camel integration '%s' - exit code %s", statusName, pao.getProcess().exitValue()));
                 }
 
                 // Check if there is a descendant process for the process saved in test context
                 List<Long> descendants = pao.getDescendants();
                 for (Long descendantPid : descendants) {
                     // seems like there is descendant pid that should be verified
-                    if (findProcessAndVerifyStatus(descendantPid, name, phase)) {
+                    if (findProcessAndVerifyStatus(descendantPid, statusName, phase)) {
                         // Update pid in test context so upcoming checks can use the descendant pid
                         context.setVariable("%s:%d".formatted(processKeyPrefix, descendantPid), pao);
-                        return descendantPid;
+                        return new CamelIntegrationName.Match(statusName, descendantPid);
                     }
                 }
             } else {
-                logger.warn("Missing process and output for '{}:process:{}'", name, pid);
+                logger.warn("Missing process and output for '{}:process:{}'", statusName, pid);
             }
 
             logger.info("{}{}", System.lineSeparator(), camelCli().ps());
-            logger.info("Waiting for Camel integration '{}' to be in state '{}'- retry in {} ms", name, phase, delayBetweenAttempts);
+            logger.info("Waiting for Camel integration '{}' to be in state '{}'- retry in {} ms", statusName, phase, delayBetweenAttempts);
             try {
                 Thread.sleep(delayBetweenAttempts);
             } catch (InterruptedException e) {
@@ -181,14 +188,7 @@ public class CamelVerifyIntegrationAction extends AbstractCamelCliAction {
 
         throw new ActionTimeoutException((maxAttempts * delayBetweenAttempts),
                 new CitrusRuntimeException(String.format("Failed to verify Camel integration '%s' - " +
-                        "is not in state '%s' after %d attempts", name, phase, maxAttempts)));
-    }
-
-    private Long findIntegrationByName(String name) {
-        return camelCli().getAll().stream()
-                .filter(props -> name.equals(props.get("name")) && !props.getOrDefault("pid", "").isBlank())
-                .map(props -> Long.valueOf(props.get("pid"))).findFirst()
-                .orElseThrow(() -> new CitrusRuntimeException(String.format("Camel integration '%s' not found", name)));
+                        "is not in state '%s' after %d attempts", statusName, phase, maxAttempts)));
     }
 
     private boolean findProcessAndVerifyStatus(Long pid, String name, String phase) {

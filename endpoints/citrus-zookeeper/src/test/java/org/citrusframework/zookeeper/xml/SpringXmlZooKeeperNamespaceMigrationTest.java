@@ -188,8 +188,15 @@ class SpringXmlZooKeeperNamespaceMigrationTest {
                 }
             }
         } finally {
-            serverFactory.shutdown();
-            server.shutdown();
+            try {
+                serverFactory.shutdown();
+            } finally {
+                try {
+                    server.shutdown();
+                } finally {
+                    server.getTxnLogFactory().close();
+                }
+            }
         }
     }
 

@@ -94,6 +94,11 @@ public class Infra implements CamelActionBuilderWrapper<AbstractCamelAction.Buil
             builder.fixedPort(fixedPort);
         }
 
+        @SchemaProperty(description = "When enabled the test uses a running infra service that has been started with the Camel CLI, and does not stop it. Starts the service when it is not running.")
+        public void setReuse(boolean reuse) {
+            builder.reuse(reuse);
+        }
+
         @SchemaProperty(advanced = true, description = "When enabled the service output is saved into a log file.")
         public void setDumpServiceOutput(boolean enabled) {
             builder.dumpServiceOutput(enabled);

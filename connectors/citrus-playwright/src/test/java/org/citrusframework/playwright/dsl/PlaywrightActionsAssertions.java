@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Assertions shared by the XML and YAML loader tests for {@code playwright-actions.citrus.it}, so
@@ -132,6 +133,7 @@ public final class PlaywrightActionsAssertions {
         assertEquals(PageAction.Command.CREATE, create.getCommand());
         assertEquals("popup", create.getAlias());
         assertEquals("admin", create.getContextAlias());
+        assertTrue(create.isBackground());
 
         PageAction switchToIndex = (PageAction) result.getTestAction(13);
         assertEquals(PageAction.Command.SWITCH_INDEX, switchToIndex.getCommand());

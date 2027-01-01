@@ -20,18 +20,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.file.Path;
 import java.util.Map;
 
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.endpoint.EndpointBuilder;
 import org.citrusframework.endpoint.EndpointComponent;
 import org.citrusframework.playwright.actions.PlaywrightActionBuilder;
 import org.citrusframework.playwright.endpoint.builder.PlaywrightEndpoints;
 import java.util.List;
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
 import com.microsoft.playwright.options.HttpCredentials;
+import com.microsoft.playwright.options.Proxy;
 import org.junit.jupiter.api.Test;
 
 class PlaywrightEndpointBuilderTest {
@@ -104,6 +110,91 @@ class PlaywrightEndpointBuilderTest {
         PlaywrightBrowser browser = new PlaywrightEndpointBuilder().build();
 
         assertTrue(browser.getEndpointConfiguration().getHttpCredentials().isEmpty());
+    }
+
+    @Test
+    void shouldConfigureConnectLaunchOptionsAndProxy() {
+        ConnectLaunchOptions launchOptions = new ConnectLaunchOptions().setHeadless(false);
+        Proxy proxy = new Proxy("http://proxy.example.test:8080").setUsername("user").setPassword("pass");
+
+        PlaywrightBrowser browser = PlaywrightEndpoints.playwright()
+                .browser()
+                .connectWsEndpoint("ws://localhost:1234/ws")
+                .connectLaunchOptions(launchOptions)
+                .proxy(proxy)
+                .build();
+
+        assertSame(launchOptions, browser.getEndpointConfiguration().getConnectLaunchOptions());
+        assertSame(proxy, browser.getEndpointConfiguration().getProxy());
+    }
+
+    @Test
+    void shouldBuildProxyFromServerString() {
+        PlaywrightBrowser browser = PlaywrightEndpoints.playwright()
+                .browser()
+                .proxy("http://proxy.example.test:8080")
+                .build();
+
+        assertEquals("http://proxy.example.test:8080", browser.getEndpointConfiguration().getProxy().server);
+    }
+
+    @Test
+    void shouldRejectCredentialsInProxyServerString() {
+        CitrusRuntimeException error = assertThrows(CitrusRuntimeException.class,
+                () -> new PlaywrightEndpointBuilder().proxy("http://alice:s3cret@proxy.example.test:8080"));
+
+        assertTrue(error.getMessage().contains("setUsername"));
+    }
+
+    @Test
+    void shouldApplyConfiguredProxyToWebSocketContextOptionsWithoutMutatingExplicitOptions() {
+        Proxy proxy = new Proxy("http://proxy.example.test:8080");
+        PlaywrightBrowser browser = new PlaywrightEndpointBuilder()
+                .connectWsEndpoint("ws://localhost:1234/ws")
+                .proxy(proxy)
+                .build();
+        Browser.NewContextOptions explicit = new Browser.NewContextOptions().setLocale("fr-FR");
+
+        Browser.NewContextOptions resolved = browser.resolveContextOptions(
+                browser.getEndpointConfiguration(), explicit);
+
+        assertSame(proxy, resolved.proxy);
+        assertEquals("fr-FR", resolved.locale);
+        assertNull(explicit.proxy);
+    }
+
+    @Test
+    void shouldApplyConfiguredProxyToCdpContextOptionsWithoutMutatingExplicitOptions() {
+        Proxy proxy = new Proxy("http://proxy.example.test:8080");
+        PlaywrightBrowser browser = new PlaywrightEndpointBuilder()
+                .connectOverCdpEndpoint("http://localhost:9222")
+                .proxy(proxy)
+                .build();
+        Browser.NewContextOptions explicit = new Browser.NewContextOptions().setLocale("de-DE");
+
+        Browser.NewContextOptions resolved = browser.resolveContextOptions(
+                browser.getEndpointConfiguration(), explicit);
+
+        assertSame(proxy, resolved.proxy);
+        assertEquals("de-DE", resolved.locale);
+        assertNull(explicit.proxy);
+    }
+
+    @Test
+    void shouldLetExplicitContextProxyOverrideConfiguredProxy() {
+        Proxy configured = new Proxy("http://configured:8080");
+        Proxy explicit = new Proxy("http://explicit:8080");
+        PlaywrightBrowser browser = new PlaywrightEndpointBuilder()
+                .connectOverCdpEndpoint("http://localhost:9222")
+                .proxy(configured)
+                .build();
+        Browser.NewContextOptions contextOptions = new Browser.NewContextOptions().setProxy(explicit);
+
+        Browser.NewContextOptions resolved = browser.resolveContextOptions(
+                browser.getEndpointConfiguration(), contextOptions);
+
+        assertSame(explicit, resolved.proxy);
+        assertSame(explicit, contextOptions.proxy);
     }
 
     @Test

@@ -19,6 +19,7 @@ package org.citrusframework.ws.client;
 import org.citrusframework.api.common.InitializingPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.message.ErrorHandlingStrategy;
@@ -52,7 +53,7 @@ import java.io.IOException;
  * SOAP response message.
  * @since 1.4
  */
-public class WebServiceClient extends AbstractEndpoint implements Producer, ReplyConsumer, InitializingPhase {
+public class WebServiceClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer, InitializingPhase {
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(WebServiceClient.class);
 
@@ -79,6 +80,11 @@ public class WebServiceClient extends AbstractEndpoint implements Producer, Repl
     @Override
     public WebServiceEndpointConfiguration getEndpointConfiguration() {
         return (WebServiceEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getDefaultUri();
     }
 
     @Override

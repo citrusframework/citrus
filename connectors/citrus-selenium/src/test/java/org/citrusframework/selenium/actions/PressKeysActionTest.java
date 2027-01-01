@@ -19,6 +19,7 @@ package org.citrusframework.selenium.actions;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.junit.jupiter.AbstractUnitTest;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -94,6 +96,24 @@ public class PressKeysActionTest extends AbstractUnitTest {
         action.execute(context);
 
         verify(element).sendKeys("a");
+    }
+
+    @Test
+    public void testPressKeysWithLocatorReference() {
+        By customBy = By.id("custom-target");
+        context.getReferenceResolver().bind("myCustomBy", customBy);
+        when(webDriver.findElement(customBy)).thenReturn(element);
+
+        PressKeysAction action = new PressKeysAction.Builder()
+                .browser(seleniumBrowser)
+                .element(ElementLocator.ofReference("myCustomBy"))
+                .keys("ENTER")
+                .build();
+        action.execute(context);
+
+        verify(webDriver).findElement(customBy);
+        verify(element).sendKeys(Keys.ENTER);
+        verify(webDriver, never()).switchTo();
     }
 
     @Test

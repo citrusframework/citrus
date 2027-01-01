@@ -31,7 +31,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -42,11 +44,15 @@ import java.util.stream.Stream;
 import org.apache.camel.tooling.maven.MavenArtifact;
 import org.citrusframework.CitrusInstanceManager;
 import org.citrusframework.CitrusSettings;
+import org.citrusframework.CitrusVersion;
 import org.citrusframework.api.agent.CitrusAgentConfiguration;
 import org.citrusframework.common.TestSourceHelper;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
 import org.citrusframework.jbang.cli.LoggingSupport;
+import org.citrusframework.jbang.cli.config.ConfigException;
+import org.citrusframework.jbang.cli.config.ConfigKeys;
+import org.citrusframework.jbang.cli.config.ConfigStore;
 import org.citrusframework.jbang.cli.maven.MavenDependencyResolver;
 import org.citrusframework.jbang.cli.util.BeanTypeDependencies;
 import org.citrusframework.jbang.cli.util.CodeAnalyzer;
@@ -108,8 +114,8 @@ public class Run extends CitrusCommand {
     @Option(name = "logging", defaultValue = "true", optionalValue = true, fallbackValue = "true", description = "Can be used to turn off logging")
     boolean logging = true;
 
-    @Option(name = "logging-level", defaultValue = "info", description = "Logging level")
-    String loggingLevel = "info";
+    @Option(name = "logging-level", description = "Logging level")
+    String loggingLevel;
 
     @Option(name = "logging-color", defaultValue = "true", optionalValue = true, fallbackValue = "true", description = "Use colored logging")
     boolean loggingColor = true;
@@ -132,6 +138,30 @@ public class Run extends CitrusCommand {
         super(main);
     }
 
+    protected boolean isLogging() {
+        return logging;
+    }
+
+    protected String getLoggingLevel() {
+        return loggingLevel;
+    }
+
+    protected boolean isLoggingColor() {
+        return loggingColor;
+    }
+
+    protected void setLoggingColor(boolean loggingColor) {
+        this.loggingColor = loggingColor;
+    }
+
+    protected boolean isClear() {
+        return clear;
+    }
+
+    protected void setClear(boolean clear) {
+        this.clear = clear;
+    }
+
     @Override
     public CitrusJBangMain getMain() {
         if (super.getMain() == null) {
@@ -146,6 +176,19 @@ public class Run extends CitrusCommand {
     }
 
     int run() {
+        ConfigStore configStore = getMain().getConfigStore();
+        String effectiveLoggingLevel;
+        List<String> effectiveRepositories;
+        try {
+            effectiveLoggingLevel = resolveLoggingLevel(configStore);
+            effectiveRepositories = resolveRepositories(configStore);
+            parseRepositories(effectiveRepositories);
+            warnOnCitrusVersionMismatch(configStore);
+        } catch (ConfigException | IllegalArgumentException e) {
+            printer().printErr(e.getMessage());
+            return 1;
+        }
+
         File work = new File(CitrusJBangMain.Settings.getWorkDir());
         TestReporterSettings.setReportDirectory(CitrusJBangMain.Settings.getReportDirectory());
         if (clear) {
@@ -206,7 +249,7 @@ public class Run extends CitrusCommand {
 
         String testEngine = configurations.get(0).getEngine();
         if (logging) {
-            LoggingSupport.configureLog(loggingLevel, loggingColor, testEngine);
+            LoggingSupport.configureLog(effectiveLoggingLevel, loggingColor, testEngine);
         } else {
             LoggingSupport.configureLog("off", false, testEngine);
         }
@@ -216,7 +259,7 @@ public class Run extends CitrusCommand {
         }
 
         if (!offline) {
-            resolveArtifacts(tests);
+            resolveArtifacts(tests, effectiveRepositories);
         }
 
         int exitCode = 0;
@@ -228,7 +271,7 @@ public class Run extends CitrusCommand {
             if (!testEngine.equals(configuration.getEngine())) {
                 testEngine = configuration.getEngine();
                 if (logging) {
-                    LoggingSupport.configureLog(loggingLevel, loggingColor, testEngine);
+                    LoggingSupport.configureLog(effectiveLoggingLevel, loggingColor, testEngine);
                 } else {
                     LoggingSupport.configureLog("off", false, testEngine);
                 }
@@ -245,8 +288,8 @@ public class Run extends CitrusCommand {
         return exitCode;
     }
 
-    private void resolveArtifacts(List<String> tests) {
-        MavenDependencyResolver resolver = getMavenDependencyResolver();
+    private void resolveArtifacts(List<String> tests, List<String> repositories) {
+        MavenDependencyResolver resolver = getMavenDependencyResolver(repositories);
         Set<String> allModules = new HashSet<>();
         Set<String> allDependencies = new HashSet<>();
 
@@ -351,24 +394,71 @@ public class Run extends CitrusCommand {
         }
     }
 
-    private MavenDependencyResolver getMavenDependencyResolver() {
+    private MavenDependencyResolver getMavenDependencyResolver(List<String> repositories) {
         MavenDependencyResolver resolver = new MavenDependencyResolver();
-        if (repositories != null) {
-            for (String repository : repositories) {
-                String name;
-                String url;
-                if (repository.contains(":")) {
-                    String[] parts = repository.split(":");
-                    name = parts[0];
-                    url = parts[1];
-                } else {
-                    name = "custom";
-                    url = repository;
-                }
-                resolver.withRepository(name, url);
-            }
-        }
+        parseRepositories(repositories).forEach(resolver::withRepository);
         return resolver;
+    }
+
+    String resolveLoggingLevel(ConfigStore store) {
+        return ConfigKeys.normalize(ConfigKeys.LOGGING_LEVEL,
+                store.resolve(ConfigKeys.LOGGING_LEVEL, loggingLevel, "info"));
+    }
+
+    List<String> resolveRepositories(ConfigStore store) {
+        if (repositories != null && !repositories.isEmpty()) {
+            return repositories.stream()
+                    .filter(StringUtils::hasText)
+                    .map(String::trim)
+                    .collect(Collectors.collectingAndThen(
+                            Collectors.toCollection(LinkedHashSet::new),
+                            List::copyOf));
+        }
+
+        return ConfigKeys.splitRepos(store.resolve(ConfigKeys.REPOS, null, null));
+    }
+
+    static Map<String, String> parseRepositories(List<String> repositories) {
+        return ConfigKeys.parseRepositories(repositories);
+    }
+
+    void warnOnCitrusVersionMismatch(ConfigStore store) {
+        warnOnCitrusVersionMismatch(store, CitrusVersion.version());
+    }
+
+    void warnOnCitrusVersionMismatch(ConfigStore store, String runningVersion) {
+        String configuredVersion = store.resolve(ConfigKeys.CITRUS_VERSION, null, null);
+        if (!StringUtils.hasText(configuredVersion)
+                || !StringUtils.hasText(runningVersion)
+                || configuredVersion.equals(runningVersion)) {
+            return;
+        }
+
+        String message = "Configured Citrus version %s does not match the running Citrus JBang version %s."
+                .formatted(configuredVersion, runningVersion);
+        if (!supportsCurrentLauncher(configuredVersion)) {
+            printer().printWarn(message
+                    + " The current JBang launcher supports Citrus 5.0.0 or later; use the catalog matching the configured version to run it.");
+        } else {
+            printer().printWarn(message
+                    + (" To run with the configured version use: jbang \"-Dcitrus.jbang.version=%s\" citrus@citrusframework/citrus run ...")
+                            .formatted(configuredVersion));
+        }
+    }
+
+    private static boolean supportsCurrentLauncher(String version) {
+        long major = 0;
+        for (int i = 0; i < version.length(); i++) {
+            char c = version.charAt(i);
+            if (!Character.isDigit(c)) {
+                break;
+            }
+            if (major > 1000) {
+                return true;
+            }
+            major = major * 10 + (c - '0');
+        }
+        return major >= 5;
     }
 
     private void resolveTests(String[] files, List<String> tests) throws Exception {

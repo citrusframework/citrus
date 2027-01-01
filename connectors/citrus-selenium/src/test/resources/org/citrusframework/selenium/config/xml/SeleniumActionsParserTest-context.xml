@@ -17,6 +17,12 @@
                 <selenium:alert-text>This is a warning message!</selenium:alert-text>
             </selenium:alert>
 
+            <selenium:alert accept="true" input="myInput"/>
+
+            <selenium:alert accept="false">
+                <selenium:alert-input>childInput</selenium:alert-input>
+            </selenium:alert>
+
             <selenium:find>
                 <selenium:element class-name="clickable" validate-tag-name="button" text="Ok" displayed="true" enabled="false">
                     <selenium:attributes>
@@ -30,6 +36,21 @@
 
             <selenium:find>
                 <selenium:element tag-name="span"/>
+            </selenium:find>
+
+            <selenium:find>
+                <selenium:element partial-link-text="Sign in"/>
+            </selenium:find>
+
+            <selenium:find>
+                <selenium:element css-selector=".save" direction="below">
+                    <selenium:shadow-root id="host"/>
+                    <selenium:relative-to css-selector=".toolbar"/>
+                </selenium:element>
+            </selenium:find>
+
+            <selenium:find>
+                <selenium:element locator="myCustomBy"/>
             </selenium:find>
 
             <selenium:page name="userForm" action="setUserName">
@@ -74,6 +95,14 @@
                 <selenium:element id="dialog"/>
             </selenium:wait>
 
+            <selenium:wait until="text" expected="Hello" timeout="10000">
+                <selenium:element id="greeting"/>
+            </selenium:wait>
+
+            <selenium:wait condition="visible">
+                <selenium:element class-name="ready"/>
+            </selenium:wait>
+
             <selenium:javascript>
                 <selenium:script>alert('This is awesome!')</selenium:script>
                 <selenium:errors>
@@ -85,7 +114,7 @@
 
             <selenium:navigate page="back"/>
 
-            <selenium:open-window name="newWindow"/>
+            <selenium:open-window name="newWindow" type="window"/>
             <selenium:switch-window name="switchWindow"/>
             <selenium:close-window name="closeWindow"/>
 
@@ -103,6 +132,10 @@
     <spring:bean id="pageValidator" class="org.mockito.Mockito" factory-method="mock">
         <spring:constructor-arg><spring:value type="java.lang.Class">org.citrusframework.api.actions.selenium.PageValidator</spring:value></spring:constructor-arg>
         <spring:constructor-arg value="pageValidator"/>
+    </spring:bean>
+
+    <spring:bean id="myCustomBy" class="org.openqa.selenium.By" factory-method="id">
+        <spring:constructor-arg value="custom-id"/>
     </spring:bean>
 
     <spring:bean id="mockBrowser" class="org.mockito.Mockito" factory-method="mock">

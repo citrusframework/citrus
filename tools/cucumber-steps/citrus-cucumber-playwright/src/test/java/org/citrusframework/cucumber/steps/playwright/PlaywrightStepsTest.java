@@ -33,6 +33,7 @@ import org.citrusframework.playwright.actions.DialogAction;
 import org.citrusframework.playwright.actions.InputAction;
 import org.citrusframework.playwright.actions.MouseAction;
 import org.citrusframework.playwright.actions.OpenAction;
+import org.citrusframework.playwright.actions.PageAction;
 import org.citrusframework.playwright.actions.PageObjectAction;
 import org.citrusframework.playwright.actions.PlaywrightAction;
 import org.citrusframework.playwright.actions.ScreenshotAction;
@@ -203,6 +204,46 @@ public class PlaywrightStepsTest {
         Assertions.assertEquals("https://example.com/login", action.getUrl());
 
         verify(page).navigate("https://example.com/login");
+    }
+
+    @Test
+    public void testPageLifecycleSteps() {
+        steps.setBrowser("playwrightBrowser");
+
+        steps.createPage("popup");
+        steps.createPageInContext("admin", "tenant");
+        steps.createBackgroundPage("background");
+        steps.createBackgroundPageInContext("background-context", "tenant");
+        steps.switchToPage("popup");
+        steps.switchToPageIndex(1);
+        steps.switchToPageTitled("Shop");
+        steps.switchToPageWithUrlContaining("/shop");
+        steps.closePage("popup");
+
+        Assertions.assertEquals(9L, runner.getTestCase().getActionCount());
+        PageAction create = (PageAction) runner.getTestCase().getTestAction(0);
+        Assertions.assertEquals(PageAction.Command.CREATE, create.getCommand());
+        Assertions.assertEquals("popup", create.getAlias());
+        Assertions.assertFalse(create.isBackground());
+
+        PageAction createInContext = (PageAction) runner.getTestCase().getTestAction(1);
+        Assertions.assertEquals("admin", createInContext.getAlias());
+        Assertions.assertEquals("tenant", createInContext.getContextAlias());
+
+        PageAction background = (PageAction) runner.getTestCase().getTestAction(2);
+        Assertions.assertEquals("background", background.getAlias());
+        Assertions.assertTrue(background.isBackground());
+
+        PageAction backgroundInContext = (PageAction) runner.getTestCase().getTestAction(3);
+        Assertions.assertEquals("tenant", backgroundInContext.getContextAlias());
+        Assertions.assertTrue(backgroundInContext.isBackground());
+
+        Assertions.assertEquals(PageAction.Command.SWITCH_ALIAS, ((PageAction) runner.getTestCase().getTestAction(4)).getCommand());
+        Assertions.assertEquals(PageAction.Command.SWITCH_INDEX, ((PageAction) runner.getTestCase().getTestAction(5)).getCommand());
+        Assertions.assertEquals(Integer.valueOf(1), ((PageAction) runner.getTestCase().getTestAction(5)).getIndex());
+        Assertions.assertEquals(PageAction.Command.SWITCH_TITLE, ((PageAction) runner.getTestCase().getTestAction(6)).getCommand());
+        Assertions.assertEquals(PageAction.Command.SWITCH_URL, ((PageAction) runner.getTestCase().getTestAction(7)).getCommand());
+        Assertions.assertEquals(PageAction.Command.CLOSE, ((PageAction) runner.getTestCase().getTestAction(8)).getCommand());
     }
 
     @Test

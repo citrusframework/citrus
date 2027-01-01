@@ -16,11 +16,13 @@
 
 package org.citrusframework.base.validation.matcher.core;
 
-import java.text.ParseException;
+import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Calendar;
 import java.util.List;
 
+import org.citrusframework.CitrusSettings;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.ValidationException;
@@ -55,9 +57,13 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             String dateToParam = params.getDateTo();
             String dateFormat = params.getDateFormat();
 
-            Calendar dateFrom = toCalender(dateFromParam, dateFormat);
-            Calendar dateTo = toCalender(dateToParam, dateFormat);
-            Calendar dateToValidate = toCalender(value, dateFormat);
+            boolean lenient = params.getLenient() != null
+                    ? params.getLenient()
+                    : CitrusSettings.isValidationMatcherDateLenient();
+
+            Calendar dateFrom = toCalender(dateFromParam, dateFormat, lenient);
+            Calendar dateTo = toCalender(dateToParam, dateFormat, lenient);
+            Calendar dateToValidate = toCalender(value, dateFormat, lenient);
 
             if (!checkInRange(dateFrom, dateTo, dateToValidate)) {
                 String validationErr = String.format("%s failed for field '%s'. Date '%s' not in range: %s - %s",
@@ -91,13 +97,23 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
      * @return the calendar representation
      */
     protected Calendar toCalender(String date, String datePattern) {
+        return toCalender(date, datePattern, CitrusSettings.isValidationMatcherDateLenient());
+    }
+
+    protected Calendar toCalender(String date, String datePattern, boolean lenient) {
         SimpleDateFormat dateFormat = new SimpleDateFormat(datePattern);
-        Calendar cal = Calendar.getInstance();
-        try {
-            cal.setTime(dateFormat.parse(date));
-        } catch (ParseException e) {
-            throw new CitrusRuntimeException(String.format("Error parsing date '%s' using pattern '%s'", date, datePattern), e);
+        // Strict parsing (default) rejects impossible dates (e.g. February
+        // 30) instead of rolling them over into the next month, and requires
+        // the whole value to match. Lenient parsing restores the legacy
+        // behavior.
+        dateFormat.setLenient(lenient);
+        ParsePosition position = new ParsePosition(0);
+        Date parsed = dateFormat.parse(date, position);
+        if (parsed == null || (!lenient && position.getIndex() != date.length())) {
+            throw new CitrusRuntimeException(String.format("Error parsing date '%s' using pattern '%s'", date, datePattern));
         }
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(parsed);
         return cal;
     }
 
@@ -121,6 +137,7 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
         private String dateFrom;
         private String dateTo;
         private String dateFormat = FALLBACK_DATE_PATTERN;
+        private Boolean lenient;
 
         @Override
         public void configure(List<String> parameterList, TestContext context) {
@@ -135,13 +152,25 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             if (parameterList.size() > 2) {
                 setDateFormat(parameterList.get(2));
             }
+
+            if (parameterList.size() > 3) {
+                setLenient(parseLenient(parameterList.get(3)));
+            }
+        }
+
+        private Boolean parseLenient(String parameter) {
+            if ("true".equalsIgnoreCase(parameter) || "false".equalsIgnoreCase(parameter)) {
+                return Boolean.valueOf(parameter);
+            }
+            throw new IllegalArgumentException(
+                    "Invalid lenient parameter '" + parameter + "', expected 'true' or 'false'");
         }
 
         public String getDateFrom() {
             return dateFrom;
         }
 
-        @SchemaProperty(required = true, description = "The expected data range start value.")
+        @SchemaProperty(position = 0, required = true, description = "The expected data range start value.")
         public void setDateFrom(String dateFrom) {
             this.dateFrom = dateFrom;
         }
@@ -150,7 +179,7 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             return dateTo;
         }
 
-        @SchemaProperty(required = true, description = "The expected data range end value.")
+        @SchemaProperty(position = 1, required = true, description = "The expected data range end value.")
         public void setDateTo(String dateTo) {
             this.dateTo = dateTo;
         }
@@ -159,9 +188,19 @@ public class DateRangeValidationMatcher implements ParameterizedValidationMatche
             return dateFormat;
         }
 
-        @SchemaProperty(description = "The date format string.", defaultValue = FALLBACK_DATE_PATTERN)
+        @SchemaProperty(position = 2, description = "The date format string.", defaultValue = FALLBACK_DATE_PATTERN)
         public void setDateFormat(String dateFormat) {
             this.dateFormat = dateFormat;
+        }
+
+        public Boolean getLenient() {
+            return lenient;
+        }
+
+        @SchemaProperty(position = 3, description = "Parse dates leniently, rolling impossible dates over into the next month. "
+                + "Overrides the global citrus.validation.matcher.date.lenient setting.")
+        public void setLenient(Boolean lenient) {
+            this.lenient = lenient;
         }
     }
 }

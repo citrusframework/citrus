@@ -41,6 +41,12 @@ public class AbsoluteFunctionTest extends UnitTestSupport {
     }
 
     @Test
+    public void testIntegerMinValue() {
+        Assertions.assertEquals("2147483648", function.execute(Collections.singletonList("-2147483648"), context));
+        Assertions.assertEquals("2147483647", function.execute(Collections.singletonList("-2147483647"), context));
+    }
+
+    @Test
     public void testWrongParameterUsage() {
         assertThrows(NumberFormatException.class, () -> {
             function.execute(Collections.singletonList("no digit"), context);

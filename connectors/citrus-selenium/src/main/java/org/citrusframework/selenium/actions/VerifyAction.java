@@ -22,6 +22,7 @@ import org.citrusframework.api.actions.selenium.SeleniumVerifyActionBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementAttributes;
 import org.citrusframework.selenium.model.ElementLocator;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -75,54 +76,51 @@ public class VerifyAction extends AbstractSeleniumAction {
             throw new CitrusRuntimeException(String.format("Missing attribute name for verify check '%s'", check));
         }
 
-        By by = resolveElement(context);
+        String description = resolveElementDescription(context);
 
-        List<WebElement> elements = browser.getWebDriver().findElements(by);
+        List<WebElement> elements = element.findElements(browser.getWebDriver(), context);
         WebElement elementToCheck = elements.isEmpty() ? null : elements.get(0);
 
         switch (checkToRun) {
-            case PRESENT -> assertElementState(by, "present", elementToCheck != null ? "present" : "absent", context);
-            case ABSENT -> assertElementState(by, "absent", elementToCheck != null ? "present" : "absent", context);
-            case DISPLAYED -> assertElementState(by, "displayed", elementToCheck == null ? "absent" : (elementToCheck.isDisplayed() ? "displayed" : "hidden"), context);
-            case HIDDEN -> assertElementState(by, "hidden", elementToCheck == null || !elementToCheck.isDisplayed() ? "hidden" : "displayed", context);
-            case ENABLED -> assertElementState(by, "enabled", elementToCheck == null ? "absent" : (elementToCheck.isEnabled() ? "enabled" : "disabled"), context);
-            case DISABLED -> assertElementState(by, "disabled", elementToCheck == null ? "absent" : (elementToCheck.isEnabled() ? "enabled" : "disabled"), context);
-            case SELECTED -> assertElementState(by, "selected", elementToCheck == null ? "absent" : (elementToCheck.isSelected() ? "selected" : "not selected"), context);
-            case NOT_SELECTED -> assertElementState(by, "not selected", elementToCheck == null ? "absent" : (elementToCheck.isSelected() ? "selected" : "not selected"), context);
-            case TEXT -> ValueAssertions.assertValue("text", expected, requireElement(elementToCheck, by).getText(), context);
-            case VALUE -> ValueAssertions.assertValue("value", expected, requireElement(elementToCheck, by).getDomProperty("value"), context);
+            case PRESENT -> assertElementState(description, "present", elementToCheck != null ? "present" : "absent", context);
+            case ABSENT -> assertElementState(description, "absent", elementToCheck != null ? "present" : "absent", context);
+            case DISPLAYED -> assertElementState(description, "displayed", elementToCheck == null ? "absent" : (elementToCheck.isDisplayed() ? "displayed" : "hidden"), context);
+            case HIDDEN -> assertElementState(description, "hidden", elementToCheck == null || !elementToCheck.isDisplayed() ? "hidden" : "displayed", context);
+            case ENABLED -> assertElementState(description, "enabled", elementToCheck == null ? "absent" : (elementToCheck.isEnabled() ? "enabled" : "disabled"), context);
+            case DISABLED -> assertElementState(description, "disabled", elementToCheck == null ? "absent" : (elementToCheck.isEnabled() ? "enabled" : "disabled"), context);
+            case SELECTED -> assertElementState(description, "selected", elementToCheck == null ? "absent" : (elementToCheck.isSelected() ? "selected" : "not selected"), context);
+            case NOT_SELECTED -> assertElementState(description, "not selected", elementToCheck == null ? "absent" : (elementToCheck.isSelected() ? "selected" : "not selected"), context);
+            case TEXT -> ValueAssertions.assertValue("text", expected, requireElement(elementToCheck, description).getText(), context);
+            case VALUE -> ValueAssertions.assertValue("value", expected, requireElement(elementToCheck, description).getDomProperty("value"), context);
             case ATTRIBUTE -> {
-                WebElement found = requireElement(elementToCheck, by);
-                String actual = found.getDomAttribute(property);
-                if (actual == null) {
-                    actual = found.getAttribute(property);
-                }
+                WebElement found = requireElement(elementToCheck, description);
+                String actual = ElementAttributes.getAttribute(found, property);
                 ValueAssertions.assertValue(String.format("attribute '%s'", property), expected, actual, context);
             }
-            case CSS_VALUE -> ValueAssertions.assertValue(String.format("css style '%s'", property), expected, requireElement(elementToCheck, by).getCssValue(property), context);
+            case CSS_VALUE -> ValueAssertions.assertValue(String.format("css style '%s'", property), expected, requireElement(elementToCheck, description).getCssValue(property), context);
             case COUNT -> ValueAssertions.assertValue("count", expected, String.valueOf(elements.size()), context);
             default -> throw new CitrusRuntimeException(String.format("Unsupported verify check '%s' - use one of %s", check, CHECK_NAMES));
         }
     }
 
-    private By resolveElement(TestContext context) {
+    private String resolveElementDescription(TestContext context) {
         if (element == null) {
             throw new CitrusRuntimeException(String.format("Missing element selector for verify check '%s'", check));
         }
 
-        return element.resolve(context);
+        return element.describe(context);
     }
 
-    private WebElement requireElement(WebElement elementToCheck, By by) {
+    private WebElement requireElement(WebElement elementToCheck, String description) {
         if (elementToCheck == null) {
-            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", by));
+            throw new CitrusRuntimeException(String.format("Failed to find element '%s' on page", description));
         }
 
         return elementToCheck;
     }
 
-    private void assertElementState(By by, String expectedState, String actualState, TestContext context) {
-        ValueAssertions.assertValue(String.format("element '%s'", by), expectedState, actualState, context);
+    private void assertElementState(String description, String expectedState, String actualState, TestContext context) {
+        ValueAssertions.assertValue(String.format("element '%s'", description), expectedState, actualState, context);
     }
 
     public String getCheck() {
@@ -295,10 +293,13 @@ public class VerifyAction extends AbstractSeleniumAction {
 
         @Override
         public Builder element(Object element) {
-            if (element instanceof By byElement) {
+            if (element instanceof ElementLocator locator) {
+                this.element = locator;
+            } else if (element instanceof By byElement) {
                 this.element = ElementLocator.of(byElement);
             } else {
-                throw new CitrusRuntimeException(("Invalid element identifier object, expected By object but got %s").formatted(element.getClass().getName()));
+                throw new CitrusRuntimeException(("Invalid element identifier object, expected By or ElementLocator object but got %s")
+                        .formatted(element != null ? element.getClass().getName() : "null"));
             }
             return this;
         }

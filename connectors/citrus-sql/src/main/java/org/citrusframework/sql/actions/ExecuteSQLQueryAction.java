@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import javax.sql.DataSource;
@@ -75,6 +76,9 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
     /** SQL result set validator with plain Java, runs with or without a script validation context */
     private final SqlResultSetValidator resultSetValidator;
 
+    /** Details of the statements that run in the current thread */
+    private final ThreadLocal<SqlDetails> queryDetails = new ThreadLocal<>();
+
     /** NULL value representation in SQL */
     private static final String NULL_VALUE = "NULL";
 
@@ -120,14 +124,23 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
                 executeStatements(statementsToUse, allResultRows, columnValuesMap, context);
             }
 
-            // perform validation
-            performValidation(columnValuesMap, allResultRows, context);
+            try {
+                // perform validation
+                performValidation(columnValuesMap, allResultRows, context);
 
-            // fill the request test context variables (extract tag)
-            fillContextVariables(columnValuesMap, context);
+                // fill the request test context variables (extract tag)
+                fillContextVariables(columnValuesMap, context);
+            } finally {
+                // validators and extracted variables can show that a value in the rows is a secret
+                if (queryDetails.get() != null) {
+                    queryDetails.get().recordRowsAgain();
+                }
+            }
         } catch (DataAccessException e) {
             logger.error("Failed to execute SQL statement", e);
             throw new CitrusRuntimeException(e);
+        } finally {
+            queryDetails.remove();
         }
     }
 
@@ -143,21 +156,32 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
             throw new CitrusRuntimeException("No JdbcTemplate configured for query execution!");
         }
 
+        SqlDetails sqlDetails = new SqlDetails(reportDetails(), statements.size());
+        queryDetails.set(sqlDetails);
         for (String statement : statements) {
-            validateSqlStatement(statement);
+            sqlDetails.next(statement);
+            final List<Map<String, Object>> results;
+            try {
+                validateSqlStatement(statement);
 
-            final String toExecute;
-            if (statement.trim().endsWith(";")) {
-                toExecute = context.replaceDynamicContentInString(statement.trim().substring(0, statement.trim().length() - 1));
-            } else {
-                toExecute = context.replaceDynamicContentInString(statement.trim());
+                final String toExecute;
+                if (statement.trim().endsWith(";")) {
+                    toExecute = context.replaceDynamicContentInString(statement.trim().substring(0, statement.trim().length() - 1));
+                } else {
+                    toExecute = context.replaceDynamicContentInString(statement.trim());
+                }
+
+                logger.debug("Executing SQL query: {}", toExecute);
+
+                sqlDetails.resolved(toExecute);
+                results = getJdbcTemplate().queryForList(toExecute);
+
+                logger.debug("SQL query execution successful");
+            } catch (RuntimeException e) {
+                sqlDetails.failed(e);
+                throw e;
             }
-
-            logger.debug("Executing SQL query: {}", toExecute);
-
-            List<Map<String, Object>> results = getJdbcTemplate().queryForList(toExecute);
-
-            logger.debug("SQL query execution successful");
+            sqlDetails.succeeded(results);
 
             allResultRows.addAll(results);
             fillColumnValuesMap(results, columnValuesMap);
@@ -174,10 +198,13 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
             throws CitrusRuntimeException {
         for (Entry<String, String> variableEntry : extractVariables.entrySet()) {
             String columnName = variableEntry.getKey();
-            if (columnValuesMap.containsKey(columnName.toLowerCase())) {
-                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toLowerCase())));
-            } else if (columnValuesMap.containsKey(columnName.toUpperCase())) {
-                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toUpperCase())));
+            if (SqlDetails.isSecretColumn(columnName, reportDetails())) {
+                reportDetails().maskVariable(variableEntry.getValue());
+            }
+            if (columnValuesMap.containsKey(columnName.toLowerCase(Locale.ROOT))) {
+                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toLowerCase(Locale.ROOT))));
+            } else if (columnValuesMap.containsKey(columnName.toUpperCase(Locale.ROOT))) {
+                context.setVariable(variableEntry.getValue(), constructVariableValue(columnValuesMap.get(columnName.toUpperCase(Locale.ROOT))));
             } else {
                 throw new CitrusRuntimeException("Failed to create variables from database values! " +
                         "Unable to find column '" + columnName + "' in database result set");
@@ -307,7 +334,8 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
         if (columnValuesMap.isEmpty()) {
             for (Entry<String, List<String>> controlEntry : controlResultSet.entrySet()) {
                 if (!controlEntry.getValue().isEmpty()) {
-                    throw new CitrusRuntimeException("Validation failed for column: '" + controlEntry.getKey() + "' " +
+                    String columnName = context.replaceDynamicContentInString(controlEntry.getKey());
+                    throw new CitrusRuntimeException("Validation failed for column: '" + columnName + "' " +
                             "expected rows count: " + controlEntry.getValue().size() + " but was 0");
                 }
             }
@@ -315,12 +343,13 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
         }
 
         for (Entry<String, List<String>> controlEntry : controlResultSet.entrySet()) {
-            String columnName = controlEntry.getKey();
+            //check if column name is variable or function (and resolve it)
+            String columnName = context.replaceDynamicContentInString(controlEntry.getKey());
 
-            if (columnValuesMap.containsKey(columnName.toLowerCase())) {
-                columnName = columnName.toLowerCase();
-            } else if (columnValuesMap.containsKey(columnName.toUpperCase())) {
-                columnName = columnName.toUpperCase();
+            if (columnValuesMap.containsKey(columnName.toLowerCase(Locale.ROOT))) {
+                columnName = columnName.toLowerCase(Locale.ROOT);
+            } else if (columnValuesMap.containsKey(columnName.toUpperCase(Locale.ROOT))) {
+                columnName = columnName.toUpperCase(Locale.ROOT);
             } else if (!columnValuesMap.containsKey(columnName)) {
                 throw new CitrusRuntimeException("Could not find column '" + columnName + "' in SQL result set");
             }
@@ -350,7 +379,7 @@ public class ExecuteSQLQueryAction extends AbstractDatabaseConnectingTestAction 
      * @param statement The statement which is to be validated.
      */
     protected void validateSqlStatement(String statement) {
-        String trimmedStatement = statement.toLowerCase().trim();
+        String trimmedStatement = statement.toLowerCase(Locale.ROOT).trim();
         if (!(trimmedStatement.startsWith("select") || trimmedStatement.startsWith("with"))) {
             throw new CitrusRuntimeException("Missing SELECT or WITH keyword in statement: " + trimmedStatement);
         }

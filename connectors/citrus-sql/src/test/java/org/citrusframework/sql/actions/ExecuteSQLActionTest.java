@@ -320,6 +320,32 @@ public class ExecuteSQLActionTest extends AbstractUnitTest {
     }
 
     @Test
+    public void testSQLExecutionWithNullStatementAndIgnoreErrors() {
+        executeSQLActionBuilder.statement((String) null);
+        executeSQLActionBuilder.ignoreErrors(true);
+
+        reset(jdbcTemplate);
+
+        executeSQLActionBuilder.build().execute(context);
+
+        verify(jdbcTemplate, Mockito.never()).execute(Mockito.anyString());
+    }
+
+    @Test
+    public void testSQLExecutionWithNullStatementWrapsError() {
+        executeSQLActionBuilder.statement((String) null);
+        executeSQLActionBuilder.ignoreErrors(false);
+
+        reset(jdbcTemplate);
+
+        CitrusRuntimeException exception = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> executeSQLActionBuilder.build().execute(context));
+
+        Assertions.assertInstanceOf(NullPointerException.class, exception.getCause());
+        verify(jdbcTemplate, Mockito.never()).execute(Mockito.anyString());
+    }
+
+    @Test
     public void testNoJdbcTemplateConfigured() {
         // Special ExecuteSQLQueryAction without a JdbcTemplate
         executeSQLActionBuilder = new ExecuteSQLAction.Builder().jdbcTemplate(null);

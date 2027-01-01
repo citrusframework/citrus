@@ -87,6 +87,52 @@ public class AlertActionTest extends AbstractUnitTest {
     }
 
     @Test
+    public void testExecuteAlertInputResolvedBeforeAccept() {
+        when(locator.alert()).thenReturn(alert);
+        context.setVariable("answer", "yes");
+        var order = Mockito.inOrder(alert);
+
+        AlertAction action = new AlertAction.Builder()
+                .browser(seleniumBrowser)
+                .input("${answer}")
+                .build();
+        action.execute(context);
+
+        order.verify(alert).sendKeys("yes");
+        order.verify(alert).accept();
+    }
+
+    @Test
+    public void testExecuteAlertInputBeforeDismiss() {
+        when(locator.alert()).thenReturn(alert);
+        var order = Mockito.inOrder(alert);
+
+        AlertAction action = new AlertAction.Builder()
+                .browser(seleniumBrowser)
+                .input("no")
+                .dismiss()
+                .build();
+        action.execute(context);
+
+        order.verify(alert).sendKeys("no");
+        order.verify(alert).dismiss();
+    }
+
+    @Test
+    public void testTextValidationDoesNotSendAlertInput() {
+        when(locator.alert()).thenReturn(alert);
+
+        AlertAction action = new AlertAction.Builder()
+                .browser(seleniumBrowser)
+                .text("This is a warning!")
+                .build();
+        action.execute(context);
+
+        verify(alert).accept();
+        Mockito.verify(alert, Mockito.never()).sendKeys(Mockito.anyString());
+    }
+
+    @Test
     public void testExecuteTextValidation() {
         when(locator.alert()).thenReturn(alert);
 

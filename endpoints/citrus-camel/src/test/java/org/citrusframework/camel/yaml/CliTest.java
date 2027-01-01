@@ -66,6 +66,7 @@ public class CliTest extends AbstractYamlActionTest {
         CamelRunIntegrationAction action = (CamelRunIntegrationAction) result.getTestAction(actionIndex++);
         Assertions.assertEquals("hello-yaml", action.getIntegrationName());
         Assertions.assertEquals(true, getField(action, "autoSetProperties"));
+        Assertions.assertEquals(0, getField(action, "port"));
 
         CamelVerifyIntegrationAction verifyAction = (CamelVerifyIntegrationAction) result.getTestAction(actionIndex);
         Assertions.assertEquals("hello-yaml", verifyAction.getIntegrationName());

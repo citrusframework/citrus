@@ -1,0 +1,24 @@
+name: JavaTest
+author: Citrus
+status: FINAL
+actions:
+  - iterate:
+      times: 2
+      actions:
+        - java:
+            className: org.citrusframework.yaml.actions.JavaActionTestBean
+            constructor:
+              arguments:
+                - value: "${text}"
+                - type: int
+                  value: "1"
+                - type: long
+                  value: "2"
+                - type: double
+                  value: "3"
+                - type: boolean
+                  value: "true"
+            method:
+              name: invoke
+              arguments:
+                - value: "run-${i}"

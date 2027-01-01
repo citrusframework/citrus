@@ -60,6 +60,20 @@ public class SubstringFunctionTest extends UnitTestSupport {
     }
 
     @Test
+    public void testZeroEndIndex() {
+        List<String> params = new ArrayList<>();
+        params.add("Hallo,TestFramework");
+        params.add("0");
+        params.add("0");
+        Assertions.assertEquals("", function.execute(params, context));
+
+        params.clear();
+        params.add("Hallo,TestFramework");
+        params.add("0");
+        Assertions.assertEquals("Hallo,TestFramework", function.execute(params, context));
+    }
+
+    @Test
     public void testIndexOutOfBounds() {
         List<String> params = new ArrayList<>();
         params.add("Test");

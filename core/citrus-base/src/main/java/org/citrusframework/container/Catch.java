@@ -18,6 +18,7 @@ package org.citrusframework.container;
 
 import org.citrusframework.AbstractExceptionContainerBuilder;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.CatchContainerBuilder;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -50,10 +51,11 @@ public class Catch extends AbstractActionContainer {
 
         for (TestActionBuilder<?> actionBuilder: actions) {
             try {
-                executeAction(actionBuilder.build(), context);
+                executeAction(TestActionSourceLocations.build(actionBuilder), context);
             } catch (Exception e) {
                 if (exception != null && exception.equals(e.getClass().getName())) {
                     logger.info("Caught exception {}: {}", e.getClass(), e.getLocalizedMessage());
+                    clearFailedAction();
                     continue;
                 }
                 throw new CitrusRuntimeException(e);

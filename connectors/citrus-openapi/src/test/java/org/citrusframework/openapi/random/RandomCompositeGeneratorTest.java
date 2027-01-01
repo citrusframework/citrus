@@ -16,11 +16,9 @@
 
 package org.citrusframework.openapi.random;
 
-import java.util.Collections;
-import java.util.List;
-
-import io.apicurio.datamodels.openapi.models.OasSchema;
-import io.apicurio.datamodels.openapi.v3.models.Oas30Schema;
+import io.apitomy.datamodels.models.Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30Schema;
+import io.apitomy.datamodels.models.openapi.v3x.v30.OpenApi30SchemaImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -53,55 +51,61 @@ public class RandomCompositeGeneratorTest {
 
     @Test
     public void testHandlesCompositeSchema() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.allOf = Collections.singletonList(new Oas30Schema());
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.addAllOf(new OpenApi30SchemaImpl());
 
         assertThat(generator.handles(schema)).isTrue();
     }
 
     @Test
     public void testGenerateAllOf() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.allOf = List.of(new Oas30Schema(), new Oas30Schema(), new Oas30Schema());
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.addAllOf(new OpenApi30SchemaImpl());
+        schema.addAllOf(new OpenApi30SchemaImpl());
+        schema.addAllOf(new OpenApi30SchemaImpl());
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy).object(any());
-        verify(mockContext).generate(schema.allOf.get(0));
-        verify(mockContext).generate(schema.allOf.get(1));
-        verify(mockContext).generate(schema.allOf.get(2));
+        verify(mockContext).generate(schema.getAllOf().get(0));
+        verify(mockContext).generate(schema.getAllOf().get(1));
+        verify(mockContext).generate(schema.getAllOf().get(2));
     }
 
     @Test
     public void testGenerateAnyOf() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.anyOf = List.of(new Oas30Schema(), new Oas30Schema(), new Oas30Schema());
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.addAnyOf(new OpenApi30SchemaImpl());
+        schema.addAnyOf(new OpenApi30SchemaImpl());
+        schema.addAnyOf(new OpenApi30SchemaImpl());
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy, atMost(2)).object(any());
-        verify(mockContext, atLeast(1)).generate(assertArg(arg -> assertThat(schema.anyOf).contains(arg)));
-        verify(mockContext, atMost(3)).generate(assertArg(arg -> assertThat(schema.anyOf).contains(arg)));
+        verify(mockContext, atLeast(1)).generate(assertArg(arg -> assertThat(schema.getAnyOf()).contains((OpenApi30Schema) arg)));
+        verify(mockContext, atMost(3)).generate(assertArg(arg -> assertThat(schema.getAnyOf()).contains((OpenApi30Schema) arg)));
     }
 
     @Test
     public void testGenerateOneOf() {
-        Oas30Schema schema = new Oas30Schema();
-        schema.oneOf = List.of(new Oas30Schema(), new Oas30Schema(), new Oas30Schema());
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
+        schema.addOneOf(new OpenApi30SchemaImpl());
+        schema.addOneOf(new OpenApi30SchemaImpl());
+        schema.addOneOf(new OpenApi30SchemaImpl());
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy, atLeastOnce()).object(any());
-        verify(mockContext).generate(any(OasSchema.class));
+        verify(mockContext).generate(any(Schema.class));
     }
 
     @Test
     public void testGenerateWithNoCompositeSchema() {
-        Oas30Schema schema = new Oas30Schema();
+        OpenApi30Schema schema = new OpenApi30SchemaImpl();
 
         generator.generateIntoContext(mockContext, schema);
 
         verify(builderSpy, never()).object(any());
-        verify(mockContext, never()).generate(any(OasSchema.class));
+        verify(mockContext, never()).generate(any(Schema.class));
     }
 }

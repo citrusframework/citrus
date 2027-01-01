@@ -16,6 +16,7 @@
 
 package org.citrusframework.xml;
 
+import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -57,5 +58,19 @@ public class XmlTemplateLoaderTest {
     public void shouldApplyNamespaceWhenTemplateHasXmlDeclaration() {
         Assertions.assertEquals(String.format("<?xml version=\"1.0\"?><template xmlns=\"%s\" name=\"foo\"></template>", XmlTestLoader.TEST_NS),
                 XmlTemplateLoader.applyNamespace("<?xml version=\"1.0\"?><template name=\"foo\"></template>"));
+    }
+
+    @Test
+    public void shouldFailWithDescriptiveErrorOnNonTemplateSource() {
+        CitrusRuntimeException error = Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> new XmlTemplateLoader().load("classpath:org/citrusframework/xml/source-location/fail-second-action.citrus.it.xml"));
+
+        Assertions.assertTrue(error.getMessage().contains("Expected a template root element"), error.getMessage());
+    }
+
+    @Test
+    public void shouldRejectExternalEntityInTemplateSource() {
+        Assertions.assertThrows(CitrusRuntimeException.class,
+                () -> new XmlTemplateLoader().load("classpath:org/citrusframework/xml/source-location/xxe-template.citrus.template.xml"));
     }
 }

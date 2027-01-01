@@ -103,7 +103,9 @@ public class ExecutePLSQLAction extends AbstractDatabaseConnectingTestAction {
             throw new CitrusRuntimeException("No JdbcTemplate configured for sql execution!");
         }
 
+        SqlDetails sqlDetails = new SqlDetails(reportDetails(), statements.size());
         for (String statement : statements) {
+            sqlDetails.next(statement);
             try {
                 final String toExecute = context.replaceDynamicContentInString(statement.trim());
 
@@ -111,15 +113,21 @@ public class ExecutePLSQLAction extends AbstractDatabaseConnectingTestAction {
                     logger.debug("Executing PLSQL statement: " + toExecute);
                 }
 
+                sqlDetails.resolved(toExecute);
                 getJdbcTemplate().execute(toExecute);
+                sqlDetails.succeeded();
 
                 logger.debug("PLSQL statement execution successful");
             } catch (DataAccessException e) {
+                sqlDetails.failed(e);
                 if (ignoreErrors) {
                     logger.warn("Ignoring error while executing PLSQL statement: " + e.getMessage());
                 } else {
                     throw new CitrusRuntimeException("Failed to execute PLSQL statement", e);
                 }
+            } catch (RuntimeException e) {
+                sqlDetails.failed(e);
+                throw e;
             }
         }
     }
@@ -134,7 +142,7 @@ public class ExecutePLSQLAction extends AbstractDatabaseConnectingTestAction {
     protected List<String> createStatementsFromScript(TestContext context, String script) {
         List<String> stmts = new ArrayList<>();
 
-        String resolvedScript = context.replaceDynamicContentInString(script);
+        String resolvedScript = resolveScript(context, script);
         if (logger.isDebugEnabled()) {
             logger.debug("Found inline PLSQL script " + resolvedScript);
         }
@@ -148,6 +156,17 @@ public class ExecutePLSQLAction extends AbstractDatabaseConnectingTestAction {
         }
 
         return stmts;
+    }
+
+    private String resolveScript(TestContext context, String script) {
+        try {
+            return context.replaceDynamicContentInString(script);
+        } catch (RuntimeException e) {
+            SqlDetails sqlDetails = new SqlDetails(reportDetails(), 1);
+            sqlDetails.next(script);
+            sqlDetails.failed(e);
+            throw e;
+        }
     }
 
     /**

@@ -22,17 +22,81 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 
+import org.aesh.AeshRuntimeRunner;
+import org.aesh.command.CommandDefinition;
+import org.aesh.command.CommandResult;
+import org.aesh.command.invocation.CommandInvocation;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
 import org.citrusframework.CitrusInstanceManager;
+import org.citrusframework.CitrusVersion;
 import org.citrusframework.jbang.cli.CitrusJBangMain;
+import org.citrusframework.jbang.cli.LoggingSupport;
+import org.citrusframework.jbang.cli.config.ConfigKeys;
+import org.citrusframework.jbang.cli.config.ConfigScope;
 import org.citrusframework.spi.Resources;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 @ResourceLock("citrus-jbang-run")
 public class RunTest extends CommandTest {
+
+    @Test
+    public void shouldExposeOptionsToSubclasses() {
+        RecordingRun run = new RecordingRun();
+
+        CommandResult result = AeshRuntimeRunner.builder()
+                .command(run)
+                .args("--logging=false", "--logging-level=debug", "--logging-color=false", "--clear")
+                .execute();
+
+        Assertions.assertEquals(CommandResult.SUCCESS, result);
+        Assertions.assertTrue(run.executed, "Expected command to be executed");
+        Assertions.assertFalse(run.observedLogging, "Expected logging option to be readable by subclasses");
+        Assertions.assertEquals("debug", run.observedLoggingLevel, "Expected logging level option to be readable by subclasses");
+        Assertions.assertFalse(run.observedLoggingColor, "Expected logging color option to be readable by subclasses");
+        Assertions.assertTrue(run.observedClear, "Expected clear option to be readable by subclasses");
+
+        Assertions.assertTrue(run.loggingColorAfterSet, "Expected logging color option to be writable by subclasses");
+        Assertions.assertFalse(run.clearAfterSet, "Expected clear option to be writable by subclasses");
+    }
+
+    @CommandDefinition(name = "run", description = "Recording run")
+    public static class RecordingRun extends Run {
+        boolean executed;
+        boolean observedLogging;
+        String observedLoggingLevel;
+        boolean observedLoggingColor;
+        boolean observedClear;
+        boolean loggingColorAfterSet;
+        boolean clearAfterSet;
+
+        RecordingRun() {
+            super(null);
+        }
+
+        @Override
+        public CommandResult execute(CommandInvocation invocation) {
+            executed = true;
+            observedLogging = isLogging();
+            observedLoggingLevel = getLoggingLevel();
+            observedLoggingColor = isLoggingColor();
+            observedClear = isClear();
+
+            setLoggingColor(!observedLoggingColor);
+            setClear(!observedClear);
+
+            loggingColorAfterSet = isLoggingColor();
+            clearAfterSet = isClear();
+            return CommandResult.SUCCESS;
+        }
+    }
 
     @Test
     public void shouldRunJavaTest() {
@@ -279,6 +343,161 @@ public class RunTest extends CommandTest {
         } else {
             System.setProperty(propertyName, previousValue);
         }
+    }
+
+    @AfterEach
+    void resetLoggingLevel() {
+        LoggingSupport.setRootLoggingLevel("INFO");
+    }
+
+    @Test
+    public void shouldParseRepositoryUrlsWithoutSplittingProtocol() {
+        Assertions.assertEquals(Map.of("custom", "https://repo.example.com/maven"),
+                Run.parseRepositories(List.of("https://repo.example.com/maven")));
+        Assertions.assertEquals(Map.of("corp", "https://repo.example.com/maven"),
+                Run.parseRepositories(List.of("corp:https://repo.example.com/maven")));
+
+        Map<String, String> twoBareUrls = Run.parseRepositories(List.of(
+                "https://a.example.com/maven",
+                "https://b.example.com/maven"));
+        Assertions.assertEquals(List.of("custom", "custom-2"), List.copyOf(twoBareUrls.keySet()));
+        Assertions.assertEquals("https://a.example.com/maven", twoBareUrls.get("custom"));
+        Assertions.assertEquals("https://b.example.com/maven", twoBareUrls.get("custom-2"));
+
+        Map<String, String> bareThenNamedCustom = Run.parseRepositories(List.of(
+                "https://a.example.com/maven",
+                "custom:https://b.example.com/maven"));
+        Assertions.assertEquals(Map.of(
+                "custom", "https://b.example.com/maven",
+                "custom-2", "https://a.example.com/maven"), bareThenNamedCustom);
+
+        Assertions.assertEquals(Map.of("custom", "repo.local:8081/maven"),
+                Run.parseRepositories(List.of("repo.local:8081/maven")));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> Run.parseRepositories(List.of("corp:")));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> Run.parseRepositories(List.of("corp:https://a.example.com/maven",
+                        "corp:https://b.example.com/maven")));
+    }
+
+    @Test
+    public void shouldResolveRepositoriesFromConfigAndReplaceWithCommandLineOption() throws Exception {
+        storeGlobal(ConfigKeys.REPOS,
+                " https://a.example.com/maven , https://a.example.com/maven , corp:https://b.example.com/maven ");
+
+        Run run = new Run(createCitrusJBangMain());
+        Assertions.assertEquals(List.of("https://a.example.com/maven", "corp:https://b.example.com/maven"),
+                run.resolveRepositories(configStore));
+
+        run.repositories = List.of("https://c.example.com/maven");
+        Assertions.assertEquals(List.of("https://c.example.com/maven"), run.resolveRepositories(configStore));
+
+        run.repositories = null;
+        configStore.store(ConfigScope.GLOBAL, new Properties());
+        Assertions.assertTrue(run.resolveRepositories(configStore).isEmpty());
+    }
+
+    @Test
+    public void shouldResolveLoggingLevelFromConfigAndCommandLineOption() throws Exception {
+        storeGlobal(ConfigKeys.LOGGING_LEVEL, "DEBUG");
+
+        Run run = new Run(createCitrusJBangMain());
+        Assertions.assertEquals("DEBUG", run.resolveLoggingLevel(configStore));
+
+        run.loggingLevel = "warn";
+        Assertions.assertEquals("WARN", run.resolveLoggingLevel(configStore));
+
+        run.loggingLevel = null;
+        configStore.store(ConfigScope.GLOBAL, new Properties());
+        Assertions.assertEquals("INFO", run.resolveLoggingLevel(configStore));
+    }
+
+    @Test
+    public void shouldApplyConfiguredLoggingLevelWhenOptionOmitted() throws Exception {
+        storeGlobal(ConfigKeys.LOGGING_LEVEL, "DEBUG");
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("run", source.toString());
+
+        Assertions.assertEquals(Level.DEBUG, LogManager.getRootLogger().getLevel());
+    }
+
+    @Test
+    public void shouldWarnWhenConfiguredCitrusVersionDiffersFromCurrentVersion() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, "99.0.0");
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("run", source.toString());
+
+        String warnings = printer.getWarningOutput();
+        Assertions.assertTrue(warnings.contains("99.0.0"), warnings);
+        Assertions.assertTrue(warnings.contains(CitrusVersion.version()), warnings);
+        Assertions.assertTrue(warnings.contains(
+                "jbang \"-Dcitrus.jbang.version=99.0.0\" citrus@citrusframework/citrus run"), warnings);
+    }
+
+    @Test
+    public void shouldNotWarnWhenConfiguredCitrusVersionMatchesCurrentVersion() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, CitrusVersion.version());
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain();
+        main.execute("run", source.toString());
+
+        Assertions.assertFalse(printer.getWarningOutput().contains("Configured Citrus version"),
+                printer.getWarningOutput());
+    }
+
+    @Test
+    public void shouldNotWarnWhenRunningCitrusVersionIsUnknown() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, "5.2.1");
+        Run run = new Run(createCitrusJBangMain());
+        run.warnOnCitrusVersionMismatch(configStore, "");
+
+        Assertions.assertEquals("", printer.getWarningOutput());
+    }
+
+    @Test
+    public void shouldOmitRelaunchCommandForLegacyCitrusVersion() throws Exception {
+        storeGlobal(ConfigKeys.CITRUS_VERSION, "4.5.0");
+        Run run = new Run(createCitrusJBangMain());
+        run.warnOnCitrusVersionMismatch(configStore, "5.3.0");
+
+        String warnings = printer.getWarningOutput();
+        Assertions.assertTrue(warnings.contains("4.5.0"), warnings);
+        Assertions.assertTrue(warnings.contains("5.0.0"), warnings);
+        Assertions.assertFalse(warnings.contains("-Dcitrus.jbang.version"), warnings);
+    }
+
+    @Test
+    public void shouldFailCleanlyOnInvalidCommandLineRepository() throws Exception {
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("run", source.toString(), "--repository", "corp:");
+
+        Assertions.assertTrue(printer.getOutput().contains("missing a URL"), printer.getOutput());
+    }
+
+    @Test
+    public void shouldFailCleanlyOnInvalidConfiguredLoggingLevel() throws Exception {
+        Path configFile = configStore.file(ConfigScope.GLOBAL);
+        Files.createDirectories(configFile.getParent());
+        Files.writeString(configFile, "logging-level=loud\n");
+        Path source = Resources.fromClasspath("runnable/SampleIT.java").file().toPath();
+
+        CitrusJBangMain main = createCitrusJBangMain(1);
+        main.execute("run", source.toString());
+
+        Assertions.assertTrue(printer.getOutput().contains(configFile.toString()), printer.getOutput());
+    }
+
+    private void storeGlobal(String key, String value) throws IOException {
+        Properties properties = configStore.load(ConfigScope.GLOBAL);
+        properties.setProperty(key, value);
+        configStore.store(ConfigScope.GLOBAL, properties);
     }
 
     @Test

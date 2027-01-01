@@ -38,46 +38,65 @@ public final class FunctionParameterHelper {
      * @return list of parameters.
      */
     public static List<String> getParameterList(String parameterString) {
-        List<String> parameterList = new ArrayList<>();
-
-        StringTokenizer tok = new StringTokenizer(parameterString, ",");
-        while (tok.hasMoreElements()) {
-            String param = tok.nextToken().trim();
-            parameterList.add(cutOffSingleQuotes(param));
-        }
+        List<Token> tokens = tokenize(parameterString);
 
         List<String> postProcessed = new ArrayList<>();
-        for (int i = 0; i < parameterList.size(); i++) {
-            int next = i + 1;
+        for (int i = 0; i < tokens.size(); i++) {
+            Token token = tokens.get(i);
+            StringBuilder processed = new StringBuilder(token.value());
 
-            StringBuilder processed = new StringBuilder(parameterList.get(i));
+            if (isOpeningQuote(tokens, i)) {
+                // quoted parameter contains the delimiter, so join with the following tokens until the closing quote
+                while (i + 1 < tokens.size()) {
+                    Token next = tokens.get(++i);
+                    // keep the original text between the tokens
+                    processed.append(parameterString, token.end(), next.start()).append(next.value());
+                    token = next;
 
-            if (processed.toString().startsWith("'") && !processed.toString().endsWith("'")) {
-                while (next < parameterList.size()) {
-                    if (parameterString.contains(processed + ", " + parameterList.get(next))) {
-                        processed.append(", ").append(parameterList.get(next));
-                    } else if (parameterString.contains(processed + "," + parameterList.get(next))) {
-                        processed.append(",").append(parameterList.get(next));
-                    } else if (parameterString.contains(processed + " , " + parameterList.get(next))) {
-                        processed.append(" , ").append(parameterList.get(next));
-                    } else {
-                        processed.append(parameterList.get(next));
-                    }
-
-                    i++;
-                    if (parameterList.get(next).endsWith("'")) {
+                    if (next.value().endsWith("'")) {
                         break;
-                    } else {
-                        next++;
                     }
                 }
-
             }
 
             postProcessed.add(cutOffSingleQuotes(processed.toString()));
         }
 
         return postProcessed;
+    }
+
+    /**
+     * Checks if the token starts a quoted parameter that continues in the following tokens.
+     */
+    private static boolean isOpeningQuote(List<Token> tokens, int index) {
+        String value = tokens.get(index).value();
+        if (!value.equals("'")) {
+            return value.startsWith("'") && !value.endsWith("'");
+        }
+
+        // a single quote on its own is a literal value, unless only delimiters separate it from the closing quote
+        return index + 1 < tokens.size() && tokens.get(index + 1).value().equals("'");
+    }
+
+    /**
+     * Splits the parameter string on commas, skipping empty tokens.
+     */
+    private static List<Token> tokenize(String parameterString) {
+        List<Token> tokens = new ArrayList<>();
+
+        int position = 0;
+        StringTokenizer tok = new StringTokenizer(parameterString, ",", true);
+        while (tok.hasMoreTokens()) {
+            String raw = tok.nextToken();
+            if (!raw.equals(",")) {
+                String param = raw.trim();
+                int start = position + raw.indexOf(param);
+                tokens.add(new Token(cutOffSingleQuotes(param), start, start + param.length()));
+            }
+            position += raw.length();
+        }
+
+        return tokens;
     }
 
     private static String cutOffSingleQuotes(String param) {
@@ -87,4 +106,9 @@ public final class FunctionParameterHelper {
 
         return param;
     }
+
+    /**
+     * Trimmed token value with its position in the parameter string.
+     */
+    private record Token(String value, int start, int end) {}
 }

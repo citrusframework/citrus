@@ -16,7 +16,10 @@
 
 package org.citrusframework.kafka.endpoint;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Future;
 
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -27,6 +30,13 @@ import org.apache.kafka.clients.producer.internals.FutureRecordMetadata;
 import org.apache.kafka.clients.producer.internals.ProduceRequestResult;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.utils.Time;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.kafka.message.KafkaMessage;
 import org.citrusframework.message.Message;
@@ -37,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
@@ -136,5 +147,184 @@ public class KafkaProducerTest extends AbstractUnitTest {
 
         CitrusRuntimeException e = Assertions.assertThrows(CitrusRuntimeException.class, () -> endpoint.createProducer().send(null, context));
         Assertions.assertEquals("Message is empty - unable to send empty message", e.getMessage());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void shouldLogSentRecordKey() {
+        KafkaEndpoint endpoint = new KafkaEndpoint();
+        endpoint.createProducer().setProducer(kafkaProducer);
+        endpoint.getEndpointConfiguration().setTopic("default");
+        KafkaMessage message = new KafkaMessage("foo").messageKey("order-123");
+
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(org.citrusframework.kafka.endpoint.KafkaProducer.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            reset(kafkaProducer);
+            when(kafkaProducer.send(any(ProducerRecord.class))).thenAnswer((Answer<Future<RecordMetadata>>) invocation -> {
+                ProducerRecord producerRecord = invocation.getArgument(0);
+
+                Assertions.assertEquals("order-123", producerRecord.key());
+
+                ProduceRequestResult result = new ProduceRequestResult(new TopicPartition("default", 0));
+                result.set(0, 0, null);
+                result.done();
+                return new FutureRecordMetadata(result, 0, System.currentTimeMillis(), 0, 1, Time.SYSTEM);
+            });
+
+            endpoint.createProducer().send(message, context);
+
+            assertThat(appender.messages)
+                    .contains("Message was sent to Kafka stream topic: 'default' (key: order-123)");
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void shouldWarnOnConfiguredMistypedKeyHeaderWithoutMessageKey() {
+        KafkaEndpoint endpoint = new KafkaEndpoint();
+        endpoint.createProducer().setProducer(kafkaProducer);
+        endpoint.getEndpointConfiguration().setTopic("default");
+        endpoint.getEndpointConfiguration().setMistypedKeyHeaderNames(List.of("CamelKafkaKey", "KafkaKey"));
+        Message message = new KafkaMessage("foo").setHeader("CamelKafkaKey", "order-123");
+
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(org.citrusframework.kafka.endpoint.KafkaProducer.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            reset(kafkaProducer);
+            when(kafkaProducer.send(any(ProducerRecord.class))).thenAnswer((Answer<Future<RecordMetadata>>) invocation -> {
+                ProducerRecord producerRecord = invocation.getArgument(0);
+
+                Assertions.assertNull(producerRecord.key());
+                var camelKafkaKeyHeader = producerRecord.headers().lastHeader("CamelKafkaKey");
+                Assertions.assertNotNull(camelKafkaKeyHeader);
+                Assertions.assertEquals("order-123", new String(camelKafkaKeyHeader.value(), StandardCharsets.UTF_8));
+
+                ProduceRequestResult result = new ProduceRequestResult(new TopicPartition("default", 0));
+                result.set(0, 0, null);
+                result.done();
+                return new FutureRecordMetadata(result, 0, System.currentTimeMillis(), 0, 1, Time.SYSTEM);
+            });
+
+            endpoint.createProducer().send(message, context);
+
+            assertThat(appender.messages)
+                    .anyMatch(logMessage -> logMessage.contains("CamelKafkaKey")
+                            && logMessage.contains("citrus_kafka_messageKey"));
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void shouldNotWarnOnUnconfiguredCamelKafkaKeyHeader() {
+        KafkaEndpoint endpoint = new KafkaEndpoint();
+        endpoint.createProducer().setProducer(kafkaProducer);
+        endpoint.getEndpointConfiguration().setTopic("default");
+        Message message = new KafkaMessage("foo").setHeader("CamelKafkaKey", "order-123");
+
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(org.citrusframework.kafka.endpoint.KafkaProducer.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            reset(kafkaProducer);
+            when(kafkaProducer.send(any(ProducerRecord.class))).thenAnswer((Answer<Future<RecordMetadata>>) invocation -> {
+                ProducerRecord producerRecord = invocation.getArgument(0);
+
+                Assertions.assertNull(producerRecord.key());
+                Assertions.assertNotNull(producerRecord.headers().lastHeader("CamelKafkaKey"));
+
+                ProduceRequestResult result = new ProduceRequestResult(new TopicPartition("default", 0));
+                result.set(0, 0, null);
+                result.done();
+                return new FutureRecordMetadata(result, 0, System.currentTimeMillis(), 0, 1, Time.SYSTEM);
+            });
+
+            endpoint.createProducer().send(message, context);
+
+            assertThat(appender.messages)
+                    .noneMatch(logMessage -> logMessage.contains("CamelKafkaKey"));
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void shouldNotWarnWhenMessageKeyPresent() {
+        KafkaEndpoint endpoint = new KafkaEndpoint();
+        endpoint.createProducer().setProducer(kafkaProducer);
+        endpoint.getEndpointConfiguration().setTopic("default");
+        endpoint.getEndpointConfiguration().setMistypedKeyHeaderNames(List.of("CamelKafkaKey"));
+        KafkaMessage message = new KafkaMessage("foo");
+        message.messageKey("order-123");
+        message.setHeader("CamelKafkaKey", "wrong");
+
+        TestAppender appender = new TestAppender();
+        Logger logger = (Logger) LogManager.getLogger(org.citrusframework.kafka.endpoint.KafkaProducer.class);
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            reset(kafkaProducer);
+            when(kafkaProducer.send(any(ProducerRecord.class))).thenAnswer((Answer<Future<RecordMetadata>>) invocation -> {
+                ProducerRecord producerRecord = invocation.getArgument(0);
+
+                Assertions.assertEquals("order-123", producerRecord.key());
+
+                ProduceRequestResult result = new ProduceRequestResult(new TopicPartition("default", 0));
+                result.set(0, 0, null);
+                result.done();
+                return new FutureRecordMetadata(result, 0, System.currentTimeMillis(), 0, 1, Time.SYSTEM);
+            });
+
+            endpoint.createProducer().send(message, context);
+
+            assertThat(appender.messages)
+                    .noneMatch(logMessage -> logMessage.contains("CamelKafkaKey"));
+        } finally {
+            logger.removeAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
+    }
+
+    private static class TestAppender extends AbstractAppender {
+
+        private final List<String> messages = new ArrayList<>();
+
+        TestAppender() {
+            super("kafka-producer-test", null, PatternLayout.createDefaultLayout(), false, Property.EMPTY_ARRAY);
+        }
+
+        @Override
+        public void append(LogEvent event) {
+            messages.add(event.getMessage().getFormattedMessage());
+        }
     }
 }

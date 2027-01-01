@@ -18,19 +18,24 @@ package org.citrusframework;
 
 import java.lang.reflect.Array;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import org.citrusframework.report.ReportMasker;
 import org.citrusframework.util.json.JsonStringBuilder;
 import org.citrusframework.util.yaml.YamlStringBuilder;
 
 import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.joining;
+import static org.citrusframework.TestActionResult.START_TIME_FORMAT;
 import static org.citrusframework.TestResult.RESULT.FAILURE;
 import static org.citrusframework.TestResult.RESULT.SKIP;
 import static org.citrusframework.TestResult.RESULT.SUCCESS;
@@ -59,7 +64,7 @@ public final class TestResult {
     /**
      * Optional test parameters
      */
-    private final Map<String, Object> parameters = new HashMap<>();
+    private final Map<String, Object> parameters = new LinkedHashMap<>();
 
     /**
      * Failure cause
@@ -90,6 +95,13 @@ public final class TestResult {
      * Path of the failed test action
      */
     private @Nullable String failedActionPath;
+
+    private @Nullable TestSourceLocation sourceLocation;
+
+    /**
+     * Time when the test started
+     */
+    private @Nullable Instant startTime;
 
     /**
      * Execution duration
@@ -205,6 +217,11 @@ public final class TestResult {
         return failureStack;
     }
 
+    public TestResult withFailureStack(String failureStack) {
+        this.failureStack = failureStack;
+        return this;
+    }
+
     @Nullable
     public String getFailureType() {
         return failureType;
@@ -231,9 +248,26 @@ public final class TestResult {
         return this;
     }
 
+    public TestResult withFailedAction(String name, String path, TestSourceLocation sourceLocation) {
+        this.failedActionName = name;
+        this.failedActionPath = path;
+        this.sourceLocation = sourceLocation;
+        return this;
+    }
+
+    @Nullable
+    public TestSourceLocation getSourceLocation() {
+        return sourceLocation;
+    }
+
+    public TestResult withSourceLocation(TestSourceLocation sourceLocation) {
+        this.sourceLocation = sourceLocation;
+        return this;
+    }
+
     /**
      * Creates an independent copy of this result, including its failure details and parameters.
-     * Mutable metadata such as duration and the failed action are copied to the new instance.
+     * Mutable metadata such as start time, duration and the failed action are copied to the new instance.
      * Parameter values that are maps, collections or arrays are copied one level deep, so mutating
      * the original value does not leak into the copy. Any other value is shared as-is and is expected
      * to be immutable.
@@ -247,6 +281,8 @@ public final class TestResult {
         copy.failureType = failureType;
         copy.failedActionName = failedActionName;
         copy.failedActionPath = failedActionPath;
+        copy.sourceLocation = sourceLocation;
+        copy.startTime = startTime;
         copy.duration = duration;
         return copy;
     }
@@ -265,6 +301,22 @@ public final class TestResult {
             return copy;
         }
         return value;
+    }
+
+    /**
+     * Gets the time when the test started, or null when the test did not start or the time is not known.
+     */
+    @Nullable
+    public Instant getStartTime() {
+        return startTime;
+    }
+
+    /**
+     * Sets the time when the test started, with a precision of milliseconds.
+     */
+    public TestResult withStartTime(Instant startTime) {
+        this.startTime = startTime == null ? null : startTime.truncatedTo(ChronoUnit.MILLIS);
+        return this;
     }
 
     @Nullable
@@ -329,6 +381,14 @@ public final class TestResult {
             builder.append(", failureType=").append(failureType);
         }
 
+        if (sourceLocation != null) {
+            builder.append(", sourceLocation=").append(sourceLocation);
+        }
+
+        if (nonNull(startTime)) {
+            builder.append(", startTime=").append(START_TIME_FORMAT.format(startTime));
+        }
+
         if (nonNull(duration)) {
             builder.append(", duration=").append(duration.toMillis()).append("ms");
         }
@@ -338,43 +398,58 @@ public final class TestResult {
     }
 
     public String toJson() {
+        return toJson(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the result with values that the given masker has masked.
+     */
+    public String toJson(ReportMasker masker) {
         var builder = new JsonStringBuilder()
                 .withObject()
-                .withProperty("name", testName);
+                .withPropertyEscaped("name", masker.text(testName));
 
         if (className != null) {
-            builder.withProperty("className", className);
+            builder.withPropertyEscaped("className", className);
         }
 
         if (!parameters.isEmpty()) {
             builder.withProperty("parameters")
-                   .withArray(parameters);
+                   .withArray(masker.values(parameters));
         }
 
         builder.withProperty("result", result.name());
 
         if (cause != null) {
-            builder.withPropertyEscaped("cause", cause.toString());
+            builder.withPropertyEscaped("cause", masker.cause(cause));
         }
 
         if (errorMessage != null) {
-            builder.withPropertyEscaped("errorMessage", errorMessage);
+            builder.withPropertyEscaped("errorMessage", masker.text(errorMessage));
         }
 
         if (failureStack != null) {
-            builder.withProperty("failureStack", failureStack);
+            builder.withPropertyEscaped("failureStack", masker.stack(failureStack, cause));
         }
 
         if (failureType != null) {
-            builder.withProperty("failureType", failureType);
+            builder.withPropertyEscaped("failureType", failureType);
         }
 
         if (failedActionName != null && failedActionPath != null) {
             builder.withProperty("failedAction")
                     .withObject()
-                        .withProperty("name", failedActionName)
-                        .withProperty("path", failedActionPath)
+                        .withPropertyEscaped("name", failedActionName)
+                        .withPropertyEscaped("path", failedActionPath)
                     .closeObject();
+        }
+
+        if (sourceLocation != null) {
+            builder.withPropertyEscaped("sourceLocation", sourceLocation.toString());
+        }
+
+        if (nonNull(startTime)) {
+            builder.withProperty("startTime", START_TIME_FORMAT.format(startTime));
         }
 
         if (nonNull(duration)) {
@@ -385,29 +460,36 @@ public final class TestResult {
     }
 
     public String toYaml() {
+        return toYaml(ReportMasker.NONE);
+    }
+
+    /**
+     * Writes the result with values that the given masker has masked.
+     */
+    public String toYaml(ReportMasker masker) {
         var builder = new YamlStringBuilder()
-                .withProperty("name", testName);
+                .withPropertyEscaped("name", masker.text(testName));
 
         if (className != null) {
             builder.withProperty("className", className);
         }
 
         if (!parameters.isEmpty()) {
-            builder.withObject("parameters").withProperties(parameters).closeObject();
+            builder.withObject("parameters").withProperties(masker.values(parameters)).closeObject();
         }
 
         builder.withProperty("result", result.name());
 
         if (cause != null) {
-            builder.withPropertyBlockStyle("cause", cause.toString());
+            builder.withPropertyBlockStyle("cause", masker.cause(cause));
         }
 
         if (errorMessage != null) {
-            builder.withPropertyBlockStyle("errorMessage", errorMessage);
+            builder.withPropertyBlockStyle("errorMessage", masker.text(errorMessage));
         }
 
         if (failureStack != null) {
-            builder.withProperty("failureStack", failureStack);
+            builder.withProperty("failureStack", masker.stack(failureStack, cause));
         }
 
         if (failureType != null) {
@@ -416,9 +498,17 @@ public final class TestResult {
 
         if (failedActionName != null && failedActionPath != null) {
             builder.withObject("failedAction")
-                    .withProperty("name", failedActionName)
-                    .withProperty("path", failedActionPath)
+                    .withPropertyEscaped("name", failedActionName)
+                    .withPropertyEscaped("path", failedActionPath)
                     .closeObject();
+        }
+
+        if (sourceLocation != null) {
+            builder.withProperty("sourceLocation", sourceLocation.toString());
+        }
+
+        if (nonNull(startTime)) {
+            builder.withProperty("startTime", START_TIME_FORMAT.format(startTime));
         }
 
         if (nonNull(duration)) {

@@ -32,6 +32,7 @@ import org.citrusframework.grpc.endpoint.builder.GrpcEndpointBuilder;
 import org.citrusframework.kubernetes.endpoint.builder.KubernetesEndpointBuilder;
 import org.citrusframework.mail.endpoint.builder.MailEndpointBuilder;
 import org.citrusframework.playwright.endpoint.PlaywrightEndpointBuilder;
+import org.citrusframework.rmi.endpoint.builder.RmiEndpointBuilder;
 import org.citrusframework.selenium.endpoint.SeleniumEndpointBuilder;
 import org.citrusframework.vertx.endpoint.builder.VertxEndpointsBuilder;
 import org.citrusframework.websocket.endpoint.builder.WebSocketEndpointBuilder;
@@ -53,6 +54,7 @@ import org.citrusframework.api.yaml.SchemaType;
     "docker",
     "kubernetes",
     "jms",
+    "rmi",
     "vertx",
     "direct",
     "kafka",
@@ -109,6 +111,10 @@ public interface Endpoints {
 
     @SchemaProperty(title = "JMS", description = "JMS endpoint", module = "citrus-jms")
     default void setJms(JmsEndpointsBuilder builder) {
+    }
+
+    @SchemaProperty(title = "RMI", description = "RMI client and server endpoints", module = "citrus-rmi")
+    default void setRmi(RmiEndpointBuilder builder) {
     }
 
     @SchemaProperty(title = "Vert.x", description = "Vert.x endpoint.", module = "citrus-vertx")

@@ -28,7 +28,7 @@
 
     <camel camel-context="camelContext">
       <infra>
-        <run service="service" implementation="two" auto-remove="false"/>
+        <run service="service" implementation="two" auto-remove="false" reuse="true"/>
       </infra>
     </camel>
   </actions>

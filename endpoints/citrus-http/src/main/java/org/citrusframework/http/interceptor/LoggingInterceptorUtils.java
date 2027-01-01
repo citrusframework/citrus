@@ -112,15 +112,15 @@ class LoggingInterceptorUtils {
 
         String[] contentTypeParts = contentType.split(";");
         for (String contentTypePart : contentTypeParts) {
-            if (contentTypePart.startsWith("charset=") && !contentTypePart.endsWith("charset=")) {
-                String charset = contentTypePart.split("=")[1];
+            String part = contentTypePart.trim();
+            if (part.startsWith("charset=") && !part.endsWith("charset=")) {
+                String charset = part.split("=")[1];
                 try {
                     return Charset.forName(charset);
                 } catch (IllegalArgumentException e) {
                     return UTF_8;
                 }
             }
-            break;
         }
 
         return UTF_8;

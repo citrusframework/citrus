@@ -18,8 +18,10 @@ package org.citrusframework.validation.json;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 import net.minidev.json.JSONArray;
 import net.minidev.json.JSONObject;
@@ -110,7 +112,13 @@ public class JsonElementValidator {
 
         List<Object> remaining = new ArrayList<>(arrayControl.actual.size());
         arrayControl.actual.iterator().forEachRemaining(remaining::add);
-        for (int i = 0; i < arrayControl.expected.size(); i++) {
+        // match the most specific expected items first, so that a general item does not
+        // consume an actual item that only a more specific one is able to match
+        List<Integer> expectedOrder = IntStream.range(0, arrayControl.expected.size())
+                .boxed()
+                .sorted(Comparator.comparingInt((Integer index) -> specificity(arrayControl.expected.get(index))).reversed())
+                .toList();
+        for (int i : expectedOrder) {
             if (isIgnoredByPlaceholderOrExpressionList(ignoreExpressions,
                     arrayControl.child(i, i, arrayControl.expected.get(i)).parent(arrayControl))) {
                 continue;
@@ -152,6 +160,15 @@ public class JsonElementValidator {
         } catch (ValidationException e) {
             return false;
         }
+    }
+
+    private static int specificity(Object expectedItem) {
+        if (expectedItem instanceof JSONObject jsonObject) {
+            return jsonObject.size();
+        } else if (expectedItem instanceof JSONArray jsonArray) {
+            return jsonArray.size();
+        }
+        return 0;
     }
 
     private void validateSameSize(String path, Collection<?> expected, Collection<?> actual) {

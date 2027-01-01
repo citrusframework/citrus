@@ -258,6 +258,37 @@ public class JsonElementValidatorTest extends UnitTestSupport {
     }
 
     @ParameterizedTest
+    @MethodSource("validSubsetSupersetArrayPairs")
+    public void shouldBeValidWithSubsetSupersetArrayItems(JsonAssertion jsonAssertion) {
+        var validationItem = toValidationItem(jsonAssertion);
+        fixture = new JsonElementValidator(NOT_STRICT, context, Set.of());
+        assertThatNoException().isThrownBy(() -> fixture.validate(validationItem));
+    }
+
+    @ParameterizedTest
+    @MethodSource("validSubsetSupersetArrayPairs")
+    public void shouldBeValidWithSubsetSupersetArrayItemsWhenStrict(JsonAssertion jsonAssertion) {
+        var validationItem = toValidationItem(jsonAssertion);
+        fixture = new JsonElementValidator(STRICT, context, Set.of());
+        assertThatNoException().isThrownBy(() -> fixture.validate(validationItem));
+    }
+
+    public static JsonAssertion[] validSubsetSupersetArrayPairs() {
+        return List.of(
+                // a general control item must not consume an actual item that only the more
+                // specific control item can match, regardless of the received order
+                new JsonAssertion(
+                        "[{\"id\":1,\"status\":\"ok\"},{\"id\":1}]",
+                        "[{\"id\":1},{\"id\":1,\"status\":\"ok\"}]"
+                ),
+                new JsonAssertion(
+                        "[{\"id\":1},{\"id\":1,\"status\":\"ok\"}]",
+                        "[{\"id\":1},{\"id\":1,\"status\":\"ok\"}]"
+                )
+        ).toArray(new JsonAssertion[0]);
+    }
+
+    @ParameterizedTest
     @MethodSource("validOnlyWithIgnoreExpressions")
     public void shouldBeValidOnlyWithIgnoreExpressions(JsonAssertion jsonAssertion) {
         var validationItem = toValidationItem(jsonAssertion);

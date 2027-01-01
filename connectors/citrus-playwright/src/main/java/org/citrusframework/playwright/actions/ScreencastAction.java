@@ -44,6 +44,9 @@ import org.citrusframework.playwright.util.LocatorResolver;
  */
 public class ScreencastAction extends AbstractPlaywrightAction {
 
+    private static final String MP4_QUALITY_ERROR =
+            "Playwright screencast quality is not supported for the mp4 format - use webm";
+
     public enum Command {
         START,
         STOP,
@@ -149,6 +152,9 @@ public class ScreencastAction extends AbstractPlaywrightAction {
 
     private void startRecording(Screencast screencast, TestContext context) {
         Path target = Path.of(LocatorResolver.resolve(path, context));
+        if (quality != null && isMp4(target.toString())) {
+            throw new CitrusRuntimeException(MP4_QUALITY_ERROR);
+        }
         createParentDirectory(target);
 
         Screencast.StartOptions options = new Screencast.StartOptions().setPath(target);
@@ -234,6 +240,16 @@ public class ScreencastAction extends AbstractPlaywrightAction {
         } catch (Exception e) {
             throw new CitrusRuntimeException("Failed to create Playwright screencast directory: " + target.getParent(), e);
         }
+    }
+
+    /**
+     * Returns whether the given recording path uses the MP4 container.
+     *
+     * @param path recording path
+     * @return true when the path ends in {@code .mp4}, ignoring case
+     */
+    static boolean isMp4(String path) {
+        return path != null && path.toLowerCase(Locale.ROOT).endsWith(".mp4");
     }
 
     /**
@@ -566,6 +582,9 @@ public class ScreencastAction extends AbstractPlaywrightAction {
             }
             if (command == Command.START && (path == null || path.isBlank())) {
                 throw new CitrusRuntimeException("Missing Playwright screencast target path - call start(...) with a file");
+            }
+            if (command == Command.START && quality != null && isMp4(path)) {
+                throw new CitrusRuntimeException(MP4_QUALITY_ERROR);
             }
             if (command == Command.SHOW_CHAPTER && (chapterTitle == null || chapterTitle.isBlank())) {
                 throw new CitrusRuntimeException("Missing Playwright screencast chapter title");

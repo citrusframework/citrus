@@ -16,7 +16,13 @@
 
 package org.citrusframework.message;
 
+import java.util.List;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -69,4 +75,32 @@ public class MessagePayloadUtilsTest {
                 MessagePayloadUtils.prettyPrint(String.format("<root><text language=\"eng\" important=\"true\"><![CDATA[%n  Citrus rocks!%n  ]]></text></root>")));
     }
 
+    @Test
+    public void shouldKeepTextBetweenEscapedQuotes() {
+        assertEquals(String.format("{%n  \"name\": \"t\",%n  \"error\": \"expected \\\"first name\\\" but was \\\"Hello, big world\\\"\"%n}"),
+                MessagePayloadUtils.prettyPrintJson("{ \"name\": \"t\", \"error\": \"expected \\\"first name\\\" but was \\\"Hello, big world\\\"\" }"));
+    }
+
+    @Test
+    public void shouldEndStringAfterEscapedBackslash() {
+        assertEquals(String.format("{%n  \"dir\": \"C:\\\\\",%n  \"user\": \"citrus\"%n}"),
+                MessagePayloadUtils.prettyPrintJson("{\"dir\":\"C:\\\\\",\"user\":\"citrus\"}"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "say \"a b\"",
+            "\"{ \"a\": [1, 2], \"b\": { } }\"",
+            "C:\\",
+            "C:\\\"quoted, dir\"\\",
+            "\\\\\" , \\\"",
+            "first \"line, one\"\r\nsecond } ] line\n\ttab: \"x : y\"",
+            "} ] , : { ["
+    })
+    public void shouldNotChangeStringContent(String text) {
+        JsonMapper mapper = JsonMapper.shared();
+        String json = mapper.writeValueAsString(Map.of(text, List.of(text, Map.of("nested", text))));
+
+        assertEquals(mapper.readTree(json), mapper.readTree(MessagePayloadUtils.prettyPrintJson(json)));
+    }
 }

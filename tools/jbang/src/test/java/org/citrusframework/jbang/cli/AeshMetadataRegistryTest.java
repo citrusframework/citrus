@@ -16,9 +16,11 @@
 
 package org.citrusframework.jbang.cli;
 
+import org.aesh.command.metadata.MetadataProviderRegistry;
 import org.aesh.command.metadata.MetadataRegistry;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AeshMetadataRegistryTest {
@@ -28,5 +30,10 @@ class AeshMetadataRegistryTest {
         Class<?> registry = Class.forName("org.citrusframework.jbang.cli._AeshMetadataRegistry");
 
         assertTrue(MetadataRegistry.class.isAssignableFrom(registry));
+    }
+
+    @Test
+    void shouldUseGeneratedMetadataInTests() {
+        assertNotNull(MetadataProviderRegistry.getProvider(CitrusJBangMain.class));
     }
 }

@@ -18,6 +18,7 @@ package org.citrusframework.container;
 
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionBuilder;
+import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.api.container.WaitContainerBuilder;
 import org.citrusframework.condition.ActionCondition;
 
@@ -43,7 +44,7 @@ public class WaitActionConditionBuilder extends WaitConditionBuilder<ActionCondi
 
     @Override
     public WaitActionConditionBuilder action(TestActionBuilder<?> action) {
-        getCondition().setAction(action.build());
+        getCondition().setAction(TestActionSourceLocations.build(action));
         return this;
     }
 }

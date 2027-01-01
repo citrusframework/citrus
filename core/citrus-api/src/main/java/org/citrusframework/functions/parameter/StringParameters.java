@@ -48,7 +48,7 @@ public class StringParameters implements ParameterizedFunction.FunctionParameter
         return values;
     }
 
-    @SchemaProperty(required = true, description = "The list of values to evaluate.")
+    @SchemaProperty(position = 0, required = true, description = "The list of values to evaluate.")
     public void setValues(List<String> values) {
         this.values.addAll(values);
     }

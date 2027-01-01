@@ -54,12 +54,12 @@ public class FrameAction extends AbstractSeleniumAction {
     protected void execute(SeleniumBrowser browser, TestContext context) {
         try {
             if (element != null) {
-                By by = element.resolve(context);
+                String description = element.describe(context);
                 WebElement frameElement;
                 try {
-                    frameElement = browser.getWebDriver().findElement(by);
+                    frameElement = element.findElement(browser.getWebDriver(), context);
                 } catch (NoSuchElementException e) {
-                    throw new CitrusRuntimeException(String.format("Failed to find frame element '%s'", by), e);
+                    throw new CitrusRuntimeException(String.format("Failed to find frame element '%s'", description), e);
                 }
                 browser.getWebDriver().switchTo().frame(frameElement);
             } else if (index != null) {
@@ -109,10 +109,13 @@ public class FrameAction extends AbstractSeleniumAction {
 
         @Override
         public Builder element(Object element) {
-            if (element instanceof By byElement) {
+            if (element instanceof ElementLocator locator) {
+                this.element = locator;
+            } else if (element instanceof By byElement) {
                 this.element = ElementLocator.of(byElement);
             } else {
-                throw new CitrusRuntimeException(("Invalid element identifier object, expected By object but got %s").formatted(element.getClass().getName()));
+                throw new CitrusRuntimeException(("Invalid element identifier object, expected By or ElementLocator object but got %s")
+                        .formatted(element != null ? element.getClass().getName() : "null"));
             }
             return this;
         }

@@ -28,6 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
+import java.util.Set;
 
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -76,6 +78,20 @@ public class LevelLoaderTest {
         final LevelLoader loader = LevelLoader.systemPropertyLoader();
         assertThat(loader.loadLevels().size(), is(0));
         assertThat(loader.defaultLevel(), is(Optional.empty()));
+    }
+
+    @Test
+    public void propertiesLoader_skipsPropertyRemovedWhileLoading() {
+        final Properties props = new Properties() {
+            @Override
+            public Set<String> stringPropertyNames() {
+                return Set.of(ERROR_KEY, WARN_KEY);
+            }
+        };
+        props.setProperty(WARN_KEY, "WARN");
+
+        final LevelLoader loader = new LevelLoader.PropertiesLoader(props, null);
+        assertThat(loader.loadLevels(), is(Map.of(WARN_KEY, ValidationReport.Level.WARN)));
     }
 
     @Test

@@ -75,7 +75,7 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
     }
 
     @SchemaProperty(kind = ACTION, group = CAMEL_CLI_GROUP, description = "Runs a Camel integration. " +
-            "Sets test variables {integrationName}:pid and {integrationName}:process.")
+            "Sets test variables {integrationName}:pid, {integrationName}:process, {integrationName}.port and {integrationName}.url.")
     public void setRun(RunIntegration run) {
         this.builder = run.getBuilder();
     }
@@ -189,6 +189,10 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
                 builder.integration(integration.sourceCode);
             }
 
+            if (integration.port != null) {
+                builder.port(integration.port);
+            }
+
             if (integration.systemProperties != null) {
                 if (integration.systemProperties.getFile() != null) {
                     builder.withSystemProperties(Resources.create(
@@ -216,6 +220,7 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             private String name;
             private String file;
             private String sourceCode;
+            private Integer port;
 
             protected Environment environment;
 
@@ -246,6 +251,15 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
 
             public String getSource() {
                 return sourceCode;
+            }
+
+            public Integer getPort() {
+                return port;
+            }
+
+            @SchemaProperty(description = "The HTTP port for the Camel integration. Use 0 to let the OS pick a free port. The actual bound port is exposed as test variable {integrationName}.port.")
+            public void setPort(Integer port) {
+                this.port = port;
             }
 
             public Environment getEnvironment() {
@@ -786,7 +800,7 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             }
 
             if (send.getInfra() != null) {
-                builder.endpoint(send.getInfra());
+                builder.infra(send.getInfra());
             }
 
             if (send.getEndpoint() != null) {
@@ -802,6 +816,21 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             }
 
             builder.reply(send.isReply());
+
+            if (send.getSaveReply() != null) {
+                builder.saveReply(send.getSaveReply());
+            }
+
+            if (send.getExpect() != null) {
+                Send.Body expected = send.getExpect().getBody();
+                if (expected != null && expected.getData() != null) {
+                    builder.verifyReply(expected.getData());
+                } else if (expected != null && expected.getFile() != null) {
+                    builder.verifyReply(Resources.create(expected.getFile()));
+                } else {
+                    throw new CitrusRuntimeException("Missing expected reply body for Camel CLI send command - please set body data or file");
+                }
+            }
 
             this.builder = builder;
         }
@@ -861,6 +890,8 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             protected String uri;
             protected List<String> args;
             protected boolean reply;
+            protected String saveReply;
+            protected Expect expect;
 
             protected Map<String, String> headers;
             protected Body body;
@@ -875,7 +906,9 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             }
 
             @SchemaProperty(description = "The message headers.")
-            public void setHeaders(Map<String, String> headers) {}
+            public void setHeaders(Map<String, String> headers) {
+                this.headers = headers;
+            }
 
             public Map<String, String> getHeaders() {
                 if (headers == null) {
@@ -949,6 +982,38 @@ public class Cli implements CamelActionBuilderWrapper<AbstractCamelCliAction.Bui
             @SchemaProperty(advanced = true, description = "When enabled the operation waits for a reply message from the integration.")
             public void setReply(boolean reply) {
                 this.reply = reply;
+            }
+
+            public String getSaveReply() {
+                return saveReply;
+            }
+
+            @SchemaProperty(advanced = true, description = "Waits for the reply message and stores the message body as a test variable.")
+            public void setSaveReply(String variable) {
+                this.saveReply = variable;
+            }
+
+            public Expect getExpect() {
+                return expect;
+            }
+
+            @SchemaProperty(advanced = true, description = "Waits for the reply message and validates the message content.")
+            public void setExpect(Expect expect) {
+                this.expect = expect;
+            }
+
+            public static class Expect {
+
+                protected Body body;
+
+                public Body getBody() {
+                    return body;
+                }
+
+                @SchemaProperty(required = true, description = "The expected reply message body.")
+                public void setBody(Body body) {
+                    this.body = body;
+                }
             }
 
             public static class Body {

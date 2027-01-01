@@ -18,8 +18,9 @@ package org.citrusframework.openapi;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import io.apicurio.datamodels.Library;
-import io.apicurio.datamodels.openapi.models.OasDocument;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.apitomy.datamodels.Library;
+import io.apitomy.datamodels.models.openapi.OpenApiDocument;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.apache.hc.client5.http.ssl.TrustAllStrategy;
 import org.apache.hc.core5.ssl.SSLContexts;
@@ -66,14 +67,14 @@ public final class OpenApiResourceLoader {
     /**
      * Loads the specification from a file resource. Either classpath or file system resource path is supported.
      */
-    public static OasDocument fromFile(String resource) {
+    public static OpenApiDocument fromFile(String resource) {
         return fromFile(getFileResource(resource), OAS_RESOLVER);
     }
 
     /**
      * Loads the specification from an open api string.
      */
-    public static OasDocument fromString(String openApi) {
+    public static OpenApiDocument fromString(String openApi) {
         return resolve(openApi, OAS_RESOLVER);
     }
 
@@ -95,7 +96,7 @@ public final class OpenApiResourceLoader {
     /**
      * Loads the specification from a resource.
      */
-    public static OasDocument fromFile(Resource resource) {
+    public static OpenApiDocument fromFile(Resource resource) {
         return fromFile(resource, OAS_RESOLVER);
     }
 
@@ -117,7 +118,7 @@ public final class OpenApiResourceLoader {
     /**
      * Loads specification from given web URL location.
      */
-    public static OasDocument fromWebResource(URL url) {
+    public static OpenApiDocument fromWebResource(URL url) {
         return fromWebResource(url, OAS_RESOLVER);
     }
 
@@ -160,7 +161,7 @@ public final class OpenApiResourceLoader {
     /**
      * Loads specification from given web URL location using secured Http connection.
      */
-    public static OasDocument fromSecuredWebResource(URL url) {
+    public static OpenApiDocument fromSecuredWebResource(URL url) {
         return fromSecuredWebResource(url, OAS_RESOLVER);
     }
 
@@ -228,12 +229,12 @@ public final class OpenApiResourceLoader {
     }
 
     /**
-     * {@link Resolver} implementation, that resolves to {@link OasDocument}.
+     * {@link Resolver} implementation, that resolves to {@link OpenApiDocument}.
      */
-    private static class OasResolver implements Resolver<OasDocument> {
+    private static class OasResolver implements Resolver<OpenApiDocument> {
 
         @Override
-        public OasDocument resolveFromString(String specification) {
+        public OpenApiDocument resolveFromString(String specification) {
             try {
                 return resolveFromNode(OpenApiSupport.json().readTree(specification));
             } catch (JsonProcessingException e) {
@@ -243,16 +244,21 @@ public final class OpenApiResourceLoader {
 
         /**
          * Reads the data model. OpenAPI 3.1 documents are rewritten to their OpenAPI 3.0 equivalent before,
-         * as the data model does not support OpenAPI 3.1.
+         * and are read as OpenAPI 3.0 documents, as Citrus only handles the 2.0 and 3.0 data models.
          *
          * @see Oas31DocumentNormalizer
          */
         @Override
-        public OasDocument resolveFromNode(JsonNode node) {
-            if (Oas31DocumentNormalizer.isOpenApi31(node)) {
-                Oas31DocumentNormalizer.normalize(node);
+        public OpenApiDocument resolveFromNode(JsonNode node) {
+            if (!(node instanceof ObjectNode objectNode)) {
+                throw new IllegalArgumentException("Open API specification must be a JSON object!");
             }
-            return (OasDocument) Library.readDocument(node);
+
+            if (Oas31DocumentNormalizer.isOpenApi31(objectNode)) {
+                Oas31DocumentNormalizer.normalize(objectNode);
+                objectNode.put("openapi", "3.0.3");
+            }
+            return (OpenApiDocument) Library.readDocument(objectNode);
         }
     }
 

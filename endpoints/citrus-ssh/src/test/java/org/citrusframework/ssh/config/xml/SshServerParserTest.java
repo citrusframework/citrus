@@ -34,6 +34,7 @@ public class SshServerParserTest extends AbstractBeanDefinitionParserTest {
 
         // 1st server
         SshServer server = servers.get("sshServer1");
+        Assertions.assertEquals(5000L, server.getDefaultTimeout());
         Assertions.assertEquals("sshServer1", server.getName());
         Assertions.assertEquals(22, server.getPort());
         Assertions.assertFalse(server.isAutoStart());
@@ -48,6 +49,7 @@ public class SshServerParserTest extends AbstractBeanDefinitionParserTest {
 
         // 2nd server
         server = servers.get("sshServer2");
+        Assertions.assertEquals(5000L, server.getDefaultTimeout());
         Assertions.assertEquals("sshServer2", server.getName());
         Assertions.assertEquals(10022, server.getPort());
         Assertions.assertFalse(server.isAutoStart());
@@ -62,6 +64,7 @@ public class SshServerParserTest extends AbstractBeanDefinitionParserTest {
 
         // 3rd server
         server = servers.get("sshServer3");
+        Assertions.assertEquals(5000L, server.getDefaultTimeout());
         Assertions.assertEquals("sshServer3", server.getName());
         Assertions.assertEquals(22, server.getPort());
         Assertions.assertFalse(server.isAutoStart());

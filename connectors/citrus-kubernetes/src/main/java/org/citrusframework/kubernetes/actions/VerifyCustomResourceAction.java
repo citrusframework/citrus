@@ -135,12 +135,16 @@ public class VerifyCustomResourceAction extends AbstractKubernetesAction {
                     .withName(name)
                     .get();
 
-            if (resource.getStatus() != null) {
+            if (resource != null && resource.getStatus() != null) {
                 return verifyResourceStatus(KubernetesSupport.json().convertValue(resource, Map.class), condition) ? resource : null;
             }
         } else {
             GenericKubernetesResource resource = KubernetesSupport.getResource(getKubernetesClient(), namespace(context),
                     getCrdContext(context), name);
+
+            if (resource == null) {
+                return null;
+            }
 
             return verifyResourceStatus(resource.getAdditionalProperties(), condition) ? resource : null;
         }
@@ -371,10 +375,15 @@ public class VerifyCustomResourceAction extends AbstractKubernetesAction {
 
         @Override
         public Builder apiVersion(String apiVersion) {
-            String[] groupAndVersion = apiVersion.split("/");
-
-            group(groupAndVersion[0]);
-            version(groupAndVersion[1]);
+            int separator = apiVersion.indexOf("/");
+            if (separator >= 0) {
+                group(apiVersion.substring(0, separator));
+                version(apiVersion.substring(separator + 1));
+            } else {
+                // core Kubernetes resources carry no group in their apiVersion, e.g. "v1"
+                group("");
+                version(apiVersion);
+            }
             return this;
         }
 

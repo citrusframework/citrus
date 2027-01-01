@@ -53,6 +53,22 @@ actions:
         verify:
           integration: "echo-yaml"
           logMessage: "GOOD BYE CAMEL!"
+
+  - camel:
+      cli:
+        cmd:
+          send:
+            integration: "echo-yaml"
+            endpoint: "direct:echo"
+            reply: true
+            saveReply: "reply"
+            body:
+              data: '{"greeting": "Hi", "count": 5}'
+            expect:
+              body:
+                data: '{"GREETING": "HI", "COUNT": "@isNumber()@"}'
+  - echo:
+      message: "${reply}"
 finally:
   - camel:
       cli:

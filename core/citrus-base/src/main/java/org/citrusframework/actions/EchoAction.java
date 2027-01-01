@@ -20,6 +20,7 @@ import java.util.Date;
 
 import org.citrusframework.AbstractTestActionBuilder;
 import org.citrusframework.api.actions.EchoActionBuilder;
+import org.citrusframework.base.report.TestActionDetails;
 import org.citrusframework.context.TestContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,10 +49,16 @@ public class EchoAction extends AbstractTestAction {
 
     @Override
     public void doExecute(TestContext context) {
+        TestActionDetails.Recording recording = reportDetails();
+
         if (message == null) {
-            logger.info("Citrus test {}", new Date());
+            Date now = new Date();
+            recording.add("message", "Citrus test " + now);
+            logger.info("Citrus test {}", now);
         } else {
-            logger.info(context.getLogModifier().mask(context.replaceDynamicContentInString(message)));
+            String text = context.replaceDynamicContentInString(message);
+            recording.add("message", text);
+            logger.info(context.getLogModifier().mask(text));
         }
     }
 

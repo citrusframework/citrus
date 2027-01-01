@@ -35,6 +35,8 @@ import org.citrusframework.validation.DefaultTextEqualsMessageValidator;
 import org.citrusframework.validation.builder.DefaultMessageBuilder;
 import org.citrusframework.validation.context.DefaultValidationContext;
 import org.citrusframework.validation.context.HeaderValidationContext;
+import org.citrusframework.validation.interceptor.BinaryMessageProcessor;
+import org.citrusframework.validation.interceptor.GzipMessageProcessor;
 import org.citrusframework.variable.MessageHeaderVariableExtractor;
 import org.citrusframework.variable.dictionary.DataDictionary;
 import org.citrusframework.xml.NoopMessageProcessor;
@@ -281,5 +283,30 @@ public class SendTest extends AbstractXmlActionTest {
         receivedMessage = helloQueue.receive();
         headerValidator.validateMessage(receivedMessage, controlMessage, context, new HeaderValidationContext.Builder().build());
         validator.validateMessage(receivedMessage, controlMessage, context, new DefaultValidationContext());
+    }
+
+    @Test
+    public void shouldPreserveGzipMessageProcessorOnSend() {
+        Send send = new Send();
+        org.citrusframework.xml.actions.Message message = new org.citrusframework.xml.actions.Message();
+        message.setType(MessageType.GZIP.name());
+        send.setMessage(message);
+
+        SendMessageAction action = send.build();
+        Assertions.assertEquals(1, action.getMessageProcessors().size());
+        Assertions.assertTrue(action.getMessageProcessors().get(0) instanceof GzipMessageProcessor);
+    }
+
+    @Test
+    public void shouldPreserveBinaryMessageProcessorOnSend() throws IOException {
+        XmlTestLoader testLoader = createTestLoader("classpath:org/citrusframework/xml/actions/send-binary-resource.citrus.it.xml");
+        MessageQueue binaryQueue = new DefaultMessageQueue("binaryQueue");
+        context.getReferenceResolver().bind("binaryEndpoint", direct().asynchronous().queue(binaryQueue).build());
+
+        testLoader.load();
+
+        SendMessageAction action = (SendMessageAction) testLoader.getTestCase().getTestAction(0);
+        Assertions.assertEquals(1, action.getMessageProcessors().size());
+        Assertions.assertTrue(action.getMessageProcessors().get(0) instanceof BinaryMessageProcessor);
     }
 }

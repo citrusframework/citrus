@@ -27,9 +27,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * Rewrites the JSON schemas of an OpenAPI 3.1 document into their OpenAPI 3.0 equivalent, so that the document
- * can be read with the OpenAPI 3.0 data model of apicurio-data-models, which Citrus uses to look up operations and
- * to generate test data. apicurio-data-models 1.x has no OpenAPI 3.1 model and reads 3.1 documents as 3.0 documents,
- * losing e.g. type arrays.
+ * can be read with the OpenAPI 3.0 data model of apitomy-data-models, which Citrus uses to look up operations and
+ * to generate test data. Citrus handles only the OpenAPI 2.0 and 3.0 data models, so the normalized document is read
+ * as a 3.0 document, which would otherwise lose e.g. type arrays.
  * <p>
  * The rewritten document is only used for operation lookup and test data generation. Message validation uses the
  * original specification, so it applies the full OpenAPI 3.1 semantics.

@@ -48,7 +48,8 @@ public class CamelWatchIntegrationAction extends AbstractCamelCliAction {
 
     @Override
     public void doExecute(TestContext context) {
-        String name = context.replaceDynamicContentInString(integrationName);
+        String name = CamelIntegrationName.resolveContextName(
+                context.replaceDynamicContentInString(integrationName), context);
 
         String processKeyPrefix = "%s:%s".formatted(name, CamelRunTestVariables.PROCESS.suffix());
         String pidKey = "%s:%s".formatted(name, CamelRunTestVariables.PID.suffix());

@@ -26,6 +26,7 @@ import java.util.Arrays;
 
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.message.DefaultMessage;
@@ -49,7 +50,7 @@ import org.slf4j.LoggerFactory;
 /**
  * @since 2.5
  */
-public class RmiClient extends AbstractEndpoint implements Producer, ReplyConsumer {
+public class RmiClient extends AbstractEndpoint implements AddressableEndpoint, Producer, ReplyConsumer {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(RmiClient.class);
@@ -76,6 +77,11 @@ public class RmiClient extends AbstractEndpoint implements Producer, ReplyConsum
     @Override
     public RmiEndpointConfiguration getEndpointConfiguration() {
         return (RmiEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getRemoteUrl();
     }
 
     @Override

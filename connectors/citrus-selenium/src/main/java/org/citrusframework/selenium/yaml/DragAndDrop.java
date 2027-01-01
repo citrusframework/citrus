@@ -22,6 +22,7 @@ import org.citrusframework.api.actions.selenium.SeleniumElementActionBuilderBase
 import org.citrusframework.selenium.actions.AbstractSeleniumAction;
 import org.citrusframework.selenium.actions.DragAndDropAction;
 import org.citrusframework.selenium.endpoint.SeleniumBrowser;
+import org.citrusframework.selenium.model.ElementLocator;
 
 public class DragAndDrop extends AbstractSeleniumAction.Builder<DragAndDropAction, DragAndDrop> implements ElementAware {
 
@@ -35,7 +36,10 @@ public class DragAndDrop extends AbstractSeleniumAction.Builder<DragAndDropActio
 
     @SchemaProperty(description = "Target element onto which the source element is dropped.")
     public void setTarget(Element target) {
-        ElementAware.setElement(target, delegate::target);
+        ElementLocator locator = ElementAware.toElementLocator(target);
+        if (locator != null) {
+            delegate.target(locator);
+        }
     }
 
     @Override

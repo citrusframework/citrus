@@ -110,6 +110,26 @@ Failed tests will be marked as failed in the result list. The framework will giv
 HelloService_Ok_3 : failed - Exception is Action timed out
 ----
 
+
+[[failed-action-source-location]]
+== Failed action source location
+
+When a YAML or XML test action fails, Citrus reports the source location of the failed action - the file path, line and column within the defining test file. Nested containers report the innermost failing action.
+
+The location appears in several places:
+
+* Console log output, appended to the failed action and test failure lines, e.g. "(orders.citrus.it.yaml:23:5)" in "TEST FAILED: ordersIT (orders.citrus.it.yaml:23:5)".
+* The test result object via TestResult.getSourceLocation(), for programmatic consumers.
+* The sourceLocation property in JSON and YAML test reports, e.g. "sourceLocation": "orders.citrus.it.yaml:23:5".
+
+No location is reported (the value stays null and is omitted from reports) in the following cases:
+
+* Actions created programmatically with the Java DSL, unless a location is set explicitly with sourceLocation(...) on the builder.
+* Custom XML actions loaded through the SPI second pass (actions unmarshalled from the DOM tree, such as the built-in HTTP, Camel, SQL or Kubernetes actions): the SAX based location capture does not see these builders, so their location stays null. If such an action fails inside a container (sequential, template, catch, assert and similar), the location of the container itself is reported as fallback.
+* Shared action instances referenced from several files: the location of the file the action was most recently built for wins.
+
+For XML elements whose start tag spans several lines, the reported position is the start of the element, i.e. the line and column of its opening '<'.
+
 [[junit-reports]]
 == JUnit reports
 
@@ -291,6 +311,15 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | citrus.test.flow.report.history
 | Keep flow reports of previous test runs by adding a timestamp suffix to the report file names (default="true")
+
+| citrus.test.flow.report.mask
+| Mask secrets in the test flow report in the same way as in the log output (default="true")
+
+| citrus.test.flow.report.sql.rows
+| Add the result rows of SQL queries to the test flow report (default="true")
+
+| citrus.test.flow.report.variables
+| Add the test variables that a test action sets to the test flow report (default="true")
 |===
 
 .Environment variables
@@ -305,11 +334,39 @@ The test flow reporter outputs a detailed trace of the test execution flow inclu
 
 | CITRUS_TEST_FLOW_REPORT_HISTORY
 | Keep flow reports of previous test runs by adding a timestamp suffix to the report file names (default="true")
+
+| CITRUS_TEST_FLOW_REPORT_MASK
+| Mask secrets in the test flow report in the same way as in the log output (default="true")
+
+| CITRUS_TEST_FLOW_REPORT_SQL_ROWS
+| Add the result rows of SQL queries to the test flow report (default="true")
+
+| CITRUS_TEST_FLOW_REPORT_VARIABLES
+| Add the test variables that a test action sets to the test flow report (default="true")
 |===
 
 With history preservation enabled, each report generation writes its flow report files with a timestamp suffix
 (for example `MyTest-flow-1729266600.json`) directly into the report directory, so reports of previous test runs are preserved.
 Set `citrus.test.flow.report.history` to `false` to write report files without the timestamp suffix like before.
+
+[[test-flow-report-masking]]
+=== Secrets in the test flow report
+
+The test flow report masks the same secrets as the log output. It uses the log modifier of the project with its keywords
+(`citrus.logger.mask.keywords`) and its mask value, so a password in a message, an error, a test parameter or the output of
+a container becomes `+****+`. The messages and errors that the test itself uses do not change.
+
+The log modifier finds a secret by its name, for example in `password=changeit`, in `"password": "changeit"` or in a header or test
+parameter with the name `password`. A secret without such a name stays in the report. Binary message payloads are not masked.
+The name of a header, a test parameter, a test variable or a column of a SQL query only has to contain a keyword, so
+`DB_SECRET_KEY` and `password2` are masked, too. Names such as `token` or `apiKey` are not in the default list. Add them
+with `citrus.logger.mask.keywords=password,secret,secretKey,token,apiKey`.
+
+Test names are part of the report file names, so do not put secrets into the name of a test.
+
+Set `citrus.test.flow.report.mask` to `false` to write the original values. The stack trace of a failure and the test
+parameters stay masked. When the log modifier is disabled with `citrus.logger.modifier=false`, the report does not mask
+any values.
 
 [[test-flow-report-format]]
 === Test flow report format
@@ -337,8 +394,12 @@ The report holds one entry per test with the following properties.
 
 * `name` - the name of the test.
 * `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action on the actual failure path. A nested failure absorbed by a container that ultimately succeeds is not selected.
+It also adds `failureType` with the class name of the exception and `failureStack` with its stack trace, including causes and suppressed exceptions. A stack trace of more than 64 KB is shortened in the middle.
+A test with parameters adds `parameters`, a list with the `name` and the `value` of each parameter. A value of more than 1024 characters is shortened.
+Secrets in `failureStack` and `parameters` are masked in the same way as in the log output.
+`startTime` is the time when the test started, in UTC, and `duration` is how long it ran, in milliseconds. A disabled test has no `startTime` and is not listed in the flow report.
 * `integrations` and `containers` - the integrations and the containers that the test started. Each section is present only when the test started at least one of them.
-* `beforeTest`, `actions`, `finally` and `afterTest` - the executed test actions. `actions` is always present, including when it is empty. The `beforeTest`, `finally` and `afterTest` sections are present only when they hold actions.
+* `beforeTest`, `actions`, `finally` and `afterTest` - the executed and the skipped test actions. `actions` is always present, including when it is empty. The `beforeTest`, `finally` and `afterTest` sections are present only when they hold actions.
 
 [source,json]
 ----
@@ -348,7 +409,8 @@ The report holds one entry per test with the following properties.
     "name": "flowReportAcceptanceTest",
     "className": "org.citrusframework.base.DefaultTestCase",
     "result": "SUCCESS",
-    "duration": 8
+    "startTime": "2026-01-15T10:15:30.115Z",
+    "duration": 12
   },
   "integrations": [
     {
@@ -364,13 +426,348 @@ The report holds one entry per test with the following properties.
   "actions": [
     {
       "name": "StartProcessAction",
-      "path": "actions.0.StartProcessAction"
+      "path": "actions.0.StartProcessAction",
+      "status": "SUCCESS",
+      "startTime": "2026-01-15T10:15:30.120Z",
+      "duration": 5
     }
   ]
 }
 ----
 
 The example shows the `outputFile` path relative to the project directory; a real report holds the absolute path.
+
+Each test action and each iteration of a loop has a `name`, a `path` and the following properties.
+
+* `status` - `SUCCESS`, `FAILURE` or `SKIP`. A disabled test action is listed as `SKIP`. The property is missing when the reporter does not know how the test action ended.
+* `startTime` - the time when the test action started, in UTC (for example `2026-01-15T10:15:30.120Z`).
+* `duration` - how long the test action ran, in milliseconds. In a `parallel` container the durations of the nested test actions can add up to more than the duration of the container.
+
+A skipped test action has neither a `startTime` nor a `duration`, because it did not run. When a loop runs into its timeout, the
+iteration that was still running is a `FAILURE` without a `duration`. Test actions that follow a failed test action never
+start, so the report does not list them.
+
+A test action can also tell what it did. The property `details` holds an ordered list of entries with a `name` and a `value`:
+
+[source,json]
+----
+{
+  "name": "send",
+  "path": "actions.2.send",
+  "status": "SUCCESS",
+  "startTime": "2026-01-15T10:15:30.120Z",
+  "duration": 250,
+  "details": [
+    { "name": "endpoint.name", "value": "orderClient" },
+    { "name": "endpoint.direction", "value": "outbound" },
+    { "name": "endpoint.address", "value": "http://localhost:8080/orders" }
+  ]
+}
+----
+
+The following test actions provide details. A failed test action lists the details that were known before it failed.
+
+.Details of test actions
+|===
+|Test action |Name |Description
+
+| `echo`
+| `message`
+| The text with all variables and functions resolved.
+
+| `send`, `receive`
+| `endpoint.name`
+| Name of the endpoint.
+
+|
+| `endpoint.direction`
+| `outbound` when Citrus sent the message, `inbound` when Citrus received it.
+
+|
+| `endpoint.uri`
+| The endpoint URI. Present only when the test action uses an endpoint URI instead of an endpoint, and the URI has no functions.
+
+|
+| `endpoint.address`
+| The address that is configured for the endpoint, see <<test-flow-report-addresses>>.
+
+| `sql`, `sql-query`, `plsql`
+| `statement`
+| The SQL statement with all variables and functions resolved. The report does not tell how many rows a statement has changed, because Citrus does not know it.
+
+|
+| `error`
+| Why the statement failed. Also present when the test action ignores the error.
+
+| `sql-query`
+| `rowCount`
+| Number of rows that the query returned.
+
+|
+| `rows.<number>`
+| A row as JSON object. Binary columns show their size only.
+
+|
+| `rows.omitted`
+| Number of rows that are not in the report.
+
+| `conditional`
+| `condition`
+| The condition as written in the test. Not present for a condition that is Java code.
+
+|
+| `condition.resolved`
+| The condition with all variables and functions resolved, when it is different. Masked as a whole when a variable in the condition has the name of a secret.
+
+|
+| `result`
+| `true` when the container has executed its test actions, else `false`.
+
+| `iterate`, `repeat`, `repeat-on-error`
+| `condition`
+| The condition as written in the test. Not present for a condition that is Java code.
+
+|
+| `attempts`
+| Number of iterations that the loop has started.
+
+|
+| `endReason`
+| Why the loop has ended: `condition` (the condition has ended the loop), `success` (an attempt of `repeat-on-error` was successful), `exhausted` (all attempts of `repeat-on-error` have failed), `timeout` or `error`.
+
+|
+| `error`
+| The error that has ended a loop with a timeout, although the timeout was not reached.
+
+| `wait`
+| `condition`
+| `http`, `file`, `message`, `action` or the name of a custom condition.
+
+|
+| `url`, `expectedStatus`, `method`
+| The request of an `http` condition.
+
+|
+| `file`, `message`, `action`
+| The path of the file, the name of the message or the name of the test action.
+
+|
+| `lastStatus`
+| The HTTP status of the last check.
+
+|
+| `lastState`
+| The state that the last check has found, for example `found`, `missing`, `completed` or `no result within 1000 ms`.
+
+|
+| `lastError`
+| The error of the last check.
+
+|
+| `attempts`
+| Number of checks.
+
+|
+| `waitedTime`
+| How long the test action has waited, for example `1250 ms`.
+
+| any test action
+| `variables.<name>`
+| A test variable that the test action has set, see <<test-flow-report-variables>>.
+|===
+
+Details are masked by their name like all other values in the report. The name of a detail has to end with a keyword. In a
+URI the user info and all parameters with the name of a secret are masked, too. A value with more than 2048 characters is cut
+off and ends with `+... (truncated)+`.
+
+A SQL test action with several statements numbers them. The details of the second statement are `statement.2`,
+`statement.2.rowCount`, `statement.2.rows.1` and so on. The report shows the first 20 statements of a test action and the first
+20 rows of each query. Further statements are counted in `statements.omitted`, but a failed statement is always present. The
+columns of a row are masked by their name. Set `citrus.test.flow.report.sql.rows` to `false` to leave the rows out of the report.
+The test variables that a query extracts are masked then.
+
+NOTE: Masking needs a name next to the value. It finds the secret in `SET password = 'secret'`, but not in
+`INSERT INTO users (password) VALUES ('secret')`. Rows can also hold personal data that is not masked, so check who can read the report.
+
+A custom test action that extends `AbstractTestAction` adds its own details with `reportDetails()`:
+
+[source,java]
+----
+public class PublishAction extends AbstractTestAction {
+
+    @Override
+    public void doExecute(TestContext context) {
+        String topic = context.replaceDynamicContentInString("${topic}");
+        reportDetails().add("topic", topic);
+        // publish something
+    }
+}
+----
+
+The names must not start with `endpoint.` or `variables.`, because Citrus uses them. When the action sets a test variable
+and knows that its value is a secret, `reportDetails().maskVariable("session")` masks the variable `session` whatever its name is.
+
+Any other test action implements the interface `org.citrusframework.TestActionDetailsAware`:
+
+[source,java]
+----
+public class PublishAction implements TestAction, TestActionDetailsAware {
+
+    private String topic;
+
+    @Override
+    public void execute(TestContext context) {
+        topic = context.replaceDynamicContentInString("${topic}");
+        // publish something
+    }
+
+    @Override
+    public List<TestActionDetail> getTestActionDetails() {
+        return List.of(new TestActionDetail("topic", topic));
+    }
+}
+----
+
+The report reads the details after the test action has finished or failed.
+
+[[test-flow-report-addresses]]
+==== Endpoint addresses
+
+The detail `endpoint.address` tells where the endpoint of a `send` or `receive` is. It is the remote side of a client, or the
+place where a server listens.
+
+|===
+|Endpoint |Address
+
+| HTTP, SOAP and WebSocket client
+| The request URL.
+
+| GraphQL client
+| The request URL with the GraphQL path.
+
+| gRPC client
+| The target, for example `localhost:9090`.
+
+| HTTP, SOAP, GraphQL and WebSocket server
+| The URL with port and path on `localhost`. Not present when the server uses a connector of its own, for example for HTTPS.
+
+| gRPC, ZooKeeper server
+| The port on `localhost`.
+
+| FTP, SFTP, SCP and SSH client
+| The protocol, host and port, for example `sftp://example.org:22`.
+
+| FTP, SFTP and SSH server
+| The protocol and port on `localhost`.
+
+| Mail client, mail server
+| The protocol and host, with the port when it is set.
+
+| JMX
+| The server URL.
+
+| RMI
+| The host, port and binding, for example `rmi://localhost:1099/orders`. The host is
+`localhost` when none is set.
+
+| JMS, Kafka
+| The name of the queue or topic.
+
+| Vert.x
+| The event bus address.
+
+| Apache Camel
+| The Camel endpoint URI.
+
+| Direct endpoint, Spring Integration
+| The name of the message queue or channel.
+
+| Docker, Kubernetes
+| The host of the Docker daemon, the URL of the Kubernetes API server.
+
+| Selenium
+| The URL of the remote server. A local browser has no address.
+|===
+
+* The address is the one that is configured. A message can go to another address because of its headers, for example with a
+request path, a Kafka topic, a JMS destination name or an RMI binding. These headers are in the message of the report. A `send` with the
+header `citrus_endpoint_uri` has no address when the header points to another endpoint.
+* Query parameters are removed from URI addresses, and a user name and password in an address are masked. An address that can
+have a password which the report does not recognize is left out.
+* A server or client that you create yourself and set on the endpoint often does not tell its address, so the address is left out.
+* The address is left out when it has a function, because a function can give another result each time.
+
+An endpoint of your own shows its address when it implements the interface `org.citrusframework.endpoint.AddressableEndpoint`:
+
+[source,java]
+----
+public class PublishEndpoint extends AbstractEndpoint implements AddressableEndpoint {
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getTopic();
+    }
+
+    // more methods of the endpoint
+}
+----
+
+The method returns `null` when the address is not known. It must not open a connection.
+
+[[test-flow-report-variables]]
+==== Test variables
+
+The details of a test action list the test variables that it has set, for example with `create-variables`, by extracting a
+value from a message or in a script:
+
+[source,json]
+----
+{
+  "name": "receive",
+  "path": "actions.3.receive",
+  "status": "SUCCESS",
+  "startTime": "2026-01-15T10:15:30.450Z",
+  "duration": 35,
+  "details": [
+    { "name": "endpoint.name", "value": "orderClient" },
+    { "name": "endpoint.direction", "value": "inbound" },
+    { "name": "endpoint.address", "value": "http://localhost:8080/orders" },
+    { "name": "variables.orderId", "value": "1001" },
+    { "name": "variables.accessPassword", "value": "****" }
+  ]
+}
+----
+
+* A variable is listed at the test action that sets it, not at the container around it. When a test action sets a variable
+several times, the report shows the last value.
+* The index of a loop is listed in the `details` of each iteration.
+* Variables that no test action in the report sets are left out. These are global variables, the variables and parameters of
+the test itself, and variables that are set in a thread of their own, by a timer or by a test action that a `wait` runs.
+* The report shows texts, numbers, booleans, dates, URIs and similar simple values. A variable with any other object is left out.
+
+A variable is masked when its name contains a keyword, see <<test-flow-report-masking>>. A variable with any other name is
+masked, too, in these cases:
+
+* Its value is masked in the message of the same test action. When the report cannot read the message, it masks all variables
+of this test action.
+* A SQL query has extracted it from a column with the name of a secret.
+* A Selenium or Playwright test action for cookies or the browser storage has read it, or a Playwright `extract` of a cookie
+or a storage value.
+
+After that, the report masks the same value in the details of all following test actions of the test, for example in the text
+of an `echo`. This works for values with at least six characters.
+
+NOTE: The report cannot find a secret in a variable with a harmless name when nothing else tells that it is a secret, for
+example the result of a script. It does not find a secret that was changed either, for example with Base64 or by using only a
+part of it. Set `citrus.test.flow.report.variables` to `false` to leave the variables out of the report.
+
+A container holds its nested test actions in `actions`. A loop such as `iterate`, `repeat` or `repeat-on-error` holds one
+entry per iteration in `iterations` instead, and each iteration lists only the test actions that it has executed. An
+iteration that stops at a failed test action ends with this action. The numbers in the `path` of the nested test actions
+continue across the iterations.
+
+A template holds the test actions that it has executed in `actions`, too. When one of them fails, `failedAction` names this
+test action and not the template.
 
 A failed `receive` action adds three optional properties wherever it appears in the flow, including nested actions and iterations:
 

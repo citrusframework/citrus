@@ -55,6 +55,13 @@ public class Page extends AbstractPlaywrightAction.Builder<PageAction, Page> {
         delegate.inContext(contextAlias);
     }
 
+    @SchemaProperty(description = "Open the page without switching to it.")
+    public void setBackground(Boolean background) {
+        if (background != null) {
+            delegate.background(background);
+        }
+    }
+
     @SchemaProperty(description = "Page index to select.")
     public void setIndex(Integer index) {
         this.index = index;

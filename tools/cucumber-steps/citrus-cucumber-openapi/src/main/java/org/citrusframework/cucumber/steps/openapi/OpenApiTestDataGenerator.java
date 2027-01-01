@@ -16,10 +16,12 @@
 
 package org.citrusframework.cucumber.steps.openapi;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import io.apicurio.datamodels.openapi.models.OasSchema;
+import com.fasterxml.jackson.databind.JsonNode;
+import io.apitomy.datamodels.models.Schema;
 import org.citrusframework.CitrusSettings;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.cucumber.steps.openapi.model.OasModelHelper;
@@ -39,9 +41,9 @@ public class OpenApiTestDataGenerator {
      * @param definitions
      * @return
      */
-    public static String createOutboundPayload(OasSchema schema, Map<String, OasSchema> definitions) {
+    public static String createOutboundPayload(Schema schema, Map<String, Schema> definitions) {
         if (OasModelHelper.isReferenceType(schema)) {
-            OasSchema resolved = definitions.get(OasModelHelper.getReferenceName(schema.$ref));
+            Schema resolved = definitions.get(OasModelHelper.getReferenceName(OasModelHelper.getReference(schema)));
             return createOutboundPayload(resolved, definitions);
         }
 
@@ -49,8 +51,8 @@ public class OpenApiTestDataGenerator {
         if (OasModelHelper.isObjectType(schema)) {
             payload.append("{");
 
-            if (schema.properties != null) {
-                for (Map.Entry<String, OasSchema> entry : schema.properties.entrySet()) {
+            if (schema.getProperties() != null) {
+                for (Map.Entry<String, Schema> entry : schema.getProperties().entrySet()) {
                     if (OpenApiSteps.generateOptionalFields || isRequired(schema, entry.getKey())) {
                         payload.append("\"")
                                 .append(entry.getKey())
@@ -68,7 +70,8 @@ public class OpenApiTestDataGenerator {
             payload.append("}");
         } else if (OasModelHelper.isArrayType(schema)) {
             payload.append("[");
-            payload.append(createRandomValueExpression((OasSchema) schema.items, definitions, true));
+            OasModelHelper.getItemSchema(schema)
+                    .ifPresent(items -> payload.append(createRandomValueExpression(items, definitions, true)));
             payload.append("]");
         } else {
             payload.append(createRandomValueExpression(schema, definitions, true));
@@ -84,7 +87,7 @@ public class OpenApiTestDataGenerator {
      * @param quotes
      * @return
      */
-    public static String createRandomValueExpression(String name, OasSchema schema, Map<String, OasSchema> definitions, boolean quotes, TestContext context) {
+    public static String createRandomValueExpression(String name, Schema schema, Map<String, Schema> definitions, boolean quotes, TestContext context) {
         if (context.getVariables().containsKey(name)) {
             return CitrusSettings.VARIABLE_PREFIX + name + CitrusSettings.VARIABLE_SUFFIX;
         }
@@ -99,40 +102,41 @@ public class OpenApiTestDataGenerator {
      * @param quotes
      * @return
      */
-    public static String createRandomValueExpression(OasSchema schema, Map<String, OasSchema> definitions, boolean quotes) {
+    public static String createRandomValueExpression(Schema schema, Map<String, Schema> definitions, boolean quotes) {
         if (OasModelHelper.isReferenceType(schema)) {
-            OasSchema resolved = definitions.get(OasModelHelper.getReferenceName(schema.$ref));
+            Schema resolved = definitions.get(OasModelHelper.getReferenceName(OasModelHelper.getReference(schema)));
             return createRandomValueExpression(resolved, definitions, quotes);
         }
 
+        String type = typeOf(schema);
         StringBuilder payload = new StringBuilder();
         if (OasModelHelper.isObjectType(schema) || OasModelHelper.isArrayType(schema)) {
             payload.append(createOutboundPayload(schema, definitions));
-        } else if ("string".equals(schema.type)) {
+        } else if ("string".equals(type)) {
             if (quotes) {
                 payload.append("\"");
             }
 
-            if (schema.format != null && schema.format.equals("date")) {
+            if (schema.getFormat() != null && schema.getFormat().equals("date")) {
                 payload.append("citrus:currentDate()");
-            } else if (schema.format != null && schema.format.equals("date-time")) {
+            } else if (schema.getFormat() != null && schema.getFormat().equals("date-time")) {
                 payload.append("citrus:currentDate('yyyy-MM-dd'T'hh:mm:ss')");
-            } else if (StringUtils.hasText(schema.pattern)) {
-                payload.append("citrus:randomValue(").append(schema.pattern).append(")");
-            } else if (!CollectionUtils.isEmpty(schema.enum_)) {
-                payload.append("citrus:randomEnumValue(").append(schema.enum_.stream().map(value -> "'" + value + "'").collect(Collectors.joining(","))).append(")");
-            } else if (schema.format != null && schema.format.equals("uuid")) {
+            } else if (StringUtils.hasText(schema.getPattern())) {
+                payload.append("citrus:randomValue(").append(schema.getPattern()).append(")");
+            } else if (!CollectionUtils.isEmpty(schema.getEnum())) {
+                payload.append("citrus:randomEnumValue(").append(enumValues(schema).stream().map(value -> "'" + value + "'").collect(Collectors.joining(","))).append(")");
+            } else if (schema.getFormat() != null && schema.getFormat().equals("uuid")) {
                 payload.append("citrus:randomUUID()");
             } else {
-                payload.append("citrus:randomString(").append(schema.maxLength != null && schema.maxLength.intValue() > 0 ? schema.maxLength : (schema.minLength != null && schema.minLength.intValue() > 0 ? schema.minLength : 10)).append(")");
+                payload.append("citrus:randomString(").append(schema.getMaxLength() != null && schema.getMaxLength() > 0 ? schema.getMaxLength() : (schema.getMinLength() != null && schema.getMinLength() > 0 ? schema.getMinLength() : 10)).append(")");
             }
 
             if (quotes) {
                 payload.append("\"");
             }
-        } else if ("integer".equals(schema.type) || "number".equals(schema.type)) {
+        } else if ("integer".equals(type) || "number".equals(type)) {
             payload.append("citrus:randomNumber(8)");
-        } else if ("boolean".equals(schema.type)) {
+        } else if ("boolean".equals(type)) {
             payload.append("citrus:randomEnumValue('true', 'false')");
         } else if (quotes) {
             payload.append("\"\"");
@@ -147,9 +151,9 @@ public class OpenApiTestDataGenerator {
      * @param definitions
      * @return
      */
-    public static String createInboundPayload(OasSchema schema, Map<String, OasSchema> definitions) {
+    public static String createInboundPayload(Schema schema, Map<String, Schema> definitions) {
         if (OasModelHelper.isReferenceType(schema)) {
-            OasSchema resolved = definitions.get(OasModelHelper.getReferenceName(schema.$ref));
+            Schema resolved = definitions.get(OasModelHelper.getReferenceName(OasModelHelper.getReference(schema)));
             return createInboundPayload(resolved, definitions);
         }
 
@@ -157,8 +161,8 @@ public class OpenApiTestDataGenerator {
         if (OasModelHelper.isObjectType(schema)) {
             payload.append("{");
 
-            if (schema.properties != null) {
-                for (Map.Entry<String, OasSchema> entry : schema.properties.entrySet()) {
+            if (schema.getProperties() != null) {
+                for (Map.Entry<String, Schema> entry : schema.getProperties().entrySet()) {
                     if (OpenApiSteps.validateOptionalFields || isRequired(schema, entry.getKey())) {
                         payload.append("\"")
                                 .append(entry.getKey())
@@ -176,7 +180,8 @@ public class OpenApiTestDataGenerator {
             payload.append("}");
         } else if (OasModelHelper.isArrayType(schema)) {
             payload.append("[");
-            payload.append(createValidationExpression((OasSchema) schema.items, definitions, true));
+            OasModelHelper.getItemSchema(schema)
+                    .ifPresent(items -> payload.append(createValidationExpression(items, definitions, true)));
             payload.append("]");
         } else {
             payload.append(createValidationExpression(schema, definitions, false));
@@ -191,12 +196,12 @@ public class OpenApiTestDataGenerator {
      * @param field
      * @return
      */
-    private static boolean isRequired(OasSchema schema, String field) {
-        if (schema.required == null) {
+    private static boolean isRequired(Schema schema, String field) {
+        if (schema.getRequired() == null) {
             return true;
         }
 
-        return schema.required.contains(field);
+        return schema.getRequired().contains(field);
     }
 
     /**
@@ -208,7 +213,7 @@ public class OpenApiTestDataGenerator {
      * @param context
      * @return
      */
-    public static String createValidationExpression(String name, OasSchema schema, Map<String, OasSchema> definitions, boolean quotes, TestContext context) {
+    public static String createValidationExpression(String name, Schema schema, Map<String, Schema> definitions, boolean quotes, TestContext context) {
         if (context.getVariables().containsKey(name)) {
             return CitrusSettings.VARIABLE_PREFIX + name + CitrusSettings.VARIABLE_SUFFIX;
         }
@@ -223,9 +228,9 @@ public class OpenApiTestDataGenerator {
      * @param quotes
      * @return
      */
-    public static String createValidationExpression(OasSchema schema, Map<String, OasSchema> definitions, boolean quotes) {
+    public static String createValidationExpression(Schema schema, Map<String, Schema> definitions, boolean quotes) {
         if (OasModelHelper.isReferenceType(schema)) {
-            OasSchema resolved = definitions.get(OasModelHelper.getReferenceName(schema.$ref));
+            Schema resolved = definitions.get(OasModelHelper.getReferenceName(OasModelHelper.getReference(schema)));
             return createValidationExpression(resolved, definitions, quotes);
         }
 
@@ -233,8 +238,8 @@ public class OpenApiTestDataGenerator {
         if (OasModelHelper.isObjectType(schema)) {
             payload.append("{");
 
-            if (schema.properties != null) {
-                for (Map.Entry<String, OasSchema> entry : schema.properties.entrySet()) {
+            if (schema.getProperties() != null) {
+                for (Map.Entry<String, Schema> entry : schema.getProperties().entrySet()) {
                     if (OpenApiSteps.validateOptionalFields || isRequired(schema, entry.getKey())) {
                         payload.append("\"")
                                 .append(entry.getKey())
@@ -270,17 +275,17 @@ public class OpenApiTestDataGenerator {
      * @param schema
      * @return
      */
-    private static String createValidationExpression(OasSchema schema) {
-        switch (schema.type) {
+    private static String createValidationExpression(Schema schema) {
+        switch (typeOf(schema)) {
             case "string":
-                if (schema.format != null && schema.format.equals("date")) {
+                if (schema.getFormat() != null && schema.getFormat().equals("date")) {
                     return "@matchesDatePattern('yyyy-MM-dd')@";
-                } else if (schema.format != null && schema.format.equals("date-time")) {
+                } else if (schema.getFormat() != null && schema.getFormat().equals("date-time")) {
                     return "@matchesDatePattern('yyyy-MM-dd'T'hh:mm:ss')@";
-                } else if (StringUtils.hasText(schema.pattern)) {
-                    return String.format("@matches(%s)@", schema.pattern);
-                } else if (!CollectionUtils.isEmpty(schema.enum_)) {
-                    return String.format("@matches(%s)@", String.join("|", schema.enum_));
+                } else if (StringUtils.hasText(schema.getPattern())) {
+                    return String.format("@matches(%s)@", schema.getPattern());
+                } else if (!CollectionUtils.isEmpty(schema.getEnum())) {
+                    return String.format("@matches(%s)@", String.join("|", enumValues(schema)));
                 } else {
                     return "@notEmpty()@";
                 }
@@ -302,7 +307,7 @@ public class OpenApiTestDataGenerator {
      * @param context
      * @return
      */
-    public static String createRandomValueExpression(String name, OasSchema schema, TestContext context) {
+    public static String createRandomValueExpression(String name, Schema schema, TestContext context) {
         if (context.getVariables().containsKey(name)) {
             return CitrusSettings.VARIABLE_PREFIX + name + CitrusSettings.VARIABLE_SUFFIX;
         }
@@ -315,18 +320,18 @@ public class OpenApiTestDataGenerator {
      * @param schema
      * @return
      */
-    public static String createRandomValueExpression(OasSchema schema) {
-        switch (schema.type) {
+    public static String createRandomValueExpression(Schema schema) {
+        switch (typeOf(schema)) {
             case "string":
-                if (schema.format != null && schema.format.equals("date")) {
+                if (schema.getFormat() != null && schema.getFormat().equals("date")) {
                     return "\"citrus:currentDate('yyyy-MM-dd')\"";
-                } else if (schema.format != null && schema.format.equals("date-time")) {
+                } else if (schema.getFormat() != null && schema.getFormat().equals("date-time")) {
                     return "\"citrus:currentDate('yyyy-MM-dd'T'hh:mm:ss')\"";
-                } else if (StringUtils.hasText(schema.pattern)) {
-                    return "\"citrus:randomValue(" + schema.pattern + ")\"";
-                } else if (!CollectionUtils.isEmpty(schema.enum_)) {
-                    return "\"citrus:randomEnumValue(" + (String.join(",", schema.enum_)) + ")\"";
-                } else if (schema.format != null && schema.format.equals("uuid")){
+                } else if (StringUtils.hasText(schema.getPattern())) {
+                    return "\"citrus:randomValue(" + schema.getPattern() + ")\"";
+                } else if (!CollectionUtils.isEmpty(schema.getEnum())) {
+                    return "\"citrus:randomEnumValue(" + (String.join(",", enumValues(schema))) + ")\"";
+                } else if (schema.getFormat() != null && schema.getFormat().equals("uuid")){
                     return "citrus:randomUUID()";
                 } else {
                     return "citrus:randomString(10)";
@@ -341,4 +346,12 @@ public class OpenApiTestDataGenerator {
         }
     }
 
+    private static String typeOf(Schema schema) {
+        String type = OasModelHelper.getType(schema);
+        return type != null ? type : "";
+    }
+
+    private static List<String> enumValues(Schema schema) {
+        return schema.getEnum().stream().map(JsonNode::asText).collect(Collectors.toList());
+    }
 }

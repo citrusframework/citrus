@@ -18,6 +18,7 @@ package org.citrusframework.base.validation.matcher.core;
 
 import org.citrusframework.base.UnitTestSupport;
 import org.citrusframework.exceptions.CitrusRuntimeException;
+import org.citrusframework.validation.matcher.ValidationMatcherUtils;
 import org.citrusframework.exceptions.ValidationException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -110,7 +111,20 @@ public class WeekdayValidationMatcherTest extends UnitTestSupport {
         return new Object[][]{
                 {"MONDAY", singletonList("MONDAY")},
                 {"MONDAY('yyyy-MM-dd')", List.of("MONDAY", "yyyy-MM-dd")},
+                {"MONDAY(yyyy-MM-dd)", List.of("MONDAY", "yyyy-MM-dd")},
         };
+    }
+
+    @Test
+    public void shouldResolveUnquotedDateFormatEndToEnd() {
+        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
+
+        ValidationMatcherUtils.resolveValidationMatcher("fieldName",
+                dateFormat.format(getNext(Calendar.MONDAY).getTime()),
+                "@isWeekday(MONDAY(yyyy-MM-dd))@", context);
+        ValidationMatcherUtils.resolveValidationMatcher("fieldName",
+                dateFormat.format(getNext(Calendar.MONDAY).getTime()),
+                "@isWeekday(MONDAY('yyyy-MM-dd'))@", context);
     }
     @ParameterizedTest
     @MethodSource("validParameters")

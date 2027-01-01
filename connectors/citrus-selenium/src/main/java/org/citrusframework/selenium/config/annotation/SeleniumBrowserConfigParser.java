@@ -24,6 +24,7 @@ import org.citrusframework.selenium.endpoint.SeleniumBrowser;
 import org.citrusframework.selenium.endpoint.SeleniumBrowserBuilder;
 import org.citrusframework.spi.ReferenceResolver;
 import org.citrusframework.util.StringUtils;
+import org.openqa.selenium.MutableCapabilities;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.firefox.FirefoxProfile;
 import org.openqa.selenium.support.events.WebDriverListener;
@@ -61,6 +62,10 @@ public class SeleniumBrowserConfigParser implements AnnotationConfigParser<Selen
             builder.profile(referenceResolver.resolve(annotation.firefoxProfile(), FirefoxProfile.class));
         }
 
+        if (StringUtils.hasText(annotation.options())) {
+            builder.options(referenceResolver.resolve(annotation.options(), MutableCapabilities.class));
+        }
+
         builder.eventListeners(referenceResolver.resolve(annotation.eventListeners(), WebDriverListener.class));
 
         builder.javaScript(annotation.javaScript());
@@ -85,6 +90,10 @@ public class SeleniumBrowserConfigParser implements AnnotationConfigParser<Selen
 
         if (annotation.scriptTimeout() >= 0L) {
             builder.scriptTimeout(annotation.scriptTimeout());
+        }
+
+        if (annotation.implicitWait() >= 0L) {
+            builder.implicitWait(annotation.implicitWait());
         }
 
         return builder.build();

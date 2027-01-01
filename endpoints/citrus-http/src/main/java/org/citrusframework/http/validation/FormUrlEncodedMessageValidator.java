@@ -174,7 +174,8 @@ public class FormUrlEncodedMessageValidator implements MessageValidator<Validati
                 StringTokenizer tokenizer = new StringTokenizer(rawFormData, "&");
                 while (tokenizer.hasMoreTokens()) {
                     Control control = new ObjectFactory().createControl();
-                    String[] nameValuePair = tokenizer.nextToken().split("=");
+                    // limit the split to name and value so that a trailing "=" for an empty form value does not get trimmed away
+                    String[] nameValuePair = tokenizer.nextToken().split("=", 2);
 
                     if (autoDecode) {
                         try {

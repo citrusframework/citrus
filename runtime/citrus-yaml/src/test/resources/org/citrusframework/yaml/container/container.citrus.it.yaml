@@ -1,0 +1,15 @@
+name: ContainerTest
+author: Citrus
+status: FINAL
+actions:
+  - container:
+      ref: reverseContainer
+      actions:
+        - echo:
+            message: First
+        - java:
+            ref: invocationDummy
+            method:
+              name: invoke
+              arguments:
+                - value: nested

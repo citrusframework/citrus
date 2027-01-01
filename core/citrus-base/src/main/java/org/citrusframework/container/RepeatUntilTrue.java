@@ -44,6 +44,7 @@ public class RepeatUntilTrue extends AbstractIteratingActionContainer {
             executeActions(context);
             index++;
         } while (!checkCondition(context));
+        endedBy("condition");
     }
 
     /**

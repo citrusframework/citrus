@@ -49,7 +49,7 @@ public PlaywrightBrowser playwrightBrowser() {
 }
 ----
 
-Redaction is configured entirely through the Citrus-wide log masking settings: name patterns come from `citrus.logger.mask.keywords` (default `password,secret,secretKey` - add browser-relevant entries such as `authorization`, `token`, or `cookie` when relying on defaults) and the mask value follows `citrus.logger.mask.value`. Endpoint-specific `secretPatterns(...)` extend the defaults per browser and additionally scrub their literal occurrences from free text.
+Redaction is configured entirely through the Citrus-wide log masking settings: name patterns come from `citrus.logger.mask.keywords` (default `password,secret,secretKey` - add browser-relevant entries such as `authorization`, `token`, or `cookie` when relying on defaults) and the mask value follows `citrus.logger.mask.value`. Endpoint-specific `secretPatterns(...)` extend the defaults per browser and additionally scrub their literal occurrences from free text. Proxy credentials configured through the endpoint `proxy(...)` setting are masked as literal values only in browser startup and connection failure messages; they do not add general secret-name patterns for headers, queries, storage or extracted values.
 
 === Remote browsers
 
@@ -59,6 +59,12 @@ Two builder methods select the connection type:
 * `connectOverCdpEndpoint(...)` takes the HTTP DevTools URL of a Chromium browser started with `--remote-debugging-port`.
   Remote CDP connections are supported for Chromium only.
 * `connectWsEndpoint(...)` takes the Playwright WebSocket URL that `BrowserType.launchServer()` returns.
+  For a server-launched browser, pass Playwright 1.66 connection launch options with
+  `connectLaunchOptions(...)`. An explicit `connectOptions.launchOptions` wins over the endpoint setting.
+  CDP connections have no launch options; setting `connectLaunchOptions(...)` with `connectOverCdpEndpoint(...)`
+  fails fast.
+
+`connectOverCdpEndpoint(...)` also accepts `extension://chrome`, `extension://chrome/Profile 1` and `remote-debugging://msedge`, with an optional URL-encoded `userDataDir` query parameter.
 
 Configure one of the two.
 Setting both fails with `Configure either Playwright WebSocket connection or CDP connection, not both`.
@@ -109,13 +115,15 @@ The endpoint owns only its own context and page:
 
 Settings differ between local and remote connections:
 
-* Ignored for remote connections: `headless`, `channel`, `slowMo`, `downloadsPath` and `launchOptions`, because no browser is launched.
-* Still applied: `connectOptions(...)`, `connectOverCdpOptions(...)`, `baseUrl`, `httpCredentials`, `contextOptions`, `defaultTimeout`, `defaultNavigationTimeout`, `tracingEnabled` and `startPageUrl`.
+* Ignored for remote connections: `headless`, `channel`, `slowMo`, `downloadsPath` and local `launchOptions`, because the browser is not launched locally.
+  Use `connectLaunchOptions(...)` for a browser launched by a WebSocket server; CDP connections reject it.
+* Still applied: `connectOptions(...)`, `connectLaunchOptions(...)` (WebSocket only), `connectOverCdpOptions(...)`, `baseUrl`, `httpCredentials`, `contextOptions`, `proxy(...)`, `defaultTimeout`, `defaultNavigationTimeout`, `tracingEnabled` and `startPageUrl`.
 
 Remote connections are configured on the Java endpoint builder, on the `PlaywrightBrowserConfiguration` setters, or as parameters of a `playwright:` endpoint URI.
 The `@PlaywrightBrowserConfig` annotation, the `playwright().start()` action and the YAML and XML DSL start a local browser only.
 
 When the connection fails, `start()` raises a `CitrusRuntimeException` whose message keeps the scheme, host and port of the endpoint but masks user info, path, query and fragment, for example `http://browser.example.test:9222/****`.
+Failed-connection redaction covers the `extension://` and `remote-debugging://` schemes too, keeping the scheme and host while masking path, query and fragment. An unparseable endpoint, such as `extension://chrome/Profile 1` with a space, is returned unchanged.
 Pass the secret parts again with `secretPatterns(...)` to scrub them from the rest of the message.
 An endpoint that consists of a scheme, host and port only, such as `http://localhost:9222`, holds no secret and is not masked.
 Other URLs with the same host and port stay readable then, for example the DevTools WebSocket address that Playwright prints for a local Chromium.
@@ -150,10 +158,13 @@ $(playwright().start().browserType("chromium"));            // starts and binds
 $(playwright().start().browserType(PlaywrightBrowserType.FIREFOX)); // or via enum
 
 $(playwright().open().url("http://localhost:8080"));
+$(playwright().page().newPage("popup").background(true));   // opens a page without switching to it
 $(playwright().extract().pageCount().variable("pageCount"));
 
 $(playwright().stop());                                     // unbinds and closes
 ----
+
+A page created with `background(true)` is registered under its alias and can be selected later with `switch`. It leaves the current page and, with `inContext(...)`, the current context unchanged.
 
 The browser for an action resolves in this order; the first match wins and an ambiguous or missing browser fails fast with a report of all attempted strategies:
 
@@ -242,6 +253,8 @@ Waiting can also be driven by a predicate evaluated against the matched element:
 $(playwright().waitFor().locator("#grid").function("el => el.children.length > 10"));
 ----
 
+The expression may return a promise. Playwright awaits it, so a resolved `false` keeps waiting until the predicate resolves `true`, and a rejected promise fails the action.
+
 [[playwright-frames]]
 == Frames
 
@@ -298,7 +311,8 @@ $(playwright().verify().locator("#panel").ariaSnapshotMatches("- heading \"Title
 
 Unrendered DOM text — such as light-DOM text not assigned to any `<slot>` in a shadow root, or
 text placed directly inside a closed `<details>` element — is excluded from ARIA snapshots and
-accessible-name calculations (`LocatorSpec.role(...).name(...)`).
+accessible-name calculations (`LocatorSpec.role(...).name(...)`). Snapshots mark required controls
+with `[required]`, and option and optgroup accessible names use their `label` attribute.
 
 Extract values into test variables:
 
@@ -329,9 +343,10 @@ Cookie `read` and `verify` actions inspect all cookies in the current browser co
 Pass `url(...)` (or `url` in XML/YAML) to filter cookies for a specific request URL using strict
 RFC 6265 rules: host-only cookies do not match subdomains, `Path=/api` does not match `/apiv2`,
 and `Path=/foo/` does not match `/foo`. Nameless cookies (`Set-Cookie: token`) are stored and
-queried with an empty cookie name (`""`). Cookie `clear` removes every cookie in the context by
-default, or selectively clears matching cookies when narrowed by `name(...)`, `domain(...)`,
-and/or `path(...)`:
+queried with an empty cookie name (`""`). Cookies added with a `url` use the RFC 6265 default
+path (`/api`, not `/api/`). Cookie `clear` removes every cookie in the context by default, or
+selectively clears matching cookies when narrowed by `name(...)`, `domain(...)`, and/or
+`path(...)`:
 
 [source,java]
 ----
@@ -433,6 +448,9 @@ $(playwright().screencast().stop());
 
 NOTE: The chapter text is set with `chapterDescription(...)`, not `description(...)`. The latter
 is the standard Citrus action description shared by every action builder.
+
+`start("run.mp4")` records AV1 in MP4 on Chromium without FFmpeg. `quality(...)` is not
+supported for MP4 and fails fast; use `.webm` (VP9, any browser) when you need quality control.
 
 A recording can carry custom HTML overlays, for example to narrate a walkthrough, and the
 recording size can be chosen up front. Overlay content is test-supplied HTML rendered into the
@@ -566,6 +584,37 @@ NOTE: Proxy credentials configured via `Proxy.setUsername(...)` / `setPassword(.
 launch or context options only answer proxy authentication challenges (`407`) and are never sent
 to origin websites. Always configure `httpCredentials` when the target website itself requires
 HTTP authentication (`401`).
+
+[[playwright-proxy]]
+=== Proxy configuration
+
+Configure one endpoint-wide proxy with `proxy(Proxy)` (including bypass rules and credentials) or
+`proxy(String server)` for a server-only proxy. `proxy(String)` rejects server URLs containing
+user info; pass credentials with `setUsername(...)` and `setPassword(...)`:
+
+[source,java]
+----
+@BindToRegistry
+public PlaywrightBrowser browser() {
+    return PlaywrightEndpoints.playwright()
+            .browser()
+            .browserType("chromium")
+            .proxy(new com.microsoft.playwright.options.Proxy("http://proxy.example.test:8080")
+                    .setUsername(System.getenv("PROXY_USER"))
+                    .setPassword(System.getenv("PROXY_PASSWORD")))
+            .build();
+}
+----
+
+The proxy is applied to local browser launches (`launchOptions.proxy`), to WebSocket
+`connectLaunchOptions`/`connectOptions.launchOptions` when launch options are configured, and
+to the default and named browser contexts for CDP and WebSocket connections. For WebSocket
+connections, context-level proxy routing also covers `launchServer()` endpoints whose browser
+is already running, without injecting launch options into the connect request. A proxy
+explicitly set on `launchOptions`, `connectOptions.launchOptions` or `contextOptions` wins over
+the endpoint setting. Proxy username and password are masked as literal values in startup
+failure diagnostics and are never logged; they only answer proxy authentication challenges
+(`407`), while `httpCredentials` handles target website authentication (`401`).
 
 Each credential can control when it is sent with `send`: `always` or `unauthorized`. Unset
 means the driver default. Use `unauthorized` against servers that require an unauthenticated
@@ -1117,7 +1166,7 @@ accept `_` in place of `-`. The attribute or key names are the same in XML and Y
 |`enter` |— |Alias of `fill`
 |`frame` |`fill`, `click`, `verify-text` |`selector`, `element`, `value`
 |`network` |`capture`, `clear`, `report`, `verify-url-contains`, `route-abort`, `route-fulfill`, `route-continue-header`, `unroute`, `wait-for-response` |`pattern`, `text`, `body`, `content-type`, `status`, `header` (XML) / `headers` (YAML), `header-name`, `header-value`, `url`, `url-contains`, `url-matches`, `timeout`, `element`, `trigger-script`, `include-body`, `variable`
-|`page` |`create`, `switch`, `close` |`alias`, `context`, `index`, `title`, `url-contains`
+|`page` |`create`, `switch`, `close` |`alias`, `context`, `background`, `index`, `title`, `url-contains`
 |`page-object` |— |`type`, `method`, `arguments`, `validator`
 |`pdf` |— |`path`, `print-background`, `variable`
 |`permissions` |`grant`, `clear` |`permissions`
@@ -1125,6 +1174,11 @@ accept `_` in place of `-`. The attribute or key names are the same in XML and Y
 |`storage` |`set`, `read`, `verify`, `remove`, `clear`, `save-state`, `restore-state` |`scope` (`local`, `session`), `key`, `value`, `path`, `opfs`, `variable`
 |`tracing` |`start`, `stop`, `start-har`, `stop-har` |`path`, `screenshots`, `snapshots`, `sources`, `aria-snapshots`, `screen-snapshots`, `har-content`, `har-mode`, `har-url-filter`, `variable`
 |===
+
+For `page` with `command="create"`, `background="true"` (or `background: true` in YAML)
+opens the page without switching to it, in the current context or the named `context`. The page
+is registered under its `alias` and can be selected later with `command="switch"`; the current
+page and, even with `context` or `inContext(...)`, the current context stay unchanged.
 
 `page` with `command="switch"` takes exactly one of `alias`, `index`, `title` or `url-contains`. For `tracing`, `path` is the trace archive written on `stop` and the HAR file
 written on `start-har`. On `network`, `status` is the fulfilled response status for

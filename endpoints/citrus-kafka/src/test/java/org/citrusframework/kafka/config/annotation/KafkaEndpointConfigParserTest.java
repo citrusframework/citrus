@@ -67,7 +67,8 @@ public class KafkaEndpointConfigParserTest extends AbstractUnitTest {
             valueSerializer = ByteArraySerializer.class,
             keyDeserializer = IntegerDeserializer.class,
             valueDeserializer = ByteArrayDeserializer.class,
-            consumerGroup = "citrus_group")
+            consumerGroup = "citrus_group",
+            mistypedKeyHeaderNames = {" CamelKafkaKey ", " ", "KafkaKey"})
     private KafkaEndpoint kafkaEndpoint2;
 
     @CitrusEndpoint
@@ -124,6 +125,7 @@ public class KafkaEndpointConfigParserTest extends AbstractUnitTest {
         Assertions.assertEquals(StringSerializer.class, kafkaEndpoint1.getEndpointConfiguration().getValueSerializer());
         Assertions.assertEquals(StringDeserializer.class, kafkaEndpoint1.getEndpointConfiguration().getKeyDeserializer());
         Assertions.assertEquals(StringDeserializer.class, kafkaEndpoint1.getEndpointConfiguration().getValueDeserializer());
+        Assertions.assertTrue(kafkaEndpoint1.getEndpointConfiguration().getMistypedKeyHeaderNames().isEmpty());
 
         // 2nd endpoint
         Assertions.assertNotNull(kafkaEndpoint2.getEndpointConfiguration().getBootstrapServers());
@@ -142,6 +144,7 @@ public class KafkaEndpointConfigParserTest extends AbstractUnitTest {
         Assertions.assertEquals(ByteArraySerializer.class, kafkaEndpoint2.getEndpointConfiguration().getValueSerializer());
         Assertions.assertEquals(IntegerDeserializer.class, kafkaEndpoint2.getEndpointConfiguration().getKeyDeserializer());
         Assertions.assertEquals(ByteArrayDeserializer.class, kafkaEndpoint2.getEndpointConfiguration().getValueDeserializer());
+        Assertions.assertEquals(java.util.List.of("CamelKafkaKey", "KafkaKey"), kafkaEndpoint2.getEndpointConfiguration().getMistypedKeyHeaderNames());
 
         // 3rd endpoint
         Assertions.assertNotNull(kafkaEndpoint3.getActor());

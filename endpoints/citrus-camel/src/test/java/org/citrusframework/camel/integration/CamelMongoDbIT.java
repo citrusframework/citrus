@@ -48,7 +48,9 @@ import org.citrusframework.junit.jupiter.CitrusSupport;
 import org.citrusframework.message.DefaultMessage;
 import org.citrusframework.spi.BindToRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Isolated;
 
 import static org.apache.camel.builder.endpoint.StaticEndpointBuilders.mongodb;
@@ -70,6 +72,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @CitrusSupport
 @Isolated("Uses shared Testcontainers MongoDB instance")
+// Windows: MongoDB ITs need Linux containers via Testcontainers (tracked in #2323).
+@DisabledOnOs(OS.WINDOWS)
 @EnabledIf("org.citrusframework.camel.integration.MongoDbTestSupport#isDockerAvailable")
 class CamelMongoDbIT {
 
