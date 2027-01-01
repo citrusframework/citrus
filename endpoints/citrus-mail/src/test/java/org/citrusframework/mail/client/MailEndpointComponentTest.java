@@ -94,6 +94,33 @@ public class MailEndpointComponentTest {
     }
 
     @Test
+    public void testCreateClientEndpointResolvesContextVariables() {
+        MailEndpointComponent component = new MailEndpointComponent();
+        context.setVariable("mailUser", "foo");
+        context.setVariable("mailPassword", "1234");
+
+        MailClient client = (MailClient) component.createEndpoint("smtp://localhost?username=${mailUser}&password=${mailPassword}", context);
+
+        Assertions.assertEquals("foo", client.getEndpointConfiguration().getUsername());
+        Assertions.assertEquals("1234", client.getEndpointConfiguration().getPassword());
+        Assertions.assertEquals("true", client.getEndpointConfiguration().getJavaMailProperties().getProperty("mail.smtp.auth"));
+        Assertions.assertNotNull(client.getEndpointConfiguration().getAuthenticator());
+    }
+
+    @Test
+    public void testCreateClientEndpointWithProtocol() {
+        MailEndpointComponent component = new MailEndpointComponent();
+
+        MailClient client = (MailClient) component.createEndpoint("mail:localhost:25000?protocol=smtps&username=foo&password=1234", context);
+
+        Assertions.assertEquals("smtps", client.getEndpointConfiguration().getProtocol());
+        Assertions.assertEquals("localhost", client.getEndpointConfiguration().getJavaMailProperties().getProperty("mail.smtps.host"));
+        Assertions.assertEquals("25000", client.getEndpointConfiguration().getJavaMailProperties().getProperty("mail.smtps.port"));
+        Assertions.assertEquals("true", client.getEndpointConfiguration().getJavaMailProperties().getProperty("mail.smtps.auth"));
+        Assertions.assertNotNull(client.getEndpointConfiguration().getAuthenticator());
+    }
+
+    @Test
     public void testLookupAll() {
         Map<String, EndpointComponent> validators = EndpointComponent.lookup();
         Assertions.assertEquals(4L, validators.size());

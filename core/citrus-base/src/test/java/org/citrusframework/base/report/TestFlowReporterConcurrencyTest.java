@@ -20,8 +20,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.TestAction;
 import org.citrusframework.TestActionResult;
@@ -29,10 +32,14 @@ import org.citrusframework.TestCase;
 import org.citrusframework.TestResult;
 import org.citrusframework.actions.EchoAction;
 import org.citrusframework.base.DefaultTestCase;
+import org.citrusframework.container.Iterate;
+import org.citrusframework.container.Parallel;
+import org.citrusframework.container.Sequence;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.citrusframework.base.report.FlowReportFixture.step;
 import static org.mockito.Mockito.when;
 
 /**
@@ -68,6 +75,71 @@ class TestFlowReporterConcurrencyTest {
         assertThat(errors).isEmpty();
         assertThat(reporter.getJsonReport()).contains("\"name\": \"" + TEST_NAME + "\"");
         assertThat(publishedEntry(reporter).getActions()).hasSize(actionsPerRun);
+    }
+
+    @Test
+    void shouldRecordNestedStepsOfConcurrentTests() throws InterruptedException {
+        TestFlowReporter reporter = new TestFlowReporter();
+        AtomicInteger names = new AtomicInteger();
+        Queue<TestActionResult> parallels = new ConcurrentLinkedQueue<>();
+
+        List<Throwable> errors = runConcurrently(() -> {
+            for (int run = 0; run < 20; run++) {
+                FlowReportFixture fixture = new FlowReportFixture(reporter, "nested-" + names.incrementAndGet(),
+                        new Parallel.Builder().actions(loop("a"), loop("b"), loop("c")).build()).execute();
+                parallels.add(fixture.action(0));
+            }
+        });
+
+        assertThat(errors).isEmpty();
+        assertThat(parallels).hasSize(THREADS * 20).allSatisfy(parallel -> {
+            assertThat(parallel.isSuccess()).isTrue();
+            assertThat(parallel.getActions()).hasSize(3);
+            assertThat(parallel.getActions()).extracting(TestFlowReporterConcurrencyTest::stepNames).containsExactlyInAnyOrder(
+                    Collections.nCopies(10, List.of("a1", "a2")),
+                    Collections.nCopies(10, List.of("b1", "b2")),
+                    Collections.nCopies(10, List.of("c1", "c2")));
+        });
+    }
+
+    @Test
+    void shouldRecordNestedStepsOfConcurrentSameNamedTests() throws InterruptedException {
+        TestFlowReporter reporter = new TestFlowReporter();
+        AtomicInteger ids = new AtomicInteger();
+
+        List<Throwable> errors = runConcurrently(() -> {
+            for (int run = 0; run < 20; run++) {
+                String prefix = "run" + ids.incrementAndGet() + "-";
+                new FlowReportFixture(reporter, TEST_NAME,
+                        new Parallel.Builder().actions(loop(prefix + "a"), loop(prefix + "b"), loop(prefix + "c")).build()).execute();
+            }
+        });
+
+        assertThat(errors).isEmpty();
+        TestActionResult parallel = publishedEntry(reporter).getActions().get(0);
+        assertThat(parallel.isSuccess()).isTrue();
+        assertThat(parallel.getActions()).hasSize(3);
+        String firstStep = stepNames(parallel.getActions().get(0)).get(0).get(0);
+        String prefix = firstStep.substring(0, firstStep.length() - "a1".length());
+        assertThat(parallel.getActions()).extracting(TestFlowReporterConcurrencyTest::stepNames).containsExactlyInAnyOrder(
+                Collections.nCopies(10, List.of(prefix + "a1", prefix + "a2")),
+                Collections.nCopies(10, List.of(prefix + "b1", prefix + "b2")),
+                Collections.nCopies(10, List.of(prefix + "c1", prefix + "c2")));
+    }
+
+    private static Iterate loop(String name) {
+        return new Iterate.Builder().times(10).actions(
+                new Sequence.Builder().actions(step(name + "1"), step(name + "2")).build()).build();
+    }
+
+    /** The names of the steps in the inner container of each iteration. */
+    private static List<List<String>> stepNames(TestActionResult loop) {
+        return loop.getIterations().stream()
+                .map(iteration -> iteration.getActions().stream()
+                        .flatMap(sequence -> sequence.getActions().stream())
+                        .map(TestActionResult::getName)
+                        .toList())
+                .toList();
     }
 
     @Test

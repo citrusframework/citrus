@@ -1,0 +1,12 @@
+name: BinaryProcessorEncodingSendTest
+author: Christoph
+status: FINAL
+actions:
+  - send:
+      endpoint: binaryEndpoint
+      message:
+        body:
+          data: "Grüße von Citrus!"
+      process:
+        - binary:
+            encoding: "UTF-16BE"

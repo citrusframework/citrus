@@ -31,6 +31,7 @@ import io.grpc.Status;
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.exceptions.MessageTimeoutException;
 import org.citrusframework.grpc.descriptor.GrpcDescriptorRegistry;
@@ -51,7 +52,7 @@ import org.slf4j.LoggerFactory;
  *
  * @since 5.1
  */
-public class GrpcClient extends AbstractEndpoint implements Producer, SelectiveConsumer, ShutdownPhase {
+public class GrpcClient extends AbstractEndpoint implements AddressableEndpoint, Producer, SelectiveConsumer, ShutdownPhase {
 
     /** Optional prefix of a header message selector */
     private static final String HEADER_SELECTOR_PREFIX = "header:";
@@ -78,6 +79,11 @@ public class GrpcClient extends AbstractEndpoint implements Producer, SelectiveC
     @Override
     public GrpcClientEndpointConfiguration getEndpointConfiguration() {
         return (GrpcClientEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return getEndpointConfiguration().getTarget();
     }
 
     @Override

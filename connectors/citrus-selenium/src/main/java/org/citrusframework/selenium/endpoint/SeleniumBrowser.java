@@ -19,6 +19,7 @@ package org.citrusframework.selenium.endpoint;
 import org.citrusframework.api.common.ShutdownPhase;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.message.Message;
 import org.citrusframework.messaging.Consumer;
@@ -74,13 +75,16 @@ import static org.htmlunit.BrowserVersion.FIREFOX_ESR;
  *
  * @since 2.7
  */
-public class SeleniumBrowser extends AbstractEndpoint implements Producer, ShutdownPhase {
+public class SeleniumBrowser extends AbstractEndpoint implements AddressableEndpoint, Producer, ShutdownPhase {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(SeleniumBrowser.class);
 
     /** Selenium web driver */
     private WebDriver webDriver;
+
+    /** The web driver is not created by this browser, so its address is not known */
+    private boolean customWebDriver;
 
     /** Temporary storage */
     private final Path temporaryStorage;
@@ -162,6 +166,7 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
             }
 
             webDriver = null;
+            customWebDriver = false;
         } else {
             logger.warn("Browser already stopped");
         }
@@ -587,6 +592,7 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
      */
     public void setWebDriver(WebDriver webDriver) {
         this.webDriver = webDriver;
+        this.customWebDriver = webDriver != null;
     }
 
     /**
@@ -600,6 +606,13 @@ public class SeleniumBrowser extends AbstractEndpoint implements Producer, Shutd
     @Override
     public SeleniumBrowserConfiguration getEndpointConfiguration() {
         return (SeleniumBrowserConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        // only a remote browser has an address
+        boolean custom = customWebDriver || getEndpointConfiguration().getWebDriver() != null;
+        return custom ? null : getEndpointConfiguration().getRemoteServerUrl();
     }
 
     @Override

@@ -26,6 +26,7 @@ import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.scp.client.DefaultScpClientCreator;
 import org.citrusframework.context.TestContext;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.ftp.message.FtpMessage;
 import org.citrusframework.ftp.model.CommandType;
@@ -70,6 +71,11 @@ public class ScpClient extends SftpClient {
     @Override
     public ScpEndpointConfiguration getEndpointConfiguration() {
         return (ScpEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return EndpointAddresses.url("scp", getEndpointConfiguration().getHost(), getEndpointConfiguration().getPort());
     }
 
     @Override

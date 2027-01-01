@@ -25,6 +25,8 @@ import com.icegreen.greenmail.util.ServerSetup;
 import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.mail.client.MailEndpointConfiguration;
 import org.citrusframework.mail.message.CitrusMailMessageHeaders;
@@ -67,7 +69,7 @@ import static java.util.Objects.isNull;
  *
  * @since 1.4
  */
-public class MailServer extends AbstractServer {
+public class MailServer extends AbstractServer implements AddressableEndpoint {
 
     /**
      * Logger
@@ -120,6 +122,9 @@ public class MailServer extends AbstractServer {
      * Smtp server instance
      */
     private GreenMail smtpServer;
+
+    /** The SMTP server is not created by this endpoint, so its port is not known */
+    private boolean customServer;
 
     @Override
     protected void startup() {
@@ -291,6 +296,16 @@ public class MailServer extends AbstractServer {
         return endpointConfiguration;
     }
 
+    @Override
+    public String getEndpointAddress() {
+        if (customServer) {
+            return null;
+        }
+
+        int boundPort = isRunning() && smtpServer != null ? smtpServer.getSmtp().getPort() : port;
+        return EndpointAddresses.localUrl("smtp", boundPort);
+    }
+
     /**
      * Return a new mail session if not already created before.
      */
@@ -388,6 +403,7 @@ public class MailServer extends AbstractServer {
      */
     public void setSmtpServer(GreenMail smtpServer) {
         this.smtpServer = smtpServer;
+        this.customServer = smtpServer != null;
     }
 
     /**

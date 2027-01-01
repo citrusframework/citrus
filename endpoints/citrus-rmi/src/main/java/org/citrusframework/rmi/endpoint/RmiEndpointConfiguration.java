@@ -21,6 +21,7 @@ import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
 
 import org.citrusframework.endpoint.AbstractPollableEndpointConfiguration;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.message.DefaultMessageCorrelator;
 import org.citrusframework.message.MessageCorrelator;
 import org.citrusframework.rmi.message.RmiMessageConverter;
@@ -46,6 +47,9 @@ public class RmiEndpointConfiguration extends AbstractPollableEndpointConfigurat
 
     /** RMI registry */
     private Registry registry;
+
+    /** The registry is not located by host and port, so its address is not known */
+    private boolean customRegistry;
 
     /** Message converter */
     private RmiMessageConverter messageConverter = new RmiMessageConverter();
@@ -90,6 +94,7 @@ public class RmiEndpointConfiguration extends AbstractPollableEndpointConfigurat
 
     public void setRegistry(Registry registry) {
         this.registry = registry;
+        this.customRegistry = registry != null;
     }
 
     public RmiMessageConverter getMessageConverter() {
@@ -155,5 +160,19 @@ public class RmiEndpointConfiguration extends AbstractPollableEndpointConfigurat
 
     public void setMarshaller(RmiMarshaller marshaller) {
         this.marshaller = marshaller;
+    }
+
+    /**
+     * Gets the URL of the remote object in the registry, without a connection to the registry.
+     * @return the URL, or null when the registry was set as an object
+     */
+    public String getRemoteUrl() {
+        if (customRegistry) {
+            return null;
+        }
+
+        // without a host the registry is located on this machine
+        String registryUrl = StringUtils.hasText(host) ? EndpointAddresses.url("rmi", host, port) : EndpointAddresses.localUrl("rmi", port);
+        return EndpointAddresses.appendPath(registryUrl, binding);
     }
 }

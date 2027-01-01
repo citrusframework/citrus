@@ -16,6 +16,8 @@
 
 package org.citrusframework.ws.server;
 
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.report.MessageListeners;
@@ -50,7 +52,7 @@ import static java.util.Objects.nonNull;
  * server can be started/stopped by Citrus.
  *
  */
-public class WebServiceServer extends AbstractServer {
+public class WebServiceServer extends AbstractServer implements AddressableEndpoint {
 
     /**
      * Server port
@@ -601,5 +603,11 @@ public class WebServiceServer extends AbstractServer {
      */
     public void setMessageFactoryName(String messageFactoryName) {
         this.messageFactoryName = messageFactoryName;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        boolean customConnector = connector != null || (connectors != null && connectors.length > 0);
+        return customConnector ? null : EndpointAddresses.appendPath(EndpointAddresses.localUrl("http", port), contextPath);
     }
 }

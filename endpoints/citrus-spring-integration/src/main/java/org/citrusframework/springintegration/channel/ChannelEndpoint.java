@@ -17,11 +17,14 @@
 package org.citrusframework.springintegration.channel;
 
 import org.citrusframework.endpoint.AbstractEndpoint;
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.messaging.Producer;
 import org.citrusframework.messaging.SelectiveConsumer;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
+import org.springframework.integration.channel.AbstractMessageChannel;
+import org.springframework.messaging.MessageChannel;
 
 /**
  * Basic message endpoint sends and receives message from Spring message channel. When receiving messages channel must
@@ -30,7 +33,7 @@ import org.springframework.beans.factory.BeanFactoryAware;
  *
  * @since 1.4
  */
-public class ChannelEndpoint extends AbstractEndpoint implements BeanFactoryAware {
+public class ChannelEndpoint extends AbstractEndpoint implements AddressableEndpoint, BeanFactoryAware {
 
     /** Cached producer or consumer */
     private ChannelConsumer channelConsumer;
@@ -72,6 +75,16 @@ public class ChannelEndpoint extends AbstractEndpoint implements BeanFactoryAwar
     @Override
     public ChannelEndpointConfiguration getEndpointConfiguration() {
         return (ChannelEndpointConfiguration) super.getEndpointConfiguration();
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        MessageChannel channel = getEndpointConfiguration().getChannel();
+        if (channel == null) {
+            return getEndpointConfiguration().getChannelName();
+        }
+
+        return channel instanceof AbstractMessageChannel messageChannel ? messageChannel.getBeanName() : null;
     }
 
     /**

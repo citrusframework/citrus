@@ -16,6 +16,7 @@
 
 package org.citrusframework.jmx.server;
 
+import org.citrusframework.endpoint.AddressableEndpoint;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.jmx.endpoint.JmxEndpointConfiguration;
 import org.citrusframework.jmx.model.ManagedBeanDefinition;
@@ -40,7 +41,7 @@ import java.util.List;
 /**
  * @since 2.5
  */
-public class JmxServer extends AbstractServer {
+public class JmxServer extends AbstractServer implements AddressableEndpoint {
 
     /** Logger */
     private static final Logger logger = LoggerFactory.getLogger(JmxServer.class);
@@ -76,6 +77,11 @@ public class JmxServer extends AbstractServer {
     @Override
     public JmxEndpointConfiguration getEndpointConfiguration() {
         return endpointConfiguration;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        return endpointConfiguration.getServerAddress();
     }
 
     @Override

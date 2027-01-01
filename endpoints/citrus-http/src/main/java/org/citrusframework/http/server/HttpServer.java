@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.servlet.Filter;
+import org.citrusframework.endpoint.AddressableEndpoint;
+import org.citrusframework.endpoint.EndpointAddresses;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.http.context.ParentDelegatingWebApplicationContext;
@@ -63,7 +65,7 @@ import static org.springframework.web.context.WebApplicationContext.ROOT_WEB_APP
  *
  * @since 2007
  */
-public class HttpServer extends AbstractServer {
+public class HttpServer extends AbstractServer implements AddressableEndpoint {
 
     /**
      * Server port
@@ -753,5 +755,11 @@ public class HttpServer extends AbstractServer {
      */
     public void setBinaryMediaTypes(List<MediaType> binaryMediaTypes) {
         this.binaryMediaTypes = binaryMediaTypes;
+    }
+
+    @Override
+    public String getEndpointAddress() {
+        boolean customConnector = connector != null || (connectors != null && connectors.length > 0);
+        return customConnector ? null : EndpointAddresses.appendPath(EndpointAddresses.localUrl("http", port), contextPath);
     }
 }

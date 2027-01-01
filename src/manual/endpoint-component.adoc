@@ -117,6 +117,8 @@ Depending on the message transport we have to add mandatory parameters to the en
 
 The optional parameters get directly set as endpoint configuration. You can use primitive values as well as Spring bean id references. Citrus will automatically detect the target parameter type and resolve the value to a Spring bean in the application context if necessary. If you use some unknown parameter Citrus will raise an exception at runtime as the endpoint could not be created properly.
 
+TIP: For mail endpoints the optional port in the resource path selects the mail server port. When the port is omitted or set to `0` or less, Citrus uses the default port of the selected mail protocol (for example `25` for SMTP). The `protocol` parameter selects the mail protocol and defaults to `smtp`. Providing `username` or `password` as uri parameters enables mail authentication. See <<mail>> for details.
+
 In synchronous communication we have to reuse endpoint components in order to receive synchronous messages on reply destinations. This is a problem when using dynamic endpoints as the endpoints get created at runtime. Citrus uses a caching of endpoints that get created at runtime. Following from that we have to use the exact same endpoint uri in your test case in order to get the cached endpoint instance. With this little trick synchronous communication will work just as it is done with static endpoint components. Have a look at this sample test:
 
 .Spring XML

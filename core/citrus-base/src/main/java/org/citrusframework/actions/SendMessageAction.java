@@ -158,6 +158,7 @@ public class SendMessageAction extends AbstractTestAction implements Completable
 
         final Endpoint messageEndpoint = getOrCreateEndpoint(context);
         recording.endpointName(messageEndpoint);
+        recording.endpointAddress(messageEndpoint, context, message);
 
         if (hasText(message.getName())) {
             context.getMessageStore().storeMessage(message.getName(), message);

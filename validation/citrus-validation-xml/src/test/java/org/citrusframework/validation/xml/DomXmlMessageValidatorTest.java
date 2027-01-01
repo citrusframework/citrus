@@ -1007,6 +1007,46 @@ public class DomXmlMessageValidatorTest extends UnitTestSupport {
     }
 
     @Test
+    public void testProcessingInstructionBeforeRootElement() {
+        String processingInstruction = "<?xml-stylesheet type=\"text/xsl\" href=\"style.xsl\"?>";
+        String expected = "<root><element>test</element></root>";
+        String unexpected = "<root><element>wrong</element></root>";
+
+        XmlMessageValidationContext validationContext = new XmlMessageValidationContext();
+        DomXmlMessageValidator validator = new DomXmlMessageValidator();
+
+        validator.validateMessage(new DefaultMessage(processingInstruction + expected),
+                new DefaultMessage(expected), context, validationContext);
+        validator.validateMessage(new DefaultMessage(processingInstruction + expected),
+                new DefaultMessage(processingInstruction + expected), context, validationContext);
+
+        assertThrows(ValidationException.class, () -> validator.validateMessage(
+                new DefaultMessage(processingInstruction + unexpected),
+                new DefaultMessage(expected), context, validationContext));
+        assertThrows(ValidationException.class, () -> validator.validateMessage(
+                new DefaultMessage(processingInstruction + unexpected),
+                new DefaultMessage(processingInstruction + expected), context, validationContext));
+    }
+
+    @Test
+    public void testCommentBeforeRootElementInControlMessage() {
+        String comment = "<!-- some comment -->";
+        String payload = "<root><element>test</element></root>";
+
+        XmlMessageValidationContext validationContext = new XmlMessageValidationContext();
+        DomXmlMessageValidator validator = new DomXmlMessageValidator();
+
+        validator.validateMessage(new DefaultMessage(payload),
+                new DefaultMessage(comment + payload), context, validationContext);
+        validator.validateMessage(new DefaultMessage(comment + payload),
+                new DefaultMessage(comment + payload), context, validationContext);
+
+        assertThrows(ValidationException.class, () -> validator.validateMessage(
+                new DefaultMessage("<root><element>wrong</element></root>"),
+                new DefaultMessage(comment + payload), context, validationContext));
+    }
+
+    @Test
     public void testComment() {
         Message message = new DefaultMessage("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
                 + "<root>"
