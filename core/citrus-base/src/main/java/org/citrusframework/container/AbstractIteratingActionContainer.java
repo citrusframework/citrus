@@ -17,6 +17,7 @@
 package org.citrusframework.container;
 
 import java.time.Duration;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,6 +41,9 @@ import static java.util.concurrent.Executors.newSingleThreadExecutor;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 public abstract class AbstractIteratingActionContainer extends AbstractActionContainer implements IteratingActionContainer {
+
+    /** The innermost loop that runs in the current thread, which is another thread when the container has a timeout */
+    private static final ThreadLocal<Loop> CURRENT_LOOP = new ThreadLocal<>();
 
     /**
      * Boolean expression string
@@ -76,9 +80,6 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
      */
     private final Duration timeout;
 
-    /** The loop that runs in the current thread, which is another thread when the container has a timeout */
-    private final ThreadLocal<Loop> currentLoop = new ThreadLocal<>();
-
     protected AbstractIteratingActionContainer(String name, AbstractIteratingContainerBuilder<?, ?> builder) {
         super(name, builder);
 
@@ -94,7 +95,7 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
     public final void doExecute(TestContext context) {
         index = start;
 
-        Loop loop = new Loop();
+        Loop loop = new Loop(CURRENT_LOOP.get());
         TestActionDetails.Recording recording = reportDetails();
         if (conditionExpression == null) {
             recording.add("condition", condition);
@@ -120,11 +121,16 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
     }
 
     private void executeLoop(TestContext context, Loop loop) {
-        currentLoop.set(loop);
+        Loop previous = CURRENT_LOOP.get();
+        CURRENT_LOOP.set(loop);
         try {
             executeIteration(context);
         } finally {
-            currentLoop.remove();
+            if (previous != null) {
+                CURRENT_LOOP.set(previous);
+            } else {
+                CURRENT_LOOP.remove();
+            }
         }
     }
 
@@ -147,6 +153,8 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
             currentThread().interrupt();
             throw new RuntimeException(e);
         } finally {
+            // the caller no longer waits for the loop, so it must not start any more actions
+            loop.stop();
             executor.shutdown();
         }
     }
@@ -155,7 +163,7 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
      * Tells the flow report why the loop has ended, before {@link #executeIteration(TestContext)} returns or fails.
      */
     void endedBy(String reason) {
-        Loop loop = currentLoop.get();
+        Loop loop = CURRENT_LOOP.get();
         if (loop != null) {
             loop.endReason = reason;
         }
@@ -220,8 +228,12 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
      * @param context Test context holding variable information.
      */
     protected void executeActions(TestContext context) {
+        Loop loop = CURRENT_LOOP.get();
+        if (loop != null) {
+            loop.assertNotStopped();
+        }
+
         iterations++;
-        Loop loop = currentLoop.get();
         if (loop != null) {
             loop.attempts.incrementAndGet();
         }
@@ -232,6 +244,9 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
         notifyTestActionListeners(context, listeners -> listeners.onIterationStart(this, iterationIndex, context));
         try {
             for (TestActionBuilder<?> actionBuilder : actions) {
+                if (loop != null) {
+                    loop.assertNotStopped();
+                }
                 executeAction(TestActionSourceLocations.build(actionBuilder), context);
             }
         } catch (RuntimeException | Error e) {
@@ -319,13 +334,36 @@ public abstract class AbstractIteratingActionContainer extends AbstractActionCon
     }
 
     /**
-     * One execution of this container. The loop can still run after its timeout, so the end is recorded only once.
+     * One execution of this container. An action can still run after the timeout, so the end is recorded only once.
      */
     private static final class Loop {
 
         private final AtomicInteger attempts = new AtomicInteger();
+        /** The loop that runs this container as a nested action, or null */
+        private final Loop parent;
         private volatile String endReason;
+        private volatile boolean stopped;
         private boolean recorded;
+
+        private Loop(Loop parent) {
+            this.parent = parent;
+        }
+
+        private void stop() {
+            stopped = true;
+        }
+
+        /**
+         * Ends the loop when it or a surrounding loop has been stopped. The exception is not a CitrusRuntimeException,
+         * because repeat-on-error would retry after that.
+         */
+        private void assertNotStopped() {
+            for (Loop loop = this; loop != null; loop = loop.parent) {
+                if (loop.stopped) {
+                    throw new CancellationException("Loop has been stopped after its timeout");
+                }
+            }
+        }
 
         /**
          * @param defaultReason the reason when the loop did not tell one, or null when it is not known
