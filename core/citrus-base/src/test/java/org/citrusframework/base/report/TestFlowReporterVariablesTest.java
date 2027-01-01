@@ -339,7 +339,8 @@ class TestFlowReporterVariablesTest {
         systemProperties.set("citrus.test.flow.report.enabled", "false");
         FlowReportFixture fixture = new FlowReportFixture("report-disabled", set("a", "1")).execute();
 
-        assertThat(details(fixture.action(0))).isEmpty();
+        assertThat(fixture.context.getVariable("a")).isEqualTo("1");
+        assertThat(fixture.reporter.getFlowReport().getEntries()).isEmpty();
     }
 
     static TestAction set(Object... namesAndValues) {

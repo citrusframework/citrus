@@ -37,11 +37,17 @@ import org.yaml.snakeyaml.Yaml;
  */
 final class FlowReportFixture {
 
-    final TestFlowReporter reporter = new TestFlowReporter();
+    final TestFlowReporter reporter;
     final DefaultTestCase test = new DefaultTestCase();
     final TestContext context = TestContextFactory.newInstance().getObject();
 
     FlowReportFixture(String name, TestAction... actions) {
+        this(new TestFlowReporter(), name, actions);
+    }
+
+    /** Uses a reporter that several tests share. */
+    FlowReportFixture(TestFlowReporter reporter, String name, TestAction... actions) {
+        this.reporter = reporter;
         test.setName(name);
         for (TestAction action : actions) {
             test.addTestAction(action);

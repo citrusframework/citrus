@@ -310,8 +310,9 @@ class TestFlowReporterDetailsTest {
                     return List.of();
                 }, false)).execute();
 
-        assertThat(fixture.action(0).getDetails()).isEmpty();
+        assertThat(fixture.test.getTestResult().isSuccess()).isTrue();
         assertThat(reads).isEmpty();
+        assertThat(fixture.reporter.getFlowReport().getEntries()).isEmpty();
     }
 
     @Test

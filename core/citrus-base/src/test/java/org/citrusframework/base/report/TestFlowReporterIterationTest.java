@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.citrusframework.TestAction;
@@ -138,6 +139,25 @@ class TestFlowReporterIterationTest {
                 List.of("2.a", "3.b", "4.c"));
         assertThat(stepsPerIteration(outerResult.getIterations().get(1).getActions().get(1))).containsExactly(
                 List.of("0.a", "1.b", "2.c"));
+    }
+
+    /**
+     * The timeout fails when the reporter searches all steps of the test for each inner container. The test does not
+     * finish the test case, because this takes long for so many iterations, also without a reporter.
+     */
+    @Test
+    @Timeout(30)
+    void groupsStepsOfLongLoopWithInnerContainer() {
+        int iterations = 20_000;
+        Sequence inner = new Sequence.Builder().actions(step("a"), step("b")).build();
+        FlowReportFixture fixture = new FlowReportFixture("long-loop",
+                new Iterate.Builder().times(iterations).actions(inner).build());
+        fixture.test.execute(fixture.context);
+
+        List<TestActionResult> recorded = fixture.action(0).getIterations();
+        assertThat(recorded).hasSize(iterations);
+        assertThat(recorded).allSatisfy(iteration -> assertThat(iteration.getActions()).singleElement()
+                .satisfies(sequence -> assertThat(steps(sequence)).containsExactly("0.a", "1.b")));
     }
 
     @Test
@@ -308,6 +328,35 @@ class TestFlowReporterIterationTest {
         assertThat(first.getIterations()).hasSizeLessThanOrEqualTo(expected.get(0));
         assertThat(second.getIterations()).hasSize(expected.get(1))
                 .allSatisfy(iteration -> assertThat(iteration.getActions()).hasSize(1));
+    }
+
+    @Test
+    void ignoresLateStepsOfTimedOutLoopAfterTestEnd() {
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch lateStepDone = new CountDownLatch(1);
+        AtomicBoolean stop = new AtomicBoolean();
+        RepeatUntilTrue loop = new RepeatUntilTrue.Builder()
+                .until((index, context) -> stop.get())
+                .timeout(Duration.ofSeconds(1))
+                .actions(step("slow", context -> await(release)))
+                .build();
+        FlowReportFixture fixture = new FlowReportFixture("late-after-end", loop)
+                .listener(new IterationListener() {
+                    @Override
+                    public void onIterationSuccess(IteratingActionContainer container, int index, TestContext context) {
+                        if (container == loop) {
+                            lateStepDone.countDown();
+                        }
+                    }
+                }).execute();
+
+        String before = fixture.reporter.getJsonReport();
+        stop.set(true);
+        release.countDown();
+        await(lateStepDone);
+
+        assertThat(fixture.reporter.getFlowReport().getEntries()).hasSize(1);
+        assertThat(fixture.reporter.getJsonReport()).isEqualTo(before);
     }
 
     @Test
