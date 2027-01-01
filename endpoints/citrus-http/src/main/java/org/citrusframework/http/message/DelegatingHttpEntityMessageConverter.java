@@ -154,6 +154,11 @@ public class DelegatingHttpEntityMessageConverter extends AbstractHttpMessageCon
                 streamBody(inputStream, outputMessage);
             }
             return;
+        } else if (responseBody instanceof org.springframework.core.io.Resource springResource) {
+            try (InputStream inputStream = springResource.getInputStream()) {
+                streamBody(inputStream, outputMessage);
+            }
+            return;
         }
 
         Optional<HttpMessageConverter<?>> matchingConverter = responseMessageConverters.stream()

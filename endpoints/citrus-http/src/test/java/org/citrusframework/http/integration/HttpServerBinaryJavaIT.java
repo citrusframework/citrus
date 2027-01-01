@@ -16,6 +16,7 @@
 
 package org.citrusframework.http.integration;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
@@ -339,6 +340,44 @@ public class HttpServerBinaryJavaIT implements TestActionSupport {
                 .send()
                 .response(HttpStatus.OK.value())
                 .message(new DefaultMessage(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png")))
+                .type(MessageType.STREAM)
+                .contentType(MediaType.IMAGE_PNG_VALUE));
+
+        runner.then(http().client(plainHttpClient)
+                .receive()
+                .response(HttpStatus.OK)
+                .message(new DefaultMessage(imageData))
+                .type(MessageType.BINARY)
+                .contentType(MediaType.IMAGE_PNG_VALUE));
+    }
+
+    @Test
+    @CitrusTest
+    public void httpServerStreamResponsePayloadFromInputStream(@CitrusResource GherkinTestActionRunner runner) throws Exception {
+        byte[] imageData = FileUtils.copyToByteArray(Resources.fromClasspath("org/citrusframework/http/integration/test-image.png"));
+
+        startPlainHttpServerOnDynamicPort(runner);
+
+        runner.given(http().client(plainHttpClient)
+                .send()
+                .post()
+                .fork(true)
+                .message()
+                .body("Request the stream payload")
+                .contentType(MediaType.TEXT_PLAIN_VALUE)
+                .accept(MediaType.IMAGE_PNG_VALUE));
+
+        runner.when(http().server(plainHttpServer)
+                .receive()
+                .post("/test")
+                .message()
+                .body("Request the stream payload")
+                .contentType(MediaType.TEXT_PLAIN_VALUE));
+
+        runner.then(http().server(plainHttpServer)
+                .send()
+                .response(HttpStatus.OK.value())
+                .message(new DefaultMessage(new ByteArrayInputStream(imageData)))
                 .type(MessageType.STREAM)
                 .contentType(MediaType.IMAGE_PNG_VALUE));
 
