@@ -91,6 +91,7 @@ public class JUnit4CitrusSupport implements GherkinTestActionRunner, CitrusFrame
 
             CitrusAnnotations.injectAll(testLoader, citrus, ctx);
             CitrusAnnotations.injectTestRunner(testLoader, runner);
+            JUnit4Helper.identifyTest(testLoader, frameworkMethod, this.getClass());
             testLoader.doWithTestCase(t -> JUnit4Helper.invokeTestMethod(this, frameworkMethod, ctx));
             testLoader.load();
         }

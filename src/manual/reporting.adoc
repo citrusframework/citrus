@@ -393,6 +393,7 @@ in the stack trace of the failed test. When both output formats are enabled, the
 The report holds one entry per test with the following properties.
 
 * `name` - the name of the test.
+* `test` - the test in the test engine that belongs to this report. Present only when the test engine is known.
 * `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action on the actual failure path. A nested failure absorbed by a container that ultimately succeeds is not selected.
 It also adds `failureType` with the class name of the exception and `failureStack` with its stack trace, including causes and suppressed exceptions. A stack trace of more than 64 KB is shortened in the middle.
 A test with parameters adds `parameters`, a list with the `name` and the `value` of each parameter. A value of more than 1024 characters is shortened.
@@ -436,6 +437,48 @@ Secrets in `failureStack` and `parameters` are masked in the same way as in the 
 ----
 
 The example shows the `outputFile` path relative to the project directory; a real report holds the absolute path.
+
+The property `test` helps to find the same test in the reports of the test engine, for example in the JUnit report:
+
+[source,json]
+----
+"test": {
+  "engine": "junit-jupiter",
+  "className": "org.sample.OrderIT",
+  "methodName": "createOrder",
+  "displayName": "[2] region = \"EU\"",
+  "uniqueId": "[engine:junit-jupiter]/[class:org.sample.OrderIT]/[test-template:createOrder(java.lang.String)]/[test-template-invocation:#2]"
+}
+----
+
+.Test properties
+|===
+|Property |Description
+
+| engine
+| The test engine: `junit-jupiter`, `junit4`, `testng` or `cucumber`.
+
+| className
+| Fully qualified name of the test class. Not present for Cucumber.
+
+| methodName
+| Name of the test method. For a dynamic test this is the method that creates the test. Not present for Cucumber.
+
+| displayName
+| Name that the test engine shows for the test, for example the text of `@DisplayName` or the name of a Cucumber scenario. For TestNG it is present only when the test implements `ITest` or the test class has a `testName`. Not present for JUnit 4.
+
+| uniqueId
+| Identifies the test, including each invocation of a parameterized, repeated or dynamic test. This is the unique id of JUnit Jupiter, or the feature file and the line of a Cucumber scenario. Not present for TestNG and JUnit 4.
+|===
+
+Several reports can have the same `test`, for example when one test method runs several test files, or for the rows of a
+TestNG data provider. The `parameters` in `result` tell those rows apart.
+There is no `test` for Quarkus, for a dynamic test in a class without the Citrus extension, and for the report of a failed
+`afterAll` of a file with several tests.
+
+Secrets in `displayName` are masked when the name of the parameter is shown, as in `password = "changeit"`. A secret that is
+shown without its name can stay in the report. Use a name without the values for such a test, for example
+`@ParameterizedTest(name = "[{index}]")`.
 
 Each test action and each iteration of a loop has a `name`, a `path` and the following properties.
 

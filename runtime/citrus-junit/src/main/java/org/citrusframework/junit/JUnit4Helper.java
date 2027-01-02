@@ -27,7 +27,10 @@ import org.citrusframework.CitrusSettings;
 import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.TestCaseRunner;
 import org.citrusframework.TestCaseRunnerFactory;
+import org.citrusframework.TestIdentity;
+import org.citrusframework.TestIdentityAware;
 import org.citrusframework.TestSource;
+import org.citrusframework.api.common.TestLoader;
 import org.citrusframework.context.TestContext;
 import org.citrusframework.exceptions.CitrusRuntimeException;
 import org.citrusframework.spi.ClasspathResourceResolver;
@@ -74,6 +77,24 @@ public final class JUnit4Helper {
         testCaseRunner.packageName(frameworkMethod.getPackageName());
 
         return testCaseRunner;
+    }
+
+    /**
+     * The test cases of the given loader get the identity of the JUnit 4 test that runs them.
+     * @param testLoader
+     * @param frameworkMethod
+     * @param testClass
+     * @since 5.4
+     */
+    public static void identifyTest(TestLoader testLoader, CitrusFrameworkMethod frameworkMethod, Class<?> testClass) {
+        testLoader.configureTestCase(testCase -> {
+            if (testCase instanceof TestIdentityAware identityAware) {
+                identityAware.setTestIdentity(TestIdentity.builder("junit4")
+                        .className(testClass.getName())
+                        .methodName(frameworkMethod.getMethod().getName())
+                        .build());
+            }
+        });
     }
 
     /**

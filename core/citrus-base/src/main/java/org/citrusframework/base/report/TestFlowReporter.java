@@ -39,6 +39,8 @@ import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.citrusframework.ReceivedMessageAware;
@@ -47,6 +49,8 @@ import org.citrusframework.TestActionDetail;
 import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.TestActionResult;
 import org.citrusframework.TestCase;
+import org.citrusframework.TestIdentity;
+import org.citrusframework.TestIdentityAware;
 import org.citrusframework.TestResource;
 import org.citrusframework.TestResourceAware;
 import org.citrusframework.TestResult;
@@ -100,6 +104,15 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     /** Shorter secrets are masked where they have a name, but not searched elsewhere, because they can be there by chance */
     private static final int MIN_SECRET_LENGTH = 6;
+
+    /**
+     * Parameter in the display name of a parameterized test, such as {@code region = "EU"}. The value is a quoted text,
+     * also without its end, or reaches to the next parameter.
+     */
+    private static final Pattern DISPLAY_NAME_PARAMETER = Pattern.compile(
+            "([\\p{L}\\p{N}_$.-]++)(\\s*+=\\s*+)"
+                    + "(?:(\")(?:[^\"\\\\]++|\\\\.)*+\"?|.+?(?=,\\s*+[\\p{L}\\p{N}_$.-]++\\s*+=|$))",
+            Pattern.DOTALL);
 
     /** Prefix of the details that show a test variable */
     private static final String VARIABLE_DETAIL_PREFIX = "variables.";
@@ -1297,6 +1310,15 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         return runs.get(TestUtils.getTestId(context));
     }
 
+    private TestIdentity identityOf(TestCase test) {
+        try {
+            return test instanceof TestIdentityAware identityAware ? identityAware.getTestIdentity() : null;
+        } catch (RuntimeException e) {
+            logger.debug("Unable to read the test identity for the test flow report", e);
+            return null;
+        }
+    }
+
     private void completeReportEntry(TestCase test) {
         if (test.getTestResult() != null) {
             TestRun run = getRun(test);
@@ -1318,6 +1340,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     public void onTestStart(TestCase test) {
         TestRun run = startRun(test);
         if (run != null) {
+            run.reportEntry.testIdentity = identityOf(test);
             flowReport.add(test.getName(), run.reportEntry);
         } else {
             flowReport.remove(test.getName());
@@ -1355,6 +1378,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     public void onTestEnd(TestCase test) {
         TestRun run = runs.remove(TestUtils.getTestId(test));
         if (run != null) {
+            run.reportEntry.maskTestIdentity();
             run.reportEntry.secrets.clear();
             run.reportEntry.variablesWithoutStep.clear();
         }
@@ -1463,6 +1487,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private final List<TestResourceResult> containers = Collections.synchronizedList(new ArrayList<>());
         private volatile TestActionResult firstFailedAction;
         private volatile LogModifier logModifier;
+        private volatile TestIdentity testIdentity;
+        /** The identity as the report shows it, null until the test ends */
+        private volatile Map<String, String> maskedTestIdentity;
         /** Secrets that the test has used, kept until the test ends. A secret can get to other steps under any name. */
         private final Set<String> secrets = ConcurrentHashMap.newKeySet();
         /** Variables that threads without a step have set. The report does not show them, but they can be secrets. */
@@ -1560,6 +1587,50 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             return TestFlowReporterSettings.isMaskEnabled() ? new ReportMasker(logModifier, secrets) : ReportMasker.NONE;
         }
 
+        /** Masks the identity while the secrets of the test are still known. */
+        private void maskTestIdentity() {
+            maskedTestIdentity = testProperties();
+        }
+
+        /**
+         * Gets the known values of the test identity. The known secrets of the test are not searched in the unique id,
+         * because a class or method name can contain the same text by chance.
+         */
+        private Map<String, String> testProperties() {
+            if (maskedTestIdentity != null) {
+                return maskedTestIdentity;
+            }
+
+            Map<String, String> properties = new LinkedHashMap<>();
+            TestIdentity identity = testIdentity;
+            if (identity != null) {
+                ReportMasker masker = detailsMasker();
+                properties.put("engine", identity.getEngine());
+                properties.put("className", identity.getClassName());
+                properties.put("methodName", identity.getMethodName());
+                properties.put("displayName", (String) masker.detail("displayName", maskParameters(identity.getDisplayName())));
+                properties.put("uniqueId", masker.text(identity.getUniqueId()));
+                properties.values().removeIf(Objects::isNull);
+            }
+            return properties;
+        }
+
+        /** Masks the parameters in a display name by the same rule as the parameters in the test result. */
+        private String maskParameters(String displayName) {
+            if (displayName == null) {
+                return null;
+            }
+
+            return DISPLAY_NAME_PARAMETER.matcher(displayName).replaceAll(parameter -> {
+                if (!isSecret(parameter.group(1))) {
+                    return Matcher.quoteReplacement(parameter.group());
+                }
+                String quote = parameter.group(3) == null ? "" : parameter.group(3);
+                return Matcher.quoteReplacement(parameter.group(1) + parameter.group(2)
+                        + quote + CitrusLogSettings.getLogMaskValue() + quote);
+            });
+        }
+
         /** Gets the variables of the given execution, or those of the current thread when it runs no step. */
         private StepVariables variablesOf(NestedExecution execution) {
             return execution == null
@@ -1588,8 +1659,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new JsonStringBuilder()
                 .withObject()
-                    .withPropertyEscaped("name", masker.text(name))
-                    .withProperty("result").append(Optional.ofNullable(result).map(it -> it.toJson(masker)).orElse("{}"));
+                    .withPropertyEscaped("name", masker.text(name));
+
+            Map<String, String> test = testProperties();
+            if (!test.isEmpty()) {
+                var testBuilder = builder.withProperty("test").withObject();
+                test.forEach(testBuilder::withPropertyEscaped);
+                testBuilder.closeObject();
+            }
+
+            builder.withProperty("result").append(Optional.ofNullable(result).map(it -> it.toJson(masker)).orElse("{}"));
 
             if (!integrations.isEmpty()) {
                 builder.withProperty("integrations")
@@ -1643,8 +1722,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> integrations = List.copyOf(this.integrations);
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new YamlStringBuilder()
-                .withPropertyEscaped("name", masker.text(name))
-                .withObject("result").append(Optional.ofNullable(result).map(it -> it.toYaml(masker)).orElse("{}")).closeObject();
+                .withPropertyEscaped("name", masker.text(name));
+
+            Map<String, String> test = testProperties();
+            if (!test.isEmpty()) {
+                var testBuilder = builder.withObject("test");
+                test.forEach(testBuilder::withPropertyEscaped);
+                testBuilder.closeObject();
+            }
+
+            builder.withObject("result").append(Optional.ofNullable(result).map(it -> it.toYaml(masker)).orElse("{}")).closeObject();
 
             if (!integrations.isEmpty()) {
                 builder.withObject("integrations")
