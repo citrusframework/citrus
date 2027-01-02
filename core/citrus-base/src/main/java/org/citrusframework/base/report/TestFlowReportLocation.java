@@ -40,6 +40,11 @@ public final class TestFlowReportLocation {
     /** Prefix of the line that names a flow report on the console and in the failure of a test. */
     public static final String MESSAGE_PREFIX = "Flow report: ";
 
+    /** Longest name of a report, so that there is space for the timestamp and the ending of the file */
+    static final int MAX_REPORT_NAME_LENGTH = 230;
+
+    private static final int MAX_FILE_NAME_LENGTH = 255;
+
     private TestFlowReportLocation() {
         // prevent instantiation
     }
@@ -47,6 +52,8 @@ public final class TestFlowReportLocation {
     /**
      * Absolute paths of the flow reports of the given test, one per enabled output format, json before yaml.
      * The paths carry no history timestamp: they name the report files that the reporter always writes.
+     * When several tests have the same name, also in upper or lower case, these can be the paths of another test. Use
+     * {@link TestFlowReporter#getReportPaths(org.citrusframework.TestCase)} for the paths of a certain test.
      * Never throws: a name or directory that the file system rejects leaves the test without a location.
      * @return the paths, empty when the flow report is disabled, when no output format is enabled or when the paths cannot be determined
      */
@@ -102,8 +109,8 @@ public final class TestFlowReportLocation {
     }
 
     /**
-     * Filesystem-safe report name. Lossy sanitization adds a deterministic fingerprint of the raw test name,
-     * so distinct raw names cannot collide and the location is predictable before report generation.
+     * Filesystem-safe report name. A name that has to be changed or cut gets a deterministic fingerprint of the raw test
+     * name, so distinct raw names cannot collide and the location is predictable before report generation.
      */
     static String toSafeReportName(String name) {
         if (name == null) {
@@ -111,13 +118,36 @@ public final class TestFlowReportLocation {
         }
 
         String safeName = name.replaceAll("[^A-Za-z0-9._-]", "_");
-        if (safeName.equals(name)) {
+        if (safeName.equals(name) && name.length() <= MAX_REPORT_NAME_LENGTH) {
             return safeName;
         }
 
+        return withFingerprint(safeName, name, MAX_REPORT_NAME_LENGTH);
+    }
+
+    /**
+     * Cuts the name of a file that is too long for most file systems. The ending of the file is kept.
+     */
+    static String limitFileName(String fileName) {
+        if (fileName.length() <= MAX_FILE_NAME_LENGTH) {
+            return fileName;
+        }
+
+        String ending = fileName.substring(fileName.lastIndexOf('.'));
+        return withFingerprint(fileName.substring(0, fileName.length() - ending.length()), fileName,
+                MAX_FILE_NAME_LENGTH - ending.length()) + ending;
+    }
+
+    private static String withFingerprint(String safeName, String rawName, int maxLength) {
+        String suffix = "-" + fingerprint(rawName, 8);
+        return safeName.substring(0, Math.min(safeName.length(), maxLength - suffix.length())) + suffix;
+    }
+
+    /** Hexadecimal digits of the first bytes of the SHA-256 digest. */
+    static String fingerprint(String text, int bytes) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(name.getBytes(StandardCharsets.UTF_8));
-            return safeName + "-" + HexFormat.of().formatHex(digest, 0, 8);
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, bytes);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
         }

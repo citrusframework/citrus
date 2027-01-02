@@ -380,6 +380,32 @@ filename also gets a deterministic suffix formed from the first 16 hexadecimal d
 `a/b` and `a:b` cannot overwrite each other's reports or resource output files. The console and suppressed report
 locations use exactly the same sanitized name as the written file.
 
+Names of more than 230 characters are shortened and get this suffix, too.
+
+[[test-flow-report-same-name]]
+Several tests can have the same name, for example the repetitions of a `@RepeatedTest`, the rows of a TestNG data provider,
+Cucumber scenarios in different feature files, or a test that runs again after a failure. Each of them gets its own files:
+
+[source,text]
+----
+OrderIT.createOrder-flow.json
+OrderIT.createOrder-3f9a01bc-flow.json
+OrderIT.createOrder-3f9a01bc-2-flow.json
+----
+
+* The test that starts first keeps the plain name. When a test runs again after a failure, this is the failed first attempt.
+* Each other test gets a suffix that depends on its class, method and unique id. It stays the same as long as these do not
+change. The unique id of a Cucumber scenario contains the location of the feature file and the line of the scenario.
+* A number is added when the same test runs again, or when two tests cannot be told apart.
+
+When tests run in parallel, another test can be the first one in the next build. Use the property `test` in the report to
+find a certain test, and `startTime` in `result` to find the last attempt. Names that differ only in upper and lower case count as the same name.
+
+NOTE: Tests only know the other tests of the same Citrus instance. Tests with the same name can still overwrite each other's
+reports when they run in separate JVMs, for example with several Surefire forks. A Quarkus test that Surefire runs again
+also overwrites the reports of its first run. The copies with a timestamp are kept. When the tests use several Spring
+application contexts, only the reports of one of them are written.
+
 When a test fails, the console prints one line per enabled output format that names the report file:
 
 [source,text]
@@ -390,7 +416,7 @@ Flow report: /path/to/target/citrus-reports/MyTest-flow.json
 The same line is attached to the failure that reaches JUnit or TestNG as a suppressed exception, so the path also appears
 in the stack trace of the failed test. When both output formats are enabled, the suppressed exception names the JSON report.
 
-The report holds one entry per test with the following properties.
+The report of a test has the following properties.
 
 * `name` - the name of the test.
 * `test` - the test in the test engine that belongs to this report. Present only when the test engine is known.

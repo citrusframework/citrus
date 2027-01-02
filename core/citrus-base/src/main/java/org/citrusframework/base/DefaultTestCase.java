@@ -470,7 +470,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 .filter(TestFlowReporter.class::isInstance)
                 .map(TestFlowReporter.class::cast)
                 .findFirst()
-                .ifPresent(reporter -> TestFlowReportLocation.reportPath(getName(), reporter.getReportDirectory())
+                .ifPresent(reporter -> reporter.getReportPaths(this).stream().findFirst()
                         .ifPresent(path -> {
                             String message = TestFlowReportLocation.message(path);
                             if (!hasSuppressed(cause, message)) {

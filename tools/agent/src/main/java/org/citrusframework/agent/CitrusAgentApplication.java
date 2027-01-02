@@ -380,6 +380,8 @@ public class CitrusAgentApplication extends AbstractVerticle implements CitrusIn
         try {
             if (configuration.isReset()) {
                 agentTestListener.clearLogs();
+            }
+            if (runConfiguration.isReset()) {
                 agentTestListener.getTestFlowReporter().clear();
             }
 
