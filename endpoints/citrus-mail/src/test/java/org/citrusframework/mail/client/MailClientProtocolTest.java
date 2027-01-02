@@ -36,14 +36,18 @@ import java.util.Properties;
  */
 public class MailClientProtocolTest extends AbstractUnitTest {
 
+    /** The first TLS server in a JVM initializes the SSL context, which may exceed the 2s default on busy machines. */
+    private static final long SERVER_STARTUP_TIMEOUT = 30000L;
+
     private GreenMail server;
 
     @BeforeEach
     public void startServer() {
-        server = new GreenMail(new ServerSetup[] {
-                new ServerSetup(0, "localhost", "smtp"),
-                new ServerSetup(0, "localhost", "smtps")
-        });
+        ServerSetup smtp = new ServerSetup(0, "localhost", "smtp");
+        ServerSetup smtps = new ServerSetup(0, "localhost", "smtps");
+        smtps.setServerStartupTimeout(SERVER_STARTUP_TIMEOUT);
+
+        server = new GreenMail(new ServerSetup[] { smtp, smtps });
         server.getUserManager().setAuthRequired(false);
         server.start();
     }
