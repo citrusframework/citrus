@@ -1379,7 +1379,6 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         TestRun run = runs.remove(TestUtils.getTestId(test));
         if (run != null) {
             run.reportEntry.maskTestIdentity();
-            run.reportEntry.secrets.clear();
             run.reportEntry.variablesWithoutStep.clear();
         }
         finalActionsTests.remove(TestUtils.getTestId(test));
@@ -1588,15 +1587,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         /** Masks the identity while the secrets of the test are still known. */
-        private void maskTestIdentity() {
+        private synchronized void maskTestIdentity() {
             maskedTestIdentity = testProperties();
+            secrets.clear();
         }
 
         /**
          * Gets the known values of the test identity. The known secrets of the test are not searched in the unique id,
          * because a class or method name can contain the same text by chance.
          */
-        private Map<String, String> testProperties() {
+        private synchronized Map<String, String> testProperties() {
             if (maskedTestIdentity != null) {
                 return maskedTestIdentity;
             }

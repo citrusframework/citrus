@@ -18,6 +18,10 @@ package org.citrusframework.base.report;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.citrusframework.TestIdentity;
 import org.citrusframework.base.DefaultTestCase;
@@ -158,6 +162,53 @@ class TestFlowReporterIdentityTest {
 
         assertThat(fixture.test.getTestResult().isSuccess()).isTrue();
         assertMasked("after the test");
+    }
+
+    @Test
+    void shouldNotExposeSecretWhenReportIsSerializedWhileTestEnds() throws Exception {
+        CountDownLatch masking = new CountDownLatch(1);
+        CountDownLatch releaseMasking = new CountDownLatch(1);
+        CountDownLatch secondMasking = new CountDownLatch(1);
+        AtomicBoolean firstMasking = new AtomicBoolean(true);
+        FlowReportFixture raced = new FlowReportFixture("raceTest");
+        raced.context.setLogModifier(statement -> {
+            if ("displayName=value".equals(statement)) {
+                if (firstMasking.compareAndSet(true, false)) {
+                    masking.countDown();
+                    await(releaseMasking);
+                } else {
+                    secondMasking.countDown();
+                }
+            }
+            return statement;
+        });
+        raced.test.setParameters(new String[] {"password"}, new Object[] {"topsecret"});
+        raced.test.setTestIdentity(TestIdentity.builder("junit-jupiter").displayName("topsecret").build());
+        raced.test.start(raced.context);
+
+        TestFlowReporter.ReportEntry entry = raced.entry();
+        CompletableFuture<String> report = CompletableFuture.supplyAsync(entry::toJson);
+        assertThat(masking.await(5, TimeUnit.SECONDS)).isTrue();
+
+        CompletableFuture<Void> end = CompletableFuture.runAsync(() -> raced.reporter.onTestEnd(raced.test));
+        if (secondMasking.await(500, TimeUnit.MILLISECONDS)) {
+            end.get(5, TimeUnit.SECONDS);
+        }
+        releaseMasking.countDown();
+
+        assertThat(report.get(5, TimeUnit.SECONDS)).contains("\"displayName\": \"****\"").doesNotContain("topsecret");
+        end.get(5, TimeUnit.SECONDS);
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting for masking");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test
