@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -128,7 +129,13 @@ public final class CustomRules {
         return failures.stream().map(message -> Diagnostic.at(Rule.LINT_CUSTOM_RULE, base, message)).toList();
     }
 
-    public List<Diagnostic> analyze(DslFile file, CatalogBundle catalog, LintRequest request) {
+    /** Identifiers of the rules that loaded successfully. */
+    public Set<String> ids() {
+        return Set.copyOf(rules.keySet());
+    }
+
+    /** Run the rules that loaded and are not turned off for one parsed file. */
+    public List<Diagnostic> analyze(DslFile file, CatalogBundle catalog, LintRequest request, Set<String> disabledRules) {
         if (rules.isEmpty()) {
             return List.of();
         }
@@ -138,6 +145,9 @@ public final class CustomRules {
         var context = new DefaultLintRuleContext(file, catalog, variables, request.externalEndpoints());
         var issues = new ArrayList<Diagnostic>();
         rules.forEach((id, rule) -> {
+            if (disabledRules.contains(id)) {
+                return;
+            }
             try {
                 List<Diagnostic> findings;
                 synchronized (rule) {
