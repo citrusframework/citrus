@@ -48,7 +48,7 @@ import org.junit.jupiter.api.DynamicNode;
 @CitrusSupport
 public class JUnitCitrusTest {
 
-    private static final Map<String, TestSource> sources = new LinkedHashMap<>();
+    private static final Map<SourceKey, TestSource> sources = new LinkedHashMap<>();
 
     @CitrusFramework
     Citrus citrus;
@@ -60,18 +60,19 @@ public class JUnitCitrusTest {
     public Stream<DynamicNode> execute() {
         return sources.entrySet().stream()
                 .map(entry -> {
+                    String testName = entry.getKey().name();
                     String type;
                     if (entry.getValue() != null) {
                         type = entry.getValue().getType();
                     } else {
-                        type = FileUtils.getFileExtension(entry.getKey());
+                        type = FileUtils.getFileExtension(testName);
                     }
 
                     TestLoader testLoader = TestLoader.lookup(type)
                             .orElseThrow(() -> new CitrusRuntimeException(String.format("Failed to resolve test loader for type %s", type)));
 
                     testLoader.setTestClass(this.getClass());
-                    testLoader.setTestName(entry.getKey());
+                    testLoader.setTestName(testName);
 
                     if (testLoader instanceof TestSourceAware sourceAwareTestLoader) {
                         sourceAwareTestLoader.setSource(entry.getValue());
@@ -81,15 +82,21 @@ public class JUnitCitrusTest {
                     CitrusAnnotations.injectAll(testLoader, citrus, context);
                     CitrusAnnotations.injectTestRunner(testLoader, runner);
 
-                    return CitrusTestFactorySupport.factory(type).dynamicNode(entry.getKey(), testLoader);
+                    return CitrusTestFactorySupport.factory(type).dynamicNode(testName, testLoader);
                 });
     }
 
     public static void addTest(String sourceName, TestSource testSource) {
-        sources.put(sourceName, testSource);
+        sources.put(new SourceKey(sourceName, testSource != null ? testSource.getFilePath() : null), testSource);
     }
 
     public static void reset() {
         sources.clear();
+    }
+
+    /**
+     * Identifies a test source by name and file path, as files in different folders may share the same name.
+     */
+    private record SourceKey(String name, String filePath) {
     }
 }
