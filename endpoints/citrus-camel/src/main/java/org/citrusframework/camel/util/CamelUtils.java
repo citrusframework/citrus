@@ -17,7 +17,6 @@
 package org.citrusframework.camel.util;
 
 import java.net.URISyntaxException;
-import java.util.List;
 import java.util.Objects;
 
 import jakarta.xml.bind.JAXBContext;
@@ -25,11 +24,12 @@ import jakarta.xml.bind.JAXBException;
 import org.apache.camel.CamelContext;
 import org.apache.camel.NoSuchBeanException;
 import org.apache.camel.impl.DefaultCamelContext;
-import org.apache.camel.spi.BeanRepository;
+import org.apache.camel.spi.Registry;
 import org.apache.camel.support.DefaultRegistry;
 import org.apache.camel.util.URISupport;
 import org.citrusframework.camel.CamelSettings;
 import org.citrusframework.camel.context.CamelReferenceResolver;
+import org.citrusframework.camel.context.CitrusBeanRegistry;
 import org.citrusframework.camel.context.CitrusBeanRepository;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
 import org.citrusframework.context.TestContext;
@@ -179,7 +179,7 @@ public class CamelUtils {
     /**
      * Attaches a {@link CitrusBeanRepository} to a {@link DefaultRegistry}-backed {@link CamelContext}
      * if one is not already registered, or updates the existing {@link CitrusBeanRepository} to point
-     * to the unwrapped {@link ReferenceResolver}.
+     * to the unwrapped {@link ReferenceResolver}. Safe to call while other threads use the {@link CamelContext}.
      */
     public static void attachCitrusBeanRepository(CamelContext camelContext, ReferenceResolver referenceResolver) {
         if (camelContext == null || referenceResolver == null) {
@@ -191,18 +191,18 @@ public class CamelUtils {
         }
         if (camelContext.getRegistry() instanceof DefaultRegistry defaultRegistry) {
             synchronized (REGISTRY_LOCK) {
-                List<BeanRepository> repositories = defaultRegistry.getRepositories();
-                if (repositories != null) {
-                    for (BeanRepository repo : repositories) {
-                        if (repo instanceof CitrusBeanRepository citrusRepo) {
-                            if (citrusRepo.getReferenceResolver() != targetResolver) {
-                                citrusRepo.setReferenceResolver(targetResolver);
-                            }
-                            return;
-                        }
+                Registry supplierRegistry = defaultRegistry.getSupplierRegistry();
+                if (supplierRegistry instanceof CitrusBeanRegistry citrusRegistry) {
+                    CitrusBeanRepository citrusBeans = citrusRegistry.getCitrusBeans();
+                    if (citrusBeans.getReferenceResolver() != targetResolver) {
+                        citrusBeans.setReferenceResolver(targetResolver);
                     }
+                    return;
                 }
-                defaultRegistry.addBeanRepository(new CitrusBeanRepository(targetResolver));
+
+                // Do not use addBeanRepository() here, Camel may iterate the repositories in another thread
+                defaultRegistry.setSupplierRegistry(
+                        new CitrusBeanRegistry(new CitrusBeanRepository(targetResolver), supplierRegistry));
             }
         }
     }

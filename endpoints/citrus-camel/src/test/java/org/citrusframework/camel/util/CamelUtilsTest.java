@@ -16,13 +16,21 @@
 
 package org.citrusframework.camel.util;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+
 import org.apache.camel.CamelContext;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.spi.BeanRepository;
+import org.apache.camel.spi.Registry;
 import org.apache.camel.support.DefaultRegistry;
 import org.apache.camel.support.SimpleRegistry;
 import org.citrusframework.camel.UnitTestSupport;
 import org.citrusframework.camel.actions.CreateCamelContextAction;
 import org.citrusframework.camel.context.CamelReferenceResolver;
-import org.citrusframework.camel.context.CitrusBeanRepository;
+import org.citrusframework.camel.context.CitrusBeanRegistry;
 import org.citrusframework.camel.endpoint.CamelEndpointConfiguration;
 import org.citrusframework.spi.SimpleReferenceResolver;
 import org.citrusframework.spring.context.SpringBeanReferenceResolver;
@@ -33,6 +41,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,14 +135,13 @@ public class CamelUtilsTest extends UnitTestSupport {
 
         CamelContext first = CamelUtils.resolveCamelContext(resolver, config);
         try {
+            DefaultRegistry registry = (DefaultRegistry) first.getRegistry();
+            Registry attached = registry.getSupplierRegistry();
+            assertInstanceOf(CitrusBeanRegistry.class, attached);
+
             CamelContext second = CamelUtils.resolveCamelContext(resolver, config);
             assertSame(first, second);
-
-            DefaultRegistry registry = (DefaultRegistry) first.getRegistry();
-            long count = registry.getRepositories().stream()
-                    .filter(CitrusBeanRepository.class::isInstance)
-                    .count();
-            assertEquals(1, count);
+            assertSame(attached, registry.getSupplierRegistry());
         } finally {
             first.close();
         }
@@ -176,6 +184,104 @@ public class CamelUtilsTest extends UnitTestSupport {
             } finally {
                 resolved.close();
             }
+        }
+    }
+
+    /**
+     * Camel iterates its bean repositories without synchronization, so attaching the Citrus beans to a shared Camel
+     * context must not modify the repositories while a lookup in another thread is in progress.
+     */
+    @Test
+    void shouldAttachCitrusBeansWhileRegistryLookupIsInProgress() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        Object client = new Object();
+        resolver.bind("ordersDb", client);
+
+        AttachOnLookupRepository repository = new AttachOnLookupRepository(resolver);
+        try (CamelContext sharedContext = new DefaultCamelContext(new DefaultRegistry(repository))) {
+            repository.camelContext = sharedContext;
+            Registry registry = sharedContext.getRegistry();
+
+            assertNull(registry.findSingleByType(StringBuilder.class));
+            assertTrue(repository.attached);
+            assertSame(client, registry.lookupByName("ordersDb"));
+        }
+    }
+
+    @Test
+    void shouldKeepLookupOrderAndSupplierBeansWhenAttached() throws Exception {
+        SimpleReferenceResolver resolver = new SimpleReferenceResolver();
+        resolver.bind("shared", "citrus");
+
+        try (CamelContext sharedContext = new DefaultCamelContext()) {
+            Registry registry = sharedContext.getRegistry();
+            registry.bind("before", String.class, (Supplier<Object>) () -> "before");
+
+            CamelUtils.attachCitrusBeanRepository(sharedContext, resolver);
+
+            registry.bind("after", String.class, (Supplier<Object>) () -> "after");
+            registry.bind("shared", String.class, (Supplier<Object>) () -> "supplier");
+            registry.bind("shared", "camel");
+
+            assertEquals("before", registry.lookupByName("before"));
+            assertEquals("after", registry.lookupByNameAndType("after", String.class));
+            assertEquals("citrus", registry.lookupByName("shared"));
+            assertEquals("citrus", registry.lookupByNameAndType("shared", String.class));
+            assertEquals("citrus", registry.findSingleByType(String.class));
+            assertEquals(Set.of("before", "after", "shared"), registry.findByTypeWithName(String.class).keySet());
+            assertEquals(Set.of("before", "after", "citrus", "supplier", "camel"), registry.findByType(String.class));
+
+            registry.unbind("after");
+            assertNull(registry.lookupByName("after"));
+        }
+    }
+
+    /**
+     * Attaches the Citrus beans from a second thread in the middle of a registry lookup.
+     */
+    private static class AttachOnLookupRepository implements BeanRepository {
+
+        private final SimpleReferenceResolver resolver;
+        private CamelContext camelContext;
+        private boolean attached;
+
+        private AttachOnLookupRepository(SimpleReferenceResolver resolver) {
+            this.resolver = resolver;
+        }
+
+        @Override
+        public <T> T findSingleByType(Class<T> type) {
+            if (camelContext != null && !attached) {
+                Thread other = new Thread(() -> CamelUtils.attachCitrusBeanRepository(camelContext, resolver));
+                other.start();
+                try {
+                    other.join();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                attached = true;
+            }
+            return null;
+        }
+
+        @Override
+        public Object lookupByName(String name) {
+            return null;
+        }
+
+        @Override
+        public <T> T lookupByNameAndType(String name, Class<T> type) {
+            return null;
+        }
+
+        @Override
+        public <T> Map<String, T> findByTypeWithName(Class<T> type) {
+            return Collections.emptyMap();
+        }
+
+        @Override
+        public <T> Set<T> findByType(Class<T> type) {
+            return Collections.emptySet();
         }
     }
 }
