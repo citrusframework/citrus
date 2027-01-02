@@ -19,6 +19,7 @@ package org.citrusframework.lint.model;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.IntUnaryOperator;
+import java.util.stream.Stream;
 
 public record ValueNode(String key, String text, Span keySpan, Span span, List<ValueNode> children,
                         IntUnaryOperator offsetMap) {
@@ -28,6 +29,11 @@ public record ValueNode(String key, String text, Span keySpan, Span span, List<V
 
     public int offset(int decodedOffset) {
         return offsetMap.applyAsInt(decodedOffset);
+    }
+
+    /** This value followed by all values nested in it. */
+    public Stream<ValueNode> stream() {
+        return Stream.concat(Stream.of(this), children.stream().flatMap(ValueNode::stream));
     }
 
     public Optional<ValueNode> field(String name) {

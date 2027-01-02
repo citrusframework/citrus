@@ -40,17 +40,25 @@ import org.citrusframework.lint.model.Source;
 import org.citrusframework.lint.model.Span;
 import org.citrusframework.lint.report.Results;
 import org.citrusframework.lint.rules.Rule;
+import org.citrusframework.lint.spi.CustomRules;
+import org.citrusframework.util.ClassLoaderHelper;
 
 /** The shared entry point for local, offline DSL analysis. */
 public final class LintRunner {
     private final ClassLoader loader;
+    private final CustomRules customRules;
 
     public LintRunner() {
-        this(LintRunner.class.getClassLoader());
+        this(LintRunner.class.getClassLoader(), ClassLoaderHelper.getContextClassLoader());
     }
 
     LintRunner(ClassLoader loader) {
+        this(loader, loader);
+    }
+
+    private LintRunner(ClassLoader loader, ClassLoader customRulesLoader) {
         this.loader = loader;
+        this.customRules = CustomRules.discover(customRulesLoader);
     }
 
     public LintResult run(LintRequest request) {
@@ -76,6 +84,7 @@ public final class LintRunner {
         var base = canonicalBase(request.base());
         var inputs = new LintRequest(base, request.sources(), request.resourceRoots(), request.externalVariables(),
                 request.externalEndpoints(), request.failOnError(), request.failOnWarning(), request.bindings());
+        issues.addAll(customRules.failures(base));
         try {
             var seed = State.seed(inputs);
             var assets = loadCatalog();
@@ -100,6 +109,9 @@ public final class LintRunner {
                         issues.add(Diagnostic.at(Rule.LINT_INTERNAL, file.path(), "Cannot analyze test"));
                     }
                 }
+            }
+            for (var file : inventory.files().values()) {
+                issues.addAll(customRules.analyze(file, assets, inputs));
             }
         } catch (IllegalArgumentException e) {
             issues.add(Diagnostic.at(Rule.LINT_INPUT, base, "Invalid lint input or blank external allowance"));
@@ -144,8 +156,8 @@ public final class LintRunner {
         var specific = new HashSet<Start>();
         for (var issue : issues) {
             switch (issue.rule()) {
-                case DSL_ROOT_ERROR, ACTION_UNKNOWN, CONTAINER_UNKNOWN, ENDPOINT_TYPE_UNKNOWN,
-                     FUNCTION_UNKNOWN, MATCHER_UNKNOWN -> specific.add(new Start(issue));
+                case Rule.DSL_ROOT_ERROR, Rule.ACTION_UNKNOWN, Rule.CONTAINER_UNKNOWN, Rule.ENDPOINT_TYPE_UNKNOWN,
+                     Rule.FUNCTION_UNKNOWN, Rule.MATCHER_UNKNOWN -> specific.add(new Start(issue));
                 default -> { }
             }
         }
@@ -156,9 +168,9 @@ public final class LintRunner {
     // Parser and schema validator exceptions can include input snippets and localized messages.
     private static String safeMessage(Diagnostic issue) {
         return switch (issue.rule()) {
-            case DSL_PARSE_ERROR -> issue.message().startsWith("Duplicate YAML key:")
+            case Rule.DSL_PARSE_ERROR -> issue.message().startsWith("Duplicate YAML key:")
                     ? "Duplicate YAML key" : "Cannot parse Citrus DSL document";
-            case DSL_SCHEMA_ERROR, XML_SCHEMA_ERROR -> {
+            case Rule.DSL_SCHEMA_ERROR, Rule.XML_SCHEMA_ERROR -> {
                 String message = issue.message();
                 if (message.equals("Expected a template name or file")
                         || message.startsWith("Invalid value for endpoint property '")
@@ -167,8 +179,8 @@ public final class LintRunner {
                 }
                 yield "Element or value does not conform to the Citrus schema";
             }
-            case LINT_INTERNAL -> "Cannot complete lint analysis";
-            case LINT_CATALOG -> "Cannot load bundled Citrus lint catalog";
+            case Rule.LINT_INTERNAL -> "Cannot complete lint analysis";
+            case Rule.LINT_CATALOG -> "Cannot load bundled Citrus lint catalog";
             default -> issue.message();
         };
     }

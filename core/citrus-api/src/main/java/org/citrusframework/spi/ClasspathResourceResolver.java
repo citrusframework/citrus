@@ -53,6 +53,19 @@ public class ClasspathResourceResolver {
      */
     private static final Logger logger = LoggerFactory.getLogger(ClasspathResourceResolver.class);
 
+    private final ClassLoader classLoader;
+
+    public ClasspathResourceResolver() {
+        this(null);
+    }
+
+    /**
+     * Resolves resources using the given class loader instead of the context and resolver class loaders.
+     */
+    public ClasspathResourceResolver(ClassLoader classLoader) {
+        this.classLoader = classLoader;
+    }
+
     public Set<Path> getClasses(String path) throws IOException {
         Set<Path> resources = new LinkedHashSet<>(16);
         for (ClassLoader classLoader : getClassLoaders()) {
@@ -276,6 +289,11 @@ public class ClasspathResourceResolver {
 
     private Set<ClassLoader> getClassLoaders() {
         Set<ClassLoader> classLoaders = new LinkedHashSet<>();
+        if (classLoader != null) {
+            classLoaders.add(classLoader);
+            return classLoaders;
+        }
+
         try {
             ClassLoader ccl = ClassLoaderHelper.getContextClassLoader();
             if (ccl != null) {

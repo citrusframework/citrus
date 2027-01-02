@@ -17,12 +17,30 @@
 package org.citrusframework.lint.model;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
 
 public record DslFile(Source source, Kind kind, Root root) {
     public enum Kind { TEST, SUITE, TEMPLATE }
 
     public sealed interface Root permits TestCase, Suite, Template {
         String name();
+    }
+
+    /** All actions of the document, including nested actions, cleanup actions and suite hooks. */
+    public List<ActionNode> actions() {
+        var actions = switch (root) {
+            case TestCase test -> actions(test);
+            case Template template -> template.actions().stream();
+            case Suite suite -> Stream.of(suite.beforeAll().stream(), suite.beforeEach().stream(),
+                    suite.tests().stream().flatMap(DslFile::actions),
+                    suite.afterEach().stream(), suite.afterAll().stream()).flatMap(phase -> phase);
+        };
+        return actions.flatMap(ActionNode::stream).toList();
+    }
+
+    private static Stream<ActionNode> actions(TestCase test) {
+        return Stream.concat(test.actions().stream(), test.cleanup().stream());
     }
 
     public Path path() {

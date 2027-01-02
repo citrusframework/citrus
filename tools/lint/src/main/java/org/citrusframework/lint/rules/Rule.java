@@ -18,7 +18,7 @@ package org.citrusframework.lint.rules;
 
 import java.util.Locale;
 
-public enum Rule {
+public enum Rule implements RuleDescriptor {
     DSL_PARSE_ERROR,
     DSL_SCHEMA_ERROR,
     XML_SCHEMA_ERROR,
@@ -44,7 +44,8 @@ public enum Rule {
     LINT_INPUT(Severity.OPERATIONAL),
     LINT_IO(Severity.OPERATIONAL),
     LINT_CATALOG(Severity.OPERATIONAL),
-    LINT_INTERNAL(Severity.OPERATIONAL);
+    LINT_INTERNAL(Severity.OPERATIONAL),
+    LINT_CUSTOM_RULE(Severity.OPERATIONAL);
 
     public enum Severity { ERROR, WARNING, OPERATIONAL }
 
@@ -59,10 +60,12 @@ public enum Rule {
         this.severity = severity;
     }
 
+    @Override
     public String id() {
         return id;
     }
 
+    @Override
     public Severity severity() {
         return severity;
     }

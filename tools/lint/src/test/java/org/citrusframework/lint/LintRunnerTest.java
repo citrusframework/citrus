@@ -17,6 +17,8 @@
 package org.citrusframework.lint;
 
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -25,6 +27,7 @@ import java.util.Locale;
 import org.citrusframework.lint.model.Diagnostic;
 import org.citrusframework.lint.report.TextReport;
 import org.citrusframework.lint.rules.Rule;
+import org.citrusframework.lint.spi.NoHardcodedUrlsRule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -150,6 +153,24 @@ class LintRunnerTest {
         Files.writeString(payment, "<test name='payment'><actions><receive endpoint='other'/></actions></test>");
         var allowed = new LintRequest(base, List.of(payment), List.of(), List.of(), List.of("other"), true, false);
         assertEquals(PASS, runner.run(allowed).outcome());
+    }
+
+    @Test
+    void loadsCustomRulesWithRunnerClassLoader() throws IOException {
+        var rules = Files.createDirectories(base.resolve("rules/META-INF/citrus/lint/rule"));
+        Files.writeString(rules.resolve("no-hardcoded-urls"), "type=" + NoHardcodedUrlsRule.class.getName());
+        var resources = Files.createDirectories(base.resolve("src/test/resources"));
+        Files.writeString(resources.resolve("Order.citrus.yaml"), """
+                name: Order
+                actions:
+                  - echo: {message: "http://localhost:8080"}
+                """);
+        try (var loader = new URLClassLoader(new URL[] {base.resolve("rules").toUri().toURL()},
+                getClass().getClassLoader())) {
+            var result = new LintRunner(loader).run(LintRequest.defaults(base));
+            assertEquals(1, result.warnings(), result::toString);
+            assertEquals("no-hardcoded-urls", result.diagnostics().getFirst().rule().id());
+        }
     }
 
     @Test

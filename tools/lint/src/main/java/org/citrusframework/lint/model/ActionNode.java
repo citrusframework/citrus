@@ -18,6 +18,7 @@ package org.citrusframework.lint.model;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 public record ActionNode(String kind, List<ValueNode> values, List<Group> groups, Span span, boolean invalid) {
     public record Group(String name, List<ActionNode> actions) {
@@ -29,6 +30,12 @@ public record ActionNode(String kind, List<ValueNode> values, List<Group> groups
     public ActionNode {
         values = List.copyOf(values);
         groups = List.copyOf(groups);
+    }
+
+    /** This action followed by all actions nested in it. */
+    public Stream<ActionNode> stream() {
+        return Stream.concat(Stream.of(this),
+                groups.stream().flatMap(group -> group.actions().stream()).flatMap(ActionNode::stream));
     }
 
     public Optional<ValueNode> field(String name) {

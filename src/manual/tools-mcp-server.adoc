@@ -502,6 +502,7 @@ Migrates a single Citrus Spring Bean XML test case provided as inline string con
 
 Lint validates Citrus YAML and XML tests, suites, and templates without executing them.
 It uses the bundled schemas and component catalogs described in <<tools-lint>>.
+It also applies <<tools-lint-custom-rules,custom lint rules>> on the classpath of the server.
 Findings include file, line, column, severity, rule and message.
 
 The `outcome` is `PASS` when no threshold is exceeded, `FINDINGS` when configured error or warning thresholds are exceeded, and `INCOMPLETE` when lint cannot finish because of an operational issue.

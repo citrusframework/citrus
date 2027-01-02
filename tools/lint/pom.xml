@@ -12,6 +12,11 @@
 
   <dependencies>
     <dependency>
+      <groupId>org.citrusframework</groupId>
+      <artifactId>citrus-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.yaml</groupId>
       <artifactId>snakeyaml</artifactId>
     </dependency>

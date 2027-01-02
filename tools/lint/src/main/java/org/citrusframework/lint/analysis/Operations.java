@@ -35,6 +35,7 @@ import org.citrusframework.lint.model.Span;
 import org.citrusframework.lint.model.ValueNode;
 import org.citrusframework.lint.rules.ComponentRules;
 import org.citrusframework.lint.rules.FunctionRules;
+import org.citrusframework.lint.rules.Rule;
 
 import static org.citrusframework.lint.rules.ComponentRules.literal;
 
@@ -71,7 +72,7 @@ public final class Operations {
         for (var issue : findings) {
             result.add(new Finding(issue));
             switch (issue.rule()) {
-                case ACTION_UNKNOWN, CONTAINER_UNKNOWN, LINT_CATALOG -> { return List.copyOf(result); }
+                case Rule.ACTION_UNKNOWN, Rule.CONTAINER_UNKNOWN, Rule.LINT_CATALOG -> { return List.copyOf(result); }
                 default -> { }
             }
         }
