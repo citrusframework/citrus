@@ -20,7 +20,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
+import org.citrusframework.AbstractIteratingContainerBuilder;
 import org.citrusframework.TestAction;
 import org.citrusframework.api.container.IteratingActionContainer;
 import org.citrusframework.api.container.TestActionContainer;
@@ -33,6 +36,9 @@ import org.citrusframework.report.TestActionListener;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -44,6 +50,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.citrusframework.container.Iterate.Builder.iterate;
 import static org.citrusframework.container.RepeatOnErrorUntilTrue.Builder.repeatOnError;
 import static org.citrusframework.container.RepeatUntilTrue.Builder.repeat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
@@ -193,6 +200,73 @@ class IteratingContainerLifecycleTest extends UnitTestSupport {
                 "containerStart:repeat", "iterationStart:1", "containerFailed:repeat", "iterationSuccess:1");
     }
 
+    static Stream<Arguments> loopsWithTimeout() {
+        return Stream.of(
+                arguments("iterate", iterate().condition("i < 5")),
+                arguments("repeat", repeat().until("i = 5")),
+                arguments("repeat-on-error", repeatOnError().until("i = 5").autoSleep(ZERO)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("loopsWithTimeout")
+    void withTimeout_startsNoMoreActionsAfterTimeout(String name, AbstractIteratingContainerBuilder<?, ?> builder) throws InterruptedException {
+        BlockingAction blockingAction = new BlockingAction();
+        AtomicInteger nextActionCount = new AtomicInteger();
+
+        builder.timeout(Duration.ofMillis(200))
+                .actions(() -> blockingAction, () -> context -> nextActionCount.incrementAndGet());
+
+        assertTimeoutAndRelease(builder.build(), blockingAction);
+
+        assertThat(blockingAction.executions).hasValue(1);
+        assertThat(nextActionCount).hasValue(0);
+    }
+
+    @Test
+    void withTimeout_stopsRetriesOfFailingAction() throws InterruptedException {
+        BlockingAction blockingAction = new BlockingAction();
+        RepeatOnErrorUntilTrue repeatOnError = repeatOnError()
+                .until("i = 5")
+                .autoSleep(ZERO)
+                .timeout(Duration.ofMillis(200))
+                .actions(() -> context -> {
+                    blockingAction.execute(context);
+                    throw new CitrusRuntimeException("Failed on purpose");
+                })
+                .build();
+
+        assertTimeoutAndRelease(repeatOnError, blockingAction);
+
+        assertThat(blockingAction.executions).hasValue(1);
+    }
+
+    @Test
+    void withTimeout_stopsNestedLoopAfterTimeout() throws InterruptedException {
+        BlockingAction blockingAction = new BlockingAction();
+        Iterate outer = iterate()
+                .condition("i < 5")
+                .timeout(Duration.ofMillis(200))
+                .actions(repeat().until("j = 5").index("j").actions(() -> blockingAction))
+                .build();
+
+        assertTimeoutAndRelease(outer, blockingAction);
+
+        assertThat(blockingAction.executions).hasValue(1);
+    }
+
+    /**
+     * Runs the container into its timeout, then lets the blocked action go on and waits for the worker thread to end.
+     */
+    private void assertTimeoutAndRelease(TestAction container, BlockingAction blockingAction) throws InterruptedException {
+        assertThatThrownBy(() -> container.execute(context))
+                .isInstanceOf(CitrusRuntimeException.class)
+                .hasMessage("Iteration reached timeout!");
+
+        blockingAction.release.countDown();
+        blockingAction.workerThread.join(SECONDS.toMillis(5));
+        assertThat(blockingAction.workerThread.isAlive()).isFalse();
+    }
+
     @Test
     void protectedLifecycleHooks_areInvokedForSubclasses() {
         List<String> hookEvents = new CopyOnWriteArrayList<>();
@@ -226,6 +300,24 @@ class IteratingContainerLifecycleTest extends UnitTestSupport {
 
         assertThat(hookEvents).containsExactly(
                 "containerStart", "iterationStart:1", "iterationSuccess:1", "containerSuccess");
+    }
+
+    private static class BlockingAction implements TestAction {
+
+        private final CountDownLatch release = new CountDownLatch(1);
+        private final AtomicInteger executions = new AtomicInteger();
+        private volatile Thread workerThread;
+
+        @Override
+        public void execute(TestContext context) {
+            workerThread = currentThread();
+            executions.incrementAndGet();
+            try {
+                release.await(5, SECONDS);
+            } catch (InterruptedException e) {
+                currentThread().interrupt();
+            }
+        }
     }
 
     private static class RecordingContainerListener extends AbstractTestActionListener
