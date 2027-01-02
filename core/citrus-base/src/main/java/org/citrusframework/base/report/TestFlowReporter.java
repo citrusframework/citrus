@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,6 +40,8 @@ import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.citrusframework.ReceivedMessageAware;
@@ -47,6 +50,8 @@ import org.citrusframework.TestActionDetail;
 import org.citrusframework.TestActionDetailsAware;
 import org.citrusframework.TestActionResult;
 import org.citrusframework.TestCase;
+import org.citrusframework.TestIdentity;
+import org.citrusframework.TestIdentityAware;
 import org.citrusframework.TestResource;
 import org.citrusframework.TestResourceAware;
 import org.citrusframework.TestResult;
@@ -88,9 +93,8 @@ import org.citrusframework.util.yaml.YamlStringBuilder;
  * Graphical designers may use this test flow graph to visualize the test result in detail.
  * <p>
  * The reporter is shared by all tests, which may run concurrently. Each test case run records into its own report entry,
- * so concurrent runs of tests with the same name do not mix their actions. The report holds one entry per test name:
- * the entry of the run that started or completed most recently. A test that starts while the report is disabled records
- * nothing and removes an earlier entry with the same name.
+ * so concurrent runs of tests with the same name do not mix their actions. Each run also has its own report files, see
+ * {@link #getReportPaths(TestCase)}. A test that starts while the report is disabled records nothing.
  */
 public class TestFlowReporter extends AbstractTestReporter implements TestListener, TestContextAwareListener, TestActionListener, TestActionContainerListener,
         TestVariableListener, ShutdownPhase {
@@ -101,6 +105,15 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     /** Shorter secrets are masked where they have a name, but not searched elsewhere, because they can be there by chance */
     private static final int MIN_SECRET_LENGTH = 6;
 
+    /**
+     * Parameter in the display name of a parameterized test, such as {@code region = "EU"}. The value is a quoted text,
+     * also without its end, or reaches to the next parameter.
+     */
+    private static final Pattern DISPLAY_NAME_PARAMETER = Pattern.compile(
+            "([\\p{L}\\p{N}_$.-]++)(\\s*+=\\s*+)"
+                    + "(?:(\")(?:[^\"\\\\]++|\\\\.)*+\"?|.+?(?=,\\s*+[\\p{L}\\p{N}_$.-]++\\s*+=|$))",
+            Pattern.DOTALL);
+
     /** Prefix of the details that show a test variable */
     private static final String VARIABLE_DETAIL_PREFIX = "variables.";
 
@@ -108,6 +121,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     /** Test case runs that have started and not yet ended. A test that starts while the report is disabled has none. */
     private final Map<String, TestRun> runs = new ConcurrentHashMap<>();
+
+    /** Also the lock that keeps the names and the report entries consistent when the reporter is cleared */
+    private final FlowReportNames reportNames = new FlowReportNames();
 
     private final Set<String> finalActionsTests = ConcurrentHashMap.newKeySet();
 
@@ -427,16 +443,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     protected void generate(TestResults testResults) {
-        testResults.doWithResults(result -> flowReport.get(result.getTestName())
-                .ifPresent(reportEntry -> {
-                    TestResult completed = reportEntry.getResult();
-                    if (completed != null && completed.getFailedActionName() != null) {
-                        reportEntry.setResult(result.copy().withFailedAction(
-                                completed.getFailedActionName(), completed.getFailedActionPath()));
-                    } else {
-                        reportEntry.setResult(result);
-                    }
-                }));
+        Map<TestResult, ReportEntry> reported = findReportEntries(testResults);
+        reported.forEach((result, reportEntry) -> {
+            TestResult completed = reportEntry.getResult();
+            if (completed != null && completed.getFailedActionName() != null) {
+                reportEntry.setResult(result.copy().withFailedAction(
+                        completed.getFailedActionName(), completed.getFailedActionPath()));
+            } else {
+                reportEntry.setResult(result);
+            }
+        });
 
         if (isEnabled() && !flowReport.getEntries().isEmpty()
                 && (TestFlowReporterSettings.isJsonReport() || TestFlowReporterSettings.isYamlReport())) {
@@ -449,12 +465,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
             String reportFileSuffix = TestFlowReporterSettings.isHistoryEnabled()
                     ? createReportFileSuffix(targetDirectory, flowReport.getEntries().stream()
-                            .map(reportEntry -> TestFlowReportLocation.toSafeReportName(reportEntry.getName())).toList(), Instant.now().getEpochSecond())
+                            .map(ReportEntry::reportName).toList(), Instant.now().getEpochSecond())
                     : "";
 
             flowReport.getEntries()
                 .forEach(reportEntry -> {
-                    String reportName = TestFlowReportLocation.toSafeReportName(reportEntry.getName());
+                    String reportName = reportEntry.reportName();
                     writeResourceOutput(reportEntry, targetDirectory);
 
                     if (TestFlowReporterSettings.isJsonReport()) {
@@ -476,23 +492,64 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         }
 
         // the reports exist now, so name them again for the failed tests
-        testResults.doWithResults(result -> {
-            if (result.isFailed() && flowReport.get(result.getTestName()).isPresent()) {
-                logFlowReportLocation(result.getTestName());
+        reported.forEach((result, reportEntry) -> {
+            if (result.isFailed()) {
+                logFlowReportLocation(reportEntry);
             }
         });
     }
 
     /**
-     * Log where the flow report of the given test is written, one line per enabled output format.
+     * Finds the report entry of each test result. Several tests can have the same name, so an entry belongs to the result
+     * that its own test has completed with. Any other result goes by the name of the test, but only when this leaves no doubt.
+     * A skipped test never has a report.
      */
-    private void logFlowReportLocation(String testName) {
-        if (!isEnabled()) {
-            return;
+    private Map<TestResult, ReportEntry> findReportEntries(TestResults testResults) {
+        Map<TestResult, ReportEntry> completed = new IdentityHashMap<>();
+        Map<String, List<ReportEntry>> byName = new HashMap<>();
+        for (ReportEntry reportEntry : flowReport.getEntries()) {
+            if (reportEntry.testResult != null) {
+                completed.put(reportEntry.testResult, reportEntry);
+            }
+            byName.computeIfAbsent(reportEntry.getName(), name -> new ArrayList<>(1)).add(reportEntry);
         }
 
-        TestFlowReportLocation.reportPaths(testName, getReportDirectory())
-                .forEach(path -> logger.info(TestFlowReportLocation.message(path)));
+        // test results have no equals method, and the order of the tests is kept
+        Map<TestResult, ReportEntry> reported = new LinkedHashMap<>();
+        for (TestResult result : testResults.asList()) {
+            ReportEntry reportEntry = completed.get(result);
+            List<ReportEntry> sameName = byName.getOrDefault(result.getTestName(), List.of());
+            if (reportEntry == null && !result.isSkipped() && sameName.size() == 1 && sameName.get(0).getResult() == null) {
+                reportEntry = sameName.get(0);
+                reportEntry.testResult = result;
+            }
+            if (reportEntry != null) {
+                reported.put(result, reportEntry);
+            }
+        }
+        return reported;
+    }
+
+    /**
+     * Log where the flow report of a test is written, one line per enabled output format.
+     */
+    private void logFlowReportLocation(ReportEntry reportEntry) {
+        reportPaths(reportEntry).forEach(path -> logger.info(TestFlowReportLocation.message(path)));
+    }
+
+    /**
+     * Absolute paths of the files that the flow report of the given test is written to, one per enabled output format,
+     * json before yaml. The paths are known from the start of the test until its end. Never throws.
+     * @return the paths, empty when the test is not running or has no flow report
+     * @since 5.4
+     */
+    public List<String> getReportPaths(TestCase test) {
+        TestRun run = getRun(test);
+        return run == null ? List.of() : reportPaths(run.reportEntry);
+    }
+
+    private List<String> reportPaths(ReportEntry reportEntry) {
+        return TestFlowReportLocation.reportPaths(reportEntry.reportName(), getReportDirectory());
     }
 
     /**
@@ -545,11 +602,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
                 continue;
             }
 
-            String baseFileName = "%s-%s-%s.log".formatted(TestFlowReportLocation.toSafeReportName(reportEntry.getName()),
+            String baseFileName = "%s-%s-%s.log".formatted(reportEntry.reportName(),
                     kind.name().toLowerCase(Locale.ROOT), toSafeFileName(resource.getName()));
-            String fileName = baseFileName;
+            String fileName = TestFlowReportLocation.limitFileName(baseFileName);
             for (int discriminator = 2; !usedFileNames.add(fileName); discriminator++) {
-                fileName = baseFileName.substring(0, baseFileName.length() - ".log".length()) + "-" + discriminator + ".log";
+                fileName = TestFlowReportLocation.limitFileName(
+                        baseFileName.substring(0, baseFileName.length() - ".log".length()) + "-" + discriminator + ".log");
             }
             File outputFile = new File(targetDirectory, fileName);
 
@@ -1035,7 +1093,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     @Override
     public void onBeforeTestStart(TestCase test) {
         lifecycleState.put(TestUtils.getTestId(test), TestPhase.BEFORE_TEST);
-        startRun(test);
+        synchronized (reportNames) {
+            startRun(test);
+        }
     }
 
     @Override
@@ -1286,7 +1346,12 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         if (!isEnabled()) {
             return getRun(test);
         }
-        return runs.computeIfAbsent(TestUtils.getTestId(test), testId -> new TestRun(new ReportEntry(test.getName())));
+        return runs.computeIfAbsent(TestUtils.getTestId(test), testId -> {
+            ReportEntry reportEntry = new ReportEntry(test.getName());
+            reportEntry.testIdentity = identityOf(test);
+            reportEntry.reportName = reportNames.assign(test, reportEntry.testIdentity);
+            return new TestRun(reportEntry);
+        });
     }
 
     private TestRun getRun(TestCase test) {
@@ -1297,30 +1362,45 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         return runs.get(TestUtils.getTestId(context));
     }
 
+    private TestIdentity identityOf(TestCase test) {
+        try {
+            return test instanceof TestIdentityAware identityAware ? identityAware.getTestIdentity() : null;
+        } catch (RuntimeException e) {
+            logger.debug("Unable to read the test identity for the test flow report", e);
+            return null;
+        }
+    }
+
     private void completeReportEntry(TestCase test) {
         if (test.getTestResult() != null) {
             TestRun run = getRun(test);
             if (run != null) {
                 ReportEntry reportEntry = run.reportEntry;
                 TestResult result = test.getTestResult();
+                reportEntry.testResult = result;
                 TestActionResult failedAction = reportEntry.getFirstFailedAction();
                 if (result.isFailed() && failedAction != null) {
                     result = result.copy().withFailedAction(failedAction.getName(), failedAction.getPath());
                 }
 
                 reportEntry.setResult(result);
-                flowReport.add(test.getName(), reportEntry);
+                synchronized (reportNames) {
+                    // not when the reporter was cleared in the meantime, because another test can have the file name then
+                    if (getRun(test) == run) {
+                        flowReport.add(test.getName(), reportEntry);
+                    }
+                }
             }
         }
     }
 
     @Override
     public void onTestStart(TestCase test) {
-        TestRun run = startRun(test);
-        if (run != null) {
-            flowReport.add(test.getName(), run.reportEntry);
-        } else {
-            flowReport.remove(test.getName());
+        synchronized (reportNames) {
+            TestRun run = startRun(test);
+            if (run != null) {
+                flowReport.add(test.getName(), run.reportEntry);
+            }
         }
     }
 
@@ -1347,7 +1427,10 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
     @Override
     public void onTestFailure(TestCase test, Throwable cause) {
-        logFlowReportLocation(test.getName());
+        TestRun run = getRun(test);
+        if (run != null) {
+            logFlowReportLocation(run.reportEntry);
+        }
         completeReportEntry(test);
     }
 
@@ -1355,7 +1438,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     public void onTestEnd(TestCase test) {
         TestRun run = runs.remove(TestUtils.getTestId(test));
         if (run != null) {
-            run.reportEntry.secrets.clear();
+            run.reportEntry.maskTestIdentity();
             run.reportEntry.variablesWithoutStep.clear();
         }
         finalActionsTests.remove(TestUtils.getTestId(test));
@@ -1383,49 +1466,69 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
     }
 
     public void clear() {
-        flowReport.clear();
-        runs.clear();
+        synchronized (reportNames) {
+            flowReport.clear();
+            runs.clear();
+            reportNames.clear();
+        }
         finalActionsTests.clear();
         lifecycleState.clear();
     }
 
+    /**
+     * Report entries of all test runs in the order in which the tests have started.
+     */
     public static class TestFlowReport {
 
-        private final Map<String, ReportEntry> entries = new ConcurrentHashMap<>();
+        private final Set<ReportEntry> entries = new LinkedHashSet<>();
 
-        public void add(String name, ReportEntry entry) {
-            entries.put(name, entry);
-        }
+        /** The entry that was added last for each test name */
+        private final Map<String, ReportEntry> latest = new HashMap<>();
 
-        void remove(String name) {
-            entries.remove(name);
-        }
-
-        public Optional<ReportEntry> get(String name) {
-            return Optional.ofNullable(entries.get(name));
-        }
-
-        public ReportEntry getOrCreateNew(String name) {
-            return entries.computeIfAbsent(name, ReportEntry::new);
+        /**
+         * Adds the entry to the entries of other tests with the same name.
+         */
+        public synchronized void add(String name, ReportEntry entry) {
+            entries.add(entry);
+            latest.put(name, entry);
         }
 
         /**
-         * Replace the report entry with the given name by a new empty entry.
+         * Gets the entry with the given name. When several tests have this name, it is the entry of the test that has
+         * started or completed most recently.
+         */
+        public synchronized Optional<ReportEntry> get(String name) {
+            return Optional.ofNullable(latest.get(name));
+        }
+
+        public synchronized ReportEntry getOrCreateNew(String name) {
+            if (!latest.containsKey(name)) {
+                add(name, new ReportEntry(name));
+            }
+            return latest.get(name);
+        }
+
+        /**
+         * Replace the most recent report entry with the given name by a new empty entry.
          * @deprecated no longer used by the reporter, which creates a new report entry for each test run on test start.
          */
         @Deprecated(since = "5.3.0")
-        public void reset(String name) {
-            entries.put(name, new ReportEntry(name));
+        public synchronized void reset(String name) {
+            entries.remove(latest.get(name));
+            add(name, new ReportEntry(name));
         }
 
-        public List<ReportEntry> getEntries() {
-            return new ArrayList<>(entries.values());
+        /**
+         * Gets the entries of all tests, also of those with the same name.
+         */
+        public synchronized List<ReportEntry> getEntries() {
+            return new ArrayList<>(entries);
         }
 
         public String toJson() {
             return new JsonStringBuilder()
                     .withArray()
-                    .append(entries.values()
+                    .append(getEntries()
                             .stream()
                             .map(ReportEntry::toJson)
                             .collect(Collectors.joining(",")))
@@ -1436,7 +1539,7 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         public String toYaml() {
             YamlNodeStringBuilder builder = new YamlStringBuilder(2).withArray();
 
-            entries.values()
+            getEntries()
                     .stream()
                     .map(ReportEntry::toYaml)
                     .forEach(builder::append);
@@ -1444,8 +1547,9 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
            return builder.closeArray().toString();
         }
 
-        public void clear() {
+        public synchronized void clear() {
             entries.clear();
+            latest.clear();
         }
     }
 
@@ -1463,6 +1567,13 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
         private final List<TestResourceResult> containers = Collections.synchronizedList(new ArrayList<>());
         private volatile TestActionResult firstFailedAction;
         private volatile LogModifier logModifier;
+        private volatile TestIdentity testIdentity;
+        /** The result of this test, the same instance as in the test results */
+        private volatile TestResult testResult;
+        /** Name of the report files, without the ending */
+        private volatile String reportName;
+        /** The identity as the report shows it, null until the test ends */
+        private volatile Map<String, String> maskedTestIdentity;
         /** Secrets that the test has used, kept until the test ends. A secret can get to other steps under any name. */
         private final Set<String> secrets = ConcurrentHashMap.newKeySet();
         /** Variables that threads without a step have set. The report does not show them, but they can be secrets. */
@@ -1474,6 +1585,10 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
 
         public String getName() {
             return name;
+        }
+
+        String reportName() {
+            return reportName != null ? reportName : TestFlowReportLocation.toSafeReportName(name);
         }
 
         public TestResult getResult() {
@@ -1560,6 +1675,51 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             return TestFlowReporterSettings.isMaskEnabled() ? new ReportMasker(logModifier, secrets) : ReportMasker.NONE;
         }
 
+        /** Masks the identity while the secrets of the test are still known. */
+        private synchronized void maskTestIdentity() {
+            maskedTestIdentity = testProperties();
+            secrets.clear();
+        }
+
+        /**
+         * Gets the known values of the test identity. The known secrets of the test are not searched in the unique id,
+         * because a class or method name can contain the same text by chance.
+         */
+        private synchronized Map<String, String> testProperties() {
+            if (maskedTestIdentity != null) {
+                return maskedTestIdentity;
+            }
+
+            Map<String, String> properties = new LinkedHashMap<>();
+            TestIdentity identity = testIdentity;
+            if (identity != null) {
+                ReportMasker masker = detailsMasker();
+                properties.put("engine", identity.getEngine());
+                properties.put("className", identity.getClassName());
+                properties.put("methodName", identity.getMethodName());
+                properties.put("displayName", (String) masker.detail("displayName", maskParameters(identity.getDisplayName())));
+                properties.put("uniqueId", masker.text(identity.getUniqueId()));
+                properties.values().removeIf(Objects::isNull);
+            }
+            return properties;
+        }
+
+        /** Masks the parameters in a display name by the same rule as the parameters in the test result. */
+        private String maskParameters(String displayName) {
+            if (displayName == null) {
+                return null;
+            }
+
+            return DISPLAY_NAME_PARAMETER.matcher(displayName).replaceAll(parameter -> {
+                if (!isSecret(parameter.group(1))) {
+                    return Matcher.quoteReplacement(parameter.group());
+                }
+                String quote = parameter.group(3) == null ? "" : parameter.group(3);
+                return Matcher.quoteReplacement(parameter.group(1) + parameter.group(2)
+                        + quote + CitrusLogSettings.getLogMaskValue() + quote);
+            });
+        }
+
         /** Gets the variables of the given execution, or those of the current thread when it runs no step. */
         private StepVariables variablesOf(NestedExecution execution) {
             return execution == null
@@ -1588,8 +1748,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new JsonStringBuilder()
                 .withObject()
-                    .withPropertyEscaped("name", masker.text(name))
-                    .withProperty("result").append(Optional.ofNullable(result).map(it -> it.toJson(masker)).orElse("{}"));
+                    .withPropertyEscaped("name", masker.text(name));
+
+            Map<String, String> test = testProperties();
+            if (!test.isEmpty()) {
+                var testBuilder = builder.withProperty("test").withObject();
+                test.forEach(testBuilder::withPropertyEscaped);
+                testBuilder.closeObject();
+            }
+
+            builder.withProperty("result").append(Optional.ofNullable(result).map(it -> it.toJson(masker)).orElse("{}"));
 
             if (!integrations.isEmpty()) {
                 builder.withProperty("integrations")
@@ -1643,8 +1811,16 @@ public class TestFlowReporter extends AbstractTestReporter implements TestListen
             List<TestResourceResult> integrations = List.copyOf(this.integrations);
             List<TestResourceResult> containers = List.copyOf(this.containers);
             var builder = new YamlStringBuilder()
-                .withPropertyEscaped("name", masker.text(name))
-                .withObject("result").append(Optional.ofNullable(result).map(it -> it.toYaml(masker)).orElse("{}")).closeObject();
+                .withPropertyEscaped("name", masker.text(name));
+
+            Map<String, String> test = testProperties();
+            if (!test.isEmpty()) {
+                var testBuilder = builder.withObject("test");
+                test.forEach(testBuilder::withPropertyEscaped);
+                testBuilder.closeObject();
+            }
+
+            builder.withObject("result").append(Optional.ofNullable(result).map(it -> it.toYaml(masker)).orElse("{}")).closeObject();
 
             if (!integrations.isEmpty()) {
                 builder.withObject("integrations")

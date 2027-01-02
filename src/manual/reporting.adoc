@@ -380,6 +380,32 @@ filename also gets a deterministic suffix formed from the first 16 hexadecimal d
 `a/b` and `a:b` cannot overwrite each other's reports or resource output files. The console and suppressed report
 locations use exactly the same sanitized name as the written file.
 
+Names of more than 230 characters are shortened and get this suffix, too.
+
+[[test-flow-report-same-name]]
+Several tests can have the same name, for example the repetitions of a `@RepeatedTest`, the rows of a TestNG data provider,
+Cucumber scenarios in different feature files, or a test that runs again after a failure. Each of them gets its own files:
+
+[source,text]
+----
+OrderIT.createOrder-flow.json
+OrderIT.createOrder-3f9a01bc-flow.json
+OrderIT.createOrder-3f9a01bc-2-flow.json
+----
+
+* The test that starts first keeps the plain name. When a test runs again after a failure, this is the failed first attempt.
+* Each other test gets a suffix that depends on its class, method and unique id. It stays the same as long as these do not
+change. The unique id of a Cucumber scenario contains the location of the feature file and the line of the scenario.
+* A number is added when the same test runs again, or when two tests cannot be told apart.
+
+When tests run in parallel, another test can be the first one in the next build. Use the property `test` in the report to
+find a certain test, and `startTime` in `result` to find the last attempt. Names that differ only in upper and lower case count as the same name.
+
+NOTE: Tests only know the other tests of the same Citrus instance. Tests with the same name can still overwrite each other's
+reports when they run in separate JVMs, for example with several Surefire forks. A Quarkus test that Surefire runs again
+also overwrites the reports of its first run. The copies with a timestamp are kept. When the tests use several Spring
+application contexts, only the reports of one of them are written.
+
 When a test fails, the console prints one line per enabled output format that names the report file:
 
 [source,text]
@@ -390,9 +416,10 @@ Flow report: /path/to/target/citrus-reports/MyTest-flow.json
 The same line is attached to the failure that reaches JUnit or TestNG as a suppressed exception, so the path also appears
 in the stack trace of the failed test. When both output formats are enabled, the suppressed exception names the JSON report.
 
-The report holds one entry per test with the following properties.
+The report of a test has the following properties.
 
 * `name` - the name of the test.
+* `test` - the test in the test engine that belongs to this report. Present only when the test engine is known.
 * `result` - the test result. A failed test adds `failedAction` with the `name` and the `path` of the first test action on the actual failure path. A nested failure absorbed by a container that ultimately succeeds is not selected.
 It also adds `failureType` with the class name of the exception and `failureStack` with its stack trace, including causes and suppressed exceptions. A stack trace of more than 64 KB is shortened in the middle.
 A test with parameters adds `parameters`, a list with the `name` and the `value` of each parameter. A value of more than 1024 characters is shortened.
@@ -436,6 +463,48 @@ Secrets in `failureStack` and `parameters` are masked in the same way as in the 
 ----
 
 The example shows the `outputFile` path relative to the project directory; a real report holds the absolute path.
+
+The property `test` helps to find the same test in the reports of the test engine, for example in the JUnit report:
+
+[source,json]
+----
+"test": {
+  "engine": "junit-jupiter",
+  "className": "org.sample.OrderIT",
+  "methodName": "createOrder",
+  "displayName": "[2] region = \"EU\"",
+  "uniqueId": "[engine:junit-jupiter]/[class:org.sample.OrderIT]/[test-template:createOrder(java.lang.String)]/[test-template-invocation:#2]"
+}
+----
+
+.Test properties
+|===
+|Property |Description
+
+| engine
+| The test engine: `junit-jupiter`, `junit4`, `testng` or `cucumber`.
+
+| className
+| Fully qualified name of the test class. Not present for Cucumber.
+
+| methodName
+| Name of the test method. For a dynamic test this is the method that creates the test. Not present for Cucumber.
+
+| displayName
+| Name that the test engine shows for the test, for example the text of `@DisplayName` or the name of a Cucumber scenario. For TestNG it is present only when the test implements `ITest` or the test class has a `testName`. Not present for JUnit 4.
+
+| uniqueId
+| Identifies the test, including each invocation of a parameterized, repeated or dynamic test. This is the unique id of JUnit Jupiter, or the feature file and the line of a Cucumber scenario. Not present for TestNG and JUnit 4.
+|===
+
+Several reports can have the same `test`, for example when one test method runs several test files, or for the rows of a
+TestNG data provider. The `parameters` in `result` tell those rows apart.
+There is no `test` for Quarkus, for a dynamic test in a class without the Citrus extension, and for the report of a failed
+`afterAll` of a file with several tests.
+
+Secrets in `displayName` are masked when the name of the parameter is shown, as in `password = "changeit"`. A secret that is
+shown without its name can stay in the report. Use a name without the values for such a test, for example
+`@ParameterizedTest(name = "[{index}]")`.
 
 Each test action and each iteration of a loop has a `name`, a `path` and the following properties.
 

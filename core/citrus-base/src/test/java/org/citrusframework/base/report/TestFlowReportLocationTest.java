@@ -78,6 +78,21 @@ public class TestFlowReportLocationTest {
     }
 
     @Test
+    public void cutsNamesThatAreTooLongForAFile() {
+        assertThat(TestFlowReportLocation.toSafeReportName("x".repeat(230))).isEqualTo("x".repeat(230));
+        assertThat(TestFlowReportLocation.toSafeReportName("x".repeat(231))).hasSize(230).matches("x{213}-[0-9a-f]{16}");
+        assertThat(TestFlowReportLocation.toSafeReportName("x".repeat(232)))
+                .isNotEqualTo(TestFlowReportLocation.toSafeReportName("x".repeat(231)));
+        assertThat(TestFlowReportLocation.toSafeReportName("x ".repeat(200))).hasSize(230).matches("(x_)+x?-[0-9a-f]{16}");
+    }
+
+    @Test
+    public void cutsLogFileNamesThatAreTooLong() {
+        assertThat(TestFlowReportLocation.limitFileName("x".repeat(251) + ".log")).isEqualTo("x".repeat(251) + ".log");
+        assertThat(TestFlowReportLocation.limitFileName("x".repeat(252) + ".log")).hasSize(255).matches("x+-[0-9a-f]{16}\\.log");
+    }
+
+    @Test
     public void returnsEmptyWhenNoFormatIsEnabled() {
         withSettings(null, "xml", () -> {
             assertThat(TestFlowReportLocation.reportPath("MyTest")).isEmpty();

@@ -16,11 +16,16 @@
 
 package org.citrusframework.cucumber.backend;
 
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+
 import io.cucumber.core.backend.Status;
 import io.cucumber.core.backend.TestCaseState;
 import org.citrusframework.base.DefaultTestCase;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseRunner;
+import org.citrusframework.TestIdentity;
 import org.citrusframework.cucumber.CitrusLifecycleHooks;
 import org.citrusframework.cucumber.UnitTestSupport;
 import org.citrusframework.exceptions.CitrusRuntimeException;
@@ -37,6 +42,7 @@ import static org.citrusframework.TestResult.success;
 import static org.citrusframework.base.annotations.CitrusAnnotations.injectTestContext;
 import static org.citrusframework.base.annotations.CitrusAnnotations.injectTestRunner;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -69,6 +75,35 @@ public class CitrusLifecycleHooksTest extends UnitTestSupport {
         verify(runner).name("This is a mocked scenario");
         verify(runner).description("mockedScenario");
         verify(runner).start();
+    }
+
+    @Test
+    public void shouldIdentifyScenarioBeforeTheTestStarts() {
+        DefaultTestCase testCase = new DefaultTestCase();
+        List<TestIdentity> started = new ArrayList<>();
+        when(state.getName()).thenReturn("Create order");
+        when(state.getUri()).thenReturn(URI.create("classpath:org/sample/order.feature"));
+        when(state.getLine()).thenReturn(12);
+        when(runner.getTestCase()).thenReturn(testCase);
+        doAnswer(invocation -> started.add(testCase.getTestIdentity())).when(runner).start();
+
+        fixture.before(new Scenario(state));
+
+        Assertions.assertEquals(List.of(TestIdentity.builder("cucumber")
+                .displayName("Create order")
+                .uniqueId("classpath:org/sample/order.feature:12")
+                .build()), started);
+    }
+
+    @Test
+    public void shouldIdentifyScenarioWithoutLocation() {
+        DefaultTestCase testCase = new DefaultTestCase();
+        when(state.getName()).thenReturn("Create order");
+        when(runner.getTestCase()).thenReturn(testCase);
+
+        fixture.before(new Scenario(state));
+
+        Assertions.assertEquals(TestIdentity.builder("cucumber").displayName("Create order").build(), testCase.getTestIdentity());
     }
 
     @Test

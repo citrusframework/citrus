@@ -27,6 +27,11 @@ public record RunJob(RunService runService,
                      AgentTestListener agentTestListener) implements Supplier<TestResults> {
     @Override
     public TestResults get() {
+        if (runConfiguration.isReset()) {
+            // each run starts with a new Citrus instance, so the reports start over, too
+            agentTestListener.getTestFlowReporter().clear();
+        }
+
         runService.run(runConfiguration);
         return agentTestListener.getLatestResults();
     }

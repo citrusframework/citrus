@@ -37,6 +37,8 @@ import org.citrusframework.TestActionSourceLocations;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseMetaInfo;
 import org.citrusframework.TestGroupAware;
+import org.citrusframework.TestIdentity;
+import org.citrusframework.TestIdentityAware;
 import org.citrusframework.TestParameterAware;
 import org.citrusframework.TestResult;
 import org.citrusframework.TestResultInstanceProvider;
@@ -77,7 +79,7 @@ import static org.citrusframework.util.TestUtils.waitForCompletion;
  * performs the test lifecycle such as start, finish, before and after test.
  *
  */
-public class DefaultTestCase extends AbstractActionContainer implements TestCase, TestGroupAware, TestParameterAware {
+public class DefaultTestCase extends AbstractActionContainer implements TestCase, TestGroupAware, TestParameterAware, TestIdentityAware {
 
     private static final Logger logger = LoggerFactory.getLogger(DefaultTestCase.class);
 
@@ -128,6 +130,11 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
      * In case test was called with parameters from outside
      */
     private final Map<String, Object> parameters = new LinkedHashMap<>();
+
+    /**
+     * Identity of this test case in the test engine, null if not known
+     */
+    private TestIdentity testIdentity;
 
     /**
      * The result of this test case
@@ -463,7 +470,7 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
                 .filter(TestFlowReporter.class::isInstance)
                 .map(TestFlowReporter.class::cast)
                 .findFirst()
-                .ifPresent(reporter -> TestFlowReportLocation.reportPath(getName(), reporter.getReportDirectory())
+                .ifPresent(reporter -> reporter.getReportPaths(this).stream().findFirst()
                         .ifPresent(path -> {
                             String message = TestFlowReportLocation.message(path);
                             if (!hasSuppressed(cause, message)) {
@@ -822,6 +829,16 @@ public class DefaultTestCase extends AbstractActionContainer implements TestCase
     @Override
     public Class<?> getTestClass() {
         return testClass;
+    }
+
+    @Override
+    public void setTestIdentity(@Nullable TestIdentity testIdentity) {
+        this.testIdentity = testIdentity;
+    }
+
+    @Override
+    public @Nullable TestIdentity getTestIdentity() {
+        return testIdentity;
     }
 
     @Override
