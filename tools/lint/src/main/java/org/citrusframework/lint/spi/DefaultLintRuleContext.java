@@ -18,24 +18,50 @@ package org.citrusframework.lint.spi;
 
 import java.util.List;
 
+import org.citrusframework.lint.analysis.FileScan;
 import org.citrusframework.lint.catalog.CatalogBundle;
+import org.citrusframework.lint.model.ActionNode;
 import org.citrusframework.lint.model.Diagnostic;
 import org.citrusframework.lint.model.DslFile;
+import org.citrusframework.lint.model.Expression;
 import org.citrusframework.lint.model.Source;
 import org.citrusframework.lint.model.Span;
+import org.citrusframework.lint.model.ValueNode;
 import org.citrusframework.lint.rules.CustomRule;
 import org.citrusframework.lint.rules.Rule;
 
-record DefaultLintRuleContext(DslFile file, CatalogBundle catalog, List<String> externalVariables,
-                              List<String> externalEndpoints) implements LintRuleContext {
-    DefaultLintRuleContext {
+/** The default read-only view on a file, backed by the data the built-in analysis collected for it. */
+public record DefaultLintRuleContext(DslFile file, CatalogBundle catalog, List<String> externalVariables,
+                                    List<String> externalEndpoints, FileScan scan) implements BuiltInRuleContext {
+    public DefaultLintRuleContext {
         externalVariables = List.copyOf(externalVariables);
         externalEndpoints = List.copyOf(externalEndpoints);
+        scan = scan == null ? new FileScan() : scan;
     }
 
     @Override
     public Source source() {
         return file.source();
+    }
+
+    @Override
+    public List<Expression> expressions() {
+        return scan.expressions();
+    }
+
+    @Override
+    public List<ActionNode> visitedActions() {
+        return scan.actions();
+    }
+
+    @Override
+    public List<ActionNode> visitedContainers() {
+        return scan.containers();
+    }
+
+    @Override
+    public List<ValueNode> matcherFields() {
+        return scan.matcherFields();
     }
 
     @Override

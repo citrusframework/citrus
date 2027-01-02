@@ -26,12 +26,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
-import org.citrusframework.lint.LintRequest;
 import org.citrusframework.lint.catalog.CatalogBundle;
 import org.citrusframework.lint.model.Diagnostic;
-import org.citrusframework.lint.model.DslFile;
 import org.citrusframework.lint.rules.Rule;
 import org.citrusframework.spi.ClasspathResourceResolver;
 import org.citrusframework.spi.TypeResolver;
@@ -128,14 +125,10 @@ public final class CustomRules {
         return failures.stream().map(message -> Diagnostic.at(Rule.LINT_CUSTOM_RULE, base, message)).toList();
     }
 
-    public List<Diagnostic> analyze(DslFile file, CatalogBundle catalog, LintRequest request) {
+    public List<Diagnostic> analyze(LintRuleContext context) {
         if (rules.isEmpty()) {
             return List.of();
         }
-        var bindings = request.bindings().get(file.path());
-        var variables = bindings == null ? request.externalVariables()
-                : Stream.concat(request.externalVariables().stream(), bindings.variables().stream()).distinct().toList();
-        var context = new DefaultLintRuleContext(file, catalog, variables, request.externalEndpoints());
         var issues = new ArrayList<Diagnostic>();
         rules.forEach((id, rule) -> {
             try {
@@ -146,9 +139,9 @@ public final class CustomRules {
                 findings.forEach(finding -> verify(id, finding));
                 issues.addAll(findings);
             } catch (Throwable e) {
-                logger.debug("Custom lint rule '{}' failed on {}", id, file.path(), e);
+                logger.debug("Custom lint rule '{}' failed on {}", id, context.file().path(), e);
                 // The exception message can include test content.
-                issues.add(Diagnostic.at(Rule.LINT_CUSTOM_RULE, file.path(),
+                issues.add(Diagnostic.at(Rule.LINT_CUSTOM_RULE, context.file().path(),
                         "Custom lint rule '" + id + "' failed: " + e.getClass().getName()));
             }
         });

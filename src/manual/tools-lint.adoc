@@ -258,6 +258,7 @@ The context gives read-only access to the following information.
 |`source()` |Path, format and original text of the file.
 |`file()` |Parsed model of the file. `file().actions()` returns all actions including nested actions, cleanup actions and suite hooks. `file().root()` gives the test, suite or template with its variables, endpoints and parameters.
 |`catalog()` |Catalog of built-in actions, containers, endpoints, functions and validation matchers.
+|`expressions()` |Function calls, their arguments and variable references that the built-in analysis parsed in the scanned values of the file.
 |`externalVariables()` |Variables supplied at runtime for this file.
 |`externalEndpoints()` |Endpoint names and patterns supplied at runtime.
 |`diagnostic(...)` |Creates a finding at the given position in the file.
@@ -304,3 +305,7 @@ The report names only the exception class, because exception messages can contai
 All other rules still run, but the check is incomplete and fails.
 Lint creates one rule instance per runner and reuses it for all files.
 Calls to `analyze` on the same instance are serialized, but rules should not keep state.
+
+The checks that work on a single parsed file, such as unknown actions, unknown validation matchers and the
+function checks, are built-in `LintRule` implementations and run through the same loop as custom rules.
+A built-in rule that fails is reported as `lint-internal`.

@@ -21,6 +21,7 @@ import java.util.List;
 import org.citrusframework.lint.catalog.CatalogBundle;
 import org.citrusframework.lint.model.Diagnostic;
 import org.citrusframework.lint.model.DslFile;
+import org.citrusframework.lint.model.Expression;
 import org.citrusframework.lint.model.Source;
 import org.citrusframework.lint.model.Span;
 import org.citrusframework.lint.rules.Rule;
@@ -36,6 +37,12 @@ public interface LintRuleContext {
 
     /** Catalog of known actions, endpoints, functions, etc. */
     CatalogBundle catalog();
+
+    /**
+     * The expressions the built-in analysis parsed in the scanned values of this file: function calls, their
+     * arguments and variable references. Values in script or metadata fields are not scanned.
+     */
+    List<Expression> expressions();
 
     /** Variables supplied at runtime for this file. */
     List<String> externalVariables();

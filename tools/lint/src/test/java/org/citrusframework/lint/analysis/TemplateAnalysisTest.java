@@ -26,6 +26,8 @@ import org.citrusframework.lint.LintRequest;
 import org.citrusframework.lint.model.ActionNode;
 import org.citrusframework.lint.model.Template;
 import org.citrusframework.lint.model.TestCase;
+import org.citrusframework.lint.rules.BuiltInRules;
+import org.citrusframework.lint.spi.DefaultLintRuleContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -224,9 +226,16 @@ class TemplateAnalysisTest {
                       - apply-template: {file: cycle.citrus.template.yaml}
                     """.formatted(name));
         }
-        var calls = TemplateAnalysis.build(scan(base, List.of(base)), assets);
+        var inventory = scan(base, List.of(base));
+        var calls = TemplateAnalysis.build(inventory, assets);
+        var builtIn = new BuiltInRules();
+        var findings = calls.scans().entrySet().stream().flatMap(entry -> {
+            var file = inventory.files().get(entry.getKey());
+            var context = new DefaultLintRuleContext(file, assets, List.of(), List.of(), entry.getValue());
+            return builtIn.analyze(context).stream();
+        }).toList();
         assertEquals(List.of("function-unknown", "function-unknown"),
-                calls.issues().stream().map(issue -> issue.rule().id()).toList());
+                findings.stream().map(issue -> issue.rule().id()).toList());
     }
 
     private static List<String> ids(Flow.Result result) {
