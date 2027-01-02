@@ -124,6 +124,55 @@ NOTE: The `times` option is an alternative to the `until` condition expression. 
 
 NOTE: The overall success of the test case depends on the error situation inside the repeat-onerror-until-true container. In case the loop breaks because of failing actions and the loop will discontinue its work the whole test case is failing too. The error loop processing is successful in case all embedded actions were not raising any errors during an iteration.
 
+=== Retry on any exception
+
+By default, the container retries only when a nested action fails with a Citrus exception, such as a failed validation. Any other exception, for instance one raised by your own Java code in a custom test action, fails the test right away. Use the `retryOnAnyException` option to retry on these exceptions as well.
+
+.Java
+[source,java,indent=0,role="primary"]
+----
+@CitrusTest
+public void repeatOnAnyExceptionTest() {
+    $(repeatOnError().times(5)
+        .retryOnAnyException(true)
+        .actions(
+            action(context -> orderService.verifyOrder(context.getVariable("orderId")))
+        )
+    );
+}
+----
+
+.XML
+[source,xml,indent=0,role="secondary"]
+----
+<test name="RepeatOnAnyExceptionTest" xmlns="http://citrusframework.org/schema/xml/testcase">
+    <actions>
+        <repeat-on-error times="5" retry-on-any-exception="true">
+            <actions>
+                <action reference="verifyOrderAction"/>
+            </actions>
+        </repeat-on-error>
+    </actions>
+</test>
+----
+
+.YAML
+[source,yaml,indent=0,role="secondary"]
+----
+name: RepeatOnAnyExceptionTest
+actions:
+  - repeat-on-error:
+      times: 5
+      retryOnAnyException: true
+      actions:
+        - action:
+            ref: "verifyOrderAction"
+----
+
+The option also covers failed Java assertions (`AssertionError`), for example from AssertJ or JUnit. Other Java errors, such as an `OutOfMemoryError`, are never retried. When all attempts fail the container raises the last exception unchanged.
+
+NOTE: The `retryOnAnyException` option is not available in Spring XML.
+
 === AssertJ conditions
 
 Alternatively, you can use AssertJ assertions in the ending condition. This is way more powerful than the basic boolean

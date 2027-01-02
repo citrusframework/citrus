@@ -65,6 +65,12 @@ public class RepeatOnError implements TestActionBuilder<RepeatOnErrorUntilTrue>,
         builder.autoSleep(milliseconds);
     }
 
+    @SchemaProperty(advanced = true, description = "When enabled the actions are retried on any exception. " +
+            "By default only Citrus exceptions are retried.", defaultValue = "false")
+    public void setRetryOnAnyException(boolean enabled) {
+        builder.retryOnAnyException(enabled);
+    }
+
     @SchemaProperty(advanced = true, description = "Test variable holding the current iteration index.")
     public void setIndex(String index) {
         builder.index(index);

@@ -30,6 +30,9 @@ import org.slf4j.LoggerFactory;
  * Looping test container iterating the nested test actions in case an error occurred in one
  * of them. Iteration continues until a aborting condition evaluates to true.
  * <p>
+ * By default, only a {@link CitrusRuntimeException} causes another iteration. The container can also retry on any exception
+ * and on failed Java assertions.
+ * <p>
  * Number of iterations is kept in a index variable. The nested test actions can access this variable
  * as normal test variable.
  * <p>
@@ -41,6 +44,8 @@ public class RepeatOnErrorUntilTrue extends AbstractIteratingActionContainer {
 
     private final Duration autoSleep;
 
+    private final boolean retryOnAnyException;
+
     /**
      * Default constructor.
      */
@@ -48,21 +53,26 @@ public class RepeatOnErrorUntilTrue extends AbstractIteratingActionContainer {
         super("repeat-on-error", builder);
 
         this.autoSleep = builder.autoSleep;
+        this.retryOnAnyException = builder.retryOnAnyException;
     }
 
     @Override
     public void executeIteration(TestContext context) {
-        CitrusRuntimeException exception = null;
+        Throwable failure = null;
 
         String endReason = "condition";
         while (!checkCondition(context)) {
             try {
-                exception = null;
+                failure = null;
                 executeActions(context);
                 endReason = "success";
                 break;
-            } catch (CitrusRuntimeException e) {
-                exception = e;
+            } catch (RuntimeException | AssertionError e) {
+                if (!retryOnAnyException && !(e instanceof CitrusRuntimeException)) {
+                    throw e;
+                }
+
+                failure = e;
                 endReason = "exhausted";
 
                 logger.info("Caught exception of type {} '{}' - performing retry #{}", e.getClass().getName(), e.getMessage(), index);
@@ -73,9 +83,12 @@ public class RepeatOnErrorUntilTrue extends AbstractIteratingActionContainer {
         }
 
         endedBy(endReason);
-        if (exception != null) {
-            logger.info("All retries failed - raising exception {}", exception.getClass().getName());
-            throw exception;
+        if (failure != null) {
+            logger.info("All retries failed - raising exception {}", failure.getClass().getName());
+            if (failure instanceof AssertionError assertionError) {
+                throw assertionError;
+            }
+            throw (RuntimeException) failure;
         }
     }
 
@@ -116,12 +129,21 @@ public class RepeatOnErrorUntilTrue extends AbstractIteratingActionContainer {
     }
 
     /**
+     * @return true when the container retries on any exception and on failed Java assertions, false when it retries on
+     * {@link CitrusRuntimeException} only
+     */
+    public boolean isRetryOnAnyException() {
+        return retryOnAnyException;
+    }
+
+    /**
      * Action builder.
      */
     public static class Builder extends AbstractIteratingContainerBuilder<RepeatOnErrorUntilTrue, Builder>
             implements RepeatOnErrorUntilTrueContainerBuilder<RepeatOnErrorUntilTrue, Builder> {
 
         private Duration autoSleep = Duration.ofMillis(1_000L);
+        private boolean retryOnAnyException = false;
 
         public static Builder repeatOnError() {
             return new Builder();
@@ -150,6 +172,12 @@ public class RepeatOnErrorUntilTrue extends AbstractIteratingActionContainer {
         @Override
         public Builder autoSleep(Duration autoSleep) {
             this.autoSleep = autoSleep;
+            return this;
+        }
+
+        @Override
+        public Builder retryOnAnyException(boolean enabled) {
+            this.retryOnAnyException = enabled;
             return this;
         }
 

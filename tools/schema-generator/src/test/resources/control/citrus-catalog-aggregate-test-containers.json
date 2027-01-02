@@ -408,6 +408,13 @@
           "description": "Test variable holding the current iteration index.",
           "$comment": "group:advanced"
         },
+        "retryOnAnyException": {
+          "type": "boolean",
+          "title": "RetryOnAnyException",
+          "description": "When enabled the actions are retried on any exception. By default only Citrus exceptions are retried.",
+          "default": false,
+          "$comment": "group:advanced"
+        },
         "startsWith": {
           "type": "integer",
           "title": "StartsWith",
