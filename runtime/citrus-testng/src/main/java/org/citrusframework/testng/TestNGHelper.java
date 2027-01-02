@@ -84,7 +84,7 @@ public final class TestNGHelper {
             Object[] params = TestNGParameterHelper.resolveParameter(testResult, method, context);
             testLoader.configureTestCase(
                 t -> TestNGParameterHelper.injectTestParameters(method, t, params));
-            testLoader.configureTestCase(t -> identifyTest(t, target, testResult, method));
+            testLoader.configureTestCase(t -> identifyTest(t, testResult, method));
             testLoader.doWithTestCase(t -> ReflectionHelper.invokeMethod(method, target, params));
             testLoader.load();
         } catch (CitrusRuntimeException e) {
@@ -100,10 +100,10 @@ public final class TestNGHelper {
     /**
      * The test case gets the identity of the TestNG test that runs it. TestNG has no id that is the same in each run.
      */
-    private static void identifyTest(TestCase testCase, Object target, ITestResult testResult, Method method) {
+    private static void identifyTest(TestCase testCase, ITestResult testResult, Method method) {
         if (testCase instanceof TestIdentityAware identityAware) {
             identityAware.setTestIdentity(TestIdentity.builder("testng")
-                    .className(target.getClass().getName())
+                    .className(testResult.getTestClass().getRealClass().getName())
                     .methodName(method.getName())
                     .displayName(getTestName(testResult))
                     .build());

@@ -16,6 +16,7 @@
 
 package org.citrusframework.testng;
 
+import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -32,6 +33,7 @@ import org.citrusframework.testng.spring.TestNGCitrusSpringSupport;
 import org.springframework.test.context.ContextConfiguration;
 import org.testng.Assert;
 import org.testng.ITest;
+import org.testng.ITestObjectFactory;
 import org.testng.TestListenerAdapter;
 import org.testng.TestNG;
 import org.testng.annotations.DataProvider;
@@ -103,6 +105,20 @@ public class TestIdentityTest {
 
         Assert.assertEqualsNoOrder(STARTED.toArray(), new Object[] {
                 identity(SpringSample.class, "simple", null), identity(SpringSample.class, "yaml", null)});
+    }
+
+    @Test
+    public void shouldKnowTestClassCreatedByObjectFactory() {
+        STARTED.clear();
+        TestListenerAdapter results = new TestListenerAdapter();
+        TestNG testNG = new TestNG(false);
+        testNG.setTestClasses(new Class<?>[] {FactorySample.class});
+        testNG.setObjectFactory(new TestClassFactory());
+        testNG.addListener(results);
+        testNG.run();
+
+        Assert.assertEquals(results.getPassedTests().size(), 1, results.getFailedTests().toString());
+        Assert.assertEquals(STARTED, List.of(identity(FactorySample.class, "simple", null)));
     }
 
     private static TestIdentity identity(Class<?> testClass, String methodName, String displayName) {
@@ -217,6 +233,35 @@ public class TestIdentityTest {
         @CitrusTestSource(type = TestLoader.XML, name = "multi.citrus.it", packageName = "org.citrusframework.testng.main")
         public void xml() {
             // does nothing
+        }
+    }
+
+    public static class FactorySample extends Sample {
+        @Test
+        @CitrusTest
+        public void simple() {
+            // does nothing
+        }
+    }
+
+    public static class SubclassSample extends FactorySample {
+    }
+
+    private static class TestClassFactory implements ITestObjectFactory {
+        @Override
+        public <T> T newInstance(Class<T> classz, Object... parameters) {
+            if (classz == FactorySample.class) {
+                return classz.cast(new SubclassSample());
+            }
+            return ITestObjectFactory.super.newInstance(classz, parameters);
+        }
+
+        @Override
+        public <T> T newInstance(Constructor<T> constructor, Object... parameters) {
+            if (constructor.getDeclaringClass() == FactorySample.class) {
+                return constructor.getDeclaringClass().cast(new SubclassSample());
+            }
+            return ITestObjectFactory.super.newInstance(constructor, parameters);
         }
     }
 
