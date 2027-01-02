@@ -33,6 +33,8 @@ import org.citrusframework.dsl.TestActionSupport;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseRunner;
 import org.citrusframework.TestCaseRunnerFactory;
+import org.citrusframework.TestIdentity;
+import org.citrusframework.TestIdentityAware;
 import org.citrusframework.base.annotations.CitrusAnnotations;
 import org.citrusframework.annotations.CitrusTest;
 import org.citrusframework.annotations.CitrusTestSource;
@@ -56,7 +58,13 @@ import org.junit.jupiter.api.extension.ParameterResolutionException;
 
 public final class CitrusExtensionHelper {
 
+    /** Name of the test engine in the test identity */
+    private static final String ENGINE_NAME = "junit-jupiter";
+
     private static final ThreadLocal<Citrus> CURRENT_CITRUS = new ThreadLocal<>();
+
+    /** Identity of the dynamic test that runs in the current thread */
+    private static final ThreadLocal<TestIdentity> CURRENT_DYNAMIC_TEST = new ThreadLocal<>();
 
     /**
      * Prevent instantiation of utility class
@@ -126,7 +134,12 @@ public final class CitrusExtensionHelper {
         ObjectHelper.assertNotNull(extensionContext, "ExtensionContext must not be null");
 
         return extensionContext.getStore(CitrusExtension.NAMESPACE).getOrComputeIfAbsent(getBaseKey(extensionContext) + TestLoader.class.getSimpleName(),
-                key -> createTestLoader(extensionContext), TestLoader.class);
+                key -> {
+                    TestLoader testLoader = createTestLoader(extensionContext);
+                    TestIdentity testIdentity = getTestIdentity(extensionContext);
+                    testLoader.configureTestCase(testCase -> setTestIdentity(testCase, testIdentity));
+                    return testLoader;
+                }, TestLoader.class);
     }
 
     /**
@@ -292,6 +305,56 @@ public final class CitrusExtensionHelper {
     static Citrus getCurrentCitrusOrDefault() {
         Citrus current = CURRENT_CITRUS.get();
         return current != null ? current : CitrusInstanceManager.getOrDefault();
+    }
+
+    /**
+     * Gets the identity of the JUnit test with the given context. A dynamic test has no class and method of its own, so
+     * it gets those of its test factory.
+     */
+    private static TestIdentity getTestIdentity(ExtensionContext extensionContext) {
+        ExtensionContext declaring = extensionContext;
+        while (declaring.getTestMethod().isEmpty() && declaring.getParent().isPresent()) {
+            declaring = declaring.getParent().get();
+        }
+
+        return TestIdentity.builder(ENGINE_NAME)
+                .className(declaring.getTestClass().map(Class::getName).orElse(null))
+                .methodName(declaring.getTestMethod().map(Method::getName).orElse(null))
+                .displayName(extensionContext.getDisplayName())
+                .uniqueId(extensionContext.getUniqueId())
+                .build();
+    }
+
+    private static void setTestIdentity(TestCase testCase, TestIdentity testIdentity) {
+        if (testIdentity != null && testCase instanceof TestIdentityAware identityAware) {
+            identityAware.setTestIdentity(testIdentity);
+        }
+    }
+
+    /**
+     * Sets the dynamic test that runs in the current thread.
+     * @return the dynamic test that has run another one in the same thread, or null
+     */
+    static TestIdentity bindCurrentDynamicTest(ExtensionContext extensionContext) {
+        TestIdentity outer = CURRENT_DYNAMIC_TEST.get();
+        CURRENT_DYNAMIC_TEST.set(getTestIdentity(extensionContext));
+        return outer;
+    }
+
+    static void restoreCurrentDynamicTest(TestIdentity outer) {
+        if (outer == null) {
+            CURRENT_DYNAMIC_TEST.remove();
+        } else {
+            CURRENT_DYNAMIC_TEST.set(outer);
+        }
+    }
+
+    /**
+     * The test cases of the given loader get the identity of the dynamic test that runs them. JUnit does not tell the
+     * identity before the dynamic test runs.
+     */
+    static void identifyDynamicTest(TestLoader testLoader) {
+        testLoader.configureTestCase(testCase -> setTestIdentity(testCase, CURRENT_DYNAMIC_TEST.get()));
     }
 
     public static Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext) throws ParameterResolutionException {

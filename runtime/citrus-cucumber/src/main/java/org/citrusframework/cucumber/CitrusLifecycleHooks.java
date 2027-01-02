@@ -23,6 +23,8 @@ import org.citrusframework.Citrus;
 import org.citrusframework.CitrusInstanceManager;
 import org.citrusframework.CitrusInstanceProcessor;
 import org.citrusframework.TestCaseRunner;
+import org.citrusframework.TestIdentity;
+import org.citrusframework.TestIdentityAware;
 import org.citrusframework.annotations.CitrusFramework;
 import org.citrusframework.annotations.CitrusResource;
 import org.citrusframework.context.TestContext;
@@ -59,7 +61,23 @@ public class CitrusLifecycleHooks {
         if (runner != null) {
             runner.name(scenario.getName());
             runner.description(scenario.getId());
+            identifyTest(scenario);
             runner.start();
+        }
+    }
+
+    /**
+     * The test case gets the identity of the scenario. The id of a scenario is a new random value in each run, so its
+     * feature file and line are used instead. For a scenario outline this is the line of the example.
+     */
+    private void identifyTest(Scenario scenario) {
+        if (runner.getTestCase() instanceof TestIdentityAware identityAware) {
+            String location = scenario.getUri() == null || scenario.getLine() == null ? null
+                    : scenario.getUri() + ":" + scenario.getLine();
+            identityAware.setTestIdentity(TestIdentity.builder("cucumber")
+                    .displayName(scenario.getName())
+                    .uniqueId(location)
+                    .build());
         }
     }
 

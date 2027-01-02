@@ -86,8 +86,7 @@ public final class CitrusTestFactorySupport {
         List<DynamicTest> tests = new ArrayList<>();
 
         for (ScannedTest scannedTest : scan(packagesToScan)) {
-            TestLoader testLoader = createTestLoader(scannedTest.testName(), scannedTest.packageName());
-            tests.add(DynamicTest.dynamicTest(scannedTest.testName(), () -> handler.accept(testLoader)));
+            tests.add(dynamicTest(scannedTest.testName(), createTestLoader(scannedTest.testName(), scannedTest.packageName())));
         }
 
         return tests.stream();
@@ -149,10 +148,7 @@ public final class CitrusTestFactorySupport {
      * @return
      */
     public Stream<DynamicTest> dynamicTests(String packageName, String ... testNames) {
-        return Stream.of(testNames).map(testName -> {
-            TestLoader testLoader = createTestLoader(testName, packageName);
-            return DynamicTest.dynamicTest(testName, () -> handler.accept(testLoader));
-        });
+        return Stream.of(testNames).map(testName -> dynamicTest(testName, createTestLoader(testName, packageName)));
     }
 
     /**
@@ -162,10 +158,7 @@ public final class CitrusTestFactorySupport {
      * @return
      */
     public Stream<DynamicTest> dynamicTests(Class<?> testClass, String ... testNames) {
-        return Stream.of(testNames).map(testName -> {
-            TestLoader testLoader = createTestLoader(testName, testClass.getPackage().getName());
-            return DynamicTest.dynamicTest(testName, () -> handler.accept(testLoader));
-        });
+        return dynamicTests(testClass.getPackage().getName(), testNames);
     }
 
     /**
@@ -185,6 +178,7 @@ public final class CitrusTestFactorySupport {
      * @return
      */
     public DynamicTest dynamicTest(String testName, TestLoader testLoader) {
+        CitrusExtensionHelper.identifyDynamicTest(testLoader);
         return DynamicTest.dynamicTest(testName, () -> handler.accept(testLoader));
     }
 
@@ -227,6 +221,8 @@ public final class CitrusTestFactorySupport {
      */
     public DynamicNode dynamicNode(String testName, TestLoader testLoader) {
         if (testLoader instanceof MultiTestLoader multiTestLoader) {
+            // before the file is opened, because its test cases only get the configurers that the loader has by then
+            CitrusExtensionHelper.identifyDynamicTest(testLoader);
             Optional<MultiTestRun> run;
             try {
                 run = multiTestLoader.openMultiTest();

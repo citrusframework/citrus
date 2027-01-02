@@ -16,8 +16,11 @@
 
 package org.citrusframework.testng;
 
+import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseRunner;
 import org.citrusframework.TestCaseRunnerFactory;
+import org.citrusframework.TestIdentity;
+import org.citrusframework.TestIdentityAware;
 import org.citrusframework.annotations.CitrusTest;
 import org.citrusframework.annotations.CitrusTestSource;
 import org.citrusframework.api.common.TestLoader;
@@ -81,6 +84,7 @@ public final class TestNGHelper {
             Object[] params = TestNGParameterHelper.resolveParameter(testResult, method, context);
             testLoader.configureTestCase(
                 t -> TestNGParameterHelper.injectTestParameters(method, t, params));
+            testLoader.configureTestCase(t -> identifyTest(t, testResult, method));
             testLoader.doWithTestCase(t -> ReflectionHelper.invokeMethod(method, target, params));
             testLoader.load();
         } catch (CitrusRuntimeException e) {
@@ -90,6 +94,29 @@ public final class TestNGHelper {
             }
 
             throw e;
+        }
+    }
+
+    /**
+     * The test case gets the identity of the TestNG test that runs it. TestNG has no id that is the same in each run.
+     */
+    private static void identifyTest(TestCase testCase, ITestResult testResult, Method method) {
+        if (testCase instanceof TestIdentityAware identityAware) {
+            identityAware.setTestIdentity(TestIdentity.builder("testng")
+                    .className(testResult.getTestClass().getRealClass().getName())
+                    .methodName(method.getName())
+                    .displayName(getTestName(testResult))
+                    .build());
+        }
+    }
+
+    /** TestNG can ask the test class for the name. A problem there must not fail the test. */
+    private static String getTestName(ITestResult testResult) {
+        try {
+            return testResult.getTestName();
+        } catch (RuntimeException e) {
+            logger.debug("Unable to read the name of the TestNG test", e);
+            return null;
         }
     }
 

@@ -39,6 +39,7 @@ import org.citrusframework.GherkinTestActionRunner;
 import org.citrusframework.TestActionRunner;
 import org.citrusframework.TestCase;
 import org.citrusframework.TestCaseRunner;
+import org.citrusframework.TestIdentity;
 import org.citrusframework.annotations.CitrusResource;
 import org.citrusframework.api.common.TestLoader;
 import org.citrusframework.api.container.AfterSuite;
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
+import org.junit.jupiter.api.extension.DynamicTestInvocationContext;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.InvocationInterceptor;
 import org.junit.jupiter.api.extension.ParameterContext;
@@ -243,6 +245,17 @@ public class CitrusExtension implements BeforeAllCallback, InvocationInterceptor
             return invocation.proceed();
         } finally {
             clearCurrentCitrus();
+        }
+    }
+
+    @Override
+    public void interceptDynamicTest(Invocation<Void> invocation, DynamicTestInvocationContext invocationContext,
+                                     ExtensionContext extensionContext) throws Throwable {
+        TestIdentity outer = bindCurrentDynamicTest(extensionContext);
+        try {
+            invocation.proceed();
+        } finally {
+            restoreCurrentDynamicTest(outer);
         }
     }
 
