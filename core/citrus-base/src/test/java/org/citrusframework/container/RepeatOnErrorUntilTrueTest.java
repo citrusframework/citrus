@@ -31,7 +31,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -149,5 +151,82 @@ public class RepeatOnErrorUntilTrueTest extends UnitTestSupport {
         assertThrows(CitrusRuntimeException.class, () -> repeat.execute(context));
 
         verify(action, times(5)).execute(context);
+    }
+
+    @Test
+    public void shouldNotRetryOnOtherExceptionsByDefault() {
+        IllegalStateException failure = new IllegalStateException("Not a Citrus exception");
+        doThrow(failure).when(action).execute(context);
+
+        RepeatOnErrorUntilTrue repeat = new RepeatOnErrorUntilTrue.Builder()
+                .times(5)
+                .autoSleep(Duration.ZERO)
+                .actions(() -> action)
+                .build();
+
+        assertThat(repeat.isRetryOnAnyException()).isFalse();
+        assertThatThrownBy(() -> repeat.execute(context)).isSameAs(failure);
+
+        verify(action).execute(context);
+    }
+
+    public Object[][] failureProvider() {
+        return new Object[][]{
+                new Object[]{new CitrusRuntimeException("Citrus exception")},
+                new Object[]{new IllegalStateException("Not a Citrus exception")},
+                new Object[]{new AssertionError("Failed Java assertion")}
+        };
+    }
+
+    @ParameterizedTest
+    @MethodSource("failureProvider")
+    public void shouldRetryOnAnyException(Throwable failure) {
+        doThrow(failure).when(action).execute(context);
+
+        RepeatOnErrorUntilTrue repeat = new RepeatOnErrorUntilTrue.Builder()
+                .times(5)
+                .autoSleep(Duration.ZERO)
+                .retryOnAnyException(true)
+                .actions(() -> action)
+                .build();
+
+        assertThat(repeat.isRetryOnAnyException()).isTrue();
+        assertThatThrownBy(() -> repeat.execute(context)).isSameAs(failure);
+
+        verify(action, times(5)).execute(context);
+    }
+
+    @ParameterizedTest
+    @MethodSource("failureProvider")
+    public void shouldSucceedAfterRetryOnAnyException(Throwable failure) {
+        doThrow(failure).doNothing().when(action).execute(context);
+
+        RepeatOnErrorUntilTrue repeat = new RepeatOnErrorUntilTrue.Builder()
+                .times(5)
+                .autoSleep(Duration.ZERO)
+                .retryOnAnyException(true)
+                .actions(() -> action)
+                .build();
+
+        repeat.execute(context);
+
+        verify(action, times(2)).execute(context);
+    }
+
+    @Test
+    public void shouldNotRetryOnFatalErrors() {
+        OutOfMemoryError failure = new OutOfMemoryError("Simulated");
+        doThrow(failure).when(action).execute(context);
+
+        RepeatOnErrorUntilTrue repeat = new RepeatOnErrorUntilTrue.Builder()
+                .times(5)
+                .autoSleep(Duration.ZERO)
+                .retryOnAnyException(true)
+                .actions(() -> action)
+                .build();
+
+        assertThatThrownBy(() -> repeat.execute(context)).isSameAs(failure);
+
+        verify(action).execute(context);
     }
 }

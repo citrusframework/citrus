@@ -45,6 +45,12 @@ public interface RepeatOnErrorUntilTrueContainerBuilder<T extends IteratingActio
      */
     RepeatOnErrorUntilTrueContainerBuilder<T, B> autoSleep(Duration autoSleep);
 
+    /**
+     * Retries on any exception and on failed Java assertions, when enabled. By default, the container retries only when
+     * a nested action fails with a Citrus exception.
+     */
+    RepeatOnErrorUntilTrueContainerBuilder<T, B> retryOnAnyException(boolean enabled);
+
     interface BuilderFactory {
 
         RepeatOnErrorUntilTrueContainerBuilder<?, ?> repeatOnError();

@@ -2190,6 +2190,7 @@
     <xs:attribute name="autoSleep" type="xs:long"/>
     <xs:attribute name="auto-sleep" type="xs:long"/>
     <xs:attribute name="index" type="xs:string"/>
+    <xs:attribute name="retry-on-any-exception" type="xs:boolean"/>
     <xs:attribute name="startsWith" type="xs:int"/>
     <xs:attribute name="timeout" type="xs:string"/>
     <xs:attribute name="times" type="xs:int"/>

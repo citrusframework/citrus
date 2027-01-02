@@ -69,6 +69,11 @@ public class RepeatOnError implements TestActionBuilder<org.citrusframework.cont
         setAutoSleep(milliseconds);
     }
 
+    @XmlAttribute(name = "retry-on-any-exception")
+    public void setRetryOnAnyException(boolean enabled) {
+        builder.retryOnAnyException(enabled);
+    }
+
     @XmlAttribute
     public void setTimeout(String timeout) {
         builder.timeout(Duration.parse(timeout));

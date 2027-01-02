@@ -34,3 +34,9 @@ actions:
       actions:
         - echo:
             message: Hello Citrus!
+  - repeatOnError:
+      times: 5
+      retryOnAnyException: true
+      actions:
+        - echo:
+            message: Hello Citrus!

@@ -38,7 +38,7 @@ public class RepeatOnErrorTest extends AbstractYamlActionTest {
         Assertions.assertEquals("RepeatOnErrorTest", result.getName());
         Assertions.assertEquals("Christoph", result.getMetaInfo().getAuthor());
         Assertions.assertEquals(TestCaseMetaInfo.Status.FINAL, result.getMetaInfo().getStatus());
-        Assertions.assertEquals(5L, result.getActionCount());
+        Assertions.assertEquals(6L, result.getActionCount());
 
         Assertions.assertEquals(RepeatOnErrorUntilTrue.class, result.getTestAction(0).getClass());
 
@@ -82,6 +82,12 @@ public class RepeatOnErrorTest extends AbstractYamlActionTest {
         Assertions.assertEquals("i", action.getIndexName());
         Assertions.assertEquals(1, action.getStart());
         Assertions.assertEquals(Long.valueOf(1000L), action.getAutoSleep());
+        Assertions.assertEquals(1, action.getActionCount());
+        Assertions.assertEquals(EchoAction.class, action.getTestAction(0).getClass());
+        Assertions.assertFalse(action.isRetryOnAnyException());
+
+        action = (RepeatOnErrorUntilTrue) result.getTestAction(5);
+        Assertions.assertTrue(action.isRetryOnAnyException());
         Assertions.assertEquals(1, action.getActionCount());
         Assertions.assertEquals(EchoAction.class, action.getTestAction(0).getClass());
     }
